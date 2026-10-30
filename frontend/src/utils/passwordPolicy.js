@@ -1,4 +1,4 @@
-export const PASSWORD_REQUIREMENTS = 'Legalább 15 karakter, kisbetű, nagybetű, szám és speciális karakter szükséges. Legfeljebb 72 UTF-8 bájt; gyakori jelszó nem használható.';
+export const PASSWORD_REQUIREMENTS = 'Legalább 15 karakter, kisbetű, nagybetű, szám és speciális karakter szükséges.';
 export function passwordError(value) {
     if (typeof value !== 'string' || [...value].length < 15) return 'A jelszó legalább 15 karakter legyen.';
     if (/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) return 'A jelszó nem tartalmazhat vezérlő vagy láthatatlan formázó karaktert.';
