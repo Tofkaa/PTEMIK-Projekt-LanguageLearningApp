@@ -61,7 +61,7 @@ public class MailOutboxDispatcher {
                 synchronized(work){if(work.cancelled){release(work);return null;}work.started=true;}
                 try{deliver(job);}catch(RuntimeException failure){metrics.counter("app.mail.outbox.ack_uncertain").increment();SafeDiagnostics.failure(log,"mail.outbox.worker_failed",failure);}finally{release(work);}return null;
             });
-            try{executor.execute(work.future);}catch(RuntimeException rejected){release(work);store.retry(job,"DISPATCH_CAPACITY",5);operations.mailRejected();}
+            try{executor.execute(work.future);}catch(RuntimeException rejected){release(work);store.retry(job,"DISPATCH_CAPACITY",5);metrics.counter("app.mail.outbox.dispatch_rejected").increment();}
         }
     }
     private void deliver(MailOutboxStore.Job job){

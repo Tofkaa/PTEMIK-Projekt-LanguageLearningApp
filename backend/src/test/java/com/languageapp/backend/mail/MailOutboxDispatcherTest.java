@@ -24,7 +24,7 @@ class MailOutboxDispatcherTest {
         var store=mock(MailOutboxStore.class);when(store.stats()).thenReturn(new MailOutboxStore.Stats(1,1));var job=job();when(store.claim()).thenReturn(Optional.of(job),Optional.empty());
         var registry=new SimpleMeterRegistry();var clock=Clock.systemUTC();var smtp=mock(SmtpMailTransport.class);
         var dispatcher=new MailOutboxDispatcher(store,mock(MailOutboxCrypto.class),mock(MailDeliveryPolicy.class),smtp,task->{throw new RejectedExecutionException();},clock,registry,new OperationsMetrics(registry,clock));
-        try {dispatcher.tick();assertEquals(0,registry.get("app.mail.outbox.active").gauge().value());verify(store).retry(job,"DISPATCH_CAPACITY",5);verifyNoInteractions(smtp);}
+        try {dispatcher.tick();assertEquals(0,registry.get("app.mail.outbox.active").gauge().value());verify(store).retry(job,"DISPATCH_CAPACITY",5);assertEquals(1,registry.get("app.mail.outbox.dispatch_rejected").counter().count());assertEquals(0,registry.get("app.mail.events").tag("outcome","rejected").counter().count());verifyNoInteractions(smtp);}
         finally {dispatcher.shutdown();registry.close();}
     }
     private static MailOutboxStore.Job job(){return new MailOutboxStore.Job(UUID.randomUUID(),UUID.randomUUID(),MailKind.VERIFICATION,"intent","key",new byte[32],Instant.now().plusSeconds(600),1,UUID.randomUUID());}
