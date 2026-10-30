@@ -69,3 +69,20 @@ it('bounds a stalled handshake', async () => {
     fetch.mockImplementation((_url, options) => new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))));
     cleanup = openNotificationStream({}); await flush(); await vi.advanceTimersByTimeAsync(16000); expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it.each([429, 503])('honors bounded Retry-After for stream capacity failure %s without refreshing authentication', async status => {
+    const current = getAccessToken();
+    const rejected = { status, ok: false, headers: { get: name => name.toLowerCase() === 'retry-after' ? '5' : null }, body: { cancel: vi.fn() } };
+    fetch.mockResolvedValueOnce(rejected).mockResolvedValueOnce(response());
+    cleanup = openNotificationStream({}); await flush();
+    await vi.advanceTimersByTimeAsync(4999); expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1); expect(fetch).toHaveBeenCalledTimes(2);
+    expect(refreshAccessToken).not.toHaveBeenCalled(); expect(getAccessToken()).toBe(current);
+    expect(rejected.body.cancel).toHaveBeenCalledTimes(1);
+});
+it.each(['invalid', '-4', null])('keeps exponential backoff for invalid Retry-After %s', async header => {
+    fetch.mockResolvedValue({ status: 429, ok: false, headers: { get: () => header }, body: null });
+    cleanup = openNotificationStream({}); await flush();
+    await vi.advanceTimersByTimeAsync(999); expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1); expect(fetch).toHaveBeenCalledTimes(2);
+});

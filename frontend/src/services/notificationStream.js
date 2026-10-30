@@ -34,7 +34,7 @@ export function openNotificationStream({ onConnected, onPing }) {
         if (!current()) { close(); return; }
         controller = new AbortController();
         lifetimeTimer = setTimeout(() => controller.abort(), 15000);
-        let reader = null, token = getAccessToken(), rotate = false, refreshOnRotate = false;
+        let reader = null, token = getAccessToken(), rotate = false, refreshOnRotate = false, minimumRetry = 0;
         const openedAt = Date.now();
         try {
             if (tokenLifetime(token) <= 0) { await renew(token); token = getAccessToken(); }
@@ -47,6 +47,10 @@ export function openNotificationStream({ onConnected, onPing }) {
             }
             if ([401, 403].includes(response.status)) {
                 await response.body?.cancel(); if (response.status === 401) endSession(scope.epoch); close(); return;
+            }
+            if ([429, 503].includes(response.status)) {
+                const seconds = Number(response.headers?.get?.('Retry-After'));
+                if (Number.isFinite(seconds) && seconds > 0) minimumRetry = Math.min(30000, seconds * 1000);
             }
             if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream') || !response.body) {
                 await response.body?.cancel(); throw new Error('Invalid notification stream');
@@ -91,7 +95,7 @@ export function openNotificationStream({ onConnected, onPing }) {
         if (!current()) { close(); return; }
         if (Date.now() - openedAt > 10000) failures = 0;
         const delay = rotate ? 50 : Math.min(30000, 1000 * 2 ** Math.min(failures++, 5) * (0.75 + Math.random() * 0.5));
-        retryTimer = setTimeout(connect, delay);
+        retryTimer = setTimeout(connect, Math.max(minimumRetry, delay));
     };
     void connect();
     return close;
