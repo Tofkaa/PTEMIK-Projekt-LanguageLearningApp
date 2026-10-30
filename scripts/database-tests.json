@@ -107,6 +107,10 @@
     "environment": "SECURITY_FOUNDATIONS_TEST_DATABASE_URL",
     "prefix": "languageapp_security_fix_check_"
   },
+  "SseTransportPersistenceTest": {
+    "environment": "SSE_TRANSPORT_TEST_DATABASE_URL",
+    "prefix": "languageapp_sse_transport_check_"
+  },
   "TranslationIsolationPersistenceTest": {
     "environment": "TRANSLATION_ISOLATION_TEST_DATABASE_URL",
     "prefix": "languageapp_translation_check_"
