@@ -98,7 +98,7 @@ class EmailChangeLifecyclePersistenceTest {
             EmailChangeToken current = tokens.findByUser_UserId(f.id()).orElseThrow();
             assertTrue(Set.of(a,b).contains(current.getNewEmail())); assertEquals(1,count(f));
             assertEquals(75,users.findById(f.id()).orElseThrow().getXp());
-            verify(mail,times(2)).sendEmailChangeOtp(anyString(),anyString());
+            verify(mail,times(2)).sendEmailChangeOtp(any(), anyString(),anyString());
             verify(mail,times(2)).sendEmailChangeSecurityAlert(eq(f.email()),anyString());
         } finally { workers.shutdownNow(); assertTrue(workers.awaitTermination(10,TimeUnit.SECONDS)); }
     }
@@ -120,23 +120,23 @@ class EmailChangeLifecyclePersistenceTest {
             assertEquals(destination,current.getEmail()); assertEquals(75,current.getXp()); assertEquals(0,count(f));
         } finally { workers.shutdownNow(); assertTrue(workers.awaitTermination(10,TimeUnit.SECONDS)); }
     }
-    @Test void bothEmailsWaitForCommitAndTheOtpMatchesTheStoredChallenge() {
+    @Test void bothIntentsAreEnqueuedInsideTheChallengeTransaction() {
         Fixture f = fixture(); String destination = target();
-        tx.executeWithoutResult(status -> { service.requestEmailChange(f.email(),destination,PASSWORD); verifyNoInteractions(mail); });
+        tx.executeWithoutResult(status -> { service.requestEmailChange(f.email(),destination,PASSWORD); verify(mail).sendEmailChangeOtp(any(),eq(destination),anyString()); });
         ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(mail).sendEmailChangeOtp(eq(destination),code.capture());
+        verify(mail).sendEmailChangeOtp(any(), eq(destination),code.capture());
         verify(mail).sendEmailChangeSecurityAlert(f.email(),destination);
         assertEquals(code.getValue(),tokens.findByUser_UserId(f.id()).orElseThrow().getOtpCode());
     }
     @Test void rollbackCannotDispatchEitherEmailOrLeaveAChallenge() {
         Fixture f = fixture();
-        tx.executeWithoutResult(status -> { service.requestEmailChange(f.email(),target(),PASSWORD); verifyNoInteractions(mail); status.setRollbackOnly(); });
-        verifyNoInteractions(mail); assertEquals(0,count(f));
+        tx.executeWithoutResult(status -> { service.requestEmailChange(f.email(),target(),PASSWORD); status.setRollbackOnly(); });
+        assertEquals(0,count(f));
     }
     @Test void rolledBackReissuePreservesTheEarlierChallengeAndSendsNothing() {
         Fixture f = fixture(); EmailChangeToken original = seed(f,target());
         tx.executeWithoutResult(status -> { service.requestEmailChange(f.email(),target(),PASSWORD); status.setRollbackOnly(); });
-        verifyNoInteractions(mail); EmailChangeToken current = tokens.findByUser_UserId(f.id()).orElseThrow();
+        EmailChangeToken current = tokens.findByUser_UserId(f.id()).orElseThrow();
         assertEquals(original.getId(),current.getId()); assertEquals(original.getOtpCode(),current.getOtpCode());
         assertEquals(original.getNewEmail(),current.getNewEmail()); assertEquals(1,count(f));
     }
@@ -147,13 +147,11 @@ class EmailChangeLifecyclePersistenceTest {
         service.verifyEmailChange(f.email(),"123456");
         assertEquals(destination,users.findById(f.id()).orElseThrow().getEmail()); assertEquals(0,count(f));
     }
-    @Test void failedOtpSchedulingDoesNotSuppressTheIndependentSecurityAlert() {
-        Fixture f = fixture(); String destination = target();
-        doThrow(new org.springframework.core.task.TaskRejectedException("test-only queue saturation"))
-                .when(mail).sendEmailChangeOtp(anyString(),anyString());
-        assertDoesNotThrow(() -> service.requestEmailChange(f.email(),destination,PASSWORD));
-        verify(mail).sendEmailChangeSecurityAlert(f.email(),destination);
-        assertEquals(destination,tokens.findByUser_UserId(f.id()).orElseThrow().getNewEmail());
+    @Test void failedIntentPersistenceRollsBackTheChallengeAndDoesNotEnqueueANotice(){
+        Fixture f=fixture();String destination=target();
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException("test-only outbox storage unavailable")).when(mail).sendEmailChangeOtp(any(),anyString(),anyString());
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->service.requestEmailChange(f.email(),destination,PASSWORD));
+        assertEquals(0,count(f));verify(mail,never()).sendEmailChangeSecurityAlert(anyString(),anyString());
     }
     @Test void reissueReplacesThePendingChallengeInsteadOfAddingAnotherRow() {
         Fixture f = fixture(); EmailChangeToken original = seed(f,target()); String destination = target();

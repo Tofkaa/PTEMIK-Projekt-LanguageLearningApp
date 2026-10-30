@@ -102,4 +102,12 @@ class OperationsMetricsTest {
             assertEquals(1,registry.counter("app.mail.events","outcome","rejected").count());
         }finally{release.countDown();executor.shutdown();}
     }
+    @Test void durableMailBacklogAndTerminalFailuresRaiseExistingOperationalSignals() {
+        var registry=register(new SimpleMeterRegistry());var clock=Clock.systemUTC();var backlog=new java.util.concurrent.atomic.AtomicInteger(80);
+        registry.gauge("app.mail.outbox.pending",backlog);var probe=mock(DatabaseWaitProbe.class);when(probe.sample()).thenReturn(new DatabaseWaitProbe.Snapshot(0,0));
+        var monitor=new OperationsMonitor(registry,clock,probe);monitor.evaluate();assertEquals(1,registry.get("app.operations.signal").tag("signal","MAIL_QUEUE").gauge().value());
+        backlog.set(0);registry.counter("app.mail.outbox.failures").increment();monitor.evaluate();assertEquals(0,registry.get("app.operations.signal").tag("signal","MAIL_QUEUE").gauge().value());assertEquals(1,registry.get("app.operations.signal").tag("signal","MAIL_FAILURE").gauge().value());
+        monitor.evaluate();assertEquals(0,registry.get("app.operations.signal").tag("signal","MAIL_FAILURE").gauge().value());
+    }
+
 }

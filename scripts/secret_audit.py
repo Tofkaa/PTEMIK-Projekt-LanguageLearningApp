@@ -84,10 +84,20 @@ def prove_policy(work):
                 "backend/src/main/java/com/languageapp/backend/Canary.java", "frontend/ssl/cert.key"}
     expected = {(name, "private-key" if name.endswith("cert.key") else "generic-api-key")
                 for name in rejected}
+    # The public mail fixture is exempt only at this exact test path/value.
+    mail_path = "backend/src/test/resources/application.properties"
+    mail_literal = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+    rejected.add(mail_path)
+    expected.add((mail_path, "generic-api-key"))
+    mail_production = "backend/src/main/java/com/languageapp/backend/MailCanary.java"
+    rejected.add(mail_production)
+    expected.add((mail_production, "generic-api-key"))
     contents = {
+        mail_production: f'app.mail.outbox.key="{mail_literal}"\n',
+        mail_path: f'app.mail.outbox.key="{mail_literal}"\ncanary.secret="{secrets.token_urlsafe(32)}"\n',
         allowed: f'jwt.secret="{literal}"\n',
         test_path + "NewCanaryPersistenceTest.java": f'api_key="{secrets.token_urlsafe(32)}" # gitleaks:allow\n',
-        "backend/src/main/java/com/languageapp/backend/Canary.java": f'jwt.secret="{literal}"\n',
+        "backend/src/main/java/com/languageapp/backend/Canary.java": f'jwt.secret="{literal}"\napp.mail.outbox.key="{mail_literal}"\n',
         "frontend/ssl/cert.key": "-----BEGIN " + "PRIVATE KEY-----\n" +
         base64.b64encode(secrets.token_bytes(128)).decode() + "\n-----END " + "PRIVATE KEY-----\n",
     }
@@ -104,6 +114,7 @@ def prove_policy(work):
         "commit", "--quiet", "-m", "Synthetic secret detection canaries")
     for name in rejected:
         (proof / name).unlink()
+    (proof / mail_path).write_text(f'app.mail.outbox.key="{mail_literal}"\n', encoding="utf-8")
     git(proof, "add", "-u")
     git(proof, "-c", "user.name=Gate canary", "-c", "user.email=gate@example.invalid",
         "commit", "--quiet", "-m", "Remove synthetic secrets; history must still detect them")

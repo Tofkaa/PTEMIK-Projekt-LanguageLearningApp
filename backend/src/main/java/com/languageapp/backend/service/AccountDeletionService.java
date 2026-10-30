@@ -11,8 +11,6 @@ import com.languageapp.backend.security.RefreshTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -67,15 +65,7 @@ public class AccountDeletionService {
         token.setRequestsInWindow(token.getRequestsInWindow() + 1);
         tokens.saveAndFlush(token);
         String recipient = user.getEmail();
-        Runnable send = () -> emailService.sendAccountDeletionConfirmation(recipient, rawToken);
-        // Never email a challenge rolled back by a failed transaction.
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { send.run(); }
-            });
-        } else {
-            send.run();
-        }
+        emailService.sendAccountDeletionConfirmation(recipient, rawToken);
         return new Preview(recipient, token.getExpiresAt());
     }
 

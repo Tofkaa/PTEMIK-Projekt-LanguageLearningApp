@@ -42,6 +42,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
+    @Mock private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;
     @Mock private SseService courseNotifications;
     @Mock private DynamicPracticeAttemptRepository dynamicPracticeAttemptRepository;
     @Mock private com.languageapp.backend.repository.InvitationLinkRepository invitationLinkRepository;
@@ -325,7 +326,7 @@ class UserServiceTest {
         assertEquals(6, savedToken.getOtpCode().length(), "Az OTP kódnak 6 karakteresnek kell lennie");
         assertTrue(savedToken.getExpiryDate().isAfter(clock.instant()));
 
-        verify(emailService, times(1)).sendEmailChangeOtp(eq(newEmail), eq(savedToken.getOtpCode()));
+        verify(emailService, times(1)).sendEmailChangeOtp(any(), eq(newEmail), eq(savedToken.getOtpCode()));
         verify(emailService, times(1)).sendEmailChangeSecurityAlert(eq(currentEmail), eq(newEmail));
     }
 
@@ -470,15 +471,12 @@ class UserServiceTest {
                 () -> userService.verifyEmailChange(user.getEmail(), "123456"));
         verifyNoInteractions(emailChangeTokenRepository, emailService, passwordEncoder);
     }
-    @Test void failedOtpSchedulingStillAttemptsTheIndependentSecurityNotice() {
-        User user = createTestUserWithCourse("notice@example.test"); user.setPasswordHash("hash");
-        when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("password", "hash")).thenReturn(true);
-        doThrow(new org.springframework.core.task.TaskRejectedException("test-only queue rejection"))
-                .when(emailService).sendEmailChangeOtp(anyString(), anyString());
-        assertDoesNotThrow(() -> userService.requestEmailChange(user.getEmail(), "target@example.test", "password"));
-        verify(emailChangeTokenRepository).save(any());
-        verify(emailService).sendEmailChangeSecurityAlert(user.getEmail(), "target@example.test");
+    @Test void failedIntentPersistenceStopsTheSecurityOperationBeforeTheNotice(){
+        User user=createTestUserWithCourse("notice@example.test");user.setPasswordHash("hash");
+        when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));when(passwordEncoder.matches("password","hash")).thenReturn(true);
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException("test-only outbox storage unavailable")).when(emailService).sendEmailChangeOtp(any(),anyString(),anyString());
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->userService.requestEmailChange(user.getEmail(),"target@example.test","password"));
+        verify(emailService,never()).sendEmailChangeSecurityAlert(anyString(),anyString());
     }
 
     @Test void dataExportIncludesOnlyOwnedFederatedIdentifiers() {

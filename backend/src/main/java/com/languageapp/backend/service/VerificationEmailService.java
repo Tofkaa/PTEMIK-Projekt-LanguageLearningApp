@@ -38,6 +38,6 @@ public class VerificationEmailService {
         var token=new VerificationToken();String secret=UUID.randomUUID().toString();
         token.setUser(user);token.setToken(secret);token.setExpiryDate(now.plusSeconds(86400));tokens.saveAndFlush(token);
         String recipient=user.getEmail(),name=user.getName();
-        CommittedEmail.send(() -> mail.sendVerificationEmail(recipient,name,secret));
+        mail.sendVerificationEmail(recipient,name,secret);
     }
 }

@@ -83,6 +83,10 @@
     "environment": "LESSON_MASTERY_TEST_DATABASE_URL",
     "prefix": "languageapp_mastery_check_"
   },
+  "MailOutboxPersistenceTest": {
+    "environment": "MAIL_OUTBOX_TEST_DATABASE_URL",
+    "prefix": "languageapp_mail_outbox_check_"
+  },
   "OAuthLinkPersistenceTest": {
     "environment": "OAUTH_LINK_TEST_DATABASE_URL",
     "prefix": "languageapp_oauth_link_check_"

@@ -13,3 +13,11 @@ paths = [
   '''(^|/)backend/src/test/java/com/languageapp/backend/BackendApplicationTests\.java$'''
 ]
 regexes = ['''^U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE=$''']
+
+[[allowlists]]
+description = "Exact public mail-encryption fixture, only in backend test properties; never a deployment key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+paths = ['''(^|/)backend/src/test/resources/application\.properties$''']
+regexes = ['''^(?:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=|0123456789abcdef0123456789abcdef)$''']

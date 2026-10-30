@@ -6,7 +6,6 @@ import com.languageapp.backend.entity.*;
 import com.languageapp.backend.enums.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
-import com.languageapp.backend.service.CommittedEmail;
 import com.languageapp.backend.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -68,7 +67,7 @@ public class OAuthLinkService {
         intent.setConfirmationHash(null);intent.setProviderSubject(null);intent.setProviderEmail(null);intent.setConfirmedAt(null);
         intent.setExpiresAt(now.plusSeconds(900));intent.setLastRequestedAt(now);intent.setRequestsInWindow(intent.getRequestsInWindow()+1);
         intents.saveAndFlush(intent);String recipient=user.getEmail();
-        CommittedEmail.send(() -> mail.sendOAuthLinkCode(recipient,label(provider),code));
+        mail.sendOAuthLinkCode(recipient,label(provider),code);
         return new RequestInfo(provider.name().toLowerCase(Locale.ROOT),recipient,intent.getExpiresAt());
     }
     @Transactional(noRollbackFor=IncorrectOtpException.class)
@@ -125,7 +124,7 @@ public class OAuthLinkService {
         if(alreadyLinked(user,intent.getProvider()))throw new BadRequestException("Ez a belépési mód már hozzá van kapcsolva a fiókodhoz.");
         OAuthIdentity identity=new OAuthIdentity();identity.setUser(user);identity.setProvider(intent.getProvider());identity.setSubject(intent.getProviderSubject());identities.saveAndFlush(identity);
         intent.setConfirmedAt(clock.instant());String recipient=user.getEmail(), providerLabel=label(intent.getProvider());
-        CommittedEmail.send(() -> mail.sendOAuthLinkSecurityAlert(recipient,providerLabel));
+        mail.sendOAuthLinkSecurityAlert(recipient,providerLabel);
         return preview(user,intent);
     }
     @Transactional

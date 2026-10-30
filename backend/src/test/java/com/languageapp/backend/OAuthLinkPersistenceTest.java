@@ -282,7 +282,8 @@ class OAuthLinkPersistenceTest {
             em.createNativeQuery("update verification_tokens set created_at=current_timestamp-interval '2 minutes' where token=:token").setParameter("token",old).executeUpdate();});
         tx.executeWithoutResult(s->{verificationMail.resend(a.user.getEmail());s.setRollbackOnly();});
         assertTrue(verificationTokens.findByToken(old).orElseThrow().getExpiryDate().isAfter(java.time.Instant.now()));
-        verify(mail,never()).sendVerificationEmail(eq(a.user.getEmail()),anyString(),anyString());
+        // EmailService is the transactional outbox facade; SMTP isolation is covered by MailOutboxPersistenceTest.
+        verify(mail).sendVerificationEmail(eq(a.user.getEmail()),anyString(),anyString());
         verificationMail.resend(a.user.getEmail());assertThrows(RuntimeException.class,()->authentication.verifyEmail(old));
         assertThrows(RuntimeException.class,()->verificationMail.resend(a.user.getEmail()));
     }
@@ -298,8 +299,8 @@ class OAuthLinkPersistenceTest {
         tx.executeWithoutResult(s->em.createNativeQuery("update verification_tokens set created_at=current_timestamp-interval '2 minutes' where user_id=:id").setParameter("id",a.user.getUserId()).executeUpdate());
         assertThrows(RuntimeException.class,()->verificationMail.resend(a.user.getEmail()));
     }
-    @Test void rollbackDoesNotSendCodeOrPersistIntent() {
+    @Test void rollbackRemovesTheIntentDespiteTransactionalQueueInvocation() {
         Account a=account();tx.executeWithoutResult(status->{links.request(a.user.getEmail(),a.session.id(),a.session.rawToken(),"google");status.setRollbackOnly();});
-        assertTrue(intents.findById(a.user.getUserId()).isEmpty());verify(mail,never()).sendOAuthLinkCode(eq(a.user.getEmail()),anyString(),anyString());
+        assertTrue(intents.findById(a.user.getUserId()).isEmpty());verify(mail).sendOAuthLinkCode(eq(a.user.getEmail()),anyString(),anyString());
     }
 }

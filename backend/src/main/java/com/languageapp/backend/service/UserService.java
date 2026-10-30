@@ -49,6 +49,7 @@ public class UserService {
     private final InvitationLinkRepository invitationLinkRepository;
     private final OAuthIdentityRepository oAuthIdentityRepository;
     private final OAuthLinkIntentRepository oauthLinkIntentRepository;
+    private final MailOutboxRepository mailOutboxRepository;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -283,9 +284,9 @@ public class UserService {
         emailChangeTokenRepository.save(token);
 
         String recipient = user.getEmail();
-        // Independent callbacks: failure to schedule one email must not suppress the other.
-        CommittedEmail.send(() -> emailService.sendEmailChangeOtp(normalizedNewEmail, otpCode));
-        CommittedEmail.send(() -> emailService.sendEmailChangeSecurityAlert(recipient, normalizedNewEmail));
+        // Both encrypted intents commit atomically with the replacement challenge.
+        emailService.sendEmailChangeOtp(user.getUserId(), normalizedNewEmail, otpCode);
+        emailService.sendEmailChangeSecurityAlert(recipient, normalizedNewEmail);
         log.info("profile.email.otp_created");
     }
 
@@ -418,6 +419,11 @@ public class UserService {
             entry.put("provider", identity.getProvider().name()); entry.put("subject", identity.getSubject());
             entry.put("linkedAt", identity.getLinkedAt()); return entry;
         }).toList());
+        exportData.put("mailDeliveries",mailOutboxRepository.findByOwner_UserIdOrderByCreatedAtDesc(user.getUserId()).stream().map(mail->{
+            Map<String,Object> entry=new LinkedHashMap<>();entry.put("id",mail.getId());entry.put("kind",mail.getKind());entry.put("state",mail.getState());
+            entry.put("createdAt",mail.getCreatedAt());entry.put("sendBefore",mail.getExpiresAt());entry.put("attempts",mail.getAttempts());
+            entry.put("completedAt",mail.getCompletedAt());entry.put("failureCategory",mail.getLastFailure());return entry;
+        }).toList());
         return exportData;
     }
 
@@ -447,6 +453,7 @@ public class UserService {
     void anonymizeAccount(User user) {
         if (user.getRole() == Role.ADMIN) throw new com.languageapp.backend.exception.ForbiddenException(
                 "Adminisztrátori fiók törléséhez előbb egy másik admin módosítsa a jogosultságodat.");
+        mailOutboxRepository.purgeOwned(user.getUserId());
         oauthLinkIntentRepository.deleteById(user.getUserId());
         oAuthIdentityRepository.deleteByUserUserId(user.getUserId());
         invitationLinkRepository.revokeAllForOwner(user.getUserId(), clock.instant());

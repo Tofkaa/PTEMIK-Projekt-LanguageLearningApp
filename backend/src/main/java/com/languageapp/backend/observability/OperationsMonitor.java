@@ -47,7 +47,7 @@ public class OperationsMonitor {
     private long age(Instant at){Instant now=clock.instant();return at==null||now==null?0:Math.max(0,Duration.between(at,now).toSeconds());}
     private double gauges(String name){return registry.find(name).gauges().stream().mapToDouble(g->Double.isFinite(g.value())?g.value():0).sum();}
     private double counter(String name,String... tags){return registry.find(name).tags(tags).counters().stream().mapToDouble(Counter::count).sum();}
-    private double failedMail(){return counter("app.mail.events","outcome","rejected")+counter("app.mail.events","outcome","uncaught")
+    private double failedMail(){return counter("app.mail.outbox.failures")+counter("app.mail.events","outcome","rejected")+counter("app.mail.events","outcome","uncaught")
             +registry.find("app.operation.duration").tags("operation","MAIL","outcome","failure").timers().stream().mapToDouble(Timer::count).sum();}
     private boolean staleJobs(){
         for(var entry:Map.of("ASSIGNMENT_EXPIRY",45,"CHALLENGE_EXPIRY",10800,"CREDENTIAL_CLEANUP",900,"STREAK_RESET",172800).entrySet()){
@@ -66,7 +66,7 @@ public class OperationsMonitor {
         double requests=Math.max(0,all-previousRequests),failures=Math.max(0,errors-previousErrors);
         set(Signal.DATABASE_WAIT,poolWait>0 || waiters.get()>0);
         set(Signal.SLOW_QUERY,oldestQuery.get()>5);
-        set(Signal.MAIL_QUEUE,gauges("app.mail.queue")>=80);
+        set(Signal.MAIL_QUEUE,gauges("app.mail.queue")+gauges("app.mail.outbox.pending")>=80);
         set(Signal.MAIL_FAILURE,mail>previousMailFailures);
         set(Signal.HTTP_5XX,requests>=100 && failures/requests>=0.01);
         set(Signal.JOB_STALE,staleJobs());

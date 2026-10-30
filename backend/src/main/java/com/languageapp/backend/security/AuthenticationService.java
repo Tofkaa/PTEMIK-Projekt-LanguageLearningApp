@@ -13,7 +13,6 @@ import com.languageapp.backend.repository.PasswordResetTokenRepository;
 import com.languageapp.backend.repository.UserRepository;
 import com.languageapp.backend.repository.VerificationTokenRepository;
 import com.languageapp.backend.service.EmailService;
-import com.languageapp.backend.service.CommittedEmail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -117,7 +116,7 @@ public class AuthenticationService {
 
         String verificationRecipient = user.getEmail();
         String verificationName = user.getName();
-        CommittedEmail.send(() -> emailService.sendVerificationEmail(verificationRecipient, verificationName, tokenStr));
+        emailService.sendVerificationEmail(verificationRecipient, verificationName, tokenStr);
 
 
         UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
@@ -197,10 +196,10 @@ public class AuthenticationService {
 
             passwordResetTokenRepository.save(resetToken);
 
-            // Capture scalars; the async dispatcher must not see an uncommitted token or a managed entity.
+            // Queue the encrypted intent inside this transaction; SMTP only sees committed rows.
             String recipient = user.getEmail();
-            CommittedEmail.send(() -> emailService.sendPasswordResetEmail(recipient, tokenStr));
-            log.info("auth.reset.scheduled");
+            emailService.sendPasswordResetEmail(recipient, tokenStr);
+            log.info("auth.reset.queued");
         });
 
         // No exception, if the email does not exist

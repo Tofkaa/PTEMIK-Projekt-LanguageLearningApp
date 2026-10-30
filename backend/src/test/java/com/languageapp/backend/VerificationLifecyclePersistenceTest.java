@@ -118,41 +118,27 @@ class VerificationLifecyclePersistenceTest {
         auth.verifyEmail(f.token());
         assertTrue(users.findById(f.userId()).orElseThrow().isVerified());
     }
-    @Test void signupMailIsDispatchedOnlyAfterItsAccountAndTokenCommit() {
-        RegisterRequest request = registration();
-        tx.executeWithoutResult(status -> {
-            auth.register(request);
-            verifyNoInteractions(mail);
-        });
-        ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
-        verify(mail).sendVerificationEmail(eq(request.getEmail()),eq(request.getName()),token.capture());
-        assertTrue(users.findByEmail(request.getEmail()).isPresent());
-        assertTrue(verification.findByToken(token.getValue()).isPresent());
+    @Test void signupIntentUsesTheTokenInItsOriginatingTransaction(){
+        RegisterRequest request=registration();
+        tx.executeWithoutResult(status->{auth.register(request);verify(mail).sendVerificationEmail(eq(request.getEmail()),eq(request.getName()),anyString());});
+        ArgumentCaptor<String> token=ArgumentCaptor.forClass(String.class);verify(mail).sendVerificationEmail(eq(request.getEmail()),eq(request.getName()),token.capture());
+        assertTrue(users.findByEmail(request.getEmail()).isPresent());assertTrue(verification.findByToken(token.getValue()).isPresent());
     }
-    @Test void rolledBackSignupCannotSendADeadLink() {
-        RegisterRequest request = registration();
-        tx.executeWithoutResult(status -> { auth.register(request); verifyNoInteractions(mail); status.setRollbackOnly(); });
-        verifyNoInteractions(mail);
+    @Test void rolledBackSignupCannotLeaveAnAccountOrToken(){
+        RegisterRequest request=registration();tx.executeWithoutResult(status->{auth.register(request);status.setRollbackOnly();});
         assertTrue(users.findByEmail(request.getEmail()).isEmpty());
+        // Actual intent+SMTP rollback behavior is exercised with the real queue in MailOutboxPersistenceTest.
     }
-    @Test void rejectedMailSchedulingCannotTurnCommittedSignupIntoAnError() {
-        RegisterRequest request = registration();
-        doThrow(new org.springframework.core.task.TaskRejectedException("test-only queue saturation"))
-                .when(mail).sendVerificationEmail(anyString(),anyString(),anyString());
-        assertDoesNotThrow(() -> auth.register(request));
-        assertTrue(users.findByEmail(request.getEmail()).isPresent());
+    @Test void failedIntentPersistenceRollsBackSignup(){
+        RegisterRequest request=registration();doThrow(new org.springframework.dao.DataAccessResourceFailureException("test-only outbox storage unavailable")).when(mail).sendVerificationEmail(anyString(),anyString(),anyString());
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->auth.register(request));assertTrue(users.findByEmail(request.getEmail()).isEmpty());
     }
-    @Test void resetMailWaitsForCommitAndUsesThePersistedToken() {
-        Fixture f = fixture(300);
-        tx.executeWithoutResult(status -> { auth.requestPasswordReset(f.email()); verifyNoInteractions(mail); });
-        ArgumentCaptor<String> token = ArgumentCaptor.forClass(String.class);
-        verify(mail).sendPasswordResetEmail(eq(f.email()),token.capture());
-        assertTrue(resets.findByToken(token.getValue()).isPresent());
+    @Test void resetIntentUsesThePersistedTokenInsideTheTransaction(){
+        Fixture f=fixture(300);tx.executeWithoutResult(status->{auth.requestPasswordReset(f.email());verify(mail).sendPasswordResetEmail(eq(f.email()),anyString());});
+        ArgumentCaptor<String> token=ArgumentCaptor.forClass(String.class);verify(mail).sendPasswordResetEmail(eq(f.email()),token.capture());assertTrue(resets.findByToken(token.getValue()).isPresent());
     }
-    @Test void rolledBackResetRequestCannotDispatchMail() {
-        Fixture f = fixture(300);
-        tx.executeWithoutResult(status -> { auth.requestPasswordReset(f.email()); verifyNoInteractions(mail); status.setRollbackOnly(); });
-        verifyNoInteractions(mail);
+    @Test void rolledBackResetRequestRestoresThePreviousToken(){
+        Fixture f=fixture(300);var before=resets.findAll().size();tx.executeWithoutResult(status->{auth.requestPasswordReset(f.email());status.setRollbackOnly();});assertEquals(before,resets.findAll().size());
     }
     @Test void unregisteredResetRecipientRemainsNonEnumerableAndDoesNotDispatchMail() {
         assertDoesNotThrow(() -> auth.requestPasswordReset("unknown-"+UUID.randomUUID()+"@example.test"));
