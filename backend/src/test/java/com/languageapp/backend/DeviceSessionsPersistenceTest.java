@@ -119,7 +119,7 @@ class DeviceSessionsPersistenceTest {
             token.setToken(reset);token.setExpiryDate(clock.instant().plusSeconds(60));em.persist(token);
         });
         mvc.perform(post("/api/auth/reset-password").header("Origin","http://localhost:5173").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\""+reset+"\",\"newPassword\":\"Session-new-password\"}")).andExpect(status().isOk());
+                .content("{\"token\":\""+reset+"\",\"newPassword\":\"Session-new-password-2026!\"}")).andExpect(status().isOk());
         for(var old:List.of(first,second)) {
             profile(old.access,401);
             mvc.perform(post("/api/auth/refresh").header("Origin","http://localhost:5173").cookie(new MockCookie("refreshToken",old.refresh))).andExpect(status().isBadRequest());
@@ -189,12 +189,12 @@ class DeviceSessionsPersistenceTest {
             var start=new CountDownLatch(1);
             Callable<Boolean> consume=()->{
                 assertTrue(start.await(5,TimeUnit.SECONDS));
-                try {authentication.resetPassword(reset,"Session-new-password");return true;}
+                try {authentication.resetPassword(reset,"Session-new-password-2026!");return true;}
                 catch(com.languageapp.backend.exception.BadRequestException used) {return false;}
             };
             var a=pool.submit(consume);var b=pool.submit(consume);start.countDown();
             assertNotEquals(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS));
-            assertTrue(encoder.matches("Session-new-password",users.findById(u.getUserId()).orElseThrow().getPasswordHash()));
+            assertTrue(encoder.matches("Session-new-password-2026!",users.findById(u.getUserId()).orElseThrow().getPasswordHash()));
         } finally {pool.shutdownNow();}
     }
     @Test void aLoginBlockedBehindResetRechecksTheNewPasswordAndCannotUndoTheReset() throws Exception {
@@ -206,7 +206,7 @@ class DeviceSessionsPersistenceTest {
         var pool=Executors.newSingleThreadExecutor();
         try {
             Future<Boolean> blocked=tx.execute(status -> {
-                authentication.resetPassword(reset,"Session-new-password");
+                authentication.resetPassword(reset,"Session-new-password-2026!");
                 Future<Boolean> login=pool.submit(()-> {
                     var request=new com.languageapp.backend.dto.request.LoginRequest();
                     request.setEmail(u.getEmail());request.setPassword("Session-old-password");
@@ -226,7 +226,7 @@ class DeviceSessionsPersistenceTest {
                 return login;
             });
             assertFalse(blocked.get(15,TimeUnit.SECONDS));
-            assertTrue(encoder.matches("Session-new-password",users.findById(u.getUserId()).orElseThrow().getPasswordHash()));
+            assertTrue(encoder.matches("Session-new-password-2026!",users.findById(u.getUserId()).orElseThrow().getPasswordHash()));
         } finally {pool.shutdownNow();}
     }
     @Test void oauthSuccessIssuesASessionBoundTokenWithoutReplacingAnExistingDevice() throws Exception {

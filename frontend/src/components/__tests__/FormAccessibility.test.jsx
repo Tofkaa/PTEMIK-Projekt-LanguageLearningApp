@@ -118,7 +118,7 @@ describe('form and classroom accessibility', () => {
         for (const label of ['Új jelszó', 'Új jelszó megerősítése']) {
             const field = screen.getByLabelText(label, { exact: true });
             expect(field).toHaveAttribute('autocomplete', 'new-password');
-            fireEvent.change(field, { target: { value: 'example-password' } });
+            fireEvent.change(field, { target: { value: 'Example-unique-2026!' } });
         }
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó mentése' }));
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Jelszó sikeresen frissítve!'));
@@ -129,4 +129,14 @@ describe('form and classroom accessibility', () => {
         fireEvent.click(screen.getByRole('link', { name: 'Vissza a belépéshez' }));
         expect(screen.getByRole('heading', { name: 'Bejelentkezés' })).toBeInTheDocument();
     });
+    it('describes the shared requirements and blocks a common password before making a request', () => {
+        render(<MemoryRouter initialEntries={['/reset-password?token=test']}><ResetPassword /></MemoryRouter>);
+        const field=screen.getByLabelText('Új jelszó', {exact:true});
+        expect(field).toHaveAccessibleDescription(/Legalább 15 karakter/);
+        fireEvent.change(field,{target:{value:'Password123456789!'}});
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése'),{target:{value:'Password123456789!'}});
+        fireEvent.click(screen.getByRole('button',{name:'Jelszó mentése'}));
+        expect(screen.getByRole('alert')).toHaveTextContent('túl gyakori');expect(authApi.resetPassword).not.toHaveBeenCalled();
+    });
+
 });

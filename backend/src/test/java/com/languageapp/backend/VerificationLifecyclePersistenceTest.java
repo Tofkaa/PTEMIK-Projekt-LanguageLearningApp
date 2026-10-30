@@ -64,7 +64,7 @@ class VerificationLifecyclePersistenceTest {
             Course course = new Course(); course.setLanguageCode(key); course.setLanguageName("Signup test"); em.persist(course);
         });
         RegisterRequest request = new RegisterRequest(); request.setName("New student"); request.setEmail(key+"@example.test");
-        request.setPassword("Test-password-only"); request.setCourseCode(key); request.setAcceptTerms(true);
+        request.setPassword("Test-password-only-2026!"); request.setCourseCode(key); request.setAcceptTerms(true);
         return request;
     }
     void awaitTwoBlockedConsumers() {

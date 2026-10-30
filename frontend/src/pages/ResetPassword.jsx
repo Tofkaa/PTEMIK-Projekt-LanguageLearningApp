@@ -1,3 +1,4 @@
+import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import React, { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Form, Button, Card, Container, Row, Col, Alert } from 'react-bootstrap';
@@ -24,6 +25,9 @@ const ResetPassword = () => {
             setMessage('A két jelszó nem egyezik!');
             return;
         }
+
+        const policyError = passwordError(password);
+        if (policyError) { setStatus('error'); setMessage(policyError); return; }
 
         setStatus('loading');
         setMessage('');
@@ -73,15 +77,16 @@ const ResetPassword = () => {
 
                             {status !== 'success' && (
                                 <Form onSubmit={handleSubmit}>
+                                    <p id="password-requirements" className="small">{PASSWORD_REQUIREMENTS}</p>
                                     <Form.Group className="mb-3" controlId="formPassword">
                                         <Form.Label>Új jelszó</Form.Label>
                                         <Form.Control 
                                             type="password" 
                                             autoComplete="new-password"
-                                            placeholder="Legalább 6 karakter" 
-                                            value={password} 
+                                            placeholder="Legalább 15 karakter"
+                                            aria-describedby="password-requirements" value={password}
                                             onChange={(e) => setPassword(e.target.value)} 
-                                            required minLength={6} 
+                                            required minLength={15}
                                             readOnly={status === 'loading'}
                                         />
                                     </Form.Group>
@@ -94,7 +99,7 @@ const ResetPassword = () => {
                                             placeholder="Jelszó újra" 
                                             value={confirmPassword} 
                                             onChange={(e) => setConfirmPassword(e.target.value)} 
-                                            required minLength={6} 
+                                            required minLength={15}
                                             readOnly={status === 'loading'}
                                         />
                                     </Form.Group>

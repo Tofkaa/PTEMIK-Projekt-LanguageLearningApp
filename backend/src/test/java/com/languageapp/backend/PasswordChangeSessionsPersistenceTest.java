@@ -127,4 +127,23 @@ class PasswordChangeSessionsPersistenceTest {
         assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,NEW));
         assertNull(users.findById(f.id()).orElseThrow().getPasswordHash());assertTrue(refresh.isSessionActive(session.id(),f.email()));
     }
+    @Test void allHttpEntryPointsRejectWeakPasswordsWithoutConsumingTokensOrSessions() throws Exception {
+        Fixture f=fixture();var session=refresh.createSession(f.id());String access=token(f,session),proof=UUID.randomUUID().toString();
+        tx.executeWithoutResult(status->{var reset=new PasswordResetToken();reset.setUser(em.find(User.class,f.id()));reset.setToken(proof);reset.setExpiryDate(java.time.Instant.now().plusSeconds(3600));em.persist(reset);});
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();var json=new tools.jackson.databind.ObjectMapper();
+        for(String weak:List.of("jelszo","abcdefghijklm1!","ABCDEFGHIJKLM1!","Abcdefghijklmnop!","Abcdefghijklmnop1","Password123456789!","Aa1!"+"é".repeat(35))){
+            mvc.perform(put("/api/users/me/password").header("Authorization",access).contentType("application/json").content(json.writeValueAsString(Map.of("currentPassword",OLD,"newPassword",weak)))).andExpect(status().isBadRequest());
+            mvc.perform(post("/api/auth/reset-password").header("Origin","http://localhost:5173").contentType("application/json").content(json.writeValueAsString(Map.of("token",proof,"newPassword",weak)))).andExpect(status().isBadRequest());
+            String email=UUID.randomUUID()+"@example.test";
+            mvc.perform(post("/api/auth/register").header("Origin","http://localhost:5173").contentType("application/json").content(json.writeValueAsString(Map.of("name","Rejected weak password","email",email,"password",weak,"role","STUDENT","acceptTerms",true)))).andExpect(status().isBadRequest());
+            assertTrue(users.findByEmail(email).isEmpty());assertEquals(1,count(f));long remaining=tx.execute(status->em.createQuery("select count(t) from PasswordResetToken t where t.token=:token",Long.class).setParameter("token",proof).getSingleResult());assertEquals(1L,remaining);assertTrue(encoder.matches(OLD,users.findById(f.id()).orElseThrow().getPasswordHash()));
+        }
+        authentication.resetPassword(proof,NEW);assertEquals(0,count(f));
+    }
+    @Test void existingWeakPasswordCanAuthenticateAndBeReplaced() {
+        Fixture f=fixture();tx.executeWithoutResult(status->em.find(User.class,f.id()).setPasswordHash(encoder.encode("jelszo")));
+        assertNotNull(authentication.authenticate(login(f,"jelszo")).responseDto().getAccessToken());
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),"jelszo","jelszo"));service.changePassword(f.email(),"jelszo",NEW);assertEquals(0,count(f));
+    }
+
 }

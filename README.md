@@ -169,6 +169,12 @@ Ezután nyisd meg: **[https://localhost](https://localhost)**. A böngészőnek 
 
 A telepítés új, saját adatbázist használ: nem tölti le a készítő felhasználóit, jelszavait vagy korábbi eredményeit. Általános, előre megadott adminisztrátori belépési adat nincs a telepítési útmutatóban; adminisztrátori bemutatóigényt külön egyeztess a készítővel.
 
+## Jelszavak
+
+Új jelszó regisztrációnál, módosításnál és e-mailes visszaállításnál is legalább 15 Unicode-karakterből álljon, és tartalmazzon kisbetűt, nagybetűt, számot és speciális karaktert. Ékezetes betűk és szóközök használhatók; a szóköz önmagában nem speciális karakter. A bcrypt miatt legfeljebb 72 UTF-8 bájt adható meg, ezért az ékezetes karakterekkel és emojikkal hamarabb elérhető a felső korlát. Nincs csendes levágás vagy a beírt jelszó átalakítása. A szerver egy korlátozott, helyi gyakori-jelszó-listát is ellenőriz; ez nem teljes kiszivárgottjelszó-adatbázis, és a szabályok teljesítése önmagában nem garantálja a jelszó biztonságát. Egyedi jelmondat vagy jelszókezelő által generált jelszó használható, a beillesztés engedélyezett.
+
+A már meglévő jelszavakkal továbbra is be lehet lépni; az új szabályt a következő jelszóbeállításkor kell teljesíteni. Sikeres módosítás vagy visszaállítás minden korábbi munkamenetet megszüntet.
+
 ## Leállítás, újraindítás és frissítés
 
 ```powershell

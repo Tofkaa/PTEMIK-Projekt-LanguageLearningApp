@@ -229,9 +229,7 @@ public class UserService {
             throw new BadRequestException("A megadott jelenlegi jelszó hibás!");
         }
 
-        if (newPassword == null || newPassword.length() < 6) {
-            throw new BadRequestException("Az új jelszónak legalább 6 karakter hosszúnak kell lennie!");
-        }
+        com.languageapp.backend.security.PasswordPolicy.require(newPassword);
 
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new BadRequestException("Az új jelszó nem lehet azonos a jelenlegi jelszavaddal!");

@@ -66,8 +66,8 @@ it('explains returning to the original tab and preserves its invitation through 
     render(<Tree path="/register" />);
     fireEvent.change(screen.getByLabelText('Teljes név'), { target: { value: 'Teszt' } });
     fireEvent.change(screen.getByLabelText('Email cím'), { target: { value: 'new@example.test' } });
-    fireEvent.change(screen.getByLabelText('Jelszó', { exact: true }), { target: { value: 'test-password' } });
-    fireEvent.change(screen.getByLabelText('Jelszó újra'), { target: { value: 'test-password' } });
+    fireEvent.change(screen.getByLabelText('Jelszó', { exact: true }), { target: { value: 'Invitation-new-2026!' } });
+    fireEvent.change(screen.getByLabelText('Jelszó újra'), { target: { value: 'Invitation-new-2026!' } });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Regisztráció', exact: true }));
     await screen.findByText('Az emailcímed megerősítése után térj vissza erre a lapra, és jelentkezz be a meghívó folytatásához.');

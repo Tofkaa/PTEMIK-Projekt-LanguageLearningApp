@@ -49,6 +49,7 @@ public class AuthenticationService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
+        PasswordPolicy.require(request.getPassword());
         log.info("auth.registration.requested");
         if (request.getRole() != null && request.getRole() != Role.STUDENT && request.getRole() != Role.TEACHER)
             throw new BadRequestException("Csak diák- vagy tanárfiók regisztrálható.");
@@ -225,6 +226,7 @@ public class AuthenticationService {
             throw new BadRequestException("A jelszóvisszaállító link lejárt. Kérlek, igényelj újat.");
         }
 
+        PasswordPolicy.require(newPassword);
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new BadRequestException("Az új jelszó nem lehet azonos a jelenlegi jelszavaddal!");
         }

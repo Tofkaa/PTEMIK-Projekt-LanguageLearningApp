@@ -183,7 +183,7 @@ describe('persistent settings feedback and grading', () => {
         const email = screen.getByRole('textbox', { name: 'Email cím' });
         fireEvent.change(email, { target: { value: 'first@example.test' } });
         for (const label of ['Jelszó', 'Jelszó újra']) {
-            fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value: 'test-password' } });
+            fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value: 'Example-unique-2026!' } });
         }
         fireEvent.click(screen.getByRole('checkbox'));
         fireEvent.click(screen.getByRole('button', { name: 'Regisztráció', exact: true }));
@@ -338,8 +338,8 @@ describe('persistent settings feedback and grading', () => {
         </Routes></MemoryRouter>);
         expect(screen.getByText(/minden eszközön kijelentkeztetünk, ezen az eszközön/)).toBeVisible();
         fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), { target: { value: 'old-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'new-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'new-password' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó frissítése' }));
         expect(auth.logout).not.toHaveBeenCalled();
         await act(async () => complete({ data: 'saved' }));
@@ -354,8 +354,8 @@ describe('persistent settings feedback and grading', () => {
         api.put.mockRejectedValueOnce({ response: { data: { message: 'A jelenlegi jelszó hibás.' } } });
         render(<MemoryRouter><Settings /></MemoryRouter>);
         fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), { target: { value: 'wrong-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'new-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'new-password' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó frissítése' }));
         expect(await screen.findByRole('alert', { name: 'Jelszó: hiba' })).toHaveTextContent('A jelenlegi jelszó hibás.');
         expect(auth.logout).not.toHaveBeenCalled();

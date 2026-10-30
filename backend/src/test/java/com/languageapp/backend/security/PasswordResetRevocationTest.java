@@ -48,8 +48,8 @@ class PasswordResetRevocationTest {
         var token = token(60); when(resets.findByToken("reset-proof")).thenReturn(Optional.of(token));
         when(resets.findUserIdByToken("reset-proof")).thenReturn(Optional.of(token.getUser().getUserId()));
         when(users.findForSessionUpdate(token.getUser().getUserId())).thenReturn(Optional.of(token.getUser()));
-        when(encoder.encode("new-password")).thenReturn("new-hash");
-        service.resetPassword("reset-proof", "new-password");
+        when(encoder.encode("New-password-fixture-2026!")).thenReturn("new-hash");
+        service.resetPassword("reset-proof", "New-password-fixture-2026!");
         assertEquals("new-hash", token.getUser().getPasswordHash());
         verify(sessions).revokeAllForUser(token.getUser().getUserId());
         verify(sessions, never()).deleteByRawToken(anyString());
@@ -59,12 +59,12 @@ class PasswordResetRevocationTest {
         var token = token(0); when(resets.findByToken("reset-proof")).thenReturn(Optional.of(token));
         when(resets.findUserIdByToken("reset-proof")).thenReturn(Optional.of(token.getUser().getUserId()));
         when(users.findForSessionUpdate(token.getUser().getUserId())).thenReturn(Optional.of(token.getUser()));
-        assertThrows(BadRequestException.class, () -> service.resetPassword("reset-proof", "new-password"));
+        assertThrows(BadRequestException.class, () -> service.resetPassword("reset-proof", "New-password-fixture-2026!"));
         assertEquals("old-hash", token.getUser().getPasswordHash());
         verifyNoInteractions(sessions, encoder); verify(users, never()).save(any());
     }
     @Test void anInvalidResetCannotRevokeSessions() {
-        assertThrows(BadRequestException.class, () -> service.resetPassword("invalid", "new-password"));
+        assertThrows(BadRequestException.class, () -> service.resetPassword("invalid", "New-password-fixture-2026!"));
         verifyNoInteractions(sessions, encoder); verify(users, never()).save(any());
     }
 }

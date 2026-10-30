@@ -1,3 +1,4 @@
+import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import { safeError } from '../utils/safeError';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Container, Card, Form, Button, Spinner, Alert, Tabs, Tab, Row, Col, Modal } from 'react-bootstrap';
@@ -236,10 +237,8 @@ const Settings = () => {
             return;
         }
 
-        if (passwords.newPassword.length < 6) {
-            setPasswordMessage({ type: 'danger', text: 'Az új jelszónak legalább 6 karakternek kell lennie!' });
-            return;
-        }
+        const policyError = passwordError(passwords.newPassword);
+        if (policyError) { setPasswordMessage({ type: 'danger', text: policyError }); return; }
 
         setIsUpdatingPassword(true);
         try {
@@ -631,15 +630,17 @@ const Settings = () => {
                                         type="password" 
                                         autoComplete="new-password"
                                         className="bg-secondary bg-opacity-25 text-light border-secondary"
-                                        placeholder="Legalább 6 karakter"
+                                        placeholder="Legalább 15 karakter"
+                                        aria-describedby="settings-password-requirements"
                                         value={passwords.newPassword}
                                         onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-                                        minLength={6}
+                                        minLength={15}
                                         required
                                         readOnly={isUpdatingPassword}
                                     />
                                 </Form.Group>
 
+                                <p id="settings-password-requirements" className="small">{PASSWORD_REQUIREMENTS}</p>
                                 <Form.Group className="mb-4" controlId="settings-confirm-password">
                                     <Form.Label className="text-light opacity-75">Új jelszó megerősítése</Form.Label>
                                     <Form.Control 
@@ -648,7 +649,7 @@ const Settings = () => {
                                         className="bg-secondary bg-opacity-25 text-light border-secondary"
                                         value={passwords.confirmPassword}
                                         onChange={(e) => setPasswords({ ...passwords, confirmPassword: e.target.value })}
-                                        minLength={6}
+                                        minLength={15}
                                         required
                                         readOnly={isUpdatingPassword}
                                     />

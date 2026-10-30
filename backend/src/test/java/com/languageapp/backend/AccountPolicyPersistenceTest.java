@@ -55,7 +55,7 @@ class AccountPolicyPersistenceTest {
     @BeforeEach void setup(){tx=new TransactionTemplate(manager);mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();}
     User user(Role role,boolean verified){return tx.execute(status->{
         String id=UUID.randomUUID().toString().substring(0,8);var c=new Course();c.setLanguageCode(id);c.setLanguageName("Test");em.persist(c);
-        var u=new User();u.setName(id);u.setEmail(id+"@example.test");u.setRole(role);u.setVerified(verified);u.setActiveCourse(c);u.setPasswordHash(encoder.encode("Policy-test-password"));em.persist(u);em.flush();return u;
+        var u=new User();u.setName(id);u.setEmail(id+"@example.test");u.setRole(role);u.setVerified(verified);u.setActiveCourse(c);u.setPasswordHash(encoder.encode("Policy-test-password-2026!"));em.persist(u);em.flush();return u;
     });}
     String auth(User u){var s=refresh.createSession(u.getUserId());return "Bearer "+jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(u.getEmail()).password("test-only").authorities("ROLE_"+u.getRole().name()).build(),s.id());}
     @ParameterizedTest @ValueSource(strings={"/api/classrooms/teacher","/api/classrooms/x/members","/api/assignments/active","/api/friendships","/api/challenges/active","/api/admin/users","/api/exercises/00000000-0000-0000-0000-000000000000/check"})
@@ -85,7 +85,7 @@ class AccountPolicyPersistenceTest {
     }
     @ParameterizedTest @ValueSource(strings={"ADMIN","DELETED"})
     void registrationRejectsEveryNonPublicRoleWithoutCreatingAnAccount(String role){
-        var r=new RegisterRequest();r.setName("Rejected");r.setEmail(UUID.randomUUID()+"@example.test");r.setPassword("Policy-test-password");r.setRole(Role.valueOf(role));
+        var r=new RegisterRequest();r.setName("Rejected");r.setEmail(UUID.randomUUID()+"@example.test");r.setPassword("Policy-test-password-2026!");r.setRole(Role.valueOf(role));
         assertThrows(BadRequestException.class,()->authentication.register(r));
         long accounts=tx.execute(s->em.createQuery("select count(u) from User u where u.email=:email",Long.class).setParameter("email",r.getEmail()).getSingleResult());
         assertEquals(0L,accounts);
@@ -98,7 +98,7 @@ class AccountPolicyPersistenceTest {
             }
         });
         var r=new RegisterRequest();r.setName("Registered"+UUID.randomUUID().toString().substring(0,8));r.setEmail(UUID.randomUUID()+"@example.test");
-        r.setPassword("Policy-test-password");r.setRole(role.equals("DEFAULT")?null:Role.valueOf(role));
+        r.setPassword("Policy-test-password-2026!");r.setRole(role.equals("DEFAULT")?null:Role.valueOf(role));
         var result=authentication.register(r);assertNotNull(result.refreshToken());
         var stored=tx.execute(s->em.createQuery("select u from User u where u.email=:email",User.class).setParameter("email",r.getEmail()).getSingleResult());
         assertEquals(role.equals("TEACHER")?Role.TEACHER:Role.STUDENT,stored.getRole());assertFalse(stored.isVerified());
@@ -116,7 +116,7 @@ class AccountPolicyPersistenceTest {
         var u=user(Role.ADMIN,true);
         assertThrows(ForbiddenException.class,()->admins.updateUserRole(u.getUserId(),Role.STUDENT,u.getEmail()));
         assertThrows(ForbiddenException.class,()->admins.toggleUserStatus(u.getUserId(),false,u.getEmail()));
-        assertThrows(ForbiddenException.class,()->profiles.deleteAndAnonymizeMyAccount(u.getEmail(),"Policy-test-password",true));
+        assertThrows(ForbiddenException.class,()->profiles.deleteAndAnonymizeMyAccount(u.getEmail(),"Policy-test-password-2026!",true));
         tx.executeWithoutResult(s->em.find(User.class,u.getUserId()).setAuthProvider(AuthProvider.GOOGLE));
         assertThrows(ForbiddenException.class,()->deletion.request(u.getEmail(),null));
         assertEquals(Role.ADMIN,tx.execute(s->em.find(User.class,u.getUserId()).getRole()));

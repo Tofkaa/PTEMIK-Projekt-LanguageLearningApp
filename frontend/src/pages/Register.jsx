@@ -1,3 +1,4 @@
+import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import { readInvitation } from '../utils/invitationIntent';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -53,6 +54,9 @@ const Register = () => {
             setError('A két jelszó nem egyezik! Kérlek, próbáld újra.');
             return; 
         }
+
+        const policyError = passwordError(password);
+        if (policyError) { setError(policyError); return; }
         
         setIsSubmitting(true);
         const epoch = beginAuthentication(false);
@@ -151,14 +155,15 @@ const Register = () => {
                                     <Form.Control type="email" autoComplete="email" placeholder="pelda@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={isSubmitting} />
                                 </Form.Group>
 
+                                <p id="password-requirements" className="small">{PASSWORD_REQUIREMENTS}</p>
                                 <Form.Group className="mb-3" controlId="formPassword">
                                     <Form.Label>Jelszó</Form.Label>
-                                    <Form.Control type="password" placeholder="Legalább 6 karakter" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete='new-password' disabled={isSubmitting} />
+                                    <Form.Control type="password" placeholder="Legalább 15 karakter" aria-describedby="password-requirements" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={15} autoComplete='new-password' disabled={isSubmitting} />
                                 </Form.Group>
 
                                 <Form.Group className="mb-4" controlId="formConfirmPassword">
                                     <Form.Label>Jelszó újra</Form.Label>
-                                    <Form.Control type="password" placeholder="Jelszó megerősítése" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={6} autoComplete='new-password' disabled={isSubmitting} />
+                                    <Form.Control type="password" placeholder="Jelszó megerősítése" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={15} autoComplete='new-password' disabled={isSubmitting} />
                                 </Form.Group>
                                 
                                 <Form.Group as="fieldset" className="mb-4 text-center">

@@ -271,11 +271,11 @@ class UserServiceTest {
 
         when(userRepository.findByEmailForAuthentication(testEmail)).thenReturn(Optional.of(mockUser));
         when(passwordEncoder.matches("jelenlegiJelszo", "hashed_old_password")).thenReturn(true);
-        when(passwordEncoder.matches("ujJelszo123", "hashed_old_password")).thenReturn(false);
-        when(passwordEncoder.encode("ujJelszo123")).thenReturn("hashed_new_password");
+        when(passwordEncoder.matches("Uj-egyedi-jelszo-2026!", "hashed_old_password")).thenReturn(false);
+        when(passwordEncoder.encode("Uj-egyedi-jelszo-2026!")).thenReturn("hashed_new_password");
 
         // 2. Act
-        userService.changePassword(testEmail, "jelenlegiJelszo", "ujJelszo123");
+        userService.changePassword(testEmail, "jelenlegiJelszo", "Uj-egyedi-jelszo-2026!");
 
         // 3. Assert
         assertEquals("hashed_new_password", mockUser.getPasswordHash());
@@ -295,7 +295,7 @@ class UserServiceTest {
 
         // 2. & 3. Act & Assert
         assertThrows(BadRequestException.class, () ->
-                userService.changePassword(testEmail, "hibasJelszo", "ujJelszo123")
+                userService.changePassword(testEmail, "hibasJelszo", "Uj-egyedi-jelszo-2026!")
         );
         verify(userRepository, never()).save(any());
         verifyNoInteractions(refreshTokenRepository);

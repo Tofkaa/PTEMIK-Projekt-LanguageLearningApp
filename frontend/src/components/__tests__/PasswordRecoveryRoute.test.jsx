@@ -34,8 +34,8 @@ describe('password recovery through the application router', () => {
         authApi.resetPassword.mockRejectedValue({ response: { data: { message: 'A jelszóvisszaállító link lejárt. Kérlek, igényelj újat.' } } });
         window.history.replaceState({}, '', '/reset-password?token=expired-test-token');
         render(<App />);
-        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'test-only-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése'), { target: { value: 'test-only-password' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'Recovery-unique-2026!' } });
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése'), { target: { value: 'Recovery-unique-2026!' } });
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó mentése' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('lejárt');
         fireEvent.click(screen.getByRole('link', { name: 'Új visszaállító link kérése' }));
