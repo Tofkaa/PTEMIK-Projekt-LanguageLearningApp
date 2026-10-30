@@ -70,6 +70,7 @@ Nyisd meg a létrehozott `.env` fájlt egy szövegszerkesztőben, és töltsd ki
 | Változók | Kitöltés |
 |---|---|
 | `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Az új, saját adatbázis felhasználója, egyedi jelszava és neve. A Compose ezekkel hozza létre az első adatbázist. |
+| `MAIL_OUTBOX_KEY`, `MAIL_OUTBOX_PREVIOUS_KEY` | A tartós levélsor önálló titkosítókulcsa és opcionális korábbi kulcsa; beállításuk lentebb. |
 | `JWT_SECRET` | Saját gépen generált, Base64-kódolt aláírókulcs; generálása lentebb. |
 | `FRONTEND_URL` | A mellékelt Dockeres telepítésnél `https://localhost`. Ez az e-mailes linkek és az engedélyezett böngészős eredet alapja. |
 | `OAUTH_AUTHORIZATION_BASE_URL` | Ennél a telepítésnél `http://localhost:8080`, a Google/Discord hitelesítés indításához. |
@@ -95,6 +96,25 @@ try {
 ```
 
 A kiírt értéket a saját `.env` fájlod `JWT_SECRET` mezőjébe másold. Telepítésenként saját kulcsot használj; normál újraindításkor nem kell újragenerálni.
+
+A levélsorhoz **külön, pontosan 32 véletlen bájtból álló, Base64-kódolt kulcs** szükséges. Ne a JWT-kulcsot használd újra:
+
+```powershell
+$mailBytes = New-Object byte[] 32
+$mailGenerator = [Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $mailGenerator.GetBytes($mailBytes)
+    [Convert]::ToBase64String($mailBytes)
+} finally {
+    $mailGenerator.Dispose()
+}
+```
+
+Az értéket a `.env` `MAIL_OUTBOX_KEY` mezőjébe másold; a `MAIL_OUTBOX_PREVIOUS_KEY` kezdetben üres. A kulcsot az adatbázismentéssel együtt, attól elkülönítve és biztonságosan őrizd meg. Minden backendpéldány azonos kulcsokat kapjon, újraindításkor ne generálj újakat. Rotációnál előbb minden példány kapja meg az új kulcsot korábbi kulcsként, majd összehangoltan váltsd aktívra; a régit addig tartsd a korábbi mezőben, amíg nincs vele titkosított függő levél. Kettőnél több egyidejű kulcsot ez a megoldás nem kezel.
+
+A biztonsági művelet és a titkosított levélsor ugyanabban az adatbázis-tranzakcióban mentődik. Az SMTP-küldés külön háttérfolyamat, adatbázis-tranzakció nélkül, példányonként legfeljebb két párhuzamos küldéssel. Átmeneti hibánál legfeljebb hat próbálkozás történik növekvő várakozással; újraindítás után a sor folytatható. A kódok és linkek eredeti érvényessége változatlan, a küldési határidő ennél 30 másodperccel korábbi. A felhasznált vagy lecserélt kérelmek kódját a worker már nem kezdi el küldeni.
+
+Az `ACCEPTED` állapot az SMTP-szerver átvételét jelzi, **nem a postaládába érkezést**. Bizonytalan hálózati vagy adatbázis-visszaigazolás után ismételt levél előfordulhat, azonos üzenetazonosítóval. A lezárt sorból a titkosított tartalom azonnal törlődik; a tartalom nélküli technikai állapot legfeljebb hét napig marad meg a rendszeres takarítás előtt. A saját adatexport ezeket a technikai adatokat tartalmazza, a levél szövegét és kódját nem. A védett üzemeltetési metrikák között a függő levelek száma, kora, aktív küldései és hibái is megjelennek (`app.mail.outbox.*`).
 
 Saját OAuth-alkalmazásnál az engedélyezett visszatérési címek:
 
