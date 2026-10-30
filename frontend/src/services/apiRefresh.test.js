@@ -5,7 +5,9 @@ let browser;
 let session;
 const response = (config, data, status = 200) => ({ config, data, status, statusText: '', headers: {} });
 const reject = (config, status) => Promise.reject(Object.assign(new Error('Test request failed'), {
-    config, ...(status ? { response: response(config, {}, status) } : {}),
+    // Default 401 fixtures model the JWT filter's explicit rejection before handler execution.
+    config, ...(status ? { response: { ...response(config, {}, status),
+        headers: status === 401 ? { 'x-auth-rejection': 'before-handler' } : {} } } : {}),
 }));
 
 beforeEach(async () => {
@@ -219,4 +221,96 @@ it('preserves the session and does not refresh or replay a rate-limited mutation
     expect(calls).toEqual(['/friendships/request']);
     expect(session.getAccessToken()).toBe('current-token');
     expect(browser.dispatchEvent.mock.calls.at(-1)[0].detail).toContain('23 másodperc múlva');
+});
+
+
+it.each(['post', 'put', 'patch', 'delete'])('does not refresh or replay an ambiguous %s 401 after a business side effect', async method => {
+    sessionStorage.setItem('token', 'valid-session');
+    let changes = 0;
+    api.defaults.adapter = vi.fn(config => {
+        changes++;
+        return Promise.reject(Object.assign(new Error('Business credential check failed'), {
+            config, response: response(config, { message: 'Invalid credentials' }, 401),
+        }));
+    });
+    await expect(api.request({ method, url: '/business-change', data: { value: 'once' } })).rejects.toThrow();
+    expect(changes).toBe(1);
+    expect(api.defaults.adapter).toHaveBeenCalledTimes(1);
+    expect(session.getAccessToken()).toBe('valid-session');
+    expect(browser.dispatchEvent).toHaveBeenCalledTimes(1);
+});
+
+it.each(['after-handler', 'true', 'before-handler, after-handler', 'BEFORE-HANDLER'])('does not trust an invalid replay boundary %s', async marker => {
+    sessionStorage.setItem('token', 'valid-session');
+    api.defaults.adapter = vi.fn(config => Promise.reject(Object.assign(new Error('ambiguous'), {
+        config, response: { ...response(config, {}, 401), headers: { 'x-auth-rejection': marker } },
+    })));
+    await expect(api.post('/mutation', {})).rejects.toThrow();
+    expect(api.defaults.adapter).toHaveBeenCalledTimes(1);
+    expect(session.getAccessToken()).toBe('valid-session');
+});
+
+it.each(['post', 'put', 'patch', 'delete'])('refreshes and executes %s exactly once after certified pre-handler rejection', async method => {
+    sessionStorage.setItem('token', 'expired-session');
+    let changes = 0;
+    api.defaults.adapter = vi.fn(config => {
+        if (config.url === '/auth/refresh') return Promise.resolve(response(config, { accessToken: 'fresh-session' }));
+        if (!config._retry) return reject(config, 401);
+        changes++;
+        return Promise.resolve(response(config, { saved: JSON.parse(config.data) }));
+    });
+    const result = await api.request({ method, url: '/mutation', data: { value: 'once' } });
+    expect(result.data.saved).toEqual({ value: 'once' });
+    expect(changes).toBe(1);
+    expect(api.defaults.adapter).toHaveBeenCalledTimes(3);
+});
+
+it('does not invalidate a refreshed session for an unmarked business 401 on the retry', async () => {
+    sessionStorage.setItem('token', 'expired-session');
+    let changes = 0;
+    api.defaults.adapter = vi.fn(config => {
+        if (config.url === '/auth/refresh') return Promise.resolve(response(config, { accessToken: 'fresh-session' }));
+        if (!config._retry) return reject(config, 401);
+        changes++;
+        return Promise.reject(Object.assign(new Error('Current password rejected'), { config, response: response(config, {}, 401) }));
+    });
+    await expect(api.post('/mutation', {})).rejects.toThrow('Current password rejected');
+    expect(changes).toBe(1);
+    expect(api.defaults.adapter).toHaveBeenCalledTimes(3);
+    expect(session.getAccessToken()).toBe('fresh-session');
+});
+
+it.each([undefined, 403, 429, 500, 503])('never replays a mutation after a non-auth failure %s', async status => {
+    sessionStorage.setItem('token', 'valid-session');
+    let changes = 0;
+    api.defaults.adapter = vi.fn(config => { changes++; return reject(config, status); });
+    await expect(api.post('/mutation', {})).rejects.toThrow();
+    expect(changes).toBe(1);
+    expect(api.defaults.adapter).toHaveBeenCalledTimes(1);
+    expect(session.getAccessToken()).toBe('valid-session');
+});
+
+it('cancels a queued mutation without replaying it while another request completes the shared refresh', async () => {
+    sessionStorage.setItem('token', 'expired-session');
+    let finishRefresh;
+    const changes = [];
+    api.defaults.adapter = vi.fn(config => {
+        if (config.url === '/auth/refresh') return new Promise(resolve => {
+            finishRefresh = () => resolve(response(config, { accessToken: 'fresh-session' }));
+        });
+        if (!config._retry) return reject(config, 401);
+        changes.push(config.url);
+        return Promise.resolve(response(config, 'saved'));
+    });
+    const controller = new AbortController();
+    const canceled = Promise.allSettled([api.post('/canceled', {}, { signal: controller.signal })]);
+    await vi.waitFor(() => expect(finishRefresh).toBeTypeOf('function'));
+    const active = api.post('/active', {});
+    await new Promise(resolve => setTimeout(resolve, 0));
+    controller.abort();
+    finishRefresh();
+    expect((await canceled)[0].reason.code).toBe('ERR_CANCELED');
+    expect((await active).data).toBe('saved');
+    expect(changes).toEqual(['/active']);
+    expect(api.defaults.adapter.mock.calls.filter(([config]) => config.url === '/auth/refresh')).toHaveLength(1);
 });

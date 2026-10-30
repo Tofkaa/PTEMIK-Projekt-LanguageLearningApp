@@ -10,6 +10,11 @@ const api = axios.create({
 });
 const isAuthEndpoint = config => /\/auth\//.test(config?.url || '');
 let refreshFlight = null;
+// An unqualified 401 can come from business validation after a write. Never replay it.
+const canReplayAfterAuthFailure = (request, response) => {
+    if (['get', 'head', 'options'].includes((request.method || 'get').toLowerCase())) return true;
+    return axios.AxiosHeaders.from(response?.headers).get('X-Auth-Rejection') === 'before-handler';
+};
 
 api.interceptors.request.use(config => {
     config._authEpoch ??= getAuthEpoch();
@@ -59,7 +64,7 @@ api.interceptors.response.use(response => {
     if (request?._authEpoch !== undefined && request._authEpoch !== getAuthEpoch()) return Promise.reject(staleAuthError());
     if (!request || isAuthEndpoint(request)) return Promise.reject(error);
 
-    if (error.response?.status === 401 && getAccessToken()) {
+    if (error.response?.status === 401 && getAccessToken() && canReplayAfterAuthFailure(request, error.response)) {
         if (request._retry) {
             endSession(request._authEpoch);
             return Promise.reject(error);
@@ -77,7 +82,7 @@ api.interceptors.response.use(response => {
         else if (error.response.status >= 500) message = 'Váratlan szerverhiba (500). Kérlek próbáld újra később!';
         else if (error.response.status === 404) message = 'A keresett adat vagy végpont nem található (404).';
         else if (error.response.status === 403) message = 'Nincs megfelelő jogosultságod ehhez a művelethez! (403)';
-        else if (error.response.status === 401) message = 'A művelethez be kell jelentkezned.';
+        else if (error.response.status === 401) message = 'A hitelesítési ellenőrzés sikertelen. A műveletet nem ismételtük meg automatikusan.';
         else if (error.response.status === 429) message = rateLimitMessage(error);
         else if (error.response.status === 413) message = 'A beküldött válaszok összmérete túl nagy. Rövidítsd a választ, majd próbáld újra.';
         else if ([400, 409].includes(error.response.status)) {

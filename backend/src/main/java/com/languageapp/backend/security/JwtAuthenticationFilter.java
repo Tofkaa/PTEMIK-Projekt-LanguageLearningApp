@@ -1,6 +1,9 @@
 package com.languageapp.backend.security;
 
 import io.jsonwebtoken.JwtException;
+import com.languageapp.backend.observability.ApiErrors;
+import com.languageapp.backend.observability.SafeDiagnostics;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -58,42 +61,40 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             final String userEmail = jwtService.extractUsername(jwt);
 
-            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-                UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
-
-                if (userDetails.isEnabled() && jwtService.isTokenValid(jwt, userDetails)
-                        && refreshTokenService.isSessionActive(jwtService.extractSessionId(jwt), userEmail)) {
-                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities()
-                    );
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    var context=SecurityContextHolder.createEmptyContext();
-                    context.setAuthentication(authToken);
-                    SecurityContextHolder.setContext(context);
-                    // Retain authentication for this request's async SSE completion only, never in an HTTP session.
-                    new org.springframework.security.web.context.RequestAttributeSecurityContextRepository()
-                            .saveContext(context,request,response);
+            if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                if (userEmail == null) {
+                    ApiErrors.rejectBeforeHandler(request, response, "Invalid or expired JWT token.");
+                    return;
                 }
+                UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
+                if (!userDetails.isEnabled() || !jwtService.isTokenValid(jwt, userDetails)
+                        || !refreshTokenService.isSessionActive(jwtService.extractSessionId(jwt), userEmail)) {
+                    ApiErrors.rejectBeforeHandler(request, response, "Invalid or expired JWT token.");
+                    return;
+                }
+                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                        userDetails, null, userDetails.getAuthorities());
+                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(authToken);
+                SecurityContextHolder.setContext(context);
+                // Retain authentication for this request's async SSE completion only, never in an HTTP session.
+                new org.springframework.security.web.context.RequestAttributeSecurityContextRepository()
+                        .saveContext(context, request, response);
             }
-        } catch (JwtException e) {
+        } catch (JwtException | UsernameNotFoundException rejected) {
             log.warn("JWT authentication rejected.");
             SecurityContextHolder.clearContext();
-
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json;charset=UTF-8");
-            com.languageapp.backend.observability.ApiErrors.write(request,response,401,"Invalid or expired JWT token.");
+            ApiErrors.rejectBeforeHandler(request, response, "Invalid or expired JWT token.");
             return;
-
-        } catch (Exception e) {
-            log.error("JWT authentication could not complete.");
+        } catch (Exception failure) {
+            SafeDiagnostics.failure(log, "auth.lookup.unavailable", failure);
             SecurityContextHolder.clearContext();
-
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json;charset=UTF-8");
-            com.languageapp.backend.observability.ApiErrors.write(request,response,401,"An unexpected error occurred.");
+            response.setHeader("Retry-After", "1");
+            ApiErrors.write(request, response, 503, "Authentication is temporarily unavailable.");
             return;
         }
+        // Keep downstream work outside the authentication catch: a handler failure is never replay-safe.
 
         filterChain.doFilter(request, response);
     }

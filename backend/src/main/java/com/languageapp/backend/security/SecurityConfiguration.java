@@ -139,7 +139,7 @@ public class SecurityConfiguration {
 
         // Must be true for the frontend to receive/send HttpOnly cookies
         configuration.setAllowCredentials(true);
-        configuration.setExposedHeaders(List.of("Retry-After", "X-Request-ID"));
+        configuration.setExposedHeaders(List.of("Retry-After", "X-Request-ID", com.languageapp.backend.observability.ApiErrors.AUTH_REJECTION_HEADER));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
