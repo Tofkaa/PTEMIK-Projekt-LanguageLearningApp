@@ -1,3 +1,4 @@
+import { safeImageUrl } from '../utils/contentUrl';
 import InvitationShare from '../components/InvitationShare';
 import api from '../services/api';
 import { useEffect, useRef } from 'react';
@@ -58,9 +59,9 @@ const Profile = () => {
                                     className="position-relative mx-auto mb-3" 
                                     style={{ width: '120px', height: '120px', cursor: 'pointer' }}
                                 >
-                                    {user.profilePictureUrl ? (
+                                    {safeImageUrl(user.profilePictureUrl) ? (
                                         <img 
-                                            src={user.profilePictureUrl} 
+                                            referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)}
                                             alt=""
                                             className="w-100 h-100 rounded-circle object-fit-cover border border-2 border-info shadow"
                                         />

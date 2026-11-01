@@ -1,3 +1,4 @@
+import { safeImageUrl } from '../utils/contentUrl';
 import { vocabularyViewedScope } from '../utils/viewedStore';
 import { safeError } from '../utils/safeError';
 import { Navbar, Container, Nav, Badge, NavDropdown } from 'react-bootstrap';
@@ -166,9 +167,9 @@ const NavigationBar = () => {
                             className="tour-profile-menu"
                             title={
                                 <span className="text-light fw-bold d-inline-flex align-items-center gap-2">
-                                    {user.profilePictureUrl ? (
+                                    {safeImageUrl(user.profilePictureUrl) ? (
                                         <img 
-                                            src={user.profilePictureUrl} 
+                                            referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)}
                                             alt=""
                                             className="rounded-circle object-fit-cover border border-secondary"
                                             style={{ width: '30px', height: '30px' }}

@@ -1,3 +1,4 @@
+import { safeImageUrl } from '../utils/contentUrl';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import { safeError } from '../utils/safeError';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
@@ -411,8 +412,8 @@ const Settings = () => {
                                             <span className="w-100 h-100 rounded-circle bg-secondary d-flex justify-content-center align-items-center">
                                                 <Spinner aria-hidden="true" animation="border" variant="light" />
                                             </span>
-                                        ) : user.profilePictureUrl ? (
-                                            <img src={user.profilePictureUrl} alt="" className="w-100 h-100 rounded-circle object-fit-cover border border-2 border-info" />
+                                        ) : safeImageUrl(user.profilePictureUrl) ? (
+                                            <img referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)} alt="" className="w-100 h-100 rounded-circle object-fit-cover border border-2 border-info" />
                                         ) : (
                                             <span className="w-100 h-100 rounded-circle bg-secondary d-flex justify-content-center align-items-center border border-2 border-secondary">
                                                 <span aria-hidden="true" style={{ fontSize: '3rem' }}>👤</span>

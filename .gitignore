@@ -15,3 +15,6 @@ rootCA-key.pem
 # Local quality-gate Python bytecode
 /scripts/__pycache__/
 /.quality-reports/
+
+# Root-level Vitest caches from local test execution.
+/node_modules/
