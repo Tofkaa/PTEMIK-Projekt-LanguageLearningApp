@@ -116,7 +116,7 @@ public class ChallengeService {
 
     @Transactional
     public void processChallengeResult(UUID challengeId, UUID currentUserId, int currentScore, int currentTimeTaken) {
-        Challenge challenge = challengeRepository.findById(challengeId)
+        Challenge challenge = challengeRepository.findLockedById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
 
         if (challenge.getStatus() == ChallengeStatus.DRAFT && challenge.getChallenger().getUserId().equals(currentUserId)) {

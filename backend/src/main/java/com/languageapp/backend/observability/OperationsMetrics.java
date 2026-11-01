@@ -20,6 +20,7 @@ public class OperationsMetrics {
     private final Clock clock;
     private final EnumMap<Operation,LongTaskTimer> running=new EnumMap<>(Operation.class);
     private final EnumMap<Operation,AtomicReference<Instant>> lastSuccess=new EnumMap<>(Operation.class);
+    private final EnumMap<Operation,AtomicReference<Double>> jobLag=new EnumMap<>(Operation.class);
     public OperationsMetrics(MeterRegistry registry,Clock clock) {
         this.registry=registry;this.clock=clock;
         for(var op:Operation.values()) {
@@ -33,6 +34,10 @@ public class OperationsMetrics {
         for(String outcome:List.of("success","client_error","server_error"))registry.counter("app.http.completed","outcome",outcome);
         for(String outcome:List.of("rejected","uncaught","retry"))registry.counter("app.mail.events","outcome",outcome);
         registry.counter("app.job.item.failures");registry.counter("app.job.scan.saturated");
+        for(var op:List.of(Operation.ASSIGNMENT_EXPIRY,Operation.CHALLENGE_EXPIRY)) {
+            var lag=new AtomicReference<>(0.0);jobLag.put(op,lag);
+            Gauge.builder("app.job.lag",lag,value->value.get()).tag("operation",op.name()).baseUnit("seconds").register(registry);
+        }
     }
     private long age(Instant at){Instant now=clock.instant();return at==null||now==null?0:Math.max(0,java.time.Duration.between(at,now).toSeconds());}
     public record Work(Operation operation,Timer.Sample elapsed,LongTaskTimer.Sample active) { }
@@ -53,5 +58,6 @@ public class OperationsMetrics {
     public void mailRetry(){registry.counter("app.mail.events","outcome","retry").increment();}
     public void jobItemFailed(){registry.counter("app.job.item.failures").increment();}
     public void scanSaturated(){registry.counter("app.job.scan.saturated").increment();}
+    public void jobLag(Operation operation,double seconds){jobLag.get(operation).set(seconds);}
     public <T> void gauge(String name,T owner,ToDoubleFunction<T> value){Gauge.builder(name,owner,value).register(registry);}
 }

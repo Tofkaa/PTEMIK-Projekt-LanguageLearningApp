@@ -50,7 +50,7 @@ public class OperationsMonitor {
     private double failedMail(){return counter("app.mail.outbox.failures")+counter("app.mail.events","outcome","rejected")+counter("app.mail.events","outcome","uncaught")
             +registry.find("app.operation.duration").tags("operation","MAIL","outcome","failure").timers().stream().mapToDouble(Timer::count).sum();}
     private boolean staleJobs(){
-        for(var entry:Map.of("ASSIGNMENT_EXPIRY",45,"CHALLENGE_EXPIRY",10800,"CREDENTIAL_CLEANUP",900,"STREAK_RESET",172800).entrySet()){
+        for(var entry:Map.of("ASSIGNMENT_EXPIRY",45,"CHALLENGE_EXPIRY",45,"CREDENTIAL_CLEANUP",900,"STREAK_RESET",172800).entrySet()){
             var gauge=registry.find("app.operation.success.age").tag("operation",entry.getKey()).gauge();
             if(gauge!=null && gauge.value()>entry.getValue())return true;
         }

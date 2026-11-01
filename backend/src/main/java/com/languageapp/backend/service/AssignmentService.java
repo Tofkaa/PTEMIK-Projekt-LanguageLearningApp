@@ -511,6 +511,13 @@ public class AssignmentService {
         if (s.getAllocatedExerciseIds() != null) finishExpired(s);
     }
 
+    @Transactional(timeout=10)
+    public void closeClaimedExpiredSession(UUID id, UUID token) {
+        // Keep the established assignment -> session lock order, then fence stale workers.
+        AssignmentSession s = lockedSession(id);
+        if (sessionRepository.ownsExpiryClaim(id, token) && s.getAllocatedExerciseIds() != null) finishExpired(s);
+    }
+
     /**
      * Deletes a classroom assignment and all its associated data.
      *

@@ -83,7 +83,8 @@ public class EvaluationService {
         // --- SECURE CHALLENGE BYPASS LOGIC & DIFFICULTY DETERMINATION ---
         if (challengeId != null) {
             if (!user.isVerified()) throw new ForbiddenException("Kihíváshoz megerősített e-mail cím szükséges.");
-            challenge = challengeRepository.findById(challengeId)
+            // Read current state under the same row lock used by expiry before caching it in this transaction.
+            challenge = challengeRepository.findLockedById(challengeId)
                     .orElseThrow(() -> new ForbiddenException("Security error: The specified challenge does not exist!"));
 
             boolean isChallenger = challenge.getChallenger().getUserId().equals(userId);

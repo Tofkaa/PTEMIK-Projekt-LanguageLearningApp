@@ -11,6 +11,12 @@ import java.util.UUID;
 
 @Repository
 public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Challenge c where c.challengeId=:id")
+    java.util.Optional<Challenge> findLockedById(@Param("id") UUID id);
+
+    @Query(value="select exists(select 1 from challenges where challenge_id=:id and expiry_token=:token)", nativeQuery=true)
+    boolean ownsExpiryClaim(@Param("id") UUID id, @Param("token") UUID token);
     List<Challenge> findByChallengerUserIdOrOpponentUserId(UUID challengerId, UUID opponentId);
     List<Challenge> findByOpponentUserIdAndStatus(UUID opponentId, ChallengeStatus status);
 

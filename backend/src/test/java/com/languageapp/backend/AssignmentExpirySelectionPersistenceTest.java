@@ -34,6 +34,11 @@ class AssignmentExpirySelectionPersistenceTest {
     @Autowired PlatformTransactionManager manager;
     @Autowired AssignmentSessionRepository sessions;
     @Autowired AssignmentService assignments;
+    @Autowired ExpiryWorkStore store;
+    @Autowired ChallengeExpiryWorker challengeWorker;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired com.languageapp.backend.observability.OperationsMetrics metrics;
+    ExpiryRunner runner() { return new ExpiryRunner(store,metrics,clock); }
     @MockitoBean DataSeeder seeder;
     @MockitoBean EmailService mail;
     @MockitoBean ImageStorageService images;
@@ -47,7 +52,10 @@ class AssignmentExpirySelectionPersistenceTest {
     record Fixture(User teacher,User student,Course course,Classroom room,Exercise exercise) { }
     @BeforeEach void setup() {
         tx=new TransactionTemplate(manager);when(clock.instant()).thenReturn(now);reset(streak,sse);
-        tx.executeWithoutResult(status -> em.createQuery("delete from AssignmentSession").executeUpdate());
+        tx.executeWithoutResult(status -> {
+            em.createQuery("delete from Challenge").executeUpdate();
+            em.createQuery("delete from AssignmentSession").executeUpdate();
+        });
     }
     Fixture fixture() {
         return tx.execute(status -> {
@@ -109,8 +117,8 @@ class AssignmentExpirySelectionPersistenceTest {
     @Test void thousandFutureAttemptsCauseOneScalarQueryAndNoFinalizerCalls() {
         Fixture f=fixture();tx.executeWithoutResult(status -> {for(int i=0;i<1000;i++)candidate(f,s -> {});});
         var statistics=factory.unwrap(SessionFactory.class).getStatistics();statistics.clear();var consumer=mock(AssignmentService.class);
-        new AssignmentExpiryScheduler(sessions,consumer,clock).closeExpired();verifyNoInteractions(consumer);
-        assertEquals(1,statistics.getPrepareStatementCount());assertEquals(0,statistics.getEntityLoadCount());
+        new AssignmentExpiryScheduler(runner(),consumer).closeExpired();verifyNoInteractions(consumer);
+        assertEquals(0,statistics.getPrepareStatementCount());assertEquals(0,statistics.getEntityLoadCount());
     }
     UUID startedAndDue(Fixture f) {
         UUID assignment=tx.execute(status -> {
@@ -128,15 +136,198 @@ class AssignmentExpirySelectionPersistenceTest {
     }
     @Test void independentSchedulersStillFinalizeTheSameAttemptOnlyOnce() throws Exception {
         Fixture f=fixture();UUID id=startedAndDue(f);reset(sse,streak);
-        var selected=new CountDownLatch(2);var gatedConsumer=mock(AssignmentService.class);
-        doAnswer(call -> {selected.countDown();assertTrue(selected.await(10,TimeUnit.SECONDS));assignments.closeExpiredSession(call.getArgument(0));return null;})
-                .when(gatedConsumer).closeExpiredSession(id);
         var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
-        Callable<Boolean> close=() -> {assertTrue(start.await(5,TimeUnit.SECONDS));new AssignmentExpiryScheduler(sessions,gatedConsumer,clock).closeExpired();return true;};
+        Callable<Boolean> close=() -> {assertTrue(start.await(5,TimeUnit.SECONDS));new AssignmentExpiryScheduler(runner(),assignments).closeExpired();return true;};
         try {var one=pool.submit(close);var two=pool.submit(close);start.countDown();assertTrue(one.get(20,TimeUnit.SECONDS));assertTrue(two.get(20,TimeUnit.SECONDS));}
         finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
         var saved=sessions.findById(id).orElseThrow();assertEquals(now.minusSeconds(60),saved.getFinishedAt());assertEquals(0,saved.getFinalScore());
-        verify(gatedConsumer,times(2)).closeExpiredSession(id);
         verify(streak).updateActivity(any());verify(sse).sendPing(f.teacher().getEmail());
+    }
+
+    @Test void leasesDistributeAcrossConnectionsAndRecoverWithFencing() throws Exception {
+        Fixture f=fixture();UUID first=startedAndDue(f);UUID second=startedAndDue(f);
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var one=pool.submit(() -> store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).orElseThrow());
+            var two=pool.submit(() -> store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).orElseThrow());
+            var a=one.get(10,TimeUnit.SECONDS);var b=two.get(10,TimeUnit.SECONDS);
+            assertNotEquals(a.id(),b.id());assertEquals(Set.of(first,second),Set.of(a.id(),b.id()));
+            assertTrue(store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).isEmpty());
+            var reclaimed=store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now.plusSeconds(121),now.plusSeconds(121)).orElseThrow();
+            var old=reclaimed.id().equals(a.id())?a:b;
+            store.release(ExpiryWorkStore.Kind.ASSIGNMENT,old,now);
+            assignments.closeClaimedExpiredSession(old.id(),old.token());
+            assertNull(sessions.findById(old.id()).orElseThrow().getFinishedAt());
+            assignments.closeClaimedExpiredSession(reclaimed.id(),reclaimed.token());
+            assertNotNull(sessions.findById(reclaimed.id()).orElseThrow().getFinishedAt());
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
+    }
+    @Test void lockedCandidateDoesNotBlockAnotherReplica() throws Exception {
+        Fixture f=fixture();UUID first=startedAndDue(f);UUID second=startedAndDue(f);
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            tx.executeWithoutResult(status -> {
+                em.find(AssignmentSession.class,first,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                try {
+                    var claim=pool.submit(() -> store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).orElseThrow()).get(5,TimeUnit.SECONDS);
+                    assertEquals(second,claim.id());
+                } catch(Exception failure) {throw new RuntimeException(failure);}
+            });
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
+    }
+    @Test void storedDueTracksParentEditsAndFrozenUnlimitedTiming() {
+        Fixture f=fixture();UUID id=startedAndDue(f);
+        tx.executeWithoutResult(status -> em.find(AssignmentSession.class,id).getAssignment().setAllowLateSubmission(true));
+        assertTrue(store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).isEmpty());
+        tx.executeWithoutResult(status -> {
+            var s=em.find(AssignmentSession.class,id);s.getAssignment().setAllowLateSubmission(false);
+            s.setEffectiveTimeLimitMinutes(null);s.setEffectiveAvailableUntil(null);
+            s.getAssignment().setAvailableUntil(now.minusSeconds(1));
+        });
+        assertTrue(store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).isEmpty());
+        tx.executeWithoutResult(status -> em.find(AssignmentSession.class,id).setTimingInitialized(false));
+        assertEquals(List.of(id),sessions.findExpiredCandidateIds(now,null,100));
+        tx.executeWithoutResult(status -> em.find(Classroom.class,f.room().getClassroomId()).setActive(false));
+        assertTrue(sessions.findExpiredCandidateIds(now,null,100).isEmpty());
+        jdbc.update("update classrooms set is_active=true where classroom_id=?",f.room().getClassroomId());
+        assertEquals(List.of(id),sessions.findExpiredCandidateIds(now,null,100));
+        var claim=store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).orElseThrow();
+        tx.executeWithoutResult(status -> {
+            var s=em.find(AssignmentSession.class,id);s.setTimingInitialized(true);s.setEffectiveTimeLimitMinutes(100);
+        });
+        assignments.closeClaimedExpiredSession(claim.id(),claim.token());
+        assertNull(sessions.findById(id).orElseThrow().getFinishedAt());
+    }
+    @Test void retryCooldownAndLagIncludeFailedAndLeasedWork() {
+        Fixture f=fixture();UUID id=startedAndDue(f);
+        assertEquals(60,store.lagSeconds(ExpiryWorkStore.Kind.ASSIGNMENT,now));
+        var claim=store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).orElseThrow();
+        store.release(ExpiryWorkStore.Kind.ASSIGNMENT,claim,now);
+        assertTrue(store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now.plusSeconds(59),now.plusSeconds(59)).isEmpty());
+        assertEquals(60,store.lagSeconds(ExpiryWorkStore.Kind.ASSIGNMENT,now));
+        assertEquals(id,store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now.plusSeconds(60),now.plusSeconds(60)).orElseThrow().id());
+    }
+    UUID challenge(Fixture f,ChallengeStatus state,Instant end) {
+        return tx.execute(status -> {
+            Challenge c=new Challenge();c.setChallenger(em.getReference(User.class,f.teacher().getUserId()));
+            c.setOpponent(em.getReference(User.class,f.student().getUserId()));
+            c.setLesson(em.find(Exercise.class,f.exercise().getExerciseId()).getLesson());
+            c.setStartTime(now.minusSeconds(3600));c.setEndTime(end);c.setStatus(state);em.persist(c);return c.getChallengeId();
+        });
+    }
+    @Test void challengeExpiryIsFencedAndAwardsPendingOnlyOnce() {
+        Fixture f=fixture();UUID pending=challenge(f,ChallengeStatus.PENDING,now);
+        UUID draft=challenge(f,ChallengeStatus.DRAFT,now.minusSeconds(1));
+        UUID future=challenge(f,ChallengeStatus.PENDING,now.plusMillis(1));
+        runner().run(ExpiryWorkStore.Kind.CHALLENGE,com.languageapp.backend.observability.OperationsMetrics.Operation.CHALLENGE_EXPIRY,challengeWorker::close);
+        runner().run(ExpiryWorkStore.Kind.CHALLENGE,com.languageapp.backend.observability.OperationsMetrics.Operation.CHALLENGE_EXPIRY,challengeWorker::close);
+        tx.executeWithoutResult(status -> {
+            assertEquals(ChallengeStatus.EXPIRED,em.find(Challenge.class,pending).getStatus());
+            assertEquals(f.teacher().getUserId(),em.find(Challenge.class,pending).getWinner().getUserId());
+            assertEquals(ChallengeStatus.EXPIRED,em.find(Challenge.class,draft).getStatus());
+            assertNull(em.find(Challenge.class,draft).getWinner());
+            assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,future).getStatus());
+            assertEquals(50,em.find(User.class,f.teacher().getUserId()).getXp());
+        });
+    }
+    @Test void parallelChallengeWorkersAccumulateRewardsWithoutDuplicates() throws Exception {
+        Fixture f=fixture();challenge(f,ChallengeStatus.PENDING,now);challenge(f,ChallengeStatus.PENDING,now);
+        var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
+        Callable<Boolean> run=() -> {assertTrue(start.await(5,TimeUnit.SECONDS));
+            runner().run(ExpiryWorkStore.Kind.CHALLENGE,com.languageapp.backend.observability.OperationsMetrics.Operation.CHALLENGE_EXPIRY,challengeWorker::close);return true;};
+        try {
+            var one=pool.submit(run);var two=pool.submit(run);start.countDown();
+            assertTrue(one.get(20,TimeUnit.SECONDS));assertTrue(two.get(20,TimeUnit.SECONDS));
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
+        when(clock.instant()).thenReturn(now.plusSeconds(61));
+        runner().run(ExpiryWorkStore.Kind.CHALLENGE,com.languageapp.backend.observability.OperationsMetrics.Operation.CHALLENGE_EXPIRY,challengeWorker::close);
+        tx.executeWithoutResult(status -> assertEquals(100,em.find(User.class,f.teacher().getUserId()).getXp()));
+    }
+    @Test void challengeExpiryDefersBusyWinnerInsteadOfDeadlockingSubmission() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            tx.executeWithoutResult(status -> {
+                em.find(User.class,f.teacher().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                try {pool.submit(() -> challengeWorker.close(claim)).get(5,TimeUnit.SECONDS);}
+                catch(Exception failure) {throw new RuntimeException(failure);}
+            });
+        } finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
+        tx.executeWithoutResult(status -> assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,id).getStatus()));
+        challengeWorker.close(claim);
+        tx.executeWithoutResult(status -> {
+            assertEquals(ChallengeStatus.EXPIRED,em.find(Challenge.class,id).getStatus());
+            assertEquals(50,em.find(User.class,f.teacher().getUserId()).getXp());
+        });
+    }
+    @Test void staleChallengeWorkerAndConcurrentStateChangeCannotAwardAgain() {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);
+        var old=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        var current=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now.plusSeconds(121),now.plusSeconds(121)).orElseThrow();
+        challengeWorker.close(old);
+        tx.executeWithoutResult(status -> {
+            assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,id).getStatus());
+            assertEquals(0,em.find(User.class,f.teacher().getUserId()).getXp());
+            em.find(Challenge.class,id).setStatus(ChallengeStatus.COMPLETED);
+        });
+        challengeWorker.close(current);
+        tx.executeWithoutResult(status -> assertEquals(0,em.find(User.class,f.teacher().getUserId()).getXp()));
+    }
+    @Test void challengeFailureRollsBackOnlyItsOwnItemAndRetriesLater() {
+        Fixture bad=fixture(),good=fixture();
+        tx.executeWithoutResult(status -> em.find(User.class,bad.teacher().getUserId()).setXp(Integer.MAX_VALUE-1));
+        UUID failed=challenge(bad,ChallengeStatus.PENDING,now.minusSeconds(2));
+        UUID passed=challenge(good,ChallengeStatus.PENDING,now.minusSeconds(1));
+        runner().run(ExpiryWorkStore.Kind.CHALLENGE,com.languageapp.backend.observability.OperationsMetrics.Operation.CHALLENGE_EXPIRY,challengeWorker::close);
+        tx.executeWithoutResult(status -> {
+            assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,failed).getStatus());
+            assertNull(em.find(Challenge.class,failed).getWinner());
+            assertEquals(ChallengeStatus.EXPIRED,em.find(Challenge.class,passed).getStatus());
+            assertEquals(50,em.find(User.class,good.teacher().getUserId()).getXp());
+        });
+        assertTrue(store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).isEmpty());
+    }
+    @Test void migrationBackfillsExistingAttemptsAndIsRestartSafe() {
+        Fixture f=fixture();UUID id=startedAndDue(f);
+        jdbc.execute("drop trigger expiry_session_v1 on assignment_sessions");
+        jdbc.update("update assignment_sessions set expiry_due_at=null where session_id=?",id);
+        var migration=new ExpirySchema(jdbc,manager);
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(migration,"migrate");
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(migration,"migrate");
+        assertEquals(List.of(id),sessions.findExpiredCandidateIds(now,null,100));
+    }
+    @Test void futureWorkUsesReadyIndexWithoutLinearRowLocks() {
+        Fixture f=fixture();UUID seed=tx.execute(status -> candidate(f,s -> {}).getSessionId());
+        jdbc.update("""
+            insert into assignment_sessions(session_id,assignment_id,user_id,started_at,timing_initialized,
+              effective_time_limit_minutes,allocated_exercise_ids,is_graded,draft_revision)
+            select gen_random_uuid(),assignment_id,user_id,started_at,true,10,'[]',false,0
+            from assignment_sessions cross join generate_series(1,10000) where session_id=?
+            """,seed);
+        jdbc.execute("analyze assignment_sessions");
+        String plan=jdbc.queryForObject("""
+            explain (analyze, buffers, format json) select session_id from assignment_sessions
+            where expiry_due_at is not null and greatest(expiry_due_at,expiry_retry_at)<=?
+            order by greatest(expiry_due_at,expiry_retry_at),session_id for update skip locked limit 1
+            """,String.class,java.sql.Timestamp.from(now));
+        assertTrue(plan.contains("idx_sessions_expiry_ready"),plan);
+        assertTrue(store.claim(ExpiryWorkStore.Kind.ASSIGNMENT,now,now).isEmpty());
+        UUID challengeSeed=challenge(f,ChallengeStatus.PENDING,now.plusSeconds(3600));
+        jdbc.update("""
+            insert into challenges(challenge_id,challenger_id,opponent_id,lesson_id,start_time,end_time,status)
+            select gen_random_uuid(),challenger_id,opponent_id,lesson_id,start_time,end_time,status
+            from challenges cross join generate_series(1,10000) where challenge_id=?
+            """,challengeSeed);
+        jdbc.execute("analyze challenges");
+        String challengePlan=jdbc.queryForObject("""
+            explain (analyze, buffers, format json) select challenge_id from challenges
+            where status in ('DRAFT','PENDING') and end_time is not null and greatest(end_time,expiry_retry_at)<=?
+            order by greatest(end_time,expiry_retry_at),challenge_id for update skip locked limit 1
+            """,String.class,java.sql.Timestamp.from(now));
+        assertTrue(challengePlan.contains("idx_challenges_expiry_ready"),challengePlan);
+        assertTrue(store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).isEmpty());
+        System.out.println("R22 assignment future-work plan: "+plan);
+        System.out.println("R22 challenge future-work plan: "+challengePlan);
     }
 }

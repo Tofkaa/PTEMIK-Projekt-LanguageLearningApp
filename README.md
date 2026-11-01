@@ -247,11 +247,19 @@ A `/actuator/health` és `/actuator/metrics` végpont kizárólag aktuálisan ak
 | Ütközések | `app.persistence.conflicts`, rögzített `CONSTRAINT`, `OPTIMISTIC`, `LOCK` kategóriával |
 | Levelezés | `app.mail.queue`, `.active`, `.events`, `app.operation.duration{operation=MAIL}`; 80 várakozó vagy új hiba/visszautasítás esetén `MAIL_QUEUE` / `MAIL_FAILURE` |
 | SSE | `app.sse.connections`, `app.operation.active{operation=SSE_SEND}`; 5 másodpercnél hosszabb folyamatban lévő küldésnél `SSE_STALL` |
-| Háttérjobok | `app.operation.duration`, `.success.age`, `app.job.item.failures`, `.scan.saturated`; friss siker nélkül 45 s vizsga-, 900 s token-, 3 h kihívás- és 48 h streak-job küszöb után `JOB_STALE` |
+| Háttérjobok | `app.operation.duration`, `.success.age`, `app.job.item.failures`, `.scan.saturated`, `app.job.lag` (másodperc, a legrégebbi még nyitott lejárat kora, a foglalt/újrapróbált sorokkal együtt); friss siker nélkül 45 s vizsga-/kihívás-, 900 s token- és 48 h streak-job küszöb után `JOB_STALE` |
 | A mérés frissessége | `app.observability.probe.age`, `.failures`; 180 s után `PROBE_STALE` |
 
 A külön mintavevő 60 másodpercenként ellenőriz; a DB-próba csak összesített kapcsolatszámot és lockvárakozási kort olvas, legfeljebb két másodperces SQL-időkorláttal. Már várakozó kapcsolatkészletnél kihagyja az új DB-próbát. A `app.operations.signal` értéke 1 aktív és 0 megszűnt jelzés; az állapotváltozás a naplóba is bekerül. A jobkor az első futásig az indulástól számolódik. A küszöbök kezdeti üzemeltetési jelzések, nem igazolt kapacitás/SLA vagy automatikus javítás; tartós jelzésnél a hibakategóriát, a poolt, a külső szolgáltatót és a jobokat vizsgáld. A HTTP/worker/SSE mérés példányonkénti; a PostgreSQL-aggregátum az azonos adatbázis és szerepkör összes kapcsolatát látja, queryszöveg és szereplők nélkül. Több replikánál minden példányt gyűjteni kell, a közös DB-aggregátumot ne összegezd többször. Külső riasztási címzett/gyűjtő nincs automatikusan telepítve.
 
+
+### Lejárati háttérjobok
+
+A vizsga- és kihíváslezáró job alapértelmezésben 15 másodperces késleltetéssel fut. Egy kör legfeljebb 1000 tételt foglal; 10 másodperc után új tételt már nem kezd. A feldolgozási tranzakció időkorlátja 10 másodperc. A még nem esedékes munkát PostgreSQL-index szűri ki, a példányok `FOR UPDATE SKIP LOCKED` segítségével külön tételeket foglalnak. A foglalás 120 másodpercig él, a feldolgozás saját tranzakcióban újraellenőrzi az állapotot és a foglalás azonosítóját. Hiba után 60 másodperc múlva újrapróbálható a tétel; folyamatleállás után a foglalás lejárta teszi ismét elérhetővé. A sor feldolgozása alatt tartott adatbáziszár védi a lezárást a foglalás lejártakor is.
+
+Az első új backendindulás a Hibernate sémafrissítése után tranzakciósan telepíti a `db/expiry-v1.sql` sémát, feltölti a meglévő vizsgák tárolt lejáratát és létrehozza az indexeket/triggereket. Ez egyszeri sémamódosítás és visszatöltés; az első telepítéshez készíts adatbázismentést, állítsd le a régi backendpéldányokat, és használj karbantartási ablakot. A telepítést közös PostgreSQL advisory lock védi. A további indulások csak a telepítés meglétét ellenőrzik. Az inicializált próbák saját időbeállításukat őrzik, a korlátlan idő null marad; a tanári időhosszabbítás, assignment- és osztályterem-aktiválás a tárolt lejáratot ugyanabban a tranzakcióban frissíti.
+
+A kapcsolók: `app.jobs.expiry.enabled` (alapértelmezésben true), `app.assignments.expiry-scan-ms` és `app.challenges.expiry-scan-ms` (15000). A `app.job.lag{operation=ASSIGNMENT_EXPIRY|CHALLENGE_EXPIRY}` a kör végén frissül; növekvő késésnél a hibaszámlálót, telítettséget és DB-várakozásokat együtt vizsgáld. A köteg- és időkorlát nem jelent garantált terhelési SLA-t.
 
 ### Élő értesítések több példányon
 

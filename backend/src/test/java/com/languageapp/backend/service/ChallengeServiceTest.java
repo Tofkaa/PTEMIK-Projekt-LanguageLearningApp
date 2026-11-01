@@ -151,7 +151,7 @@ class ChallengeServiceTest {
     @Test
     void processChallengeResult_ChallengerFinishes_SetsStatusToPending() {
         // Arrange
-        when(challengeRepository.findById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
+        when(challengeRepository.findLockedById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
 
         // Act
         challengeService.processChallengeResult(activeChallenge.getChallengeId(), challenger.getUserId(), 80, 120);
@@ -168,7 +168,7 @@ class ChallengeServiceTest {
     void processChallengeResult_OpponentFinishesWithHigherScore_OpponentWins() {
         // Arrange
         activeChallenge.setStatus(ChallengeStatus.PENDING); // A kihívó már lejátszotta
-        when(challengeRepository.findById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
+        when(challengeRepository.findLockedById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
 
         // A kihívó korábbi eredménye: 80 pont
         Result challengerResult = new Result();
@@ -196,7 +196,7 @@ class ChallengeServiceTest {
     void processChallengeResult_SameScoreFasterTime_ChallengerWins() {
         // Arrange
         activeChallenge.setStatus(ChallengeStatus.PENDING);
-        when(challengeRepository.findById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
+        when(challengeRepository.findLockedById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
 
         // A kihívó eredménye: 100 pont, 60 másodperc alatt
         Result challengerResult = new Result();
