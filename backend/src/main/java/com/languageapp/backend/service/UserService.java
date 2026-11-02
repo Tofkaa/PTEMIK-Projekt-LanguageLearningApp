@@ -188,23 +188,15 @@ public class UserService {
         }
 
         String trimmedName = newName.trim();
-        User user = getUserByEmail(email);
+        userRepository.lockIdentityAllocation();
+        User user = userRepository.findByEmailForAuthentication(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         if (trimmedName.equals(user.getName())) {
             throw new BadRequestException("Az új felhasználónév nem lehet azonos a jelenlegivel!");
         }
 
-        String generatedTag;
-        int attempts = 0;
-        java.util.Random random = new java.util.Random();
-        do {
-            int randomTag = 1000 + random.nextInt(9000);
-            generatedTag = String.valueOf(randomTag);
-            attempts++;
-            if (attempts > 100) {
-                throw new BadRequestException("Túl sok felhasználó van ezzel a névvel. Kérlek, válassz egy egyedibb nevet!");
-            }
-        } while (userRepository.existsByNameAndUserTag(trimmedName, generatedTag));
+        String generatedTag = com.languageapp.backend.security.IdentityKeys.tag(userRepository,trimmedName);
 
         user.setName(trimmedName);
         user.setUserTag(generatedTag);
@@ -257,7 +249,7 @@ public class UserService {
             throw new BadRequestException("Kérlek, adj meg egy érvényes e-mail címet!");
         }
 
-        String normalizedNewEmail = newEmail.trim().toLowerCase(Locale.ROOT);
+        String normalizedNewEmail = com.languageapp.backend.security.IdentityKeys.email(newEmail);
 
         if (normalizedNewEmail.equalsIgnoreCase(currentEmail)) {
             throw new BadRequestException("Az új e-mail cím nem lehet azonos a jelenlegivel!");

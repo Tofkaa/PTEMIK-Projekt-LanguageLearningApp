@@ -79,6 +79,10 @@
     "environment": "OAUTH_IDENTITY_TEST_DATABASE_URL",
     "prefix": "languageapp_oauth_check_"
   },
+  "IdentityUniquenessPersistenceTest": {
+    "environment": "IDENTITY_UNIQUENESS_TEST_DATABASE_URL",
+    "prefix": "languageapp_identity_check_"
+  },
   "InvitationPersistenceTest": {
     "environment": "INVITATION_TEST_DATABASE_URL",
     "prefix": "languageapp_invitation_check_"

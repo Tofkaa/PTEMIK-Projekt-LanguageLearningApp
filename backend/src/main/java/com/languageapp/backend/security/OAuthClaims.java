@@ -7,7 +7,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import java.net.URI;
-import java.util.Locale;
 import java.util.Map;
 
 /** Validates server-fetched userinfo; this does not parse or trust browser-supplied identity claims. */
@@ -24,11 +23,10 @@ public record OAuthClaims(AuthProvider provider,String subject,String email,Stri
                 || (provider==AuthProvider.DISCORD && !subject.matches("[0-9]{1,20}"))) throw failure("identity_unavailable");
         if (!Boolean.TRUE.equals(attributes.get(provider==AuthProvider.GOOGLE?"email_verified":"verified")))
             throw failure("unverified_email");
-        String email=text(attributes.get("email"));
-        if (email==null || email.length()>254 || !email.equals(email.trim())) throw failure("identity_unavailable");
+        String email=IdentityKeys.email(text(attributes.get("email")));
+        if (email==null || email.length()>254) throw failure("identity_unavailable");
         try { new InternetAddress(email,true).validate(); }
         catch (Exception invalid) { throw failure("identity_unavailable"); }
-        email=email.toLowerCase(Locale.ROOT);
         String name=text(attributes.get(provider==AuthProvider.GOOGLE?"name":"username"));
         if (name==null || name.isBlank()) name="Felhasználó";
         if (name.codePointCount(0,name.length())>255) name=name.substring(0,name.offsetByCodePoints(0,255));

@@ -105,7 +105,7 @@ class FederatedIdentityPersistenceTest {
     }
     User account(AuthProvider provider,String subject,String email) {
         return tx.execute(status->{
-            User user=new User();user.setEmail(email);user.setName("Existing chosen name");user.setAuthProvider(provider);
+            User user=new User();user.setEmail(email);user.setName("Existing chosen name "+UUID.randomUUID());user.setAuthProvider(provider);
             user.setProviderId(subject);user.setVerified(true);user.setXp(37);user.setRole(Role.TEACHER);
             user.setActiveCourse(courses.findByLanguageCode("en").orElseThrow());user.setUserTag("1234");
             user.setFriendCode(UUID.randomUUID().toString().substring(0,8));em.persist(user);em.flush();return user;

@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.*;
 
@@ -19,7 +18,6 @@ public class FederatedIdentityService {
     private final RefreshTokenService sessions;
     private final JwtService jwt;
     private final Clock clock;
-    private static final SecureRandom RANDOM=new SecureRandom();
     public record Binding(UUID userId,AuthProvider provider,String subject) implements java.io.Serializable { }
     public record Login(String accessToken,String refreshToken) { }
 
@@ -44,12 +42,13 @@ public class FederatedIdentityService {
             if (user.getAuthProvider()!=claims.provider() || !claims.subject().equals(user.getProviderId()))
                 throw OAuthClaims.failure("identity_unavailable");
         } else {
-            if (users.existsByEmailIgnoreCase(claims.email())) throw OAuthClaims.failure("email_in_use");
-            user=new User(); user.setEmail(claims.email()); user.setName(claims.name());
+            users.lockIdentityAllocation();
+            if (users.existsByEmailIgnoreCase(IdentityKeys.email(claims.email()))) throw OAuthClaims.failure("email_in_use");
+            user=new User(); user.setEmail(IdentityKeys.email(claims.email())); user.setName(claims.name().trim());
             user.setAuthProvider(claims.provider()); user.setProviderId(claims.subject());
             user.setRole(Role.STUDENT); user.setPreferredDifficulty(DifficultyLevel.DYNAMIC); user.setVerified(true);
             user.setActiveCourse(courses.findByLanguageCode("en").orElseThrow(() -> OAuthClaims.failure("identity_unavailable")));
-            user.setFriendCode(friendCode()); user.setUserTag(tag(claims.name())); user.setProfilePictureUrl(claims.picture());
+            user.setFriendCode(IdentityKeys.friendCode(users)); user.setUserTag(IdentityKeys.tag(users,user.getName())); user.setProfilePictureUrl(claims.picture());
             users.saveAndFlush(user);
         }
         OAuthIdentity identity=new OAuthIdentity(); identity.setProvider(claims.provider()); identity.setSubject(claims.subject()); identity.setUser(user);
@@ -77,21 +76,5 @@ public class FederatedIdentityService {
         var details=org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
                 .password(user.getPasswordHash()!=null?user.getPasswordHash():"").authorities("ROLE_"+user.getRole().name()).build();
         return new Login(jwt.generateSessionToken(details,session.id()),session.rawToken());
-    }
-    private String friendCode() {
-        String alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        for(int attempt=0;attempt<100;attempt++) {
-            StringBuilder code=new StringBuilder();
-            for(int i=0;i<6;i++) code.append(i==3?'-':alphabet.charAt(RANDOM.nextInt(alphabet.length())));
-            if (!users.existsByFriendCode(code.toString())) return code.toString();
-        }
-        throw OAuthClaims.failure("identity_unavailable");
-    }
-    private String tag(String name) {
-        for(int attempt=0;attempt<100;attempt++) {
-            String tag=String.valueOf(1000+RANDOM.nextInt(9000));
-            if (!users.existsByNameAndUserTag(name,tag)) return tag;
-        }
-        throw OAuthClaims.failure("identity_unavailable");
     }
 }

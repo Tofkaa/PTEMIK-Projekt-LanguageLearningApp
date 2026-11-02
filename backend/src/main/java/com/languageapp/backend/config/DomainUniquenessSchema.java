@@ -71,7 +71,7 @@ public class DomainUniquenessSchema {
                 !compact(check.getFirst().get("definition").toString()).replace("(","").replace(")","").equals("checkuser_id<>friend_id"))
             throw new IllegalStateException("Domain uniqueness check definition mismatch: ck_r36_friend_not_self");
     }
-    private void verifyIndex(String name,String table,boolean nullsNotDistinct,List<String> keys) {
+    void verifyIndex(String name,String table,boolean nullsNotDistinct,List<String> keys) {
         var rows=jdbc.queryForList("select i.indisunique,i.indisvalid,i.indisready,i.indnullsnotdistinct,i.indnatts," +
                 " i.indpred is null as complete from pg_index i join pg_class ix on ix.oid=i.indexrelid " +
                 "join pg_class t on t.oid=i.indrelid join pg_namespace ns on ns.oid=t.relnamespace " +
@@ -85,6 +85,7 @@ public class DomainUniquenessSchema {
         for(int index=0;index<keys.size();index++) {
             String actual=jdbc.queryForObject("select pg_get_indexdef(to_regclass(?),?,true)",String.class,name,index+1);
             if(actual==null || !compact(actual).replace("(word)::text","word").replace("word::text","word")
+                    .replace("(email)::text","email").replace("email::text","email")
                     .replace("'nfc'::text","nfc").equals(keys.get(index)))
                 throw new IllegalStateException("Domain uniqueness index key mismatch: "+name+" ("+actual+")");
         }

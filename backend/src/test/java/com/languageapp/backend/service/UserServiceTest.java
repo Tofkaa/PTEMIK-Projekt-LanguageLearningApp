@@ -247,6 +247,7 @@ class UserServiceTest {
         mockUser.setRole(Role.STUDENT);
         mockUser.setPreferredDifficulty(DifficultyLevel.MEDIUM);
 
+        when(userRepository.findByEmailForAuthentication(testEmail)).thenReturn(Optional.of(mockUser));
         when(userRepository.findByEmail(testEmail)).thenReturn(Optional.of(mockUser));
         when(userRepository.existsByNameAndUserTag(eq("UjNev"), anyString())).thenReturn(false);
 

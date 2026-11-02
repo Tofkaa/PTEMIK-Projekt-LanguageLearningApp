@@ -26,4 +26,5 @@ public class RegisterRequest {
     @NotNull(message = "Az ÁSZF elfogadása kötelező!")
     @AssertTrue(message = "Az ÁSZF elfogadása kötelező!")
     private Boolean acceptTerms;
+    public void setEmail(String value) {this.email=com.languageapp.backend.security.IdentityKeys.email(value);}
 }

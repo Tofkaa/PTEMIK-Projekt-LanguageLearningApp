@@ -19,11 +19,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     record VocabularyContext(UUID userId, UUID courseId, String language) { }
     @Query("select new com.languageapp.backend.repository.UserRepository$VocabularyContext(u.userId,c.courseId,c.languageCode) "
-            + "from User u left join u.activeCourse c where u.email=:email and u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED")
+            + "from User u left join u.activeCourse c where lower(trim(u.email))=lower(trim(:email)) and u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED")
     Optional<VocabularyContext> findVocabularyContext(@Param("email") String email);
 
     record AccessState(UUID userId,boolean active,boolean verified,com.languageapp.backend.enums.Role role) { }
-    @Query("select new com.languageapp.backend.repository.UserRepository$AccessState(u.userId,u.isActive,u.isVerified,u.role) from User u where u.email=:email")
+    @Query("select new com.languageapp.backend.repository.UserRepository$AccessState(u.userId,u.isActive,u.isVerified,u.role) from User u where lower(trim(u.email))=lower(trim(:email))")
     Optional<AccessState> findAccessState(@Param("email") String email);
 
     /** Serialize rare privilege changes before reading the actor or locking the target row. */
@@ -35,7 +35,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     record CourseSelection(UUID userId, UUID courseId, String code, long revision, UUID lastIntentId) { }
     @Query("select new com.languageapp.backend.repository.UserRepository$CourseSelection(u.userId,c.courseId,c.languageCode,u.activeCourseRevision,u.lastCourseIntentId) " +
-            "from User u left join u.activeCourse c where u.email=:email and u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED")
+            "from User u left join u.activeCourse c where lower(trim(u.email))=lower(trim(:email)) and u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED")
     Optional<CourseSelection> findCourseSelection(@Param("email") String email);
     @Modifying(flushAutomatically=true, clearAutomatically=true)
     @Query(value="update users set active_course_id=:courseId, active_course_revision=active_course_revision+1, last_course_intent_id=:intent, row_version=row_version+1 " +
@@ -43,11 +43,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     int changeCourseSelection(@Param("id") UUID id,@Param("courseId") UUID courseId,@Param("revision") long revision,@Param("intent") UUID intent);
     record NotificationUser(UUID userId,int xp,UUID courseId,String courseCode,long courseRevision) { }
     @Query("select new com.languageapp.backend.repository.UserRepository$NotificationUser(u.userId,u.xp,c.courseId,c.languageCode,u.activeCourseRevision) " +
-            "from User u left join u.activeCourse c where u.email=:email")
+            "from User u left join u.activeCourse c where lower(trim(u.email))=lower(trim(:email))")
     Optional<NotificationUser> findNotificationUser(@Param("email") String email);
 
-    Optional<User> findByEmail(String email);
-    boolean existsByEmailIgnoreCase(String email);
+    @Query("select u from User u where lower(trim(u.email))=lower(trim(:email))")
+    Optional<User> findByEmail(@Param("email") String email);
+    @Query("select count(u)>0 from User u where lower(trim(u.email))=lower(trim(:email))")
+    boolean existsByEmailIgnoreCase(@Param("email") String email);
 
     // A pre-existing provider+subject is evidence; email equality alone never is.
     @Query("select u.userId from User u where u.authProvider=:provider and u.providerId=:subject")
@@ -55,7 +57,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             @Param("subject") String subject,org.springframework.data.domain.Pageable limit);
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    @Query("select u.userId from User u where u.email = :email and u.isActive = true")
+    @Query("select u.userId from User u where lower(trim(u.email)) = lower(trim(:email)) and u.isActive = true")
     Optional<UUID> findActiveProfileUserId(@Param("email") String email);
 
     /** Never merge a stale User after a slow external upload; update only this field on an active account. */
@@ -65,7 +67,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     int updateActiveProfilePicture(@Param("id") UUID id, @Param("url") String url);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u where u.email = :email")
+    @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
     Optional<User> findByEmailForAuthentication(@Param("email") String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -77,18 +79,25 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findForLearningUpdate(@Param("id") UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u where u.email = :email")
+    @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
     Optional<User> findByEmailForAccountDeletion(@Param("email") String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from User u where u.email = :email")
+    @Query("select u from User u where lower(trim(u.email)) = lower(trim(:email))")
     Optional<User> findByEmailForInvitationUpdate(@Param("email") String email);
 
-    boolean existsByEmail(String email);
+    @Query("select count(u)>0 from User u where lower(trim(u.email))=lower(trim(:email))")
+    boolean existsByEmail(@Param("email") String email);
 
+
+    /** Acquire before User row locks for enrollment/rename; held through commit, shared across nodes. */
+    @org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name="jakarta.persistence.query.timeout",value="5000"))
+    @Query(value="select 1 from pg_advisory_xact_lock(72416001)",nativeQuery=true)
+    int lockIdentityAllocation();
 
     boolean existsByFriendCode(String friendCode);
-    boolean existsByNameAndUserTag(String name, String userTag);
+    @Query("select count(u)>0 from User u where trim(u.name)=trim(:name) and u.userTag=:tag and u.role<>com.languageapp.backend.enums.Role.DELETED and u.passwordHash is distinct from 'DELETED'")
+    boolean existsByNameAndUserTag(@Param("name") String name, @Param("tag") String userTag);
 
     @Query("select u from User u where u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED order by u.xp desc, u.userId limit 50")
     List<User> findTop50ByOrderByXpDesc();
@@ -96,7 +105,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<User> findTop50ByOrderByStreakDesc();
 
     Optional<User> findByFriendCode(String friendCode);
-    Optional<User> findByNameAndUserTag(String name, String userTag);
+    @Query("select u from User u where trim(u.name)=trim(:name) and u.userTag=:tag and u.role<>com.languageapp.backend.enums.Role.DELETED and u.passwordHash is distinct from 'DELETED'")
+    Optional<User> findByNameAndUserTag(@Param("name") String name, @Param("tag") String userTag);
 
 
     @Query(value = "SELECT * FROM users ORDER BY created_at DESC", nativeQuery = true)

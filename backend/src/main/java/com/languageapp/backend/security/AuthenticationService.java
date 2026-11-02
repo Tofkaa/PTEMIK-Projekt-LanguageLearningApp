@@ -49,11 +49,14 @@ public class AuthenticationService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
+        request.setEmail(IdentityKeys.email(request.getEmail()));
         PasswordPolicy.require(request.getPassword());
         log.info("auth.registration.requested");
         if (request.getRole() != null && request.getRole() != Role.STUDENT && request.getRole() != Role.TEACHER)
             throw new BadRequestException("Csak diák- vagy tanárfiók regisztrálható.");
 
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        userRepository.lockIdentityAllocation();
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             log.warn("auth.registration.duplicate");
             throw new BadRequestException("This email already exists!");
@@ -61,8 +64,8 @@ public class AuthenticationService {
 
         User user = new User();
         user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setName(request.getName());
+        user.setPasswordHash(encodedPassword);
+        user.setName(request.getName().trim());
         user.setVerified(false);
 
         if (request.getPreferredDifficulty() != null && !request.getPreferredDifficulty().isBlank()) {
@@ -82,23 +85,8 @@ public class AuthenticationService {
             user.setTermsAcceptedAt(clock.instant());
         }
 
-        String generatedFriendCode;
-        do {
-            generatedFriendCode = generateFriendCode();
-        } while (userRepository.existsByFriendCode(generatedFriendCode));
-        user.setFriendCode(generatedFriendCode);
-
-        String generatedTag;
-        int attempts = 0;
-        do {
-            int randomTag = 1000 + new java.util.Random().nextInt(9000);
-            generatedTag = String.valueOf(randomTag);
-            attempts++;
-            if (attempts > 100) {
-                throw new BadRequestException("Túl sok felhasználó van ezzel a névvel. Kérlek, válassz egy egyedibb nevet!");
-            }
-        } while (userRepository.existsByNameAndUserTag(request.getName(), generatedTag));
-        user.setUserTag(generatedTag);
+        user.setFriendCode(IdentityKeys.friendCode(userRepository));
+        user.setUserTag(IdentityKeys.tag(userRepository,user.getName()));
 
         String targetCourseCode = request.getCourseCode() != null ? request.getCourseCode() : "en";
         Course defaultCourse = courseRepository.findByLanguageCode(targetCourseCode)
@@ -183,7 +171,7 @@ public class AuthenticationService {
     public void requestPasswordReset(String email) {
         log.info("auth.reset.requested");
 
-        userRepository.findByEmailForAuthentication(email)
+        userRepository.findByEmailForAuthentication(IdentityKeys.email(email))
                 .filter(user -> user.isActive() && user.getRole() != Role.DELETED).ifPresent(user -> {
             // Delete previous tokens
             passwordResetTokenRepository.deleteByUser_UserId(user.getUserId());
@@ -244,6 +232,7 @@ public class AuthenticationService {
 
     @Transactional
     public AuthResult authenticate(LoginRequest request) {
+        request.setEmail(IdentityKeys.email(request.getEmail()));
         log.info("auth.login.requested");
 
         User user = userRepository.findByEmailForAuthentication(request.getEmail()).orElse(null);
@@ -326,17 +315,4 @@ public class AuthenticationService {
                 });
     }
 
-    private String generateFriendCode() {
-        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        java.util.Random rnd = new java.util.Random();
-        StringBuilder sb = new StringBuilder(7);
-        for (int i = 0; i < 6; i++) {
-            if (i == 3) {
-                sb.append('-');
-            } else {
-                sb.append(chars.charAt(rnd.nextInt(chars.length())));
-            }
-        }
-        return sb.toString();
-    }
 }

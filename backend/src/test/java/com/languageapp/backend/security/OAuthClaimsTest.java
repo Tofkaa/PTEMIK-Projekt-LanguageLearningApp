@@ -51,7 +51,7 @@ class OAuthClaimsTest {
         assertThrows(OAuth2AuthenticationException.class,()->OAuthClaims.from(request("google"),principal(attributes,subject)));
     }
     @Test void refusesMissingOrMalformedEmailsAndOversizedIdentifiers() {
-        for(Object email:Arrays.asList(null,"","not-an-email"," spaced@example.test","x".repeat(260)+"@example.test")) {
+        for(Object email:Arrays.asList(null,"","not-an-email","x".repeat(260)+"@example.test")) {
             var attributes=claims("google"); attributes.put("email",email);
             assertThrows(OAuth2AuthenticationException.class,()->OAuthClaims.from(request("google"),principal(attributes,"123456")));
         }
@@ -61,5 +61,9 @@ class OAuthClaimsTest {
     @Test void doesNotUseAnUnsafeOptionalPhotoAsAnImageSource() {
         var attributes=claims("google"); attributes.put("picture","javascript:alert(1)");
         assertNull(OAuthClaims.from(request("google"),principal(attributes,"123456")).picture());
+    }
+    @Test void emailCanonicalizationMatchesLocalEnrollment() {
+        var attributes=claims("google");attributes.put("email"," Spaced.Name+Tag@Example.TEST ");
+        assertEquals("spaced.name+tag@example.test",OAuthClaims.from(request("google"),principal(attributes,"123456")).email());
     }
 }
