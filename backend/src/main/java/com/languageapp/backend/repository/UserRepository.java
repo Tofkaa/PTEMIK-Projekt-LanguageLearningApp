@@ -38,7 +38,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             "from User u left join u.activeCourse c where u.email=:email and u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED")
     Optional<CourseSelection> findCourseSelection(@Param("email") String email);
     @Modifying(flushAutomatically=true, clearAutomatically=true)
-    @Query(value="update users set active_course_id=:courseId, active_course_revision=active_course_revision+1, last_course_intent_id=:intent " +
+    @Query(value="update users set active_course_id=:courseId, active_course_revision=active_course_revision+1, last_course_intent_id=:intent, row_version=row_version+1 " +
             "where user_id=:id and active_course_revision=:revision and is_active=true and role<>'DELETED'",nativeQuery=true)
     int changeCourseSelection(@Param("id") UUID id,@Param("courseId") UUID courseId,@Param("revision") long revision,@Param("intent") UUID intent);
     record NotificationUser(UUID userId,int xp,UUID courseId,String courseCode,long courseRevision) { }
@@ -61,7 +61,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     /** Never merge a stale User after a slow external upload; update only this field on an active account. */
     @org.springframework.transaction.annotation.Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update User u set u.profilePictureUrl = :url where u.userId = :id and u.isActive = true")
+    @Query("update User u set u.profilePictureUrl = :url, u.rowVersion=u.rowVersion+1 where u.userId = :id and u.isActive = true")
     int updateActiveProfilePicture(@Param("id") UUID id, @Param("url") String url);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -103,7 +103,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     List<User> findAllUsersIncludingDeleted();
 
     @Modifying
-    @Query(value = "UPDATE users SET is_active = :status WHERE user_id = :userId", nativeQuery = true)
+    @Query(value = "UPDATE users SET is_active = :status, row_version=row_version+1 WHERE user_id = :userId", nativeQuery = true)
     void updateUserStatus(@Param("userId") java.util.UUID userId, @Param("status") boolean status);
 
     /**
@@ -111,7 +111,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * Resets the streak to 0 for all users whose last activity was before yesterday.
      */
     @Modifying
-    @Query("UPDATE User u SET u.streak = 0 WHERE u.streak > 0 AND (u.lastActivityDate IS NULL OR u.lastActivityDate < :yesterday)")
+    @Query("UPDATE User u SET u.streak = 0, u.rowVersion=u.rowVersion+1 WHERE u.streak > 0 AND (u.lastActivityDate IS NULL OR u.lastActivityDate < :yesterday)")
     int resetExpiredStreaks(@Param("yesterday") LocalDate yesterday);
 
 }

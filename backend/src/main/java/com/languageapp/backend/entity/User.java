@@ -29,6 +29,12 @@ public class User {
     @Column(name = "user_id", updatable = false, nullable = false)
     private UUID userId;
 
+    /** Every ORM and bulk write participates; stale full-row saves must fail instead of losing another update. */
+    @Version
+    @Column(name = "row_version", nullable = false, columnDefinition = "bigint default 0")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private long rowVersion;
+
     @Column(nullable = false)
     private String name;
 

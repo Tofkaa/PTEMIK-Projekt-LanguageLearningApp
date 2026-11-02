@@ -194,6 +194,12 @@ docker compose up -d --build
 
 Az adatbázis névvel ellátott Docker-volume-ban marad meg. A `docker compose down -v` ezt az adatot is törölné, ezért normál leállításhoz vagy frissítéshez ne használd. Már létrehozott adatbázis jelszavát az `.env` átírása önmagában nem módosítja.
 
+### Párhuzamos fiókmódosítások
+
+A felhasználói rekord verzióellenőrzést használ: egy régi állapotból induló mentés nem írhatja felül egy másik kérés XP-, streak-, profil- vagy jogosultságmódosítását. Ütközéskor az API 409-et ad; frissítés után a művelet újra megpróbálható. A szerver nem ismétel meg automatikusan tetszőleges módosító kéréseket.
+
+Az első ilyen verzióra frissítéskor a Hibernate a `users.row_version` nem nullázható, 0 alapértékű oszlopát is létrehozza. Előtte készíts adatbázismentést, és állítsd le az összes régi backendpéldányt; régi és új írók ne fussanak együtt. Saját adatjavító SQL esetén a módosított User-sor `row_version` értékét is növeld eggyel. A közvetlen SQL-es kurzus-, profilkép-, státusz-, streak- és kihívásbónusz-írások ezt az alkalmazásban már megteszik.
+
 ## Gyakori indulási problémák
 
 | Jelenség | Ellenőrzés |

@@ -42,7 +42,7 @@ public class ChallengeSettlementService {
             var locked=jdbc.queryForList("select user_id from users where user_id=? for update skip locked",
                     UUID.class,winner.getUserId());
             if (locked.isEmpty()) return false;
-            jdbc.update("update users set xp=xp+50 where user_id=?",winner.getUserId());
+            jdbc.update("update users set xp=xp+50, row_version=row_version+1 where user_id=?",winner.getUserId());
             em.refresh(winner);
         }
         challenge.setWinner(winner);

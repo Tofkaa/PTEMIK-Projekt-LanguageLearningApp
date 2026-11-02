@@ -95,12 +95,14 @@ class CourseScopePersistenceTest {
     }
     @Test void staleManagedUserSaveCannotRollBackCourseMetadata() throws Exception {
         User u=account();Course b=otherCourse();var worker=Executors.newSingleThreadExecutor();UUID intent=UUID.randomUUID();
-        try {tx.executeWithoutResult(s->{
+        try {assertThrows(org.springframework.orm.ObjectOptimisticLockingFailureException.class,()->tx.executeWithoutResult(s->{
             var stale=users.findById(u.getUserId()).orElseThrow();
             try {worker.submit(()->profiles.changeActiveCourse(u.getEmail(),b.getLanguageCode(),0,intent)).get(10,TimeUnit.SECONDS);}
             catch(Exception e){throw new RuntimeException(e);}
             stale.setXp(777);users.saveAndFlush(stale);
-        });}finally{worker.shutdownNow();}
+        }));}finally{worker.shutdownNow();}
+        // A stale whole-user save is now rejected. An explicit fresh retry retains the course CAS metadata.
+        tx.executeWithoutResult(s -> users.findForLearningUpdate(u.getUserId()).orElseThrow().setXp(777));
         var current=users.findById(u.getUserId()).orElseThrow();
         assertEquals(777,current.getXp());assertEquals(1,current.getActiveCourseRevision());assertEquals(intent,current.getLastCourseIntentId());
         assertEquals(b.getCourseId(),users.findCourseSelection(u.getEmail()).orElseThrow().courseId());
