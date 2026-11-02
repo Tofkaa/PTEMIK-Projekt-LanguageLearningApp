@@ -31,7 +31,7 @@ public class VocabularyLookupStore {
         String language=courseId==null?context.language():courses.findById(courseId).orElseThrow(()->new ResourceNotFoundException("Course not found")).getLanguageCode();
         Map<String,VocabularyResponse> existing=new HashMap<>();
         vocabulary.findLookupWordSnapshots(context.userId(),selected,words).stream().filter(v->usableTranslation(v.translation()))
-                .forEach(v->existing.put(v.word().toLowerCase(Locale.ROOT),VocabularyResponse.builder().vocabularyId(v.id()).word(v.word())
+                .forEach(v->existing.put(VocabularyWordKey.of(v.word()),VocabularyResponse.builder().vocabularyId(v.id()).word(v.word())
                         .translation(v.translation()).srsLevel(v.level()).nextPracticeAt(v.nextPractice()).isNewAddition(false).build()));
         return new Snapshot(context.userId(),selected,language,Map.copyOf(existing),courseId!=null);
     }
@@ -51,7 +51,7 @@ public class VocabularyLookupStore {
     public void saveKnown(String email,Snapshot snapshot,Map<String,String> translations) {
         User user=current(email,snapshot);
         Map<String,StudentVocabulary> existing=new HashMap<>();
-        vocabulary.findLookupWords(user.getUserId(),snapshot.courseId(),translations.keySet()).forEach(v->existing.put(v.getWord().toLowerCase(Locale.ROOT),v));
+        vocabulary.findLookupWords(user.getUserId(),snapshot.courseId(),translations.keySet()).forEach(v->existing.put(VocabularyWordKey.of(v.getWord()),v));
         boolean changed=false;
         for(var translation:translations.entrySet()) {
             var previous=existing.get(translation.getKey());

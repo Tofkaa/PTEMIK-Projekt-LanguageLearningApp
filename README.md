@@ -200,6 +200,12 @@ A felhasználói rekord verzióellenőrzést használ: egy régi állapotból in
 
 Az első ilyen verzióra frissítéskor a Hibernate a `users.row_version` nem nullázható, 0 alapértékű oszlopát is létrehozza. Előtte készíts adatbázismentést, és állítsd le az összes régi backendpéldányt; régi és új írók ne fussanak együtt. Saját adatjavító SQL esetén a módosított User-sor `row_version` értékét is növeld eggyel. A közvetlen SQL-es kurzus-, profilkép-, státusz-, streak- és kihívásbónusz-írások ezt az alkalmazásban már megteszik.
 
+### Adatbázis-egyediség meglévő adatoknál
+
+A backend induláskor ellenőrzi a haladások `(user, lecke, szint)`, kitüntetések `(user, kitüntetés)`, szótári szavak `(user, kurzus, normalizált szó)` és iránytól független barátpárok egyediségét. A szótári kulcs a szélső szóközöket, kis-/nagybetűt és az ékezetek NFC-ábrázolását egységesen kezeli. A régi, ismeretlen szintű haladásból is legfeljebb egy lehet ugyanarra a felhasználóra és leckére. Saját magával barátkapcsolat nem hozható létre.
+
+Az első ilyen frissítés előtt készíts mentést, és állítsd le a régi backendpéldányokat. Az ellenőrzés és a védőindexek létrehozása közös tranzakcióban, korlátos zárolási várakozással történik. A már létező indexek tényleges definícióját is ellenőrzi. Meglévő ütközésnél az indulás megáll, és csak a hibás csoportok számát naplózza; nem töröl vagy olvaszt össze történeti rekordokat. Az ütköző adatokat a mentés megőrzésével, külön felülvizsgálattal kell rendezni, majd a backend újraindítható. Normál használat közben egy adatbázis-egyediségi ütközés 409-es választ ad.
+
 ## Gyakori indulási problémák
 
 | Jelenség | Ellenőrzés |

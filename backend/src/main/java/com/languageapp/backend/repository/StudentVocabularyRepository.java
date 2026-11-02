@@ -18,10 +18,12 @@ import java.util.UUID;
 @Repository
 public interface StudentVocabularyRepository extends JpaRepository<StudentVocabulary, UUID> {
     record LookupWord(java.util.UUID id,String word,String translation,int level,java.time.Instant nextPractice) { }
-    @org.springframework.data.jpa.repository.Query("select new com.languageapp.backend.repository.StudentVocabularyRepository$LookupWord(v.vocabularyId,v.word,v.translation,v.srsLevel,v.nextPracticeAt) "
-            + "from StudentVocabulary v where v.user.userId=:userId and v.course.courseId=:courseId and lower(v.word) in :words")
+    @Query("select new com.languageapp.backend.repository.StudentVocabularyRepository$LookupWord(v.vocabularyId,v.word,v.translation,v.srsLevel,v.nextPracticeAt) " +
+            "from StudentVocabulary v where v.user.userId=:userId and v.course.courseId=:courseId " +
+            "and cast(function('normalize',lower(trim(v.word))) as string) in :words")
     java.util.List<LookupWord> findLookupWordSnapshots(java.util.UUID userId,java.util.UUID courseId,java.util.Collection<String> words);
-    @org.springframework.data.jpa.repository.Query("select v from StudentVocabulary v where v.user.userId=:userId and v.course.courseId=:courseId and lower(v.word) in :words")
+    @Query("select v from StudentVocabulary v where v.user.userId=:userId and v.course.courseId=:courseId " +
+            "and cast(function('normalize',lower(trim(v.word))) as string) in :words")
     java.util.List<StudentVocabulary> findLookupWords(java.util.UUID userId,java.util.UUID courseId,java.util.Collection<String> words);
 
 
@@ -44,7 +46,11 @@ public interface StudentVocabularyRepository extends JpaRepository<StudentVocabu
     /**
      * Checks for the existence of a word in a user's active course vocabulary to prevent duplicates.
      */
-    Optional<StudentVocabulary> findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(UUID userId, UUID courseId, String word);
+    @Query("select v from StudentVocabulary v where v.user.userId=:userId and v.course.courseId=:courseId " +
+            "and cast(function('normalize',lower(trim(v.word))) as string)=" +
+            "cast(function('normalize',lower(trim(:word))) as string)")
+    Optional<StudentVocabulary> findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(
+            @Param("userId") UUID userId,@Param("courseId") UUID courseId,@Param("word") String word);
 
     /**
      * Fetches vocabulary items scheduled for review up to the specified time for a specific course.

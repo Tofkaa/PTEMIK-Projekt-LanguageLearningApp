@@ -36,7 +36,7 @@ public class VocabularyService {
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
     public VocabularyResponse lookupAndSaveWord(String email,String word,String source,UUID courseId) {
         com.languageapp.backend.validation.AnswerLimits.requireWord(word);
-        String normalized=word.trim().toLowerCase(Locale.ROOT);
+        String normalized=VocabularyWordKey.of(word);
         com.languageapp.backend.validation.AnswerLimits.requireWord(normalized);
         if(source!=null && source.length()>50)throw new com.languageapp.backend.exception.BadRequestException("A szótári forrás legfeljebb 50 karakter lehet.");
         var snapshot=lookupStore.snapshot(email,List.of(normalized),courseId);
@@ -130,7 +130,7 @@ public class VocabularyService {
         return allVocabs.stream()
                 .filter(voc -> voc.getSrsLevel() >= 3)
                 .collect(Collectors.toMap(
-                        voc -> voc.getWord().toLowerCase(),
+                        voc -> VocabularyWordKey.of(voc.getWord()),
                         StudentVocabulary::getSrsLevel,
                         (existing, replacement) -> existing
                 ));
@@ -171,7 +171,7 @@ public class VocabularyService {
     public void addKnownWordsBatch(String email,List<String> words,UUID courseId) {
         if(words==null || words.isEmpty())return;
         com.languageapp.backend.validation.AnswerLimits.requireWords(words);
-        List<String> normalized=words.stream().map(word->word.trim().toLowerCase(Locale.ROOT)).distinct().toList();
+        List<String> normalized=words.stream().map(VocabularyWordKey::of).distinct().toList();
         var snapshot=lookupStore.snapshot(email,normalized,courseId);
         List<String> missing=normalized.stream().filter(word->!snapshot.existing().containsKey(word)).toList();
         if(missing.isEmpty())return;

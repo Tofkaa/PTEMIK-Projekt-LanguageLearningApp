@@ -106,7 +106,7 @@ class AchievementMetricsPersistenceTest {
         tx.executeWithoutResult(status -> {
             friendship(f.user(),f.other(),FriendshipStatus.ACCEPTED);
             friendship(f.third(),f.user(),FriendshipStatus.ACCEPTED);
-            friendship(f.user(),f.third(),FriendshipStatus.PENDING);
+            friendship(f.user(),user(em.find(Course.class,f.course().getCourseId())),FriendshipStatus.PENDING);
             friendship(f.other(),f.third(),FriendshipStatus.ACCEPTED);
             challenge(f.user(),f.other(),f.user(),f.lesson(),ChallengeStatus.COMPLETED);
             challenge(f.other(),f.user(),f.user(),f.lesson(),ChallengeStatus.COMPLETED);
