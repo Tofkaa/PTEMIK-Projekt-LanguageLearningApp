@@ -44,7 +44,7 @@ docker compose version
 mkcert -version
 ```
 
-A `docker version` parancsnál a szervernek is elérhetőnek kell lennie. Legyen szabad a 80-as, 443-as, 8080-as és 5432-es port, valamint elegendő hely az image-eknek és a build cache-nek a Docker által használt lemezen is.
+A `docker version` parancsnál a szervernek is elérhetőnek kell lennie. Legyen szabad a 80-as és 443-as port, valamint elegendő hely az image-eknek és a build cache-nek a Docker által használt lemezen is. A külön fejlesztői konfigurációhoz a helyi 8080-as és 5432-es port is szükséges.
 
 ### 2. A projekt letöltése
 
@@ -69,11 +69,13 @@ Nyisd meg a létrehozott `.env` fájlt egy szövegszerkesztőben, és töltsd ki
 
 | Változók | Kitöltés |
 |---|---|
-| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Az új, saját adatbázis felhasználója, egyedi jelszava és neve. A Compose ezekkel hozza létre az első adatbázist. |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Az adatbázist létrehozó, bootstraphoz és mentéshez használt adminisztrátor, egyedi jelszava és az adatbázis neve. A backend külön szerepkört használ. |
+| `APP_DB_USER`, `APP_DB_PASSWORD` | Külön alkalmazásszerepkör (alapérték: `languageapp_runtime`), önálló, legalább 32 karakteres véletlen jelszóval. Ne használd újra a `DB_PASSWORD` értékét. Meglévő telepítésnél is töltsd ki. |
+| `APP_DB_CONNECTION_LIMIT`, `APP_DB_POOL_MAX` | Kezdetben `16`, illetve `12`; a pool + egy LISTEN-kapcsolat + két tartalék férjen a szerepkör keretébe. |
 | `MAIL_OUTBOX_KEY`, `MAIL_OUTBOX_PREVIOUS_KEY` | A tartós levélsor önálló titkosítókulcsa és opcionális korábbi kulcsa; beállításuk lentebb. |
 | `JWT_SECRET` | Saját gépen generált, Base64-kódolt aláírókulcs; generálása lentebb. |
 | `FRONTEND_URL` | A mellékelt Dockeres telepítésnél `https://localhost`. Ez az e-mailes linkek és az engedélyezett böngészős eredet alapja. |
-| `OAUTH_AUTHORIZATION_BASE_URL` | Ennél a telepítésnél `http://localhost:8080`, a Google/Discord hitelesítés indításához. |
+| `OAUTH_AUTHORIZATION_BASE_URL` | Alaptelepítésnél `https://localhost`, a Google/Discord hitelesítés nyilvános eredete. A frontend buildje és a backend callbackje ugyanazt kapja. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | A rendelkezésre álló SMTP-szolgáltatás beállításai. Teszteléshez Mailtrap sandbox használható. |
 | `CLOUDINARY_URL` | A képfeltöltést biztosító Cloudinary-fiók kapcsolati adata, a mintában jelzett formátumban. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google OAuth-alkalmazás saját vagy külön biztosított azonosítói. |
@@ -118,8 +120,10 @@ Az `ACCEPTED` állapot az SMTP-szerver átvételét jelzi, **nem a postaládába
 
 Saját OAuth-alkalmazásnál az engedélyezett visszatérési címek:
 
-- Google: `http://localhost:8080/login/oauth2/code/google`
-- Discord: `http://localhost:8080/login/oauth2/code/discord`
+- Google: `https://localhost/login/oauth2/code/google`
+- Discord: `https://localhost/login/oauth2/code/discord`
+
+Ha a szolgáltatónál már a régi `http://localhost:8080/login/oauth2/code/...` cím van regisztrálva, a helyi fejlesztői konfigurációval megtartható: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build`. Ennél hagyd üresen az `OAUTH_AUTHORIZATION_BASE_URL` értékét, vagy add meg explicit a `http://localhost:8080` címet. Ez a változat a backend és az adatbázis portját kizárólag `127.0.0.1`-re publikálja. Az OAuth-eredet módosítása után a frontendet is újra kell buildelni, és a szolgáltatónál a hozzá tartozó callbacket engedélyezni.
 
 A frontend címe ettől továbbra is `https://localhost`. A Dockeres futtatáshoz elegendő a gyökér `.env`; a `frontend/.env.example` csak külön Vite-indítás esetén szükséges. A `VITE_` előtagú változók a böngészőnek készülő kódba kerülhetnek, ezért szolgáltatói titkot nem szabad ilyen változóba írni.
 
@@ -316,4 +320,31 @@ Assignment start/recovery transports detached prompt copies, without the correct
 
 ### PostgreSQL image build context
 
-`database/Dockerfile` builds the PostgreSQL runtime used by Compose and the isolated database test runner. It pins the upstream PostgreSQL 15.19 Alpine image by digest, applies available Alpine package updates at build time, removes the unused root-only `gosu` helper, and runs directly as `postgres`. `database/.dockerignore` allows only these two build files into that context. Database contents live in the Compose `postgres_data` volume; this directory contains no database dump, credentials or user records.
+`database/Dockerfile` builds the PostgreSQL runtime used by Compose and the isolated database test runner. It pins the upstream PostgreSQL 15.19 Alpine image by digest, applies available Alpine package updates at build time, removes the unused root-only `gosu` helper, and runs directly as `postgres`. `database/.dockerignore` admits the build files and the two generic application-role bootstrap scripts. Database contents live in the Compose `postgres_data` volume; this directory contains no database dump, credentials or user records.
+
+### Runtime boundaries and starting capacity budget (R27)
+
+The base Compose file publishes HTTPS on 443 and an HTTP-to-HTTPS redirect on 80. PostgreSQL and the bootstrap service use the internal `data` network; only the backend also joins the frontend's `edge` network for proxy traffic and outbound integrations. Direct developer ports require the explicit `docker-compose.dev.yml` override and bind to IPv4 loopback. Do not use that override for a public deployment.
+
+| Component | Memory / CPU / PID limit | Connection and work budget |
+|---|---|---|
+| PostgreSQL | 768 MiB / 1 CPU / 128 | 60 total connections; 128 MiB shared buffers |
+| Backend | 1536 MiB / 2 CPU / 256 | Hikari 12, dedicated LISTEN 1, role cap 16; Tomcat 64 threads / 2048 sockets / 256 backlog |
+| Frontend | 256 MiB / 0.5 CPU / 128 | Nginx bounded connections and SSE write timeouts |
+| Role bootstrap (one-shot) | 64 MiB / 0.25 CPU / 32 | Must complete before backend startup |
+
+The runtime role has no superuser, role/database creation, replication, RLS-bypass or inherited-role privileges. Bootstrap creates or updates it atomically and reassigns the application's existing database/public schema, tables, sequences and functions to it, excluding extension members. It refuses an existing privileged/inherited role. This retains schema-owner permissions needed by the current Hibernate startup DDL; versioned migrations with a separate non-owner runtime are R26 work. Stop old backends and take a verified private backup before the first upgrade. Existing `DB_USER`/`DB_PASSWORD` remain administrator credentials; changing those environment values does not rotate an existing PostgreSQL volume's password. Never delete the data volume to apply this change.
+
+The backend runs as UID/GID 10001 with a read-only root filesystem, dropped Linux capabilities and a bounded writable `/tmp`. Hikari acquisition times out after 2 seconds; PostgreSQL statements, lock waits and idle transactions after 10, 3 and 15 seconds respectively. Default Spring transactions have a 10-second timeout. The application gets 20 seconds for graceful shutdown inside Docker's 30-second stop window. Limits are a starting budget for one backend, not a universal capacity guarantee. Before adding replicas, sum every pool and dedicated connection, leave administrator/system headroom below PostgreSQL's 60-connection limit, and measure on the target host. A shared role's 16-connection cap applies across all replicas using it.
+
+Container health checks use PostgreSQL readiness and backend `/actuator/health/readiness`. Readiness includes database availability; liveness checks application state independently so pool exhaustion does not imply process failure. The two backend probe URLs return status only and are blocked with 404 at Nginx. Other Actuator endpoints retain administrator authentication. Docker health alone does not restart a running unhealthy container; operator supervision must distinguish sustained failures from temporary overload.
+
+Reproducible checks (Docker required, disposable databases only):
+
+```powershell
+python scripts/check_runtime_compose.py --output .quality-reports/runtime-compose.json
+python scripts/database_runtime_check.py --output .quality-reports/runtime-role.json
+python scripts/quality_gate.py integration
+```
+
+The R27 reference run used a Docker VM with about 8 GiB RAM: 1000 authenticated synthetic accounts each completed one HTTP request in waves of 32; the constrained backend image also completed 1000 real profile reads with the non-superuser role, read-only filesystem and the limits above. Pool exhaustion failed within its timeout and recovered; an overlong statement was cancelled and its connection reused. A separate HTTP/SSE test opened 1100 authenticated streams with eight writers and no orphan registrations. These are bounded workload checks, not a mixed production workload, long soak or proof of 1000 simultaneous active users. Public deployment capacity and SLOs require measurements with representative courses, exams, external service latency and the actual host.

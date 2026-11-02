@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.datasource.url=${SSE_TRANSPORT_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","server.address=127.0.0.1","app.sse.bus.enabled=true",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@org.springframework.test.context.TestPropertySource(locations="classpath:capacity.properties")
 class SseTransportPersistenceTest {
     @Value("${local.server.port}") int port;
     @Autowired SseService node;

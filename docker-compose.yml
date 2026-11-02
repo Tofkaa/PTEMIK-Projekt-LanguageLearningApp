@@ -10,28 +10,68 @@ services:
     build: ./database
     image: languageapp-postgres
     container_name: language_app_db
-    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0", "-c", "log_statement=none"]
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0", "-c", "log_statement=none", "-c", "max_connections=60", "-c", "shared_buffers=128MB"]
     restart: always
     logging: *bounded-logging
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
-    ports:
-      - "5432:5432"
+    networks: [data]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    shm_size: 128m
+    stop_grace_period: 30s
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -h 127.0.0.1']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  db-bootstrap:
+    image: languageapp-postgres
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/usr/local/bin/bootstrap-app-role"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${DB_NAME}
+      PGUSER: ${DB_USER}
+      PGPASSWORD: ${DB_PASSWORD}
+      POSTGRES_APP_USER: ${APP_DB_USER:-languageapp_runtime}
+      POSTGRES_APP_PASSWORD: ${APP_DB_PASSWORD:?Set an independent APP_DB_PASSWORD of at least 32 characters}
+      POSTGRES_APP_CONNECTION_LIMIT: ${APP_DB_CONNECTION_LIMIT:-16}
+    networks: [data]
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 32
+    logging: *bounded-logging
 
   backend:
     build: ./backend
     image: languageapp-backend
     container_name: languageapp-backend
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+      db-bootstrap:
+        condition: service_completed_successfully
     environment:
+      - APP_DB_POOL_MAX=${APP_DB_POOL_MAX:-12}
+      - APP_DB_CONNECTION_LIMIT=${APP_DB_CONNECTION_LIMIT:-16}
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${DB_NAME}
-      - SPRING_DATASOURCE_USERNAME=${DB_USER}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
+      - SPRING_DATASOURCE_USERNAME=${APP_DB_USER:-languageapp_runtime}
+      - SPRING_DATASOURCE_PASSWORD=${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET to a Base64-encoded random key of at least 32 bytes}
       - MAIL_OUTBOX_KEY=${MAIL_OUTBOX_KEY:?Set MAIL_OUTBOX_KEY to an independent Base64-encoded random key of exactly 32 bytes}
       - MAIL_OUTBOX_PREVIOUS_KEY=${MAIL_OUTBOX_PREVIOUS_KEY:-}
@@ -41,14 +81,22 @@ services:
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - FRONTEND_URL=${FRONTEND_URL}
       - APP_RATE_LIMIT_TRUSTED_PROXY_HOST=frontend
-      - OAUTH_AUTHORIZATION_BASE_URL=${OAUTH_AUTHORIZATION_BASE_URL:-http://localhost:8080}
+      - OAUTH_AUTHORIZATION_BASE_URL=${OAUTH_AUTHORIZATION_BASE_URL:-${FRONTEND_URL}}
       - CLOUDINARY_URL=${CLOUDINARY_URL}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
       - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID}
       - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET}
-    ports:
-      - "8080:8080"
+    networks: [edge, data]
+    mem_limit: 1536m
+    cpus: 2.0
+    pids_limit: 256
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m,uid=10001,gid=10001"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+
     restart: always
     logging: *bounded-logging
 
@@ -56,13 +104,21 @@ services:
     build:
       context: ./frontend
       args:
+        - VITE_OAUTH_AUTHORIZATION_BASE_URL=${OAUTH_AUTHORIZATION_BASE_URL:-${FRONTEND_URL}}
         - VITE_APP_SECURITY_EXERCISE_SALT=${VITE_APP_SECURITY_EXERCISE_SALT}
     image: languageapp-frontend
     container_name: languageapp-frontend
     volumes:
       - ./frontend/ssl:/etc/nginx/ssl:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    networks: [edge]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    stop_grace_period: 15s
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "80:80"     # HTTP -> HTTPS átirányításhoz
       - "443:443"   # A tényleges HTTPS forgalomhoz
@@ -71,3 +127,8 @@ services:
 
 volumes:
   postgres_data:
+
+networks:
+  edge:
+  data:
+    internal: true

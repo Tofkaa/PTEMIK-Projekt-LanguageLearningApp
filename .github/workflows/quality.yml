@@ -60,6 +60,10 @@ jobs:
         run: python scripts/quality_gate.py unit
       - name: PostgreSQL tests and production package (no skipped tests)
         run: python scripts/quality_gate.py integration
+      - name: Verify resolved Compose network and resource boundaries
+        run: python scripts/check_runtime_compose.py --output .quality-reports/runtime-compose.json
+      - name: Verify isolated application-role bootstrap and connection caps
+        run: python scripts/database_runtime_check.py
       - name: Audit the packaged Maven dependency SBOM
         run: python scripts/dependency_audit.py backend/target/classes/META-INF/sbom/application.cdx.json --output backend/target/dependency-audit.json
 

@@ -1,3 +1,4 @@
+import { oauthAuthorizationUrl } from '../utils/oauthAuthorization';
 import { rateLimitMessage } from '../utils/rateLimitMessage';
 import { postLoginDestination } from '../utils/invitationIntent';
 import { useState } from 'react';
@@ -140,7 +141,7 @@ const Login = () => {
                                 <Button 
                                     variant={theme === 'dark' ? 'outline-light' : 'outline-dark'}
                                     className="fw-bold py-2 d-flex align-items-center justify-content-center gap-2"
-                                    onClick={() => window.location.href = 'http://localhost:8080/oauth2/authorization/google'}
+                                    onClick={() => window.location.href = oauthAuthorizationUrl('google')}
                                     disabled={isLoading}
                                 >
                                     <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="" width="20" />
@@ -150,7 +151,7 @@ const Login = () => {
                                 <Button 
                                     variant={theme === 'dark' ? 'outline-light' : 'outline-dark'}
                                     className="fw-bold py-2 d-flex align-items-center justify-content-center gap-2"
-                                    onClick={() => window.location.href = 'http://localhost:8080/oauth2/authorization/discord'}
+                                    onClick={() => window.location.href = oauthAuthorizationUrl('discord')}
                                     disabled={isLoading}
                                 >
                                     <img src="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a69f118df70ad7828d4_icon_clyde_blurple_RGB.svg" alt="" width="24" />

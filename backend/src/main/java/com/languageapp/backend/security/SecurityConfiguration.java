@@ -73,6 +73,7 @@ public class SecurityConfiguration {
 
                 // Define authorization rules for HTTP requests
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,"/actuator/health/liveness","/actuator/health/readiness").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/**").permitAll() // Public endpoints (login, register)
                         .anyRequest().authenticated() // All other endpoints require valid JWT

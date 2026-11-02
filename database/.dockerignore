@@ -1,3 +1,5 @@
 *
 !Dockerfile
 !.dockerignore
+!bootstrap-app-role.sh
+!bootstrap-app-role.sql
