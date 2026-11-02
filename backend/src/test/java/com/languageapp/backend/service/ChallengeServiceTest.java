@@ -33,7 +33,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ChallengeServiceTest {
-    @Mock private org.springframework.context.ApplicationEventPublisher events;
+    @Mock private ChallengeSettlementService settlement;
     @Spy private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
     @Mock
@@ -166,6 +166,7 @@ class ChallengeServiceTest {
     // --- 4. TESZT: Értékelő motor - A második játékos jobb pontszámot ér el ---
     @Test
     void processChallengeResult_OpponentFinishesWithHigherScore_OpponentWins() {
+        when(settlement.trySettle(activeChallenge,opponent,ChallengeStatus.COMPLETED)).thenReturn(true);
         // Arrange
         activeChallenge.setStatus(ChallengeStatus.PENDING); // A kihívó már lejátszotta
         when(challengeRepository.findLockedById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
@@ -181,19 +182,14 @@ class ChallengeServiceTest {
         challengeService.processChallengeResult(activeChallenge.getChallengeId(), opponent.getUserId(), 90, 150);
 
         // Assert
-        assertEquals(ChallengeStatus.COMPLETED, activeChallenge.getStatus());
-        verify(events).publishEvent(new SocialAchievementEvent(java.util.List.of(challenger.getUserId(), opponent.getUserId())));
-        assertEquals(opponent, activeChallenge.getWinner()); // Az ellenfél nyert
-
-        // Ellenőrizzük, hogy a győztes kapott-e 50 XP-t
-        ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository, times(1)).save(userCaptor.capture());
-        assertEquals(150, userCaptor.getValue().getXp()); // 100 volt az alap + 50 jutalom
+        verify(settlement).trySettle(activeChallenge,opponent,ChallengeStatus.COMPLETED);
+        verify(userRepository,never()).save(any());
     }
 
     // --- 5. TESZT: Értékelő motor - Tie-Breaker (Azonos pontszám, gyorsabb idő nyer) ---
     @Test
     void processChallengeResult_SameScoreFasterTime_ChallengerWins() {
+        when(settlement.trySettle(activeChallenge,challenger,ChallengeStatus.COMPLETED)).thenReturn(true);
         // Arrange
         activeChallenge.setStatus(ChallengeStatus.PENDING);
         when(challengeRepository.findLockedById(activeChallenge.getChallengeId())).thenReturn(Optional.of(activeChallenge));
@@ -209,9 +205,7 @@ class ChallengeServiceTest {
         challengeService.processChallengeResult(activeChallenge.getChallengeId(), opponent.getUserId(), 100, 90);
 
         // Assert
-        assertEquals(ChallengeStatus.COMPLETED, activeChallenge.getStatus());
-        verify(events).publishEvent(new SocialAchievementEvent(java.util.List.of(challenger.getUserId(), opponent.getUserId())));
-        assertEquals(challenger, activeChallenge.getWinner(), "Azonos pontszám esetén a gyorsabb játékosnak kell nyernie!");
-        verify(userRepository, times(1)).save(challenger); // A kihívó kapja az XP-t
+        verify(settlement).trySettle(activeChallenge,challenger,ChallengeStatus.COMPLETED);
+        verify(userRepository,never()).save(any());
     }
 }

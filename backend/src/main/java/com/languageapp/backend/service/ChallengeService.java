@@ -36,7 +36,7 @@ public class ChallengeService {
     private final FriendshipService friendshipService;
     private final ResultRepository resultRepository;
     private final SseService sseService;
-    private final org.springframework.context.ApplicationEventPublisher events;
+    private final ChallengeSettlementService settlement;
     private final UserDifficultyCalculator userDifficultyCalculator;
 
     @Transactional
@@ -152,18 +152,9 @@ public class ChallengeService {
                 }
             }
 
-            challenge.setWinner(winner);
-            challenge.setStatus(ChallengeStatus.COMPLETED);
-            challenge.setCompletedAt(clock.instant());
-
-            if (winner != null) {
-                winner.setXp(winner.getXp() + 50);
-                userRepository.save(winner);
-            }
-            challengeRepository.save(challenge);
-            events.publishEvent(new SocialAchievementEvent(List.of(challenge.getChallenger().getUserId(), challenge.getOpponent().getUserId())));
-            sseService.sendPingAfterCommit(challenge.getChallenger().getEmail());
-            sseService.sendPingAfterCommit(challenge.getOpponent().getEmail());
+            if (!settlement.trySettle(challenge,winner,ChallengeStatus.COMPLETED))
+                throw new com.languageapp.backend.exception.ConflictException(
+                        "A kihívás jutalma most foglalt. A válaszaid megmaradtak, próbáld újra a beadást.");
         }
     }
 

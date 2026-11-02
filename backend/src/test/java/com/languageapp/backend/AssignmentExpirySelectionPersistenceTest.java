@@ -36,6 +36,9 @@ class AssignmentExpirySelectionPersistenceTest {
     @Autowired AssignmentService assignments;
     @Autowired ExpiryWorkStore store;
     @Autowired ChallengeExpiryWorker challengeWorker;
+    @Autowired ChallengeService challengeService;
+    @Autowired ChallengeRepository challengeRepository;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean SocialAchievementListener socialListener;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired com.languageapp.backend.observability.OperationsMetrics metrics;
     ExpiryRunner runner() { return new ExpiryRunner(store,metrics,clock); }
@@ -51,8 +54,9 @@ class AssignmentExpirySelectionPersistenceTest {
     TransactionTemplate tx;
     record Fixture(User teacher,User student,Course course,Classroom room,Exercise exercise) { }
     @BeforeEach void setup() {
-        tx=new TransactionTemplate(manager);when(clock.instant()).thenReturn(now);reset(streak,sse);
+        tx=new TransactionTemplate(manager);when(clock.instant()).thenReturn(now);reset(streak,sse);clearInvocations(socialListener);
         tx.executeWithoutResult(status -> {
+            em.createQuery("delete from Result r where r.challenge is not null").executeUpdate();
             em.createQuery("delete from Challenge").executeUpdate();
             em.createQuery("delete from AssignmentSession").executeUpdate();
         });
@@ -229,6 +233,182 @@ class AssignmentExpirySelectionPersistenceTest {
             assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,future).getStatus());
             assertEquals(50,em.find(User.class,f.teacher().getUserId()).getXp());
         });
+    }
+
+    int xp(UUID userId) { return tx.execute(status -> em.find(User.class,userId).getXp()); }
+    void challengerResult(UUID id,int score,int seconds) {
+        tx.executeWithoutResult(status -> {
+            Challenge c=em.find(Challenge.class,id);Result r=new Result();r.setChallenge(c);r.setUser(c.getChallenger());
+            r.setLesson(c.getLesson());r.setScore(score);r.setTimeTaken(seconds);r.setSubmittedAt(now.minusSeconds(1));em.persist(r);
+        });
+    }
+    void opponentSubmit(Fixture f,UUID id,int score,int seconds) {
+        tx.executeWithoutResult(status -> {
+            // Match EvaluationService's user -> challenge lock order.
+            em.find(User.class,f.student().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            challengeService.processChallengeResult(id,f.student().getUserId(),score,seconds);
+        });
+    }
+    void awaitBlockedChallengeOperation(Future<?> waiting) {
+        long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+        while(System.nanoTime()<until) {
+            // pg_stat_activity is snapshotted inside this still-open transaction; refresh each observation.
+            jdbc.execute("select pg_stat_clear_snapshot()");
+            Integer blocked=jdbc.queryForObject("select count(*) from pg_stat_activity where datname=current_database() " +
+                    "and pid<>pg_backend_pid() and cardinality(pg_blocking_pids(pid))>0",Integer.class);
+            if (blocked!=null && blocked>0) return;
+            if (waiting.isDone()) {
+                try {waiting.get();} catch(Exception failure) {throw new RuntimeException(failure);}
+                fail("The competing operation finished before reaching the PostgreSQL lock barrier");
+            }
+            try {Thread.sleep(10);} catch(InterruptedException interrupted) {Thread.currentThread().interrupt();throw new RuntimeException(interrupted);}
+        }
+        fail("The competing challenge transaction did not reach the PostgreSQL lock barrier");
+    }
+    @Test void committedSubmissionWinsBeforeAnExpiryWorkerBlockedOnTheSameChallengeRow() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);challengerResult(id,80,100);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        var pool=Executors.newSingleThreadExecutor();var waiting=new java.util.concurrent.atomic.AtomicReference<Future<?>>();
+        try {
+            tx.executeWithoutResult(status -> {
+                em.find(User.class,f.student().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                challengeRepository.findLockedById(id).orElseThrow();
+                waiting.set(pool.submit(() -> challengeWorker.close(claim)));
+                awaitBlockedChallengeOperation(waiting.get());assertFalse(waiting.get().isDone());
+                challengeService.processChallengeResult(id,f.student().getUserId(),90,90);
+            });
+            waiting.get().get(10,TimeUnit.SECONDS);
+        } finally {pool.shutdownNow();}
+        tx.executeWithoutResult(status -> assertEquals(ChallengeStatus.COMPLETED,em.find(Challenge.class,id).getStatus()));
+        assertEquals(50,xp(f.student().getUserId()));assertEquals(0,xp(f.teacher().getUserId()));
+        verify(sse,times(1)).sendPing(f.student().getEmail());
+    }
+    @Test void committedExpiryWinsBeforeASubmissionBlockedOnTheSameChallengeRow() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);challengerResult(id,80,100);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        var pool=Executors.newSingleThreadExecutor();var waiting=new java.util.concurrent.atomic.AtomicReference<Future<?>>();
+        try {
+            tx.executeWithoutResult(status -> {
+                challengeRepository.findLockedById(id).orElseThrow();
+                waiting.set(pool.submit(() -> opponentSubmit(f,id,90,90)));
+                awaitBlockedChallengeOperation(waiting.get());assertFalse(waiting.get().isDone());
+                challengeWorker.close(claim);
+            });
+            waiting.get().get(10,TimeUnit.SECONDS);
+        } finally {pool.shutdownNow();}
+        tx.executeWithoutResult(status -> assertEquals(ChallengeStatus.EXPIRED,em.find(Challenge.class,id).getStatus()));
+        assertEquals(50,xp(f.teacher().getUserId()));assertEquals(0,xp(f.student().getUserId()));
+        verify(sse,times(1)).sendPing(f.teacher().getEmail());
+    }
+    @Test void submissionAndExpiryRaceHasOneOutcomeOneBonusAndOneSetOfCommitSignals() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);challengerResult(id,80,100);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
+        try {
+            var submit=pool.submit(() -> {assertTrue(start.await(5,TimeUnit.SECONDS));opponentSubmit(f,id,90,90);return true;});
+            var expire=pool.submit(() -> {assertTrue(start.await(5,TimeUnit.SECONDS));challengeWorker.close(claim);return true;});
+            start.countDown();submit.get(10,TimeUnit.SECONDS);expire.get(10,TimeUnit.SECONDS);
+        } finally {pool.shutdownNow();}
+        tx.executeWithoutResult(status -> {
+            Challenge c=em.find(Challenge.class,id);
+            assertTrue(Set.of(ChallengeStatus.COMPLETED,ChallengeStatus.EXPIRED).contains(c.getStatus()));
+            assertEquals(c.getStatus()==ChallengeStatus.COMPLETED ? f.student().getUserId() : f.teacher().getUserId(),c.getWinner().getUserId());
+            assertEquals(50,em.find(User.class,f.teacher().getUserId()).getXp()+em.find(User.class,f.student().getUserId()).getXp());
+            assertEquals(now,c.getCompletedAt());
+        });
+        opponentSubmit(f,id,90,90);challengeWorker.close(claim);
+        verify(sse,times(1)).sendPing(f.teacher().getEmail());verify(sse,times(1)).sendPing(f.student().getEmail());
+        verify(socialListener,times(1)).onSocialActivity(new SocialAchievementEvent(List.of(f.teacher().getUserId(),f.student().getUserId())));
+    }
+
+    @Test void twoSubmissionsCannotAwardTheSameChallengeTwice() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now.plusSeconds(60));challengerResult(id,80,100);
+        var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);
+        Callable<Boolean> submit=() -> {assertTrue(start.await(5,TimeUnit.SECONDS));opponentSubmit(f,id,90,90);return true;};
+        try {var one=pool.submit(submit);var two=pool.submit(submit);start.countDown();one.get(10,TimeUnit.SECONDS);two.get(10,TimeUnit.SECONDS);}
+        finally {pool.shutdownNow();}
+        assertEquals(50,xp(f.student().getUserId()));
+        verify(sse,times(1)).sendPing(f.student().getEmail());
+    }
+
+    @Test void completionFlushesLessonXpAndRefreshesTheManagedWinnerBeforeLaterOrmWrites() {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now.plusSeconds(60));challengerResult(id,80,100);
+        tx.executeWithoutResult(status -> {
+            User submitter=em.find(User.class,f.student().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+            submitter.setXp(25);
+            challengeService.processChallengeResult(id,submitter.getUserId(),90,90);
+            assertEquals(75,submitter.getXp());
+            submitter.setLastLogin(now); // A later full-row ORM update must retain the bonus.
+        });
+        assertEquals(75,xp(f.student().getUserId()));
+    }
+
+    @Test void staleChallengerSnapshotDoesNotLoseConcurrentXpOrProfileChanges() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now.plusSeconds(60));challengerResult(id,100,60);
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            tx.executeWithoutResult(status -> {
+                User stale=em.find(User.class,f.teacher().getUserId());assertEquals(0,stale.getXp());
+                try {pool.submit(() -> tx.executeWithoutResult(other -> {
+                    User fresh=em.find(User.class,f.teacher().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                    fresh.setXp(70);fresh.setPreferredDifficulty(DifficultyLevel.HARD);
+                })).get(10,TimeUnit.SECONDS);}
+                catch(Exception failure) {throw new RuntimeException(failure);}
+                challengeService.processChallengeResult(id,f.student().getUserId(),50,90);
+                assertEquals(120,stale.getXp());assertEquals(DifficultyLevel.HARD,stale.getPreferredDifficulty());
+                stale.setLastLogin(now);
+            });
+        } finally {pool.shutdownNow();}
+        assertEquals(120,xp(f.teacher().getUserId()));
+    }
+
+    @Test void completionDefersABusyWinnerWith409AndRetriesWithoutPartialReward() throws Exception {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now.plusSeconds(60));challengerResult(id,100,60);
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            tx.executeWithoutResult(status -> {
+                em.find(User.class,f.teacher().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                try {pool.submit(() -> assertThrows(com.languageapp.backend.exception.ConflictException.class,
+                        () -> opponentSubmit(f,id,50,90))).get(5,TimeUnit.SECONDS);}
+                catch(Exception failure) {throw new RuntimeException(failure);}
+            });
+        } finally {pool.shutdownNow();}
+        tx.executeWithoutResult(status -> {
+            assertEquals(ChallengeStatus.PENDING,em.find(Challenge.class,id).getStatus());
+            assertEquals(0,em.find(User.class,f.teacher().getUserId()).getXp());
+        });
+        verifyNoInteractions(sse);verify(socialListener,never()).onSocialActivity(any());
+        opponentSubmit(f,id,50,90);
+        assertEquals(50,xp(f.teacher().getUserId()));
+    }
+
+    @Test void rollbackEmitsNoSignalsAndRetriedExpiryAwardsExactlyOnce() {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        tx.executeWithoutResult(status -> {
+            challengeWorker.close(claim);
+            verifyNoInteractions(sse);verify(socialListener,never()).onSocialActivity(any());
+            status.setRollbackOnly();
+        });
+        assertEquals(0,xp(f.teacher().getUserId()));
+        verifyNoInteractions(sse);verify(socialListener,never()).onSocialActivity(any());
+        challengeWorker.close(claim);challengeWorker.close(claim);
+        assertEquals(50,xp(f.teacher().getUserId()));
+        verify(sse,times(1)).sendPing(f.teacher().getEmail());verify(sse,times(1)).sendPing(f.student().getEmail());
+    }
+
+    @Test void draftExpirySignalsBothParticipantsAndNotificationFailureCannotUndoCommit() {
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.DRAFT,now);
+        doThrow(new IllegalStateException("test-only transport failure")).when(sse).sendPing(f.teacher().getEmail());
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        assertDoesNotThrow(() -> challengeWorker.close(claim));
+        tx.executeWithoutResult(status -> {
+            Challenge c=em.find(Challenge.class,id);assertEquals(ChallengeStatus.EXPIRED,c.getStatus());
+            assertNull(c.getWinner());assertEquals(now,c.getCompletedAt());
+            assertEquals(0,em.find(User.class,f.teacher().getUserId()).getXp());
+        });
+        verify(sse,times(1)).sendPing(f.student().getEmail());
+        verify(socialListener,times(1)).onSocialActivity(new SocialAchievementEvent(List.of(f.teacher().getUserId(),f.student().getUserId())));
     }
     @Test void parallelChallengeWorkersAccumulateRewardsWithoutDuplicates() throws Exception {
         Fixture f=fixture();challenge(f,ChallengeStatus.PENDING,now);challenge(f,ChallengeStatus.PENDING,now);
