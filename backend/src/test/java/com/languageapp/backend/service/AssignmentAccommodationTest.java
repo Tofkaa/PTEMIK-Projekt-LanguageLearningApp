@@ -171,7 +171,7 @@ class AssignmentAccommodationTest {
     @Test void timingReadIsOwnedAndUsesSnapshotAndServerClock() {
         var active = ongoing(30);
         active.setEffectiveAvailableUntil(NOW.plusSeconds(60));
-        when(sessionRepository.findById(active.getSessionId())).thenReturn(Optional.of(active));
+        when(sessionRepository.findVisibleById(active.getSessionId())).thenReturn(Optional.of(active));
         var result = service.getSessionTiming(active.getSessionId(), student.getEmail());
         assertEquals(NOW.plusSeconds(60), result.deadline());
         assertEquals(NOW, result.serverNow());
@@ -179,7 +179,7 @@ class AssignmentAccommodationTest {
     }
     @Test void legacyFinishedAttemptDoesNotInheritNewAccommodation() {
         var finished = ongoing(30); finished.setFinishedAt(NOW); finished.setTimingInitialized(false);
-        when(sessionRepository.findById(finished.getSessionId())).thenReturn(Optional.of(finished));
+        when(sessionRepository.findVisibleById(finished.getSessionId())).thenReturn(Optional.of(finished));
         assertEquals(10, service.getSessionTiming(finished.getSessionId(), teacher.getEmail()).timeLimitMinutes());
         assertFalse(finished.isTimingInitialized());
         verifyNoInteractions(accommodationRepository);

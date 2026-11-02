@@ -31,7 +31,11 @@ public interface ClassroomMemberRepository extends JpaRepository<ClassroomMember
 
     int countByClassroom_ClassroomIdAndStatus(UUID classroomId, MembershipStatus status);
 
-    List<ClassroomMember> findAllByUser_UserIdAndStatus(UUID userId, MembershipStatus status);
+    // An archived classroom may still have membership rows. Never load its filtered lazy proxy.
+    @Query("select m from ClassroomMember m join fetch m.classroom c where m.user.userId=:userId and m.status=:status and c.isActive=true")
+    List<ClassroomMember> findAllByUser_UserIdAndStatus(
+            @org.springframework.data.repository.query.Param("userId") UUID userId,
+            @org.springframework.data.repository.query.Param("status") MembershipStatus status);
     @Query("SELECT u.name AS studentName, COUNT(p.progressId) AS totalCompletedLessons, AVG(p.highestScore) AS averageScore " +
             "FROM ClassroomMember cm " +
             "JOIN cm.user u " +

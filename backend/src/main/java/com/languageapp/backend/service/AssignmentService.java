@@ -750,7 +750,7 @@ public class AssignmentService {
 
     @Transactional(readOnly = true)
     public AssignmentTimingResponse getSessionTiming(UUID id, String email) {
-        AssignmentSession s = sessionRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Session not found."));
+        AssignmentSession s = sessionRepository.findVisibleById(id).orElseThrow(() -> new ResourceNotFoundException("Session not found."));
         if (!s.getUser().getEmail().equals(email) && !s.getAssignment().getClassroom().getTeacher().getEmail().equals(email)) {
             throw new BadRequestException("Nincs jogosultságod ehhez a próbálkozáshoz.");
         }

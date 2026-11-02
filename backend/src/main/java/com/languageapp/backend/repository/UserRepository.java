@@ -90,7 +90,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByFriendCode(String friendCode);
     boolean existsByNameAndUserTag(String name, String userTag);
 
+    @Query("select u from User u where u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED order by u.xp desc, u.userId limit 50")
     List<User> findTop50ByOrderByXpDesc();
+    @Query("select u from User u where u.isActive=true and u.role<>com.languageapp.backend.enums.Role.DELETED order by u.streak desc, u.userId limit 50")
     List<User> findTop50ByOrderByStreakDesc();
 
     Optional<User> findByFriendCode(String friendCode);

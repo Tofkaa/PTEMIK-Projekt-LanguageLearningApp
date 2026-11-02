@@ -20,16 +20,21 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     @Query("SELECT new com.languageapp.backend.dto.projection.SubmissionNotification(" +
             "s.assignment.classroom.classroomId, s.assignment.assignmentId, s.sessionId) " +
             "FROM AssignmentSession s WHERE s.assignment.classroom.teacher.userId = :teacherId " +
-            "AND s.isGraded = false AND s.finishedAt IS NOT NULL ORDER BY s.startedAt DESC, s.sessionId")
+            "AND s.assignment.classroom.isActive=true AND s.isGraded = false AND s.finishedAt IS NOT NULL ORDER BY s.startedAt DESC, s.sessionId")
     List<com.languageapp.backend.dto.projection.SubmissionNotification> findUngradedNotificationReferences(
             @Param("teacherId") UUID teacherId);
 
     @Query("SELECT new com.languageapp.backend.dto.projection.SubmissionNotification(" +
             "s.assignment.classroom.classroomId, s.assignment.assignmentId, s.sessionId) " +
-            "FROM AssignmentSession s WHERE s.user.userId = :studentId AND s.isGraded = true " +
+            "FROM AssignmentSession s WHERE s.user.userId = :studentId AND s.assignment.classroom.isActive=true AND s.isGraded = true " +
             "ORDER BY s.startedAt DESC, s.sessionId")
     List<com.languageapp.backend.dto.projection.SubmissionNotification> findGradedNotificationReferences(
             @Param("studentId") UUID studentId);
+
+    /** Historical rows are retained, but the interactive timing endpoint requires a visible parent chain. */
+    @Query("select s from AssignmentSession s join fetch s.assignment a join fetch a.classroom c " +
+            "where s.sessionId=:id and c.isActive=true")
+    Optional<AssignmentSession> findVisibleById(@Param("id") UUID id);
 
     /** Matches timingResponse: initialized attempts use their frozen settings, legacy attempts the common settings. */
     @Query(value = """

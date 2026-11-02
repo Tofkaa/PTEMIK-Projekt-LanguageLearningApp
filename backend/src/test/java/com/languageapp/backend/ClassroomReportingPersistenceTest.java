@@ -37,6 +37,11 @@ class ClassroomReportingPersistenceTest {
     @Autowired PlatformTransactionManager manager;
     @Autowired AssignmentService service;
     @Autowired AssignmentSessionRepository sessions;
+    @Autowired ClassroomService classrooms;
+    @Autowired UserRepository users;
+    @Autowired ClassroomMemberRepository members;
+    @Autowired ClassroomAssignmentRepository assignments;
+    @Autowired com.languageapp.backend.controller.LeaderboardController leaderboards;
     @Autowired WebApplicationContext context;
     @Autowired JwtService jwt;
     @Autowired RefreshTokenService refresh;
@@ -201,5 +206,112 @@ class ClassroomReportingPersistenceTest {
         Fixture f=fixture();UUID id=tx.execute(status -> room(em.find(User.class,f.teacher().getUserId()),em.find(Course.class,f.course().getCourseId())).getClassroomId());
         var result=service.getClassroomStatistics(id,f.teacher().getEmail());assertEquals(0,result.getTotalAssignments());assertTrue(result.getStudentProgress().isEmpty());assertEquals(0.0,result.getClassAverage());
         var analytics=service.getClassroomAnalytics(id,f.teacher().getEmail());assertTrue(analytics.getAssignmentHeaders().isEmpty());assertTrue(analytics.getHeatmapData().isEmpty());assertTrue(analytics.getTopMistakes().isEmpty());
+    }
+
+    @Test void archivedClassroomMembershipAndNotificationsNeverLoadFilteredProxies() {
+        Fixture f=fixture();
+        UUID sessionId=tx.execute(status -> {
+            var s=attempt(f.first(),f.firstTask(),80,null,0,true,null);s.setGraded(true);
+            em.find(Classroom.class,f.room().getClassroomId()).setActive(false);
+            return s.getSessionId();
+        });
+        assertTrue(classrooms.getClassroomsForStudent(f.first().getEmail()).isEmpty());
+        assertTrue(service.getActiveAssignmentsForStudent(f.first().getEmail()).isEmpty());
+        tx.executeWithoutResult(status -> {
+            assertTrue(members.findPendingNotificationReferences(f.teacher().getUserId()).isEmpty());
+            assertTrue(sessions.findGradedNotificationReferences(f.first().getUserId()).isEmpty());
+            assertTrue(sessions.findUngradedNotificationReferences(f.teacher().getUserId()).isEmpty());
+            assertTrue(assignments.findActiveNotificationReferences(f.first().getUserId(),Instant.now()).isEmpty());
+            assertTrue(assignments.findById(f.firstTask().getAssignmentId()).isEmpty());
+            // Rows remain available to explicit archive/retention tooling.
+            assertEquals(1L,((Number)em.createNativeQuery("select count(*) from assignment_sessions where session_id=:id")
+                    .setParameter("id",sessionId).getSingleResult()).longValue());
+        });
+        assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,
+                () -> service.getSessionTiming(sessionId,f.first().getEmail()));
+        assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,
+                () -> service.getSessionsForAssignment(f.firstTask().getAssignmentId(),f.teacher().getEmail()));
+        assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,
+                () -> service.getClassroomStatistics(f.room().getClassroomId(),f.teacher().getEmail()));
+    }
+
+    @Test void archivedAssignmentSessionsReturn404InsteadOfAProxyFailureAndLeaveLiveWorkVisible() throws Exception {
+        Fixture f=fixture();
+        UUID sessionId=tx.execute(status -> {
+            var s=attempt(f.first(),f.firstTask(),80,null,0,true,null);s.setGraded(true);
+            em.find(ClassroomAssignment.class,f.firstTask().getAssignmentId()).setActive(false);
+            return s.getSessionId();
+        });
+        assertEquals(List.of(f.secondTask().getAssignmentId()),service.getAssignmentsByClassroom(f.room().getClassroomId(),
+                f.teacher().getEmail()).stream().map(a -> a.getAssignmentId()).toList());
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        for(User actor:List.of(f.first(),f.teacher(),f.outsider())) {
+            mvc.perform(get("/api/assignments/sessions/"+sessionId+"/timing").header("Authorization",token(actor)))
+                    .andExpect(status().isNotFound());
+        }
+        assertEquals(Boolean.TRUE,tx.execute(status -> sessions.findGradedNotificationReferences(f.first().getUserId()).isEmpty()));
+        assertTrue(service.getSessionsForAssignment(f.secondTask().getAssignmentId(),f.teacher().getEmail()).isEmpty());
+    }
+
+    @Test void inactiveAndDeletedStudentsKeepTeacherHistoryWithoutBecomingPublicRankings() {
+        Fixture f=fixture();
+        tx.executeWithoutResult(status -> {
+            attempt(f.first(),f.firstTask(),70,null,0,true,null);
+            attempt(f.second(),f.firstTask(),80,null,60,true,null);
+            User deleted=em.find(User.class,f.first().getUserId());deleted.setActive(false);deleted.setRole(Role.DELETED);
+            deleted.setName("Törölt Felhasználó");deleted.setEmail("deleted_"+deleted.getUserId()+"@example.test");
+            em.find(User.class,f.second().getUserId()).setActive(false);
+        });
+        var history=service.getSessionsForAssignment(f.firstTask().getAssignmentId(),f.teacher().getEmail());
+        assertEquals(2,history.size());
+        assertTrue(history.stream().anyMatch(s -> s.getStudentName().equals("Törölt Felhasználó")));
+        assertEquals(3,service.getClassroomStatistics(f.room().getClassroomId(),f.teacher().getEmail()).getStudentProgress().size());
+        assertEquals(3,service.getClassroomAnalytics(f.room().getClassroomId(),f.teacher().getEmail()).getHeatmapData().size());
+        assertThrows(com.languageapp.backend.exception.BadRequestException.class,
+                () -> service.getSessionsForAssignment(f.firstTask().getAssignmentId(),f.outsider().getEmail()));
+    }
+
+    @Test void globalRankingsFilterBeforeTheTop50LimitAndFriendRankingsExcludeInactiveAndDeletedUsers() {
+        Fixture f=fixture();
+        tx.executeWithoutResult(status -> {
+            for(int i=0;i<55;i++) {
+                User u=user(em.find(Course.class,f.course().getCourseId()),Role.STUDENT);
+                u.setXp(1_000_000+i);u.setStreak(10_000+i);
+            }
+            User banned=em.find(User.class,f.second().getUserId());banned.setActive(false);banned.setXp(2_000_000);banned.setStreak(20_000);
+            // A DELETED marker must be excluded even when legacy data incorrectly says active.
+            User deleted=em.find(User.class,f.third().getUserId());deleted.setRole(Role.DELETED);deleted.setXp(3_000_000);deleted.setStreak(30_000);
+            for(User target:List.of(f.second(),f.third(),f.teacher())) {
+                Friendship friendship=new Friendship();friendship.setUser(em.find(User.class,f.first().getUserId()));
+                friendship.setFriend(em.find(User.class,target.getUserId()));friendship.setStatus(FriendshipStatus.ACCEPTED);em.persist(friendship);
+            }
+        });
+        for(String sort:List.of("xp","streak")) {
+            var global=leaderboards.getGlobalLeaderboard(sort).getBody();assertEquals(50,global.size());
+            assertTrue(global.stream().noneMatch(u -> Set.of(f.second().getUserId(),f.third().getUserId()).contains(u.getUserId())));
+            var auth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(f.first().getEmail(),"unused");
+            var friends=leaderboards.getFriendsLeaderboard(auth,sort).getBody();
+            assertEquals(Set.of(f.first().getUserId(),f.teacher().getUserId()),
+                    new HashSet<>(friends.stream().map(u -> u.getUserId()).toList()));
+            assertEquals(List.of(1,2),friends.stream().map(u -> u.getRank()).toList());
+        }
+    }
+
+    @Test void checkingTheLiveClassroomDoesNotTurnAnAssignmentLockIntoAClassroomLock() throws Exception {
+        Fixture f=fixture();
+        var locked=new java.util.concurrent.CountDownLatch(1);
+        var release=new java.util.concurrent.CountDownLatch(1);
+        var workers=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var teacher=workers.submit(() -> tx.executeWithoutResult(status -> {
+                assignments.findLockedById(f.firstTask().getAssignmentId()).orElseThrow();locked.countDown();
+                try { assertTrue(release.await(15,java.util.concurrent.TimeUnit.SECONDS)); }
+                catch(InterruptedException interrupted) { Thread.currentThread().interrupt();throw new RuntimeException(interrupted); }
+            }));
+            assertTrue(locked.await(10,java.util.concurrent.TimeUnit.SECONDS));
+            var student=workers.submit(() -> tx.execute(status -> assignments.findForStudentWork(f.secondTask().getAssignmentId()).isPresent()));
+            assertTrue(student.get(10,java.util.concurrent.TimeUnit.SECONDS));
+            release.countDown();teacher.get(10,java.util.concurrent.TimeUnit.SECONDS);
+        } finally {release.countDown();workers.shutdownNow();}
     }
 }

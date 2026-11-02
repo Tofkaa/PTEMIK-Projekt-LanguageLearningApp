@@ -80,7 +80,8 @@ public class LeaderboardController {
 
         for (Friendship f : friendships) {
             User friend = f.getUser().getUserId().equals(currentUser.getUserId()) ? f.getFriend() : f.getUser();
-            leaderboardUsers.add(friend);
+            if (friend.isActive() && friend.getRole() != com.languageapp.backend.enums.Role.DELETED)
+                leaderboardUsers.add(friend);
         }
 
         if ("streak".equalsIgnoreCase(sortBy)) {
