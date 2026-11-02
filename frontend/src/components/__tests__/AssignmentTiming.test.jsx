@@ -91,7 +91,7 @@ describe('authoritative assignment countdown', () => {
         vi.useFakeTimers(); vi.setSystemTime(NOW);
         await openPlayer(new Date(NOW + 600000).toISOString());
         await act(async () => vi.advanceTimersByTimeAsync(1000));
-        expect(screen.getByRole('timer')).toHaveTextContent('09:59');
+        expect(screen.getByRole('button', { name: 'Hátralévő idő lekérése' })).toHaveTextContent('09:59');
     });
     it('rechecks at expiry and applies a just-granted extension without losing the answer', async () => {
         vi.useFakeTimers(); vi.setSystemTime(NOW);
@@ -127,7 +127,7 @@ describe('authoritative assignment countdown', () => {
         vi.useFakeTimers(); vi.setSystemTime(NOW);
         await openPlayer(null);
         await act(async () => vi.advanceTimersByTimeAsync(61000));
-        expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /idő lekérése/i })).not.toBeInTheDocument();
         expect(assignmentApi.submitAssignment).not.toHaveBeenCalled();
     });
 });

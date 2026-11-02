@@ -130,12 +130,15 @@ describe('lesson focus and feedback', () => {
             <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>
         </MemoryRouter>); });
         expect(screen.getByRole('textbox', { name: 'Válaszod' })).toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveTextContent('02:05');
-        expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+        const clock = screen.getByRole('button', { name: 'Eltelt idő lekérése' });
+        expect(clock).toHaveTextContent('02:05');
+        expect(document.getElementById(clock.getAttribute('aria-controls'))).toBeEmptyDOMElement();
         expect(screen.getByText(/A kihívás a korábban is gyakorolható/)).toHaveTextContent('A szünet és az offline idő is beleszámít');
         expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts?challengeId=duel');
         act(() => vi.advanceTimersByTime(3000));
-        expect(screen.getByRole('timer')).toHaveTextContent('02:08');
+        expect(clock).toHaveTextContent('02:08');
+        expect(clock).toHaveAccessibleName('Eltelt idő lekérése');
+        expect(document.getElementById(clock.getAttribute('aria-controls'))).toBeEmptyDOMElement();
     });
     it('explains a server-rejected expired challenge on the loading screen', async () => {
         api.post.mockRejectedValueOnce({ response: { status: 409, data: { message: 'A kihívás lejárt. Új eredmény már nem adható be.' } } });
@@ -180,7 +183,7 @@ describe('lesson focus and feedback', () => {
         expect(input).toHaveFocus();
         expect(input).toHaveValue('I like apples.');
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
-        expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+        expect(screen.getByRole('button', { name: 'Eltelt idő lekérése' })).toBeInTheDocument();
         expect(api.post).not.toHaveBeenCalled();
     });
     it('renders explicit bilingual hint segments in the lesson', async () => {

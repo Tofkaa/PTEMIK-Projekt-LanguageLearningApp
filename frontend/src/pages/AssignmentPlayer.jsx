@@ -20,7 +20,7 @@ import ClickableText from '../components/ClickableText.jsx';
 import { parseServerDate } from '../utils/dateUtils.js';
 import LearningFeedback from '../components/LearningFeedback.jsx';
 import TranslationHint from '../components/TranslationHint.jsx';
-import DurationText from '../components/DurationText.jsx';
+import LiveDuration from '../components/LiveDuration.jsx';
 import useStageFocus from '../hooks/useStageFocus';
 import AssignmentReview from '../components/AssignmentReview';
 import useAssignmentDraft from '../hooks/useAssignmentDraft';
@@ -404,7 +404,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
             <h1 ref={headingRef} tabIndex={-1} className="h2">Válaszok áttekintése</h1>
             {saveStatus}
             <p>A beadás előtt ellenőrizd a válaszaidat. Bármelyik feladat válaszát javíthatod. Az esetleges időkorlát az áttekintés alatt is érvényes.</p>
-            {deadlineMs !== null && timeLeft !== null && <p role="timer" aria-live="off"><DurationText
+            {deadlineMs !== null && timeLeft !== null && <p><LiveDuration
                 seconds={timeLeft / 1000} overtime={timeLeft < 0} label={timeLeft < 0 ? 'Időtúllépés' : 'Hátralévő idő'} /></p>}
             <div role="status" aria-atomic="true">{timingNotice}</div>
             <AssignmentReview exercises={exercises} answers={collectedAnswers} submitting={isSubmitting || saving.conflict || expired}
@@ -432,9 +432,9 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                     <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>
                         {deadlineMs !== null && timeLeft !== null && (
-                            <span role="timer" aria-live="off" aria-labelledby="assignment-time-left" className={`fs-6 px-3 py-1 bg-dark rounded-pill border ${timeLeft < 0 ? 'border-danger text-light bg-danger' : (timeLeft < 60000 ? 'border-danger text-danger' : 'border-secondary text-info')}`}>
-                                <span aria-hidden="true">⏱️ {timeLeft < 0 ? 'Túllépés: ' : ''}</span><DurationText id="assignment-time-left" seconds={timeLeft / 1000} overtime={timeLeft < 0} label={timeLeft < 0 ? 'Időtúllépés' : 'Hátralévő idő'} />
-                            </span>
+                            <LiveDuration id="assignment-time-left" seconds={timeLeft / 1000} overtime={timeLeft < 0}
+                                label={timeLeft < 0 ? 'Időtúllépés' : 'Hátralévő idő'}
+                                className={`fs-6 px-3 py-1 bg-dark rounded-pill border ${timeLeft < 0 ? 'border-danger text-light bg-danger' : (timeLeft < 60000 ? 'border-danger text-danger' : 'border-secondary text-info')}`} />
                         )}
                         <span className="text-end" style={{ width: '60px' }}>{Math.round(progressPercentage)}%</span>
                     </div>

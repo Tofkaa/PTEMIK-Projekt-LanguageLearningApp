@@ -17,6 +17,7 @@ import LearningFeedback from '../components/LearningFeedback.jsx';
 import LanguageText from '../components/LanguageText.jsx';
 import TranslationHint from '../components/TranslationHint.jsx';
 import DurationText from '../components/DurationText.jsx';
+import LiveDuration from '../components/LiveDuration.jsx';
 import useStageFocus from '../hooks/useStageFocus';
 
 
@@ -589,9 +590,8 @@ const LessonPlayer = () => {
                     <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>
                         
-                        <span role="timer" aria-live="off" aria-labelledby="lesson-elapsed-time" className="text-info fs-6 px-3 py-1 bg-dark rounded-pill border border-secondary">
-                            <span aria-hidden="true">⏱️ </span><DurationText id="lesson-elapsed-time" seconds={elapsedTime} label="Eltelt idő" />
-                        </span>
+                        <LiveDuration id="lesson-elapsed-time" seconds={elapsedTime} label="Eltelt idő"
+                            className="text-info fs-6 px-3 py-1 bg-dark rounded-pill border border-secondary" />
                         
                         <span className="text-end" style={{ width: '60px' }}>{Math.round(progressPercentage)}%</span>
                     </div>

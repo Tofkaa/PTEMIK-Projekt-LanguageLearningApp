@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { Button, Form, Modal } from 'react-bootstrap';
 import LanguageText from './LanguageText';
-import DurationText from './DurationText';
+import LiveDuration from './LiveDuration';
 import WordBankExercise from './exercises/WordBankExercise';
 import MultipleChoiceExercise from './exercises/MultipleChoiceExercise';
 import ImageChoiceExercise from './exercises/ImageChoiceExercise';
@@ -50,7 +50,7 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
             <Modal.Body>
                 <div role="status" aria-atomic="true">{timingNotice}</div>
                 <LearningFeedback error={error} />
-                {timeLeft !== null && <p role="timer" aria-live="off"><DurationText seconds={timeLeft / 1000}
+                {timeLeft !== null && <p><LiveDuration seconds={timeLeft / 1000}
                     overtime={timeLeft < 0} label={timeLeft < 0 ? 'Időtúllépés' : 'Hátralévő idő'} /></p>}
                 {editing && <>
                     <h3 className="h5"><LanguageText text={editing.content?.question || 'Feladat'}
