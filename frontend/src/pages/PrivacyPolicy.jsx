@@ -19,7 +19,7 @@ return (
         <Card className="bg-dark text-light border-secondary shadow-lg rounded-4">
             <Card.Body className="p-4 p-md-5">
                 <h1 className="fw-bold text-info mb-4">Adatkezelési Tájékoztató (GDPR)</h1>
-                <p className="text-secondary mb-4">Utolsó frissítés: 2026. október 12.</p>
+                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 2.</p>
 
                 <h2 className="h4 fw-bold text-light mt-4">1. Milyen adatokat gyűjtünk?</h2>
                 <p className="opacity-75">
@@ -61,8 +61,8 @@ return (
                 </p>
                 <ul className="opacity-75">
                     <li><strong>Helyesbítés joga:</strong> Bármikor módosíthatod a neved, jelszavad, e-mail címed vagy profilképed.</li>
-                    <li><strong>Adathordozhatósághoz való jog (Letöltés):</strong> Egyetlen kattintással letöltheted a rólad tárolt összes adatodat JSON formátumban.</li>
-                    <li><strong>Elfeledtetéshez való jog (Fiók törlése):</strong> Fiókod törlésekor személyes adataid (e-mail, név) azonnal felismerhetetlenné (anonimizálttá) válnak a rendszerben. A statisztikai adataid megmaradnak, de soha többé nem köthetők a személyedhez.</li>
+                    <li><strong>Adatletöltés:</strong> A Beállításokban JSON-másolatot kérhetsz a profilodról, tanulási előzményeidről, szótáradról, kapcsolataidról és saját osztálytermi adataidról. Belépési titkokat, más diák munkáját és még nem közölt vizsgaértékelést nem tartalmaz. A letöltés kerete 10 000 rekord és 10 MiB; nagyobb exportot az üzemeltetőtől kérhetsz.</li>
+                    <li><strong>Fióktörlés:</strong> A profilazonosítók, privát válaszok, piszkozatok, szótár és belépési tokenek eltávolításra kerülnek. A közös pontszámok és megosztott tanári tartalmak belső azonosítóhoz kötve megmaradnak, a saját osztálytermek archiválódnak. Ez pszeudonimizált történet, nem minden körülmény között visszafordíthatatlan anonimitás. A feltöltött profilkép eltávolítása újrapróbálható háttérfeladat; a szolgáltatói cache, backup és az alkalmazás privát mentéseinek megőrzése külön üzemeltetési szabályt igényel.</li>
                 </ul>
             </Card.Body>
         </Card>

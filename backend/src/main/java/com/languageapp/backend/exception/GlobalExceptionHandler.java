@@ -31,6 +31,11 @@ import java.time.Clock;
 public class GlobalExceptionHandler {
     private final Clock clock;
 
+    @ExceptionHandler(ExportTooLargeException.class)
+    public ResponseEntity<ErrorResponse> handleExportTooLarge(ExportTooLargeException ex,HttpServletRequest request) {
+        return ResponseEntity.status(413).body(buildErrorResponse(HttpStatus.valueOf(413),ex.getMessage(),request.getRequestURI()));
+    }
+
     @ExceptionHandler({UploadTooLargeException.class, org.springframework.web.multipart.MaxUploadSizeExceededException.class})
     public ResponseEntity<ErrorResponse> handleUploadTooLarge(Exception ex, HttpServletRequest request) {
         return ResponseEntity.status(413).body(buildErrorResponse(

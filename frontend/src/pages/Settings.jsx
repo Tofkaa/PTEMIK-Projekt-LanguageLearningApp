@@ -330,7 +330,7 @@ const Settings = () => {
             
         } catch (error) {
             console.error("Adat letöltés hiba:", safeError(error));
-            alert("Nem sikerült letölteni az adatokat. Kérlek, próbáld újra később.");
+            alert(error.response?.data?.message || "Nem sikerült letölteni az adatokat. Kérlek, próbáld újra később.");
         } finally {
             setIsExporting(false);
         }
@@ -704,7 +704,7 @@ const Settings = () => {
                             <div className="mb-5 pb-4 border-bottom border-secondary">
                                 <h3 className="h6 text-light fw-bold">Adataim Letöltése</h3>
                                 <p className="text-secondary small">
-                                    Kérj egy teljes másolatot a fiókodról, a tanulási előzményeidről és a profiladataidról, amelyeket gépileg olvasható JSON formátumban kapsz meg.
+                                    A JSON a profilodat, tanulási előzményeidet, szótáradat, kapcsolataidat és saját osztálytermi adataidat tartalmazza. Más diák munkája, belépési titkok és még nem közölt vizsgaértékelés nem kerül bele. A letöltés legfeljebb 10 000 rekord és 10 MiB; nagyobb exporthoz az üzemeltetőtől kérj segítséget.
                                 </p>
                                 <Button 
                                     variant="outline-info" 
@@ -719,7 +719,7 @@ const Settings = () => {
                             <div>
                                 <h3 className="h6 text-danger fw-bold">Fiók Törlése</h3>
                                 <p className="text-secondary small">
-                                    A fiókod és a személyes adataid (PII) véglegesen törlésre kerülnek. A tanulási eredményeid név nélkül (anonimizálva) megmaradnak, hogy az osztálytermek és a közösség statisztikái ne sérüljenek. <strong className="text-light">Ez a művelet nem vonható vissza!</strong>
+                                    A profilazonosítóid, szótárad, privát válaszaid, piszkozataid és belépési tokenjeid törlődnek. A feltöltött profilkép eltávolítását háttérben, szükség esetén ismételve kérjük. A közös eredménytörténet és a megosztott tanári tartalom a neved és e-mail-címed helyett belső azonosítóhoz kapcsolva megmarad; a saját osztálytermeid archiválódnak. A biztonsági mentések és a szolgáltatói másolatok megőrzése külön üzemeltetési szabály alá esik. <strong className="text-light">Ez a művelet nem vonható vissza!</strong>
                                 </p>
                                 {isAdminUser && <p id="admin-account-delete-help" className="text-warning">Adminisztrátori fiókod törléséhez előbb egy másik admin módosítsa a jogosultságodat.</p>}
                                 <Button

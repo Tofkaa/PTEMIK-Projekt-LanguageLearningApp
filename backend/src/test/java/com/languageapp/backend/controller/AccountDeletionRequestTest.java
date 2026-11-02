@@ -47,4 +47,13 @@ class AccountDeletionRequestTest {
                 .andExpect(status().isNoContent());
         verify(service).deleteAndAnonymizeMyAccount("local@example.test", "test-password", true);
     }
+
+    @Test void oversizedExportHasItsOwnActionable413MessageAndNoPartialData() throws Exception {
+        when(service.exportUserData("local@example.test")).thenThrow(new com.languageapp.backend.exception.ExportTooLargeException());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/users/me/export")
+                .principal(new UsernamePasswordAuthenticationToken("local@example.test","unused")))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.message").value(org.hamcrest.Matchers.containsString("üzemeltetőtől")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.profile").doesNotExist());
+    }
 }

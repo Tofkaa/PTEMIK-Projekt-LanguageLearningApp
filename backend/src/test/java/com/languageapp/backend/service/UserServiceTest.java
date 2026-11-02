@@ -42,6 +42,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
+    @Mock private PersonalDataLifecycle personalData;
+    @Mock private ProfileMediaCleanup mediaCleanup;
     @Mock private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;
     @Mock private SseService courseNotifications;
     @Mock private DynamicPracticeAttemptRepository dynamicPracticeAttemptRepository;
@@ -189,7 +191,7 @@ class UserServiceTest {
 
         // Szabályok megadása a mockok számára
         when(userRepository.findActiveProfileUserId(testEmail)).thenReturn(Optional.of(mockUser.getUserId()));
-        when(userRepository.updateActiveProfilePicture(mockUser.getUserId(),expectedUrl)).thenReturn(1);
+        when(mediaCleanup.adoptUploaded(mockUser.getUserId(),expectedUrl)).thenReturn(true);
         when(imageStorageService.uploadProfileImage(any(byte[].class))).thenReturn(expectedUrl);
 
         // 2. Act: A tesztelendő metódus meghívása
@@ -199,7 +201,7 @@ class UserServiceTest {
         assertEquals(expectedUrl, actualUrl, "A visszaadott URL-nek egyeznie kell a mockolt URL-lel");
 
         // Ellenőrizzük, hogy a mentés és a feltöltés pontosan egyszer futott-e le
-        verify(userRepository).updateActiveProfilePicture(mockUser.getUserId(),expectedUrl);
+        verify(mediaCleanup).adoptUploaded(mockUser.getUserId(),expectedUrl);
         verify(userRepository,never()).save(any());
         ArgumentCaptor<byte[]> upload = ArgumentCaptor.forClass(byte[].class);
         verify(imageStorageService, times(1)).uploadProfileImage(upload.capture());
@@ -230,7 +232,7 @@ class UserServiceTest {
         UUID id=UUID.randomUUID();
         when(userRepository.findActiveProfileUserId("image@example.test")).thenReturn(Optional.of(id));
         when(imageStorageService.uploadProfileImage(any(byte[].class))).thenReturn("https://example.test/new.png");
-        when(userRepository.updateActiveProfilePicture(id,"https://example.test/new.png")).thenReturn(0);
+        when(mediaCleanup.adoptUploaded(id,"https://example.test/new.png")).thenReturn(false);
         assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,()->userService.updateProfilePicture(
                 "image@example.test",new MockMultipartFile("file","avatar.png","image/png",validProfilePng())));
         verify(userRepository,never()).save(any());

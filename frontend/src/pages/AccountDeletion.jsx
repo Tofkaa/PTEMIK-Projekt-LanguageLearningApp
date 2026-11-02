@@ -14,7 +14,7 @@ export default function AccountDeletion() {
     const headingRef = useStageFocus(completed);
     if (completed) return <Container className="py-5" style={{ maxWidth: '720px' }}><Card><Card.Body>
         <h1 ref={headingRef} tabIndex={-1} className="h2">A fiókod megszűnt</h1>
-        <p>Profiladataid anonimizálódtak, a munkameneteid érvényüket vesztették. Korábbi tanulási eredményeid törölt felhasználóhoz kapcsolva megmaradhatnak.</p>
+        <p>Profilazonosítóid és privát adataid törlődtek, a munkameneteid érvényüket vesztették. A közös eredménytörténet belső azonosítóhoz kapcsolva megmarad; a feltöltött profilkép eltávolítását háttérfeladat végzi.</p>
         <Link className="app-accent-link" to="/login">Vissza a belépéshez</Link>
     </Card.Body></Card></Container>;
     // A different account or link must start with a fresh, unchecked review.
@@ -72,7 +72,7 @@ function DeletionReview({ token, onDeleted }) {
                 {preview && <>
                     <div id="deletion-review-summary">
                         <p>Érintett fiók: <strong>{preview.email}</strong></p>
-                        <p>A fiók megszüntetése végleges, nem vonható vissza. Profiladataid anonimizálódnak; a tanulási eredmények törölt felhasználóhoz kapcsolva megmaradhatnak.</p>
+                        <p>A fiók megszüntetése végleges, nem vonható vissza. Profilazonosítóid és privát adataid törlődnek; a közös eredménytörténet belső azonosítóhoz kapcsolva megmarad. A feltöltött profilkép eltávolítása háttérfeladat.</p>
                     </div>
                     <p id="deletion-review-deadline">Jóváhagyás lejárata: <time dateTime={preview.expiresAt}>{new Date(preview.expiresAt).toLocaleString('hu-HU')}</time>. Lejárat után új linket kérhetsz a Beállításokban.</p>
                     <Form onSubmit={finish}>

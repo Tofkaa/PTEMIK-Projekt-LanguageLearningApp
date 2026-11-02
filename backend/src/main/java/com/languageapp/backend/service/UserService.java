@@ -50,6 +50,8 @@ public class UserService {
     private final OAuthIdentityRepository oAuthIdentityRepository;
     private final OAuthLinkIntentRepository oauthLinkIntentRepository;
     private final MailOutboxRepository mailOutboxRepository;
+    private final PersonalDataLifecycle personalData;
+    private final ProfileMediaCleanup mediaCleanup;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -167,7 +169,7 @@ public class UserService {
             byte[] image = profileImageSanitizer.sanitize(file);
             String imageUrl = imageStorageService.uploadProfileImage(image);
 
-            if (userRepository.updateActiveProfilePicture(userId, imageUrl) != 1)
+            if (!mediaCleanup.adoptUploaded(userId, imageUrl))
                 throw new ResourceNotFoundException("A fiók a feltöltés közben megszűnt vagy inaktívvá vált.");
 
             log.info("profile.picture.updated");
@@ -328,11 +330,12 @@ public class UserService {
         return user;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ, timeout=10)
     public Map<String, Object> exportUserData(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User nem található."));
 
+        personalData.requireBoundedExport(user.getUserId());
         Map<String, Object> exportData = new LinkedHashMap<>();
 
         // 1. Personal data
@@ -344,6 +347,13 @@ public class UserService {
         profile.put("registeredAt", user.getCreatedAt());
         profile.put("xp", user.getXp());
         profile.put("streak", user.getStreak());
+        profile.put("role",user.getRole());profile.put("authProvider",user.getAuthProvider());
+        profile.put("profilePictureUrl",user.getProfilePictureUrl());profile.put("friendCode",user.getFriendCode());
+        profile.put("lastLogin",user.getLastLogin());profile.put("termsAcceptedAt",user.getTermsAcceptedAt());
+        profile.put("lastActivityDate",user.getLastActivityDate());profile.put("preferredDifficulty",user.getPreferredDifficulty());
+        profile.put("activeCourseId",user.getActiveCourse()==null?null:user.getActiveCourse().getCourseId());
+        profile.put("providerSubject",user.getProviderId());profile.put("isVerified",user.isVerified());
+        profile.put("isActive",user.isActive());profile.put("activeCourseRevision",user.getActiveCourseRevision());
         exportData.put("profile", profile);
 
         // 2. Learning results
@@ -414,6 +424,7 @@ public class UserService {
             entry.put("createdAt",mail.getCreatedAt());entry.put("sendBefore",mail.getExpiresAt());entry.put("attempts",mail.getAttempts());
             entry.put("completedAt",mail.getCompletedAt());entry.put("failureCategory",mail.getLastFailure());return entry;
         }).toList());
+        personalData.appendExport(user.getUserId(),exportData);
         return exportData;
     }
 
@@ -443,6 +454,8 @@ public class UserService {
     void anonymizeAccount(User user) {
         if (user.getRole() == Role.ADMIN) throw new com.languageapp.backend.exception.ForbiddenException(
                 "Adminisztrátori fiók törléséhez előbb egy másik admin módosítsa a jogosultságodat.");
+        mediaCleanup.enqueue(user.getProfilePictureUrl());
+        personalData.erasePrivateData(user);
         mailOutboxRepository.purgeOwned(user.getUserId());
         oauthLinkIntentRepository.deleteById(user.getUserId());
         oAuthIdentityRepository.deleteByUserUserId(user.getUserId());
@@ -461,6 +474,10 @@ public class UserService {
         user.setFriendCode(null);
         user.setProfilePictureUrl(null);
         user.setProviderId(null);
+        user.setRole(Role.DELETED);
+        user.setAuthProvider(com.languageapp.backend.enums.AuthProvider.LOCAL);
+        user.setLastLogin(null);
+        user.setTermsAcceptedAt(null);
 
         user.setVerified(false);
         user.setActive(false);
