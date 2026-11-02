@@ -66,23 +66,26 @@ class ChallengeServiceTest {
         challenger.setUserId(UUID.randomUUID());
         challenger.setName("Challenger Player");
         challenger.setEmail("challenger@test.com");
-        challenger.setXp(100);
+        challenger.setXp(100);challenger.setVerified(true);
 
         opponent = new User();
         opponent.setUserId(UUID.randomUUID());
         opponent.setName("Opponent Player");
         opponent.setEmail("opponent@test.com");
-        opponent.setXp(100);
+        opponent.setXp(100);opponent.setVerified(true);
 
         lesson = new Lesson();
         lesson.setLessonId(UUID.randomUUID());
         lesson.setTitle("Test Duel Lesson");
+        var topic=new com.languageapp.backend.entity.LessonTopic();lesson.setTopic(topic);
+        var exercise=new com.languageapp.backend.entity.Exercise();exercise.setExerciseId(UUID.randomUUID());exercise.setDifficulty("MEDIUM");exercise.setLesson(lesson);
+        lesson.setExercises(List.of(exercise));
 
         activeChallenge = new Challenge();
         activeChallenge.setChallengeId(UUID.randomUUID());
         activeChallenge.setChallenger(challenger);
         activeChallenge.setOpponent(opponent);
-        activeChallenge.setLesson(lesson);
+        activeChallenge.setLesson(lesson);activeChallenge.setTargetDifficulty("EASY");activeChallenge.setEndTime(clock.instant().plusSeconds(3600));
         activeChallenge.setStatus(ChallengeStatus.DRAFT);
     }
 
@@ -175,8 +178,8 @@ class ChallengeServiceTest {
         Result challengerResult = new Result();
         challengerResult.setScore(80);
         challengerResult.setTimeTaken(120);
-        when(resultRepository.findByChallengeChallengeIdAndUserUserId(activeChallenge.getChallengeId(), challenger.getUserId()))
-                .thenReturn(Optional.of(challengerResult));
+        when(resultRepository.findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(activeChallenge.getChallengeId(), challenger.getUserId()))
+                .thenReturn(List.of(challengerResult));
 
         // Act: Az ellenfél 90 pontot ér el
         challengeService.processChallengeResult(activeChallenge.getChallengeId(), opponent.getUserId(), 90, 150);
@@ -198,8 +201,8 @@ class ChallengeServiceTest {
         Result challengerResult = new Result();
         challengerResult.setScore(100);
         challengerResult.setTimeTaken(60);
-        when(resultRepository.findByChallengeChallengeIdAndUserUserId(activeChallenge.getChallengeId(), challenger.getUserId()))
-                .thenReturn(Optional.of(challengerResult));
+        when(resultRepository.findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(activeChallenge.getChallengeId(), challenger.getUserId()))
+                .thenReturn(List.of(challengerResult));
 
         // Act: Az ellenfél is 100 pontot ér el, de lassabban (90 másodperc)
         challengeService.processChallengeResult(activeChallenge.getChallengeId(), opponent.getUserId(), 100, 90);

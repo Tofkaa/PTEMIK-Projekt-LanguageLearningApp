@@ -89,7 +89,7 @@ class UserWritesPersistenceTest {
             Exercise e=new Exercise();e.setLesson(lesson);e.setType("TRANSLATION");e.setDifficulty("EASY");
             e.setContent(Map.of("question","Alma"));e.setCorrectAnswer(Map.of("answer","apple"));em.persist(e);
             Challenge challenge=new Challenge();challenge.setChallenger(admin);challenge.setOpponent(u);challenge.setLesson(lesson);
-            challenge.setStatus(ChallengeStatus.PENDING);challenge.setStartTime(now.minusSeconds(60));challenge.setEndTime(now.plusSeconds(3600));em.persist(challenge);
+            challenge.setTargetDifficulty("EASY");challenge.setStatus(ChallengeStatus.PENDING);challenge.setStartTime(now.minusSeconds(60));challenge.setEndTime(now.plusSeconds(3600));em.persist(challenge);
             Result result=new Result();result.setUser(admin);result.setLesson(lesson);result.setChallenge(challenge);result.setScore(0);result.setTimeTaken(100);em.persist(result);
             return new Fixture(u,admin,c,lesson,challenge.getChallengeId());
         });

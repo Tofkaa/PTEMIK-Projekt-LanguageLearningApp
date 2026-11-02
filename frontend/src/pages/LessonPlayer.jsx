@@ -90,12 +90,15 @@ const LessonPlayer = () => {
                 } else {
                     setAttempt(response.data);
                     setExercises(response.data.exercises);
-                    setStartTime(Date.now());
+                    const serverElapsed = challengeId && response.data.startedAt && response.data.serverNow
+                        ? Math.max(0, (Date.parse(response.data.serverNow) - Date.parse(response.data.startedAt)) / 1000) : 0;
+                    setElapsedTime(Math.floor(serverElapsed));
+                    setStartTime(Date.now() - serverElapsed * 1000);
                 }
             } catch (err) {
                 if (cancelled) return;
                 console.error("Error fetching exercises:", safeError(err));
-                setError('Nem sikerült betölteni a feladatokat.');
+                setError(err.response?.data?.message || 'Nem sikerült betölteni a feladatokat.');
             } finally {
                 if (!cancelled) setIsLoading(false);
             }
@@ -253,7 +256,7 @@ const LessonPlayer = () => {
             }
         } catch (err) {
             console.error("Submission error:", safeError(err));
-            setSubmissionError('Nem sikerült beküldeni a válaszokat.');
+            setSubmissionError(err.response?.data?.message || 'Nem sikerült beküldeni a válaszokat.');
         } finally {
             setIsSubmitting(false);
         }
@@ -344,7 +347,7 @@ const LessonPlayer = () => {
                                 <dl className="p-3 bg-secondary bg-opacity-25 rounded-4 border border-secondary h-100 mb-0 d-flex flex-column justify-content-center">
                                     <dt className="text-body-secondary text-uppercase fw-bold mb-2" style={{ fontSize: '0.75rem', letterSpacing: '1px' }}>Idő</dt>
                                     <dd className="h3 text-info fw-bold mb-0">
-                                        <DurationText seconds={elapsedTime} />
+                                        <DurationText seconds={lessonResult.timeTakenSeconds ?? elapsedTime} />
                                     </dd>
                                 </dl>
                             </Col>
@@ -581,6 +584,7 @@ const LessonPlayer = () => {
                     {attempt.manualPractice ? 'Kézzel választott ismétlés' : 'A lecke szintje'}: {attempt.difficulty}.
                     {attempt.manualPractice && ' A dinamikus ajánlásod változatlan marad.'}
                 </p>}
+                {challengeId && <p lang="hu" className="small text-body-secondary">A kihívás idejét a szerver az első megnyitástól méri. A szünet és az offline idő is beleszámít; újranyitáskor az idő folytatódik.</p>}
                 <div className="mb-4">
                     <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>

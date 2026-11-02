@@ -52,7 +52,7 @@ public class LessonController {
 
     /**
      * Retrieves all safe exercises (without answers) for a specific lesson.
-     * Includes an optional challengeId to bypass standard difficulty restrictions if the user is in a duel.
+     * Challenge exercise allocations must be opened through the recorded attempt start endpoint.
      *
      * @param id the UUID of the requested lesson
      * @param challengeId (Optional) The UUID of the active challenge.

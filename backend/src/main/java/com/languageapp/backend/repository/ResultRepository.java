@@ -12,6 +12,8 @@ import java.util.UUID;
 @Repository
 public interface ResultRepository extends JpaRepository<Result, UUID> {
     List<Result> findByUserUserId(UUID userId);
+    boolean existsByChallengeChallengeIdAndUserUserId(UUID challengeId,UUID userId);
+    List<Result> findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(UUID challengeId,UUID userId);
 
     /**
      * Retrieves all results associated with a specific challenge.

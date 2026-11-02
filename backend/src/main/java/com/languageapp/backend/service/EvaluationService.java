@@ -61,6 +61,7 @@ public class EvaluationService {
     @Transactional
     public LessonSubmitResponse evaluateLesson(UUID userId, UUID lessonId, UUID challengeId, LessonSubmitRequest request) {
         AnswerLimits.requireSubmissions(request.getAnswers(), AnswerLimits.MAX_LESSON_SUBMISSIONS);
+        java.time.Instant receivedAt=clock.instant();
         log.debug("lesson.evaluation.started");
 
         User user = userRepository.findForLearningUpdate(userId)
@@ -87,18 +88,14 @@ public class EvaluationService {
             challenge = challengeRepository.findLockedById(challengeId)
                     .orElseThrow(() -> new ForbiddenException("Security error: The specified challenge does not exist!"));
 
-            boolean isChallenger = challenge.getChallenger().getUserId().equals(userId);
-            boolean isOpponent = challenge.getOpponent().getUserId().equals(userId);
-
-            if (!isChallenger && !isOpponent) {
-                log.warn("challenge.submission.denied");
-                throw new ForbiddenException("Security error: You are not a participant in this challenge!");
-            }
-
-            if (!challenge.getLesson().getLessonId().equals(lessonId)) {
-                log.warn("lesson.submission.denied");
-                throw new ForbiddenException("Security error: This challenge does not belong to the requested lesson!");
-            }
+            ConnectionChecks.requireVerified(user);
+            if(resultRepository.existsByChallengeChallengeIdAndUserUserId(challengeId,userId))
+                throw new com.languageapp.backend.exception.ConflictException("Ehhez a kihíváshoz már van korábbi eredményed. Az ismételt eredmény nem írható felül.");
+            ChallengeRules.requireTurn(challenge,userId,lessonId,clock.instant());
+            var canonical=ChallengeRules.allocation(attemptRepository,challengeId,userId)
+                    .orElseThrow(() -> new ForbiddenException("Nincs kiosztott kihíváspróba."));
+            if(!canonical.getAttemptId().equals(attempt.getAttemptId()) || !Objects.equals(attempt.getDifficulty(),challenge.getTargetDifficulty()))
+                throw new ForbiddenException("Nem a kihívás rögzített próbáját adtad be.");
 
             log.info("challenge.difficulty.bound");
             currentAttemptDifficulty = attempt.getDifficulty();
@@ -179,7 +176,8 @@ public class EvaluationService {
         }
 
 
-        Result savedResult = saveResult(user, lesson, request, correctAnswersCount, totalQuestions, score, challenge, currentAttemptDifficulty);
+        int timeTaken=challenge==null ? request.getTimeTakenSeconds() : ChallengeRules.elapsedSeconds(attempt.getStartedAt(),receivedAt);
+        Result savedResult = saveResult(user, lesson, timeTaken, correctAnswersCount, totalQuestions, score, challenge, currentAttemptDifficulty);
         savedResult.setManualPractice(attempt.isManualPractice());
         updateProgress(progress, score, passed);
 
@@ -192,7 +190,7 @@ public class EvaluationService {
 
         // --- THE EVALUATION ENGINE TRIGGER ---
         if (challengeId != null) {
-            challengeService.processChallengeResult(challengeId, userId, score, request.getTimeTakenSeconds());
+            challengeService.processChallengeResult(challengeId, userId, score, timeTaken);
         }
 
         String feedback = passed ? "Gratulálunk, sikeresen teljesítetted a leckét!" : "Gyakorolj tovább, menni fog!";
@@ -203,6 +201,7 @@ public class EvaluationService {
         LessonSubmitResponse response = LessonSubmitResponse.builder()
                 .newAchievements(newAchievements)
                 .resultId(savedResult.getResultId())
+                .timeTakenSeconds(timeTaken)
                 .score(score)
                 .correctAnswersCount(correctAnswersCount)
                 .totalQuestionsCount(totalQuestions)
@@ -274,14 +273,14 @@ public class EvaluationService {
         private int potentialXp;
     }
 
-    private Result saveResult(User user, Lesson lesson, LessonSubmitRequest request,
+    private Result saveResult(User user, Lesson lesson, int timeTaken,
                               int correctCount, int totalCount, int score, Challenge challenge, String difficulty) {
         Result result = new Result();
         result.setUser(user);
         result.setLesson(lesson);
         result.setDifficulty(difficulty);
         result.setScore(score);
-        result.setTimeTaken(request.getTimeTakenSeconds());
+        result.setTimeTaken(timeTaken);
         result.setSubmittedAt(clock.instant());
         result.setCorrectAnswersCount(correctCount);
         result.setTotalQuestionsCount(totalCount);
@@ -341,15 +340,19 @@ public class EvaluationService {
         return checkExerciseAnswer(exercise, userAnswer);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public ExerciseCheckResponse checkAttemptExercise(UUID lessonId, UUID attemptId, UUID exerciseId, String email, String answer) {
         AnswerLimits.requireText(answer);
         LessonAttempt attempt = attemptRepository.findById(attemptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson attempt not found"));
         if (!attempt.getUser().getEmail().equals(email) || !attempt.getLesson().getLessonId().equals(lessonId))
             throw new ForbiddenException("This attempt belongs to another user or lesson");
-        if (attempt.getChallengeId() != null && !attempt.getUser().isVerified())
-            throw new ForbiddenException("Kihíváshoz megerősített e-mail cím szükséges.");
+        if (attempt.getChallengeId() != null) {
+            ConnectionChecks.requireVerified(attempt.getUser());
+            Challenge challenge=challengeRepository.findLockedById(attempt.getChallengeId()).orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
+            ChallengeRules.requireTurn(challenge,attempt.getUser().getUserId(),lessonId,clock.instant());
+            if(attempt.getSubmissionResult()!=null)throw new com.languageapp.backend.exception.ConflictException("A kihívás eredményét már beadtad.");
+        }
         Exercise exercise = attempt.getExerciseSnapshot().stream().filter(e -> e.exerciseId().equals(exerciseId))
                 .findFirst().orElseThrow(() -> new ForbiddenException("Exercise outside the allocated lesson")).asExercise();
         return checkExerciseAnswer(exercise, answer);

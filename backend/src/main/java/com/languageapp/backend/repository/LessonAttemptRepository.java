@@ -10,6 +10,7 @@ import java.util.List;
 
 public interface LessonAttemptRepository extends JpaRepository<LessonAttempt, UUID> {
     List<LessonAttempt> findByUserUserId(UUID userId);
+    List<LessonAttempt> findTop2ByChallengeIdAndUserUserIdOrderByStartedAtAscAttemptIdAsc(UUID challengeId,UUID userId);
 
     @Modifying
     @Query("delete from LessonAttempt a where a.user.userId = :id")

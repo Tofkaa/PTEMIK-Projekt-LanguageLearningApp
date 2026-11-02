@@ -372,7 +372,7 @@ describe('persistent settings feedback and grading', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
         const code = await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' });
         expect(code).toHaveAttribute('autocomplete', 'one-time-code');
-        expect(code).toHaveFocus();
+        await waitFor(() => expect(code).toHaveFocus());
         fireEvent.change(code, { target: { value: '123456' } });
         fireEvent.click(screen.getByRole('button', { name: 'Kód megerősítése' }));
         await screen.findByRole('heading', { name: 'Bejelentkezés' });

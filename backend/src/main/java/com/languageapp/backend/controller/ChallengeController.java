@@ -34,7 +34,7 @@ public class ChallengeController {
      */
     @PostMapping("/create")
     public ResponseEntity<ChallengeCreateResponse> createChallenge(
-            @RequestBody ChallengeCreateRequest request,
+            @jakarta.validation.Valid @RequestBody ChallengeCreateRequest request,
             Authentication authentication) {
 
         User challenger = userRepository.findByEmail(authentication.getName())

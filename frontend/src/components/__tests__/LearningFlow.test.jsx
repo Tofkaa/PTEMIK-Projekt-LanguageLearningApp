@@ -84,6 +84,30 @@ function activate(name) {
 }
 
 describe('lesson focus and feedback', () => {
+    it('resumes a challenge timer from the original server allocation without trusting the local clock', async () => {
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'same-attempt', difficulty: 'EASY', exercises: questions,
+            startedAt: '2026-11-02T12:00:00Z', serverNow: '2026-11-02T12:02:05Z' } });
+        vi.useFakeTimers();
+        await act(async () => { render(<MemoryRouter initialEntries={['/lesson/example?challengeId=duel']}>
+            <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>
+        </MemoryRouter>); });
+        expect(screen.getByRole('textbox', { name: 'Válaszod' })).toBeInTheDocument();
+        expect(screen.getByRole('timer')).toHaveTextContent('02:05');
+        expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
+        expect(screen.getByText(/A kihívás idejét a szerver/)).toHaveTextContent('A szünet és az offline idő is beleszámít');
+        expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts?challengeId=duel');
+        act(() => vi.advanceTimersByTime(3000));
+        expect(screen.getByRole('timer')).toHaveTextContent('02:08');
+    });
+    it('explains a server-rejected expired challenge on the loading screen', async () => {
+        api.post.mockRejectedValueOnce({ response: { status: 409, data: { message: 'A kihívás lejárt. Új eredmény már nem adható be.' } } });
+        render(<MemoryRouter initialEntries={['/lesson/example?challengeId=expired']}>
+            <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>
+        </MemoryRouter>);
+        expect(await screen.findByText(/A kihívás lejárt/)).toBeInTheDocument();
+        expect(screen.queryByRole('textbox', { name: 'Válaszod' })).not.toBeInTheDocument();
+    });
+
     it('starts a server-owned replay at the explicitly chosen level', async () => {
         render(<MemoryRouter initialEntries={['/lesson/example?difficulty=MEDIUM']}>
             <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>

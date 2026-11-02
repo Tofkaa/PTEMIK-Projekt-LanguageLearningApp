@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Value;
 import java.text.Collator;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -52,6 +53,7 @@ public class LessonService {
     private final CourseRepository courseRepository;
     private final MasteryService masteryService;
     private final LessonAttemptRepository attemptRepository;
+    private final com.languageapp.backend.repository.ResultRepository challengeResults;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -120,33 +122,8 @@ public class LessonService {
         }
 
         if (challengeId != null) {
-            if (!user.isVerified()) throw new ForbiddenException("Kihíváshoz megerősített e-mail cím szükséges.");
-            Challenge challenge = challengeRepository.findById(challengeId)
-                    .orElseThrow(() -> new ForbiddenException("Challenge does not exist!"));
-
-            if (!challenge.getChallenger().getUserId().equals(user.getUserId()) &&
-                    !challenge.getOpponent().getUserId().equals(user.getUserId())) {
-                throw new ForbiddenException("You are not a member of this challenge!");
-            }
-
-            if (!challenge.getLesson().getLessonId().equals(lessonId)) {
-                throw new ForbiddenException("This challenge belongs to a different lesson!");
-            }
-
-            String challengeDifficulty = challenge.getTargetDifficulty();
-            if (challengeDifficulty == null || challengeDifficulty.isBlank() || "DYNAMIC".equalsIgnoreCase(challengeDifficulty)) {
-                challengeDifficulty = userDifficultyCalculator.determineTargetDifficulty(challenge.getChallenger());
-            }
-
-            final String finalChallengeDiff = challengeDifficulty.trim();
-
-            return lesson.getExercises().stream()
-                    .filter(Exercise::isActive)
-                    .filter(exercise -> finalChallengeDiff.equalsIgnoreCase(exercise.getDifficulty()))
-                    .map(this::mapToExerciseResponse)
-                    .toList();
+            throw new ConflictException("A kihívás feladatait a kihívás indításával nyisd meg.");
         }
-
 
         if (Role.TEACHER.equals(user.getRole()) || Role.ADMIN.equals(user.getRole())) {
             return lesson.getExercises().stream()
@@ -178,8 +155,35 @@ public class LessonService {
         String difficulty;
         List<ExerciseResponse> exercises;
         if (challengeId != null) {
-            exercises = getExercisesByLessonId(lessonId, email, challengeId);
-            difficulty = exercises.isEmpty() ? null : exercises.getFirst().getDifficulty();
+            ConnectionChecks.requireVerified(user);
+            Challenge challenge=challengeRepository.findLockedById(challengeId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
+            ChallengeRules.requireTurn(challenge,user.getUserId(),lessonId,clock.instant());
+            if(challengeResults.existsByChallengeChallengeIdAndUserUserId(challengeId,user.getUserId()))
+                throw new ConflictException("A kihívásban már van eredményed. Új próba nem indítható.");
+            var existing=ChallengeRules.allocation(attemptRepository,challengeId,user.getUserId());
+            if(existing.isPresent()) {
+                if(existing.get().getSubmissionResult()!=null)throw new ConflictException("A kihívás eredményét már beadtad.");
+                return challengeStartResponse(existing.get(),lesson);
+            }
+            LessonAttempt allocation=new LessonAttempt();allocation.setUser(user);allocation.setLesson(lesson);allocation.setChallengeId(challengeId);
+            allocation.setDifficulty(challenge.getTargetDifficulty());allocation.setStartedAt(clock.instant());
+            if(challenge.getChallenger().getUserId().equals(user.getUserId())) {
+                var selected=lesson.getExercises().stream().filter(Exercise::isActive)
+                        .filter(e -> challenge.getTargetDifficulty().equalsIgnoreCase(e.getDifficulty()))
+                        .sorted(Comparator.comparing(Exercise::getExerciseId)).toList();
+                if(selected.isEmpty())throw new ConflictException("Nincs elérhető feladat a kihívás szintjén.");
+                allocation.setExerciseIds(selected.stream().map(Exercise::getExerciseId).toList());
+                allocation.setExerciseSnapshot(selected.stream().map(LessonAttempt.AllocatedExercise::capture).toList());
+            } else {
+                var template=ChallengeRules.allocation(attemptRepository,challengeId,challenge.getChallenger().getUserId())
+                        .orElseThrow(() -> new ConflictException("A kihívó rögzített feladatsora hiányzik. Hozzatok létre új kihívást."));
+                if(!Objects.equals(template.getDifficulty(),challenge.getTargetDifficulty()) || template.getExerciseIds().isEmpty())
+                    throw new ConflictException("A kihívás feladatsora nem érvényes.");
+                allocation.setExerciseIds(List.copyOf(template.getExerciseIds()));allocation.setExerciseSnapshot(List.copyOf(template.getExerciseSnapshot()));
+            }
+            attemptRepository.saveAndFlush(allocation);
+            return challengeStartResponse(allocation,lesson);
         } else {
             if (!lesson.getTopic().getCourse().getCourseId().equals(user.getActiveCourse().getCourseId()))
                 throw new ForbiddenException("Select this course before starting its lessons");
@@ -206,7 +210,15 @@ public class LessonService {
                 .filter(e -> attempt.getExerciseIds().contains(e.getExerciseId()))
                 .map(LessonAttempt.AllocatedExercise::capture).toList());
         attemptRepository.save(attempt);
-        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode());
+        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant());
+    }
+
+    private LessonStartResponse challengeStartResponse(LessonAttempt attempt,Lesson lesson) {
+        var exercises=attempt.getExerciseSnapshot().stream().map(snapshot -> {
+            Exercise exercise=snapshot.asExercise();exercise.setLesson(lesson);return mapToExerciseResponse(exercise);
+        }).toList();
+        return new LessonStartResponse(attempt.getAttemptId(),attempt.getDifficulty(),false,exercises,
+                lesson.getTopic().getCourse().getCourseId(),lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant());
     }
 
     @Transactional(readOnly = true)

@@ -19,6 +19,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class LessonSubmitResponse {
     private UUID resultId;
+    private Integer timeTakenSeconds;
     private int score; // Percentage (0-100)
     private int correctAnswersCount;
     private int totalQuestionsCount;

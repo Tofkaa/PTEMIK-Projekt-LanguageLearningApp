@@ -71,15 +71,16 @@ public class DomainUniquenessSchema {
                 !compact(check.getFirst().get("definition").toString()).replace("(","").replace(")","").equals("checkuser_id<>friend_id"))
             throw new IllegalStateException("Domain uniqueness check definition mismatch: ck_r36_friend_not_self");
     }
-    void verifyIndex(String name,String table,boolean nullsNotDistinct,List<String> keys) {
+    void verifyIndex(String name,String table,boolean nullsNotDistinct,List<String> keys) {verifyIndex(name,table,nullsNotDistinct,keys,null);}
+    void verifyIndex(String name,String table,boolean nullsNotDistinct,List<String> keys,String predicate) {
         var rows=jdbc.queryForList("select i.indisunique,i.indisvalid,i.indisready,i.indnullsnotdistinct,i.indnatts," +
-                " i.indpred is null as complete from pg_index i join pg_class ix on ix.oid=i.indexrelid " +
+                " pg_get_expr(i.indpred,i.indrelid) as predicate from pg_index i join pg_class ix on ix.oid=i.indexrelid " +
                 "join pg_class t on t.oid=i.indrelid join pg_namespace ns on ns.oid=t.relnamespace " +
                 "where ix.relname=? and t.relname=? and ns.nspname=current_schema()",name,table);
         if(rows.size()!=1)throw new IllegalStateException("Domain uniqueness index missing: "+name);
         var row=rows.getFirst();
         if(!Boolean.TRUE.equals(row.get("indisunique")) || !Boolean.TRUE.equals(row.get("indisvalid")) ||
-                !Boolean.TRUE.equals(row.get("indisready")) || !Boolean.TRUE.equals(row.get("complete")) ||
+                !Boolean.TRUE.equals(row.get("indisready")) || !Objects.equals(predicate,row.get("predicate")==null?null:compact(row.get("predicate").toString()).replace("(","").replace(")","")) ||
                 !Boolean.valueOf(nullsNotDistinct).equals(row.get("indnullsnotdistinct")) || ((Number)row.get("indnatts")).intValue()!=keys.size())
             throw new IllegalStateException("Domain uniqueness index definition mismatch: "+name);
         for(int index=0;index<keys.size();index++) {

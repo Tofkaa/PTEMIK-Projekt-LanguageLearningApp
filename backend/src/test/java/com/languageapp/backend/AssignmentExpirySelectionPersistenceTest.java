@@ -216,7 +216,7 @@ class AssignmentExpirySelectionPersistenceTest {
             Challenge c=new Challenge();c.setChallenger(em.getReference(User.class,f.teacher().getUserId()));
             c.setOpponent(em.getReference(User.class,f.student().getUserId()));
             c.setLesson(em.find(Exercise.class,f.exercise().getExerciseId()).getLesson());
-            c.setStartTime(now.minusSeconds(3600));c.setEndTime(end);c.setStatus(state);em.persist(c);return c.getChallengeId();
+            c.setTargetDifficulty("EASY");c.setStartTime(now.minusSeconds(3600));c.setEndTime(end);c.setStatus(state);em.persist(c);return c.getChallengeId();
         });
     }
     @Test void challengeExpiryIsFencedAndAwardsPendingOnlyOnce() {
@@ -243,11 +243,17 @@ class AssignmentExpirySelectionPersistenceTest {
         });
     }
     void opponentSubmit(Fixture f,UUID id,int score,int seconds) {
-        tx.executeWithoutResult(status -> {
-            // Match EvaluationService's user -> challenge lock order.
-            em.find(User.class,f.student().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-            challengeService.processChallengeResult(id,f.student().getUserId(),score,seconds);
-        });
+        try {
+            tx.executeWithoutResult(status -> {
+                // Match EvaluationService's user -> challenge lock order.
+                em.find(User.class,f.student().getUserId(),jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                challengeService.processChallengeResult(id,f.student().getUserId(),score,seconds);
+            });
+        } catch(com.languageapp.backend.exception.ConflictException rejected) {
+            boolean terminalOrExpired=tx.execute(s -> {Challenge c=em.find(Challenge.class,id);return
+                    c.getStatus()==ChallengeStatus.COMPLETED || c.getStatus()==ChallengeStatus.EXPIRED || !clock.instant().isBefore(c.getEndTime());});
+            if(!terminalOrExpired)throw rejected; // A busy winner remains a retryable conflict.
+        }
     }
     void awaitBlockedChallengeOperation(Future<?> waiting) {
         long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
@@ -266,8 +272,8 @@ class AssignmentExpirySelectionPersistenceTest {
         fail("The competing challenge transaction did not reach the PostgreSQL lock barrier");
     }
     @Test void committedSubmissionWinsBeforeAnExpiryWorkerBlockedOnTheSameChallengeRow() throws Exception {
-        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now);challengerResult(id,80,100);
-        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now,now).orElseThrow();
+        Fixture f=fixture();UUID id=challenge(f,ChallengeStatus.PENDING,now.plusMillis(1));challengerResult(id,80,100);
+        var claim=store.claim(ExpiryWorkStore.Kind.CHALLENGE,now.plusMillis(1),now.plusMillis(1)).orElseThrow();
         var pool=Executors.newSingleThreadExecutor();var waiting=new java.util.concurrent.atomic.AtomicReference<Future<?>>();
         try {
             tx.executeWithoutResult(status -> {
@@ -276,6 +282,7 @@ class AssignmentExpirySelectionPersistenceTest {
                 waiting.set(pool.submit(() -> challengeWorker.close(claim)));
                 awaitBlockedChallengeOperation(waiting.get());assertFalse(waiting.get().isDone());
                 challengeService.processChallengeResult(id,f.student().getUserId(),90,90);
+                when(clock.instant()).thenReturn(now.plusMillis(1));
             });
             waiting.get().get(10,TimeUnit.SECONDS);
         } finally {pool.shutdownNow();}

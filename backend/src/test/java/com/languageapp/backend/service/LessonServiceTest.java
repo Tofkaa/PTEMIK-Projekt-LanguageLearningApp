@@ -90,44 +90,12 @@ class LessonServiceTest {
         assertNotEquals("alma", response.getAnswerHash());
     }
 
-    @Test
-    void getExercisesByLessonId_WithChallengeBypass_ShouldAllowAccess() {
-        UUID challengeId = UUID.randomUUID();
-        Challenge challenge = new Challenge();
-        challenge.setChallenger(student);
-        challenge.setOpponent(new User());
-        challenge.setLesson(lesson);
-        challenge.setTargetDifficulty("EASY"); // Beállítjuk a kihívás nehézségét
-
+    @Test void challengeExercisePreviewRequiresARecordedStart() {
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(lessonRepository.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
-        when(challengeRepository.findById(challengeId)).thenReturn(Optional.of(challenge));
-
-        List<ExerciseResponse> responses = lessonService.getExercisesByLessonId(lesson.getLessonId(), student.getEmail(), challengeId);
-
-        assertNotNull(responses);
-        assertEquals(1, responses.size());
-    }
-
-    @Test
-    void getExercisesByLessonId_WithFakeChallenge_ShouldThrowForbidden() {
-        UUID challengeId = UUID.randomUUID();
-        Challenge challenge = new Challenge();
-
-        User otherChallenger = new User(); otherChallenger.setUserId(UUID.randomUUID());
-        User otherOpponent = new User(); otherOpponent.setUserId(UUID.randomUUID());
-
-        challenge.setChallenger(otherChallenger);
-        challenge.setOpponent(otherOpponent);
-        challenge.setLesson(lesson);
-
-        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
-        when(lessonRepository.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
-        when(challengeRepository.findById(challengeId)).thenReturn(Optional.of(challenge));
-
-        assertThrows(ForbiddenException.class, () ->
-                lessonService.getExercisesByLessonId(lesson.getLessonId(), student.getEmail(), challengeId)
-        );
+        assertThrows(com.languageapp.backend.exception.ConflictException.class, () ->
+                lessonService.getExercisesByLessonId(lesson.getLessonId(),student.getEmail(),UUID.randomUUID()));
+        verifyNoInteractions(challengeRepository);
     }
 
     @Test void dashboardUsesOneSnapshotAndKeepsHungarianTopicOrderingAndAllMasteryFields() {

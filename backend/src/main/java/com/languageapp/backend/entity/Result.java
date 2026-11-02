@@ -33,6 +33,10 @@ public class Result {
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;
 
+    // Legacy rows remain false; every new ORM allocation/result enters the guarded protocol.
+    @Column(name="challenge_guarded",nullable=false,columnDefinition="boolean default false")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean challengeGuarded=true;
     @Column(name = "score")
     private Integer score;
 
