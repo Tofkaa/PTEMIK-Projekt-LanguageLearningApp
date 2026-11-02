@@ -72,7 +72,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
         setExpandedMistakeIndex(prev => prev === index ? null : index);
     };
 
-    const { notifications } = useNotifications();
+    const { notifications, summaryRevision = 0 } = useNotifications();
 
      const currentTime = useCurrentTime();
 
@@ -137,7 +137,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
     const unseenUngradedList = getUnseenIds('viewedTeacherUngraded', user?.userId, classroomUngradedIds);
 
     // JAVÍTVA: Valódi DTO mezőnevek figyelése
-    const pingTrigger = JSON.stringify([classroomPendingIds, classroomUngradedIds]);
+    const pingTrigger = JSON.stringify([classroomPendingIds, classroomUngradedIds, summaryRevision]);
 
     useEffect(() => {
         fetchDashboardData(false);

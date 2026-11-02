@@ -24,8 +24,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(); sessionStorage.clear(); });
 
 function State() {
-    const { notifications } = useNotifications();
-    return <p>Kérelmek: {notifications.pendingFriends}</p>;
+    const { notifications, summaryRevision } = useNotifications();
+    return <><p>Kérelmek: {notifications.pendingFriends}</p><span data-testid="summary-revision">{summaryRevision}</span></>;
 }
 function Example({ path = '/dashboard' }) {
     return <MemoryRouter initialEntries={[path]}><NotificationProvider>
@@ -33,6 +33,14 @@ function Example({ path = '/dashboard' }) {
     </NotificationProvider></MemoryRouter>;
 }
 const openFooter = () => fireEvent.click(screen.getByText('Oldaltérkép és értesítési beállítások'));
+
+it('advances the accepted summary revision when a focus refresh returns unchanged notification counts', async () => {
+    render(<Example />);await screen.findByText('Kérelmek: 2');
+    const before=Number(screen.getByTestId('summary-revision').textContent);
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(Number(screen.getByTestId('summary-revision').textContent)).toBeGreaterThan(before);
+    expect(screen.getByText('Kérelmek: 2')).toBeInTheDocument();
+});
 
 describe('site index and controllable notification updates', () => {
     it('lists guest pages without exposing authenticated actions', () => {

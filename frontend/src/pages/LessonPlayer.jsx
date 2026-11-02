@@ -401,7 +401,7 @@ const LessonPlayer = () => {
                         )}
 
                         <div className="d-grid gap-3 mt-4">
-                            {isPassed ? (
+                            {isPassed || challengeId ? (
                                 <Button variant="info" size="lg" className="fw-bold rounded-pill text-dark py-3" onClick={() => navigate(challengeId ? '/friends' : '/dashboard')}>
                                     Visszatérés
                                 </Button>

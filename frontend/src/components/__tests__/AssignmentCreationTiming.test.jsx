@@ -13,9 +13,11 @@ vi.mock('../../services/assignmentApi', () => ({ assignmentApi: {
 vi.mock('../../services/classroomApi', () => ({ classroomApi: { getMembers: vi.fn(), moderateMember: vi.fn(), kickMember: vi.fn() } }));
 vi.mock('../../services/lessonApi', () => ({ lessonApi: { getAllLessonsForChallenge: vi.fn(), getLessonExercises: vi.fn() } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 'teacher' } }) }));
-vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
+const notification = vi.hoisted(() => ({ notifications: {}, summaryRevision: 0 }));
+vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => notification }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 beforeEach(() => {
+    notification.summaryRevision = 0;
     vi.clearAllMocks();
     classroomApi.moderateMember.mockReset();
     classroomApi.getMembers.mockImplementation((id, status) => Promise.resolve({ data: status === 'ACCEPTED'
@@ -26,6 +28,18 @@ beforeEach(() => {
     assignmentApi.createAssignment.mockResolvedValue({});
     lessonApi.getAllLessonsForChallenge.mockResolvedValue({ data: [{ lessonId: 'lesson', title: 'Gyümölcsök', orderIndex: 1 }] });
     lessonApi.getLessonExercises.mockResolvedValue({ data: [{ exerciseId: 'question', difficulty: 'MEDIUM', content: { question: 'Banán?' } }] });
+});
+
+it('refreshes accepted members when a summary snapshot changes without new notification IDs', async () => {
+    const tree = <MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>;
+    const view = render(tree);
+    await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' });
+    fireEvent.click(screen.getByRole('tab', { name: /Tagság kezelése/ }));
+    expect(await screen.findByRole('button', { name: 'Kirúgás: Anna#undefined' })).toBeInTheDocument();
+    classroomApi.getMembers.mockResolvedValue({ data: [] });
+    notification.summaryRevision++;
+    view.rerender(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Kirúgás: Anna#undefined' })).not.toBeInTheDocument());
 });
 
 async function prepare() {

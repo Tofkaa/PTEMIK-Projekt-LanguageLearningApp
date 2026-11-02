@@ -10,6 +10,12 @@ it.each([[0, '00:00', '0 perc 0 másodperc'], [114, '01:54', '1 perc 54 másodpe
     expect(screen.getByText(clock)).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('timer', { name: `Eltelt idő: ${speech}` })).toHaveAttribute('aria-live', 'off');
     expect(screen.getByText(`Eltelt idő: ${speech}`)).toHaveAttribute('lang', 'hu');
+    expect(screen.getByText(`Eltelt idő: ${speech}`)).toHaveAttribute('aria-hidden', 'true');
+});
+
+it('exposes a standalone duration as one atomic named unit', () => {
+    render(<DurationText seconds={31} label="Eltelt idő" />);
+    expect(screen.getByRole('img', { name: 'Eltelt idő: 0 perc 31 másodperc' })).toBeInTheDocument();
 });
 
 it('names overtime explicitly without making the plus-prefixed clock the spoken duration', () => {

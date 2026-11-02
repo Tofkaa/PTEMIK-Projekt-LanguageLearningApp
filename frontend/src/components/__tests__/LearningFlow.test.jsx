@@ -85,6 +85,22 @@ function activate(name) {
 }
 
 describe('lesson focus and feedback', () => {
+    it.each([false, true])('offers replay only for ordinary practice after a failed result (challenge=%s)', async challenge => {
+        api.post.mockImplementation(async url => ({ data: /\/attempts(?:\?|$)/.test(url)
+            ? { attemptId: 'one-attempt', exercises: [questions[0]], difficulty: 'EASY' }
+            : url.endsWith('/check') ? { correct: true, feedbackMessage: 'Helyes válasz.' }
+                : { ...lessonResult, passed: false, xpEarned: 0, totalQuestionsCount: 1 } }));
+        render(<MemoryRouter initialEntries={[`/lesson/example${challenge ? '?challengeId=duel' : ''}`]}>
+            <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /><Route path="/friends" element={<h1>Barátok</h1>} /></Routes>
+        </MemoryRouter>);
+        await screen.findByRole('textbox', { name: 'Válaszod' });typeAnswer('apple');activate('Ellenőrzés');
+        await screen.findByRole('button', { name: 'Befejezés és Értékelés' });activate('Befejezés és Értékelés');
+        await screen.findByRole('heading', { name: 'Gyakorolj még egy kicsit!' });
+        if (challenge) {
+            expect(screen.queryByRole('button', { name: 'Újrapróbálom' })).not.toBeInTheDocument();
+            activate('Visszatérés');expect(await screen.findByRole('heading', { name: 'Barátok' })).toBeInTheDocument();
+        } else expect(screen.getByRole('button', { name: 'Újrapróbálom' })).toBeInTheDocument();
+    });
     it('keeps non-translation practice feedback local without a check request', async () => {
         const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
         api.post.mockResolvedValueOnce({ data: { attemptId: 'practice-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',

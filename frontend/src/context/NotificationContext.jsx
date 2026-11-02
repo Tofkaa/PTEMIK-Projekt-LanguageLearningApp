@@ -89,7 +89,7 @@ export const NotificationProvider = ({ children }) => {
             if (data.vocabularyCourseId && data.vocabularyCourseId !== courseId) return false;
             syncXp?.(userId, data.currentXp);
             pruneViewedStore(userId, data);
-            setNotificationState({ scope, data: mapSummaryData(data) });
+            setNotificationState({ scope, data: mapSummaryData(data), revision: requestId });
             window.dispatchEvent(new Event('achievement-refresh'));
             return true;
         } catch (error) {
@@ -138,6 +138,7 @@ export const NotificationProvider = ({ children }) => {
 
     return (
         <NotificationContext.Provider value={{ notifications: activeNotifications, refreshNotifications: fetchSummary,
+            summaryRevision: notificationState.scope === scope ? notificationState.revision || 0 : 0,
             autoRefreshEnabled, setAutomaticRefresh }}>
             {children}
         </NotificationContext.Provider>
