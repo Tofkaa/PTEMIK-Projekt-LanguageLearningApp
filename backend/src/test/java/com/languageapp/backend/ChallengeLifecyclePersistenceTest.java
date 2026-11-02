@@ -181,6 +181,21 @@ class ChallengeLifecyclePersistenceTest {
         assertEquals(before,jdbc.queryForList("select * from results where challenge_id=? order by result_id",f.challenge()));assertEquals(2,count("lesson_attempts",f.challenge()));assertEquals(2,count("results",f.challenge()));
         assertThrows(ConflictException.class,() -> start(f,f.challenger()));
     }
+    @Test void publicPracticeHashIsOnlyFeedbackAndChallengeChoicesUseTheServerSnapshot() throws Exception {
+        Fixture f=fixture();tx.executeWithoutResult(status -> em.createQuery("select e from Exercise e where e.lesson.lessonId=:id",Exercise.class).setParameter("id",f.lesson().getLessonId()).getResultList().forEach(e -> {
+            e.setType("MULTIPLE_CHOICE");e.setContent(Map.of("question","Choose","options",List.of("apple","pear"),"answerHash","embedded-legacy-hash"));
+        }));
+        var practice=lessons.startAttempt(f.lesson().getLessonId(),f.challenger().getEmail(),null,null);
+        for(var e:practice.exercises())assertNotNull(e.getAnswerHash());
+        String candidate=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(("apple"+"L4ngu4ge4ppS3cr3tS4lt2026!").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(candidate,practice.exercises().getFirst().getAnswerHash());
+        var wrong=answers(practice,0);wrong.getAnswers().forEach(a -> a.setAnswer("pear"));
+        assertEquals(0,evaluation.evaluateLesson(f.challenger().getUserId(),f.lesson().getLessonId(),null,wrong).getXpEarned());assertEquals(0,users.findById(f.challenger().getUserId()).orElseThrow().getXp());
+        var duel=start(f,f.challenger());assertTrue(duel.exercises().stream().allMatch(e -> e.getAnswerHash()==null && !e.getContent().containsKey("answerHash")));
+        assertTrue(evaluation.checkAttemptExercise(f.lesson().getLessonId(),duel.attemptId(),duel.exercises().getFirst().getExerciseId(),f.challenger().getEmail(),"apple").isCorrect());
+        assertEquals(0,count("results",f.challenge()));time.set(now.plusSeconds(5));assertEquals(100,submit(f,f.challenger(),duel,0).getScore());
+        var opponent=start(f,f.opponent());assertTrue(opponent.exercises().stream().allMatch(e -> e.getAnswerHash()==null));
+    }
     @Test void invalidCreationDifficultyAndInactiveLessonNeverCreateDrafts() {
         Fixture f=fixture();var r=new ChallengeCreateRequest();r.setOpponentId(f.opponent().getUserId());r.setLessonId(f.lesson().getLessonId());r.setExpiresInDays(1);r.setDifficulty("IMPOSSIBLE");
         assertThrows(BadRequestException.class,() -> challenges.createDraftChallenge(f.challenger().getUserId(),r));r.setDifficulty("HARD");assertThrows(BadRequestException.class,() -> challenges.createDraftChallenge(f.challenger().getUserId(),r));

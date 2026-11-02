@@ -215,7 +215,7 @@ public class LessonService {
 
     private LessonStartResponse challengeStartResponse(LessonAttempt attempt,Lesson lesson) {
         var exercises=attempt.getExerciseSnapshot().stream().map(snapshot -> {
-            Exercise exercise=snapshot.asExercise();exercise.setLesson(lesson);return mapToExerciseResponse(exercise);
+            Exercise exercise=StudentExerciseView.exercises(List.of(snapshot.asExercise()),false).getFirst();exercise.setLesson(lesson);return mapToExerciseResponse(exercise,false);
         }).toList();
         return new LessonStartResponse(attempt.getAttemptId(),attempt.getDifficulty(),false,exercises,
                 lesson.getTopic().getCourse().getCourseId(),lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant());
@@ -252,10 +252,11 @@ public class LessonService {
                 .toList();
     }
 
-    private ExerciseResponse mapToExerciseResponse(Exercise exercise) {
+    private ExerciseResponse mapToExerciseResponse(Exercise exercise) {return mapToExerciseResponse(exercise,true);}
+    private ExerciseResponse mapToExerciseResponse(Exercise exercise,boolean localPracticeFeedback) {
         String hash = null;
 
-        if (!"TRANSLATION".equals(exercise.getType()) &&
+        if (localPracticeFeedback && !"TRANSLATION".equals(exercise.getType()) &&
                 exercise.getCorrectAnswer() != null &&
                 exercise.getCorrectAnswer().containsKey("answer")) {
 

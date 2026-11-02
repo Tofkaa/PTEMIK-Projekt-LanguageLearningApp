@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CryptoJS from 'crypto-js';
 import LessonPlayer from '../../pages/LessonPlayer';
 import AssignmentPlayer from '../../pages/AssignmentPlayer';
 import VocabularyPractice from '../../pages/VocabularyPractice';
@@ -84,6 +85,27 @@ function activate(name) {
 }
 
 describe('lesson focus and feedback', () => {
+    it('keeps non-translation practice feedback local without a check request', async () => {
+        const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'practice-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
+            answerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: ['Mother', 'Father'] } }] } });
+        render(<MemoryRouter initialEntries={['/lesson/example']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('radio', { name: 'Mother' }));api.post.mockClear();activate('Ellenőrzés');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Tökéletes!'));
+        expect(api.post).not.toHaveBeenCalled();
+    });
+    it('checks challenge choices on the server even if a client hash suggests success', async () => {
+        const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'duel-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
+            answerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: ['Mother', 'Father'] } }] } });
+        render(<MemoryRouter initialEntries={['/lesson/example?challengeId=duel']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('radio', { name: 'Mother' }));api.post.mockClear();
+        api.post.mockResolvedValueOnce({ data: { correct: false, almostCorrect: false, feedbackMessage: 'A szerver szerint helytelen.' } });activate('Ellenőrzés');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('A szerver szerint helytelen.'));
+        expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts/duel-choice/exercises/choice/check', { answer: 'Mother' });
+        expect(screen.queryByText(/Tökéletes!/)).not.toBeInTheDocument();
+    });
+
     it('resumes a challenge timer from the original server allocation without trusting the local clock', async () => {
         api.post.mockResolvedValueOnce({ data: { attemptId: 'same-attempt', difficulty: 'EASY', exercises: questions,
             startedAt: '2026-11-02T12:00:00Z', serverNow: '2026-11-02T12:02:05Z' } });
@@ -94,7 +116,7 @@ describe('lesson focus and feedback', () => {
         expect(screen.getByRole('textbox', { name: 'Válaszod' })).toBeInTheDocument();
         expect(screen.getByRole('timer')).toHaveTextContent('02:05');
         expect(screen.getByRole('timer')).toHaveAttribute('aria-live', 'off');
-        expect(screen.getByText(/A kihívás idejét a szerver/)).toHaveTextContent('A szünet és az offline idő is beleszámít');
+        expect(screen.getByText(/A kihívás a korábban is gyakorolható/)).toHaveTextContent('A szünet és az offline idő is beleszámít');
         expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts?challengeId=duel');
         act(() => vi.advanceTimersByTime(3000));
         expect(screen.getByRole('timer')).toHaveTextContent('02:08');

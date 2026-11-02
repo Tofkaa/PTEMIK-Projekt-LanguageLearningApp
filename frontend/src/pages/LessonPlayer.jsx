@@ -141,8 +141,8 @@ const LessonPlayer = () => {
             setIsChecking(true);
             
             // EXERCISE TYPE?
-            if (currentExercise.type === 'TRANSLATION') {
-                // CASE #1: Translation (typing!!) -> Call backend (typo handling ect.)
+            if (challengeId || currentExercise.type === 'TRANSLATION' || !currentExercise.answerHash) {
+                // Challenge feedback and translation use the allocated server snapshot.
                 try {
                     const response = await api.post(`/lessons/${lessonId}/attempts/${attempt.attemptId}/exercises/${currentExercise.exerciseId}/check`, {
                         answer: currentAnswer.trim()
@@ -169,7 +169,7 @@ const LessonPlayer = () => {
                     setIsChecking(false);
                 }
             } else {
-                // CASE #2: Everything else (Multiple choice, Images, Wordbank) -> Client side Hash validating
+                // Ordinary non-translation practice keeps its public local-feedback optimization.
                 try {
                     const localHash = generateHash(currentAnswer);
                     if (localHash === currentExercise.answerHash) {
@@ -584,7 +584,7 @@ const LessonPlayer = () => {
                     {attempt.manualPractice ? 'Kézzel választott ismétlés' : 'A lecke szintje'}: {attempt.difficulty}.
                     {attempt.manualPractice && ' A dinamikus ajánlásod változatlan marad.'}
                 </p>}
-                {challengeId && <p lang="hu" className="small text-body-secondary">A kihívás idejét a szerver az első megnyitástól méri. A szünet és az offline idő is beleszámít; újranyitáskor az idő folytatódik.</p>}
+                {challengeId && <p lang="hu" className="small text-body-secondary">A kihívás a korábban is gyakorolható tananyagból készül. Az időt a szerver az első megnyitástól méri. A szünet és az offline idő is beleszámít; újranyitáskor az idő folytatódik.</p>}
                 <div className="mb-4">
                     <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>

@@ -26,5 +26,6 @@ public class ExerciseResponse {
     private String audioUrl;
     private String imageUrl;
 
+    // Public practice feedback hint only; absent from competitive/assignment allocations.
     private String answerHash;
 }

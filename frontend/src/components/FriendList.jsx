@@ -270,6 +270,7 @@ const FriendList = () => {
                 </Modal.Header>
                 <Modal.Body className="bg-dark">
                     <LearningFeedback error={challengeError} />
+                    <p lang="hu" className="small text-body-secondary">Baráti gyakorlókihívás: a feladatok a gyakorlóanyagból származnak, ezért a résztvevők korábbról is ismerhetik őket. A pontszámot és az időt a szerver értékeli.</p>
                     
                     <Form>
                         {/* 1. LÉPÉS: NYELV KIVÁLASZTÁSA */}

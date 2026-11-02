@@ -248,7 +248,7 @@ public class AssignmentService {
                 session.getEffectiveTimeLimitMinutes(),
                 assignment.isAllowRetries() && assignment.isHasFeedback(),
                 assignment.isHasFeedback(),
-                exercises,
+                StudentExerciseView.exercises(exercises,!assignment.isHasFeedback()),
                 assignment.getClassroom().getClassroomId(),
                 timingResponse(session), assignment.getClassroom().getCourse().getCourseId(), assignment.getClassroom().getCourse().getLanguageCode()
         );
@@ -451,7 +451,7 @@ public class AssignmentService {
         finishExpired(s);
         var a = s.getAssignment();
         return new AssignmentRecoveryResponse(new AssignmentStartResponse(id, s.getStartedAt(), s.getEffectiveTimeLimitMinutes(),
-                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), exercises, a.getClassroom().getClassroomId(), timingResponse(s), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode()),
+                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), StudentExerciseView.exercises(exercises,!a.isHasFeedback()), a.getClassroom().getClassroomId(), timingResponse(s), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode()),
                 mapToResponse(a, email), draft(s), s.getDraftRevision(), s.getDraftSavedAt());
     }
 

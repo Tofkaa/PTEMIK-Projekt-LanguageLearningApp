@@ -78,8 +78,13 @@ class AssignmentRecoveryTest {
     @Test void randomSubsetAndOrderStayFixedAcrossResume() {
         assignment.setRandomized(true); assignment.setGenerationMode("RANDOM_SUBSET"); assignment.setQuestionCount(1);
         var original = service.startAssignment(assignment.getAssignmentId(),student.getEmail());
-        for(int i=0;i<10;i++) assertEquals(original.getExercises(),service.startAssignment(assignment.getAssignmentId(),student.getEmail()).getExercises());
-        assertEquals(original.getExercises(),service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getExercises());
+        var originalIds=original.getExercises().stream().map(Exercise::getExerciseId).toList();
+        for(int i=0;i<10;i++) {
+            var resumed=service.startAssignment(assignment.getAssignmentId(),student.getEmail()).getExercises();
+            assertEquals(originalIds,resumed.stream().map(Exercise::getExerciseId).toList());
+            assertNotSame(original.getExercises().getFirst(),resumed.getFirst());
+        }
+        assertEquals(originalIds,service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getExercises().stream().map(Exercise::getExerciseId).toList());
     }
     @Test void staleTabCannotOverwriteNewerDraft() {
         var old = draft(); service.saveDraft(session.getSessionId(),old,student.getEmail());

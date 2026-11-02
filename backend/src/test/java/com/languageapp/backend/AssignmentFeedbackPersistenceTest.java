@@ -132,4 +132,25 @@ class AssignmentFeedbackPersistenceTest {
         var f=fixture(true,true);mvc.perform(post(check(f,f.exercise())).header("Authorization",auth(f.student())).contentType("application/json").content("{\"answer\":\""+"x".repeat(65536)+"\"}"))
                 .andExpect(status().isPayloadTooLarge());
     }
+    @ParameterizedTest @CsvSource({"false","true"})
+    void studentStartAndRecoveryNeverCarrySolutionMetadataAndStrictSessionsOmitHints(boolean feedback) throws Exception {
+        var f=fixture(true,feedback);
+        tx.executeWithoutResult(status -> {
+            Exercise e=em.find(Exercise.class,f.exercise());Map<String,Object> c=new LinkedHashMap<>(e.getContent());
+            c.put("answerHash","reserved-hash");c.put("correct_answer","reserved-answer");c.put("hint","reserved-hint");
+            c.put("hintParts",List.of(Map.of("text","reserved-hint","lang","en")));
+            c.put("parts",List.of(Map.of("text","Prompt segment","lang","en","isCorrect",true,"solution","nested-solution")));e.setContent(c);
+        });
+        String authorization=auth(f.student());
+        String start=mvc.perform(post("/api/assignments/"+f.assignment()+"/start").header("Authorization",authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.exercises[0].correctAnswer").doesNotExist()).andReturn().getResponse().getContentAsString();
+        String recovery=mvc.perform(get("/api/assignments/sessions/"+f.session()).header("Authorization",authorization))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        for(String body:List.of(start,recovery)) {
+            assertFalse(body.contains("reserved-hash"));assertFalse(body.contains("reserved-answer"));assertFalse(body.contains("nested-solution"));assertFalse(body.contains("isCorrect"));
+            assertEquals(feedback,body.contains("reserved-hint"));assertTrue(body.contains("Prompt segment"));
+        }
+        tx.executeWithoutResult(status -> {var live=em.find(Exercise.class,f.exercise());assertTrue(live.getContent().containsKey("answerHash"));assertNotNull(live.getCorrectAnswer());});
+        finish(f);int finalScore=tx.execute(status -> em.find(AssignmentSession.class,f.session()).getFinalScore());assertEquals(100,finalScore);
+    }
 }
