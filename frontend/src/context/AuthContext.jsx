@@ -153,7 +153,8 @@ export const AuthProvider = ({ children }) => {
         storeAccessToken(exchange.data.accessToken, epoch);
         const profile = await api.get('/users/me'); requireCurrentAuth({ epoch });
         const next = publishProfile(profile.data, { epoch });
-        await fetchVocabularyMap({ epoch }, next); requireCurrentAuth({ epoch });
+        // Authentication is complete; optional dictionary data must not hold the callback screen open.
+        void fetchVocabularyMap({ epoch }, next); requireCurrentAuth({ epoch });
     }, [fetchVocabularyMap, publishProfile]);
     const logout = async (skipServerCall = false) => {
         clearInvitation(); endSession(); const epoch = getAuthEpoch();

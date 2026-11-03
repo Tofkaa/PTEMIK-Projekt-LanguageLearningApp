@@ -56,3 +56,13 @@ it.each([false, true])('finishes OAuth once through real auth and keyed feedback
     expect(vocabularyApi.getVocabularyMap).toHaveBeenCalledTimes(1);
     expect(getAccessToken()).toBe('synthetic-access-token');
 });
+
+it('leaves the OAuth callback after authenticated profile loading even while the optional vocabulary request is stalled', async () => {
+    api.defaults.adapter = config => Promise.resolve(response(config, config.url === '/auth/oauth/exchange'
+        ? { accessToken: 'synthetic-access-token' } : { userId: 'oauth-account', verified: true }));
+    vocabularyApi.getVocabularyMap.mockImplementationOnce(() => new Promise(() => {}));
+    render(<Tree />);
+    await screen.findByRole('heading', { name: 'Dashboard' });
+    expect(screen.getByLabelText('Account')).toHaveTextContent('oauth-account');
+    expect(getAccessToken()).toBe('synthetic-access-token');
+});
