@@ -7,7 +7,7 @@ import api from '../../services/api';
 import { assignmentApi } from '../../services/assignmentApi';
 
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
-vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn() } }));
+vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn() } }));
 const auth = vi.hoisted(() => ({ user: { userId: 'table-user', activeCourseCode: 'en' } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
@@ -47,5 +47,14 @@ describe('keyboard-accessible data tables', () => {
         for (const header of within(table).getAllByRole('columnheader')) expect(header).toHaveAttribute('scope', 'col');
         expect(within(table).getByRole('rowheader', { name: 'Diák student@example.test' })).toHaveAttribute('scope', 'row');
         expect(within(table).getByRole('button', { name: /^Értékelés: Diák/ })).toBeEnabled();
+    });
+});
+
+// Detail and aggregate endpoints replace downloading every answer with the list.
+beforeEach(() => {
+    assignmentApi.getSubmissionSummary.mockResolvedValue({ data: { total: 1, average: 50, hardest: null } });
+    assignmentApi.getPublishedSession.mockImplementation(async id => {
+        const response = await assignmentApi.getAssignmentSessions.mock.results.at(-1)?.value;
+        return { data: (response?.data?.items || response?.data || []).find(row => row.sessionId === id) };
     });
 });

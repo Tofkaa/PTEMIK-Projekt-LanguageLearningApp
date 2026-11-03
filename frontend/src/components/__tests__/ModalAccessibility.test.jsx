@@ -8,7 +8,7 @@ import { classroomApi } from '../../services/classroomApi';
 import { assignmentApi } from '../../services/assignmentApi';
 
 vi.mock('../../services/classroomApi', () => ({ classroomApi: { getTeacherClassrooms: vi.fn() } }));
-vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn() } }));
+vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn() } }));
 vi.mock('../../services/api', () => ({ default: { put: vi.fn() } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({
     user: { userId: 'teacher', name: 'Teszt', preferredDifficulty: 'DYNAMIC', authProvider: 'LOCAL' },
@@ -74,5 +74,14 @@ describe('named modal controls', () => {
         expect(within(difficulty).getAllByRole('option')).toHaveLength(4);
         fireEvent.change(difficulty, { target: { value: 'EASY' } });
         expect(difficulty).toHaveValue('EASY');
+    });
+});
+
+// Detail and aggregate endpoints replace downloading every answer with the list.
+beforeEach(() => {
+    assignmentApi.getSubmissionSummary.mockResolvedValue({ data: { total: 1, average: 50, hardest: null } });
+    assignmentApi.getPublishedSession.mockImplementation(async id => {
+        const response = await assignmentApi.getAssignmentSessions.mock.results.at(-1)?.value;
+        return { data: (response?.data?.items || response?.data || []).find(row => row.sessionId === id) };
     });
 });

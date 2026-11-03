@@ -26,7 +26,7 @@ vi.mock('../../services/adminApi', () => ({ adminApi: {
     getAllAchievements: vi.fn(), importAchievements: vi.fn(), toggleAchievementStatus: vi.fn(),
     getAllClassrooms: vi.fn(), toggleClassroomStatus: vi.fn(), getSystemLogs: vi.fn(),
 } }));
-vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), gradeSession: vi.fn() } }));
+vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn(), gradeSession: vi.fn() } }));
 
 beforeEach(() => {
     vi.resetAllMocks();
@@ -84,7 +84,7 @@ describe('remaining admin operations', () => {
         await waitFor(() => expect(action).toHaveAccessibleName('Visszaállítás: Angol csoport, Tanár'));
         expect(action).toHaveFocus();
         expect(adminApi.getAllClassrooms).toHaveBeenCalledTimes(1);
-        expect(screen.getByRole('status')).toHaveTextContent('Státusz sikeresen frissítve.');
+        expect(screen.getByText('Státusz sikeresen frissítve.').closest('[role="status"]')).toBeInTheDocument();
     });
 
     it('leaves a classroom unchanged when confirmation is cancelled', async () => {
@@ -407,5 +407,14 @@ describe('persistent settings feedback and grading', () => {
         expect(origin).toHaveFocus();
         expect(origin).toHaveAccessibleName(/^Módosítás: Diák/);
         expect(assignmentApi.getAssignmentSessions).toHaveBeenCalledTimes(1);
+    });
+});
+
+// Detail and aggregate endpoints replace downloading every answer with the list.
+beforeEach(() => {
+    assignmentApi.getSubmissionSummary.mockResolvedValue({ data: { total: 1, average: 50, hardest: null } });
+    assignmentApi.getPublishedSession.mockImplementation(async id => {
+        const response = await assignmentApi.getAssignmentSessions.mock.results.at(-1)?.value;
+        return { data: (response?.data?.items || response?.data || []).find(row => row.sessionId === id) };
     });
 });

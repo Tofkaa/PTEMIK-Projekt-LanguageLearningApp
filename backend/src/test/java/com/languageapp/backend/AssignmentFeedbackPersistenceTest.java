@@ -82,7 +82,7 @@ class AssignmentFeedbackPersistenceTest {
         assertEquals(visible?"Private review":null,response.getTeacherComment());assertEquals(visible?1:0,response.getAnswers().size());
         var transport=mvc.perform(get("/api/assignments/"+f.assignment()+"/my-sessions").header("Authorization",auth(f.student())))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
-                .andExpect(jsonPath("$[0].resultsAvailable").value(visible)).andReturn().getResponse().getContentAsString();
+                .andExpect(jsonPath("$.items[0].resultsAvailable").value(visible)).andReturn().getResponse().getContentAsString();
         if(!visible){assertFalse(transport.contains("serverCorrectAnswer"));assertFalse(transport.contains("Private review"));}
     }
     @Test void teacherPublicationMakesThePreviouslyHiddenResultAvailable(){

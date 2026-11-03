@@ -25,7 +25,7 @@ class AdminRoleRequestTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(CurriculumService.class), service))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(CurriculumService.class), service, mock(com.languageapp.backend.service.ListReadService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler(Clock.systemUTC())).build();
     }
 

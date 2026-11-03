@@ -42,6 +42,9 @@ public class AssignmentService {
     private final UserRepository userRepository;
     private final ClassroomMemberRepository classroomMemberRepository;
     private final AssignmentSessionRepository sessionRepository;
+    private final CursorLists cursorLists;
+    private final org.springframework.jdbc.core.JdbcTemplate listJdbc;
+    private final tools.jackson.databind.ObjectMapper listJson;
     private final AssignmentAccommodationRepository accommodationRepository;
     private final EvaluationService evaluationService;
     private final StreakService streakService;
@@ -591,6 +594,58 @@ public class AssignmentService {
                 s.getStartedAt(), s.getFinishedAt(), visible ? s.getFinalScore() : null,
                 visible ? s.getTeacherScore() : null, visible ? s.getTeacherComment() : null, s.isGraded(),
                 answers, timing.timeLimitMinutes(), timing.deadline(), s.getDraftRevision(), visible);
+    }
+
+    @Transactional(readOnly=true, timeout=10)
+    public CursorPage<AssignmentSessionResponse> sessionPage(UUID assignmentId,String email,boolean teacher,ListQuery query) {
+        ClassroomAssignment assignment=assignmentRepository.findById(assignmentId)
+                .orElseThrow(()->new ResourceNotFoundException("Assignment not found."));
+        User user=userRepository.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found."));
+        if (teacher) {
+            if (!assignment.getClassroom().getTeacher().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
+        } else requireAcceptedMember(assignment,user.getUserId());
+        query.states("ALL","GRADED","UNGRADED");
+        Map<String,Object> args=new HashMap<>(); args.put("assignment",assignmentId);args.put("owner",user.getUserId());args.put("q",query.pattern());args.put("state",query.state());
+        String visible=teacher?"true":"(not :test or :feedback or s.is_graded)";
+        args.put("test",assignment.isTest());args.put("feedback",assignment.isHasFeedback());
+        args.put("minutes",positiveLimit(assignment.getTimeLimitMinutes()));args.put("until",assignment.getAvailableUntil()==null?null:assignment.getAvailableUntil().toString());
+        String from="(select x.*,case when x.timing_initialized then x.effective_time_limit_minutes else cast(:minutes as integer) end as page_minutes,case when x.timing_initialized then x.effective_available_until else cast(:until as timestamptz) end as page_until from assignment_sessions x where x.assignment_id=:assignment) s join users u on u.user_id=s.user_id";
+        String fields="jsonb_build_object('sessionId',s.session_id,'studentName',u.name,'studentEmail',u.email,'startedAt',s.started_at,'finishedAt',s.finished_at,'finalScore',case when "+visible+" then s.final_score end,'teacherScore',case when "+visible+" then s.teacher_score end,'teacherComment',case when "+visible+" then s.teacher_comment end,'graded',s.is_graded,'answers','[]'::jsonb,'timeLimitMinutes',s.page_minutes,'submissionDeadline',least(s.page_until,s.started_at+s.page_minutes*interval '1 minute'),'gradingRevision',s.draft_revision,'resultsAvailable',"+visible+")::text";
+        return cursorLists.page(from,
+                "s.assignment_id=:assignment and s.finished_at is not null" + (teacher?"":" and s.user_id=:owner")
+                        +" and (lower(u.name) like :q escape '!' or lower(u.email) like :q escape '!') and (:state='ALL' or s.is_graded=(:state='GRADED'))",
+                "s.session_id","s.started_at","timestamptz",fields,args,query,row->{
+                    var n=listJson.readTree(row.payload());
+                    return new AssignmentSessionResponse(row.id(),n.path("studentName").asText(),n.path("studentEmail").asText(),
+                            Instant.parse(n.path("startedAt").asText()),Instant.parse(n.path("finishedAt").asText()),
+                            nullableInt(n,"finalScore"),nullableInt(n,"teacherScore"),n.path("teacherComment").isNull()?null:n.path("teacherComment").asText(),
+                            n.path("graded").asBoolean(),List.of(),nullableInt(n,"timeLimitMinutes"),
+                            n.path("submissionDeadline").isNull()?null:Instant.parse(n.path("submissionDeadline").asText()),n.path("gradingRevision").asLong(),n.path("resultsAvailable").asBoolean());
+                });
+    }
+    private Integer nullableInt(tools.jackson.databind.JsonNode node,String field) { return node.path(field).isNull()?null:node.path(field).asInt(); }
+
+    @Transactional(readOnly=true, timeout=10)
+    public AssignmentSessionResponse publishedSession(UUID id,String email) {
+        var s=sessionRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Session not found."));
+        if (s.getFinishedAt()==null) throw new ResourceNotFoundException("A beadás még nem zárult le.");
+        var assignment=s.getAssignment();
+        boolean teacher=assignment.getClassroom().getTeacher().getEmail().equals(email);
+        if (!teacher) {
+            if (!s.getUser().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ehhez a beadáshoz.");
+            requireAcceptedMember(assignment,s.getUser().getUserId());
+        }
+        return sessionResponse(s,teacher || !assignment.isTest() || assignment.isHasFeedback() || s.isGraded());
+    }
+
+    @Transactional(readOnly=true, timeout=10)
+    public Map<String,Object> submissionSummary(UUID id,String email) {
+        var assignment=assignmentRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Assignment not found."));
+        if (!assignment.getClassroom().getTeacher().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
+        var summary=listJdbc.queryForMap("select count(*) as total, coalesce(round(avg(coalesce(teacher_score,final_score))),0) as average, count(*) filter(where is_graded) as published from assignment_sessions where assignment_id=? and finished_at is not null",id);
+        var hardest=listJdbc.queryForList("select answer->>'question' as question,count(*) as count from assignment_sessions s cross join lateral jsonb_array_elements(coalesce(nullif(s.raw_answers,''),'[]')::jsonb) answer where s.assignment_id=? and s.finished_at is not null and answer->>'correct'='false' group by answer->>'question' order by count(*) desc,answer->>'question' asc limit 1",id);
+        summary.put("hardest",hardest.isEmpty()?null:hardest.getFirst());
+        return summary;
     }
 
     /** An answer oracle is available only inside the caller's live, feedback-enabled allocation. */

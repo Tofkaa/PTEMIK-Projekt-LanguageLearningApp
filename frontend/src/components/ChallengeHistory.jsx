@@ -1,12 +1,13 @@
-import { safeError } from '../utils/safeError';
+import useCursorList from '../hooks/useCursorList';
+import ListNavigation from './ListNavigation';
 /**
  * @file ChallengeHistory.jsx
  * @description Renders a read-only log of all closed (Completed, Expired, Declined) challenges.
  * Visually distinguishes wins, losses, and ties, and maps backend timestamps securely.
  */
 
-import { useRef, useState, useEffect } from 'react';
-import { Card, Spinner, Alert, Badge, Row, Col } from 'react-bootstrap';
+import { useState, useEffect, useRef } from 'react';
+import { Card, Spinner, Badge, Row, Col } from 'react-bootstrap';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext'
@@ -24,39 +25,17 @@ const AVAILABLE_COURSES = {
  */
 const ChallengeHistory = () => {
     const { user } = useAuth();
-    const [history, setHistory] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('DESC');
+    const list = useCursorList((params, signal) => api.get('/challenges/history', { params, signal }), { q: query, direction }, user?.userId);
+    const { items: history, isLoading: loading } = list;
     const { notifications } = useNotifications();
-    const isFirstLoad = useRef(true);
-    const requestId = useRef(0);
-
+    const reload = list.reload;
+    const previousCount = useRef(notifications.totalHistory);
     useEffect(() => {
-        fetchHistory(isFirstLoad.current);
-        isFirstLoad.current = false;
-    }, [notifications.totalHistory]); 
-
-    /**
-     * Fetches the user's closed challenges from the API.
-     */
-    const fetchHistory = async (isInitialLoad = false) => {
-        const currentRequest = ++requestId.current;
-        if (isInitialLoad) setLoading(true);       
-        
-        try {
-            const response = await api.get('/challenges/history', {
-                params: { _t: Date.now() }
-            });
-            if (currentRequest !== requestId.current) return;
-            setHistory(response.data || []);
-            setError('');
-       } catch (err) {
-            console.error("Előzmények betöltési hiba:", safeError(err));
-            if (currentRequest === requestId.current && isInitialLoad) setError('Nem sikerült betölteni az előzményeket.');
-        } finally {
-           if (currentRequest === requestId.current) setLoading(false);
-        }
-    };
+        if (previousCount.current === notifications.totalHistory) return;
+        previousCount.current = notifications.totalHistory; reload();
+    }, [notifications.totalHistory, reload]);
 
     /**
      * Generates the appropriate UI badge based on the challenge status and the winner.
@@ -74,19 +53,11 @@ const ChallengeHistory = () => {
     };
 
     if (loading) return <div role="status" className="text-center p-4"><Spinner animation="border" variant="info" aria-hidden="true" /> Előzmények betöltése…</div>;
-    if (error) return <Alert variant="danger">{error}</Alert>;
-
-    if (history.length === 0) {
-        return (
-            <div className="p-5 text-center text-light">
-                <h2 className="h5 mb-3">Még nem vívtál meg egyetlen csatát sem.</h2>
-                <p className="text-light">A befejezett, lejárt vagy elutasított kihívások itt fognak megjelenni.</p>
-            </div>
-        );
-    }
 
     return (
         <div className="p-3">
+            <ListNavigation list={list} label="Kihívástörténet" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+            {!list.pending && history.length === 0 && <p>Nincs megjeleníthető kihívás.</p>}
             <h2 className="h5 text-light mb-4">Előzmények ({history.length})</h2>
             <Row>
                 {history.map((challenge) => {

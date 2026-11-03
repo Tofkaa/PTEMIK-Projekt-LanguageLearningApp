@@ -400,7 +400,7 @@ class SecurityFoundationsPersistenceTest {
         mvc.perform(post(path).header("Authorization",owner).contentType(MediaType.APPLICATION_JSON).content(gradeBody(90,0)))
                 .andExpect(status().isConflict());
         mvc.perform(get("/api/assignments/"+f.assignment+"/sessions").header("Authorization",owner))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].gradingRevision").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].gradingRevision").value(1));
         assertEquals(70,examSessions.findById(closed).orElseThrow().getTeacherScore());
     }
     @Test void gradingRollbackDoesNotPublishANotificationAndDeliveryFailureDoesNotUndoCommit() {

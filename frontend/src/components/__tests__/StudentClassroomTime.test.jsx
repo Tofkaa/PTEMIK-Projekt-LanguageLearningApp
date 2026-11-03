@@ -59,7 +59,7 @@ describe('scheduled classroom assignment', () => {
         fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' })));
         const modal = screen.getByRole('dialog');
-        expect(within(modal).getByRole('status')).toHaveTextContent('tanári közzététel után');
+        expect(within(modal).getByText(/tanári közzététel után/)).toHaveAttribute('role', 'status');
         expect(within(modal).getAllByText(/Gép:/)).toHaveLength(1);
         expect(within(modal).getByText('Gép: 75%')).toBeInTheDocument();
     });

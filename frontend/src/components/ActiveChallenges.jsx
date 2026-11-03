@@ -1,4 +1,5 @@
-import { safeError } from '../utils/safeError';
+import useCursorList from '../hooks/useCursorList';
+import ListNavigation from './ListNavigation';
 /**
  * @file ActiveChallenges.jsx
  * @description Displays the list of ongoing duels for the authenticated user.
@@ -6,8 +7,8 @@ import { safeError } from '../utils/safeError';
  * and accurately handles timestamp display via centralized utilities.
  */
 
-import { useRef, useState, useEffect} from 'react';
-import { Card, Button, Spinner, Alert, Row, Col } from 'react-bootstrap';
+import { useState, useEffect, useRef} from 'react';
+import { Card, Button, Spinner, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -21,39 +22,17 @@ import { formatToLocalDisplay } from '../utils/dateUtils';
 const ActiveChallenges = () => {
     const navigate = useNavigate();
     const { user } = useAuth(); 
-    const [challenges, setChallenges] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const isFirstLoad = useRef(true);
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('DESC');
+    const list = useCursorList((params, signal) => api.get('/challenges/active', { params, signal }), { q: query, direction }, user?.userId);
+    const { items: challenges, isLoading: loading } = list;
     const { notifications } = useNotifications();
-
+    const reload = list.reload;
+    const previousCount = useRef(notifications.pendingChallenges);
     useEffect(() => {
-        fetchChallenges(isFirstLoad.current);
-        isFirstLoad.current = false;
-    }, [notifications.pendingChallenges]);
-
-    /**
-     * Fetches active challenges, bypassing cache to ensure fresh data.
-     * 
-     * @async
-     * @function fetchChallenges
-     * @param {boolean} [isInitialLoad=false] - Determines if the loading spinner should be triggered.
-     */
-   const fetchChallenges = async (isInitialLoad = false) => {
-        if (isInitialLoad) setLoading(true);
-        
-        try {
-            const response = await api.get('/challenges/active', {
-                params: { _t: Date.now() } 
-            });
-            setChallenges(response.data || []);
-        } catch (err) {
-            console.error("Hiba az aktív kihívások betöltésekor:", safeError(err));
-            if (isInitialLoad) setError('Nem sikerült betölteni az aktív kihívásokat.');
-        } finally {
-            if (isInitialLoad) setLoading(false);
-        }
-    };
+        if (previousCount.current === notifications.pendingChallenges) return;
+        previousCount.current = notifications.pendingChallenges; reload();
+    }, [notifications.pendingChallenges, reload]);
 
     /**
      * Navigates the user to the lesson player to execute their turn in a duel.
@@ -65,19 +44,11 @@ const ActiveChallenges = () => {
     };
 
     if (loading) return <div role="status" className="text-center p-4"><Spinner animation="border" variant="warning" aria-hidden="true" /> Aktív kihívások betöltése…</div>;
-    if (error) return <Alert variant="danger">{error}</Alert>;
-
-    if (challenges.length === 0) {
-        return (
-            <div className="p-5 text-center text-light">
-                <h2 className="h5 mb-3">Minden csendes...</h2>
-                <p className="text-light">Jelenleg nincs egyetlen aktív kihívásod sem. Lépj a Barátaim fülre, és indíts egyet!</p>
-            </div>
-        );
-    }
 
     return (
         <div className="p-3">
+            <ListNavigation list={list} label="Aktív kihívások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+            {!list.pending && challenges.length === 0 && <p>Nincs megjeleníthető kihívás.</p>}
             <h2 className="h5 text-light mb-4">Aktív Kihívások ({challenges.length})</h2>
             <Row>
                 {challenges.map((challenge) => {

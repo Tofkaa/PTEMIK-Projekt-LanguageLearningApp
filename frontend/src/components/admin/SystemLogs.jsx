@@ -1,44 +1,21 @@
-import { safeError } from '../../utils/safeError';
+import useCursorList from '../../hooks/useCursorList';
+import ListNavigation from '../ListNavigation';
 import React, { useState, useEffect } from 'react';
 import { Table, Badge, Spinner, Alert, Card } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
 
 const SystemLogs = () => {
-    const [logs, setLogs] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('DESC');
+    const list = useCursorList(adminApi.getSystemLogs, { q: query, direction });
+    const { items: logs, isLoading } = list;
+    const error = list.error;
 
     useEffect(() => {
-        fetchLogs();
-
-        // 1. Feliratkozás az egyedi eseményre (Event Listener)
-        const handleAdminAction = () => {
-            fetchLogs(true); // Keep the table mounted while refreshing after an admin action.
-        };
-
-        window.addEventListener('adminActionOccurred', handleAdminAction);
-
-        // 2. Takarítás (Cleanup) amikor a komponens megsemmisül
-        return () => {
-            window.removeEventListener('adminActionOccurred', handleAdminAction);
-        };
-    }, []);
-
-    // Ha isQuiet paraméter igaz, nem villogtatjuk a felületet (spinner)
-    const fetchLogs = async (isQuiet = false) => {
-        if (!isQuiet) setIsLoading(true);
-        try {
-            const response = await adminApi.getSystemLogs();
-            setLogs(response.data);
-            setError('');
-        } catch (err) {
-            console.error("Hiba a naplók lekérésekor:", safeError(err));
-            setError('Nem sikerült betölteni a rendszernaplókat.');
-        } finally {
-            if (!isQuiet) setIsLoading(false);
-        }
-    };
+        window.addEventListener('adminActionOccurred', list.reload);
+        return () => window.removeEventListener('adminActionOccurred', list.reload);
+    }, [list.reload]);
 
     // Kibővített színkódolás a különböző akciótípusokhoz
     const getActionBadge = (actionType) => {
@@ -93,6 +70,7 @@ const SystemLogs = () => {
     return (
         <Card className="bg-dark border-secondary shadow-lg">
             <Card.Body className="p-0">
+                <ListNavigation list={list} label="Rendszernapló" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
                 {error && (
                     <div className="p-3">
                         <Alert variant="danger" className="m-0">{error}</Alert>

@@ -215,9 +215,7 @@ public class AdminService {
     @Transactional
     public void toggleClassroomStatus(UUID classroomId, boolean isActive, String adminEmail) {
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();
-        var classroom = classroomRepository.findAllClassroomsIncludingDeleted().stream()
-                .filter(c -> c.getClassroomId().equals(classroomId))
-                .findFirst()
+        var classroom = classroomRepository.findIncludingDeletedById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found"));
 
         classroomRepository.updateClassroomStatus(classroomId, isActive);
@@ -260,5 +258,15 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<Achievement> getAllAchievements() {
         return achievementRepository.findAll();
+    }
+
+    @Transactional(readOnly=true)
+    public Object getExercisePreview(UUID id) {
+        var e=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
+        var result=new java.util.LinkedHashMap<String,Object>();
+        result.put("exerciseId",e.getExerciseId()); result.put("type",e.getType()); result.put("difficulty",e.getDifficulty());
+        result.put("content",e.getContent()); result.put("correctAnswer",e.getCorrectAnswer());
+        result.put("imageUrl",e.getImageUrl()); result.put("audioUrl",e.getAudioUrl()); result.put("active",e.isActive());
+        return result;
     }
 }

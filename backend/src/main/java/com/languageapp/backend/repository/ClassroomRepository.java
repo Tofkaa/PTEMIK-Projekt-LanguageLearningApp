@@ -20,6 +20,9 @@ public interface ClassroomRepository extends JpaRepository<Classroom, UUID> {
     @Query(value = "SELECT * FROM classrooms ORDER BY created_at DESC", nativeQuery = true)
     List<Classroom> findAllClassroomsIncludingDeleted();
 
+    @Query(value="select * from classrooms where classroom_id=:id",nativeQuery=true)
+    Optional<Classroom> findIncludingDeletedById(@Param("id") UUID id);
+
     @Modifying
     @Query(value = "UPDATE classrooms SET is_active = :status WHERE classroom_id = :classroomId", nativeQuery = true)
     void updateClassroomStatus(@Param("classroomId") java.util.UUID classroomId, @Param("status") boolean status);

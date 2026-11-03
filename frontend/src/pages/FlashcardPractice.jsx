@@ -16,6 +16,9 @@ const FlashcardSession = () => {
     const navigate = useNavigate();
     
     const [words, setWords] = useState([]);
+    const [cursor, setCursor] = useState(null);
+    const [nextCursor, setNextCursor] = useState(null);
+    const [batch, setBatch] = useState(1);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [isFlipped, setIsFlipped] = useState(false);
@@ -43,14 +46,18 @@ const FlashcardSession = () => {
     };
 
     useEffect(() => {
+        setIsLoading(true);
         const controller = new AbortController();
         let active = true;
         const fetchAllWords = async () => {
             try {
-                const response = await api.get('/vocabulary/hub', { signal: controller.signal, params: { courseId: user?.activeCourseId } });
+                const response = await api.get('/vocabulary/hub', { signal: controller.signal, params: { courseId: user?.activeCourseId, cursor: cursor || undefined, limit: 25 } });
                 if (!active) return;
 
-                const shuffled = [...response.data].sort(() => Math.random() - 0.5);
+                const data = Array.isArray(response.data) ? { items: response.data } : response.data;
+                const shuffled = [...data.items].sort(() => Math.random() - 0.5);
+                setNextCursor(data.nextCursor || null);
+                setCurrentIndex(0); setIsFlipped(false);
                 setWords(shuffled);
             } catch (err) {
                 if (!active) return;
@@ -63,12 +70,14 @@ const FlashcardSession = () => {
 
         fetchAllWords();
         return () => { active = false; controller.abort(); };
-    }, [user?.activeCourseId]);
+    }, [user?.activeCourseId, cursor]);
 
     const handleNextCard = () => {
         if (currentIndex < words.length - 1) {
             setCurrentIndex(prev => prev + 1);
             setIsFlipped(false);
+        } else if (nextCursor) {
+            setCursor(nextCursor); setBatch(value => value + 1);
         } else {
             navigate('/hub');
         }
@@ -102,7 +111,7 @@ const FlashcardSession = () => {
                 {/* Header and Progress Bar */}
                 <div className="w-100 mb-4" style={{ maxWidth: '600px' }}>
                     <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
-                        <span><span aria-hidden="true">{currentIndex + 1} / {words.length} kártya</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. kártya, összesen {words.length}.</span></span>
+                        <span>{batch}. csomag · <span aria-hidden="true">{currentIndex + 1} / {words.length} kártya</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. kártya, összesen {words.length}.</span></span>
                         <span className="text-info text-uppercase" style={{ letterSpacing: '1px' }}>Szabad Mód</span>
                     </div>
                     <ProgressBar
@@ -151,7 +160,7 @@ const FlashcardSession = () => {
                         onClick={isFlipped ? handleNextCard : reveal}
                         onKeyDown={activateWithKeyboard}
                     >
-                        {isFlipped ? (currentIndex < words.length - 1 ? 'Következő kártya ➔' : 'Gyakorlás befejezése') : 'Megnézem a választ'}
+                        {isFlipped ? (currentIndex < words.length - 1 ? 'Következő kártya ➔' : nextCursor ? 'Következő kártyacsomag' : 'Gyakorlás befejezése') : 'Megnézem a választ'}
                     </Button>
                     
                     <Button 

@@ -23,6 +23,7 @@ import java.util.List;
 public class ChallengeController {
 
     private final ChallengeService challengeService;
+    private final com.languageapp.backend.service.ListReadService lists;
     private final UserRepository userRepository;
 
     /**
@@ -51,11 +52,8 @@ public class ChallengeController {
      * @return A list of active ChallengeDTOs.
      */
     @GetMapping("/active")
-    public ResponseEntity<List<ChallengeDTO>> getActiveChallenges(Authentication authentication) {
-        User user = userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-
-        return ResponseEntity.ok(challengeService.getActiveChallenges(user.getUserId()));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getActiveChallenges(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.challenges(authentication.getName(),false,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
 
     /**
@@ -65,10 +63,7 @@ public class ChallengeController {
      * @return A list of historical ChallengeDTOs.
      */
     @GetMapping("/history")
-    public ResponseEntity<List<ChallengeDTO>> getChallengeHistory(Authentication authentication) {
-        User user = userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-
-        return ResponseEntity.ok(challengeService.getChallengeHistory(user.getUserId()));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getChallengeHistory(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.challenges(authentication.getName(),true,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
 }

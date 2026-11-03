@@ -1,3 +1,5 @@
+import useCursorList from '../hooks/useCursorList';
+import ListNavigation from './ListNavigation';
 import { safeError } from '../utils/safeError';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -27,7 +29,11 @@ const StudentClassroomDetail = ({ classroom }) => {
     const [activeMainTab, setActiveMainTab] = useState('assignments');
     const [activeSubTab, setActiveSubTab] = useState('active');
 
-    const [studentSessions, setStudentSessions] = useState([]);
+    const [resultAssignment, setResultAssignment] = useState(null);
+    const results = useCursorList((params, signal) => resultAssignment
+        ? assignmentApi.getMyAssignmentSessions(resultAssignment, params, signal) : Promise.resolve({ data: { items: [] } }), {}, [user?.userId, resultAssignment]);
+    const { items: studentSessions, setItems: setStudentSessions } = results;
+    const [detailError, setDetailError] = useState('');
     const [isResultModalOpen, setIsResultModalOpen] = useState(false);
     const [selectedAssignmentTitle, setSelectedAssignmentTitle] = useState('');
 
@@ -114,15 +120,18 @@ const StudentClassroomDetail = ({ classroom }) => {
         openStudentResultModal(assignment);
     };
 
-    const openStudentResultModal = async (assignment) => {
+    const openStudentResultModal = assignment => {
+        setResultAssignment(assignment.assignmentId);
+        setSelectedAssignmentTitle(assignment.title);
+        setIsResultModalOpen(true);
+        setDetailError('');
+    };
+    const loadAnswers = async sessionId => {
         try {
-            const res = await assignmentApi.getMyAssignmentSessions(assignment.assignmentId);
-            setStudentSessions(res.data);
-            setSelectedAssignmentTitle(assignment.title);
-            setIsResultModalOpen(true);
-        } catch (error) {
-            console.error("Hiba az eredmények lekérésekor:", safeError(error));
-        }
+            const response = await assignmentApi.getPublishedSession(sessionId);
+            setStudentSessions(previous => previous.map(s => s.sessionId === sessionId ? { ...response.data, detailsLoaded: true } : s));
+            setDetailError('');
+        } catch { setDetailError('A válaszok nem tölthetők be. Próbáld újra!'); }
     };
 
     const togglePreview = (id) => {
@@ -369,6 +378,8 @@ const StudentClassroomDetail = ({ classroom }) => {
                     <Modal.Title id="assignment-results-title" className="app-accent-text fw-bold">Eredmények: {selectedAssignmentTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="p-4 custom-scrollbar" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                    <ListNavigation list={results} label="Próbálkozások" />
+                    {detailError && <p role="alert">{detailError}</p>}
                     {studentSessions.length === 0 ? (
                         <p className="text-muted">Nincs elérhető értékelés.</p>
                     ) : (
@@ -393,6 +404,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                                     </div>
                                 )}
 
+                                {!session.detailsLoaded && <Button variant="outline-info" onClick={() => loadAnswers(session.sessionId)}>Válaszok betöltése: {idx + 1}. próbálkozás</Button>}
                                 <div className="text-secondary fw-bold mb-3">Válaszaid:</div>
                                 <ul className="list-unstyled">
                                     {session.answers?.map((ans, i) => {

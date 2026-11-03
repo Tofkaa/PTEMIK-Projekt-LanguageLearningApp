@@ -25,6 +25,7 @@ import java.util.UUID;
 public class VocabularyController {
 
     private final VocabularyService vocabularyService;
+    private final com.languageapp.backend.service.ListReadService lists;
     private final com.languageapp.backend.service.DynamicPracticeService practice;
 
     @PostMapping("/lookup")
@@ -82,8 +83,8 @@ public class VocabularyController {
     }
 
     @GetMapping("/hub")
-    public ResponseEntity<List<VocabularyDetailDTO>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId) {
-        return ResponseEntity.ok(vocabularyService.getDetailedVocabularyForUser(principal.getName(), courseId));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId,@RequestParam Map<String,String> params) {
+        return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
     public record StartRequest(@jakarta.validation.constraints.NotNull UUID courseId) { }

@@ -2,18 +2,21 @@ import api from './api';
 
 export const adminApi = {
     // --- FELHASZNÁLÓK ---
-    getAllUsers: () => api.get('/admin/users'),
+    getAllUsers: (params, signal) => api.get('/admin/users', { params, signal }),
     updateUserRole: (userId, newRole) => api.put(`/admin/users/${userId}/role?newRole=${newRole}`),
     toggleUserStatus: (userId, isActive) => api.put(`/admin/users/${userId}/status?isActive=${isActive}`),
 
     // --- RENDSZERNAPLÓ ---
-    getSystemLogs: () => api.get('/admin/logs'),
+    getSystemLogs: (params, signal) => api.get('/admin/logs', { params, signal }),
 
     // --- TANANYAG CMS ---
     importCurriculum: (data) => api.post('/admin/curriculum/import', data),
     importLessons: (topicId, data) => api.post(`/admin/curriculum/topic/${topicId}/lesson/import`, data),
     importExercises: (lessonId, data) => api.post(`/admin/curriculum/lesson/${lessonId}/exercise/import`, data),
-    getAllTopics: () => api.get('/admin/curriculum/topics'),
+    getAllTopics: (params, signal) => api.get('/admin/curriculum/topics', { params, signal }),
+    getLessons: (id, params, signal) => api.get(`/admin/curriculum/topic/${id}/lessons`, { params, signal }),
+    getExercises: (id, params, signal) => api.get(`/admin/curriculum/lesson/${id}/exercises`, { params, signal }),
+    getExercise: id => api.get(`/admin/curriculum/exercise/${id}`),
     toggleTopicStatus: (id, isActive) => api.put(`/admin/curriculum/topic/${id}/status?isActive=${isActive}`),
     toggleLessonStatus: (id, isActive) => api.put(`/admin/curriculum/lesson/${id}/status?isActive=${isActive}`),
     toggleExerciseStatus: (id, isActive) => api.put(`/admin/curriculum/exercise/${id}/status?isActive=${isActive}`),
@@ -22,6 +25,6 @@ export const adminApi = {
     getAllAchievements: () => api.get('/admin/achievements'),
     toggleAchievementStatus: (id, isActive) => api.put(`/admin/achievements/${id}/status?isActive=${isActive}`),
     // --- OSZTÁLYTERMEK ---
-    getAllClassrooms: () => api.get('/admin/classrooms'),
+    getAllClassrooms: (params, signal) => api.get('/admin/classrooms', { params, signal }),
     toggleClassroomStatus: (id, isActive) => api.put(`/admin/classrooms/${id}/status?isActive=${isActive}`)
 };

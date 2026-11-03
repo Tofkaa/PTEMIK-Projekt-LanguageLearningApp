@@ -1,6 +1,8 @@
-import { safeError } from '../../utils/safeError';
-import React, { useState, useEffect } from 'react';
-import { Card, Form, Button, Spinner, Accordion, Badge, ListGroup, Modal, Row, Col } from 'react-bootstrap';
+import useCursorList from '../../hooks/useCursorList';
+import ListNavigation from '../ListNavigation';
+import CurriculumChildren from './CurriculumChildren';
+import React, { useState } from 'react';
+import { Card, Form, Button, Spinner, Badge, Modal, Row, Col } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import LanguageText from '../LanguageText';
 import ExerciseImage from '../ExerciseImage';
@@ -19,42 +21,22 @@ const CurriculumManager = () => {
     const [statusBusy, setStatusBusy] = useState(false);
     const [message, setMessage] = useState({ text: '', type: '' });
     
-    const [topics, setTopics] = useState([]);
-    const [isLoadingTopics, setIsLoadingTopics] = useState(true);
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('ASC');
+    const list = useCursorList(adminApi.getAllTopics, { q: query, direction });
+    const { items: topics, setItems: setTopics, isLoading: isLoadingTopics } = list;
+    const [expandedTopic, setExpandedTopic] = useState(null);
+    const [treeRevision, setTreeRevision] = useState(0);
     const [previewModal, setPreviewModal] = useState({ show: false, exercise: null });
 
     const [importLevel, setImportLevel] = useState('FULL_TOPIC');
     const [targetTopicId, setTargetTopicId] = useState('');
+    const [targetTopicLabel, setTargetTopicLabel] = useState('');
     const [targetLessonId, setTargetLessonId] = useState('');
     
     const [importCourseCode, setImportCourseCode] = useState('en');
 
-    useEffect(() => {
-        fetchTopics();
-    }, []);
-
-    const fetchTopics = async () => {
-        setIsLoadingTopics(true);
-        try {
-            const response = await adminApi.getAllTopics();
-            let data = Array.isArray(response.data) ? response.data : [];
-            
-            data.sort((a, b) => a.topicName.localeCompare(b.topicName));
-            data.forEach(topic => {
-                if (topic.lessons) {
-                    topic.lessons.sort((a, b) => a.title.localeCompare(b.title));
-                }
-            });
-
-            setTopics(data);
-        } catch (error) {
-            console.error("Hiba a tananyagok betöltésekor:", safeError(error));
-            setTopics([]);
-            setMessage({ text: 'Nem sikerült betölteni a tananyagokat. Próbáld újra az oldal frissítésével.', type: 'danger' });
-        } finally {
-            setIsLoadingTopics(false);
-        }
-    };
+    const fetchTopics = () => { list.reload(); setTreeRevision(value => value + 1); };
 
     const handleFileChange = (e) => {
         const file = e.target.files[0];
@@ -123,30 +105,13 @@ const CurriculumManager = () => {
         if (window.confirm(`Biztosan ${nextStatus ? 'visszaállítod' : 'felfüggeszted'} ezt a(z) ${type} elemet? (${name})`)) {
             setStatusBusy(true);
             try {
-                if (type === 'Témakör') {
-                    await adminApi.toggleTopicStatus(id, nextStatus);
-                    setTopics(prev => prev.map(t => t.topicId === id ? { ...t, active: nextStatus } : t));
-                }
-                if (type === 'Lecke') {
-                    await adminApi.toggleLessonStatus(id, nextStatus);
-                    setTopics(prev => prev.map(t => ({
-                        ...t,
-                        lessons: t.lessons ? t.lessons.map(l => l.lessonId === id ? { ...l, active: nextStatus } : l) : []
-                    })));
-                }
-                if (type === 'Feladat') {
-                    await adminApi.toggleExerciseStatus(id, nextStatus);
-                    setTopics(prev => prev.map(t => ({
-                        ...t,
-                        lessons: t.lessons ? t.lessons.map(l => ({
-                            ...l,
-                            exercises: l.exercises ? l.exercises.map(ex => ex.exerciseId === id ? { ...ex, active: nextStatus } : ex) : []
-                        })) : []
-                    })));
-                }
-                
+                if (type === 'Témakör') await adminApi.toggleTopicStatus(id, nextStatus);
+                if (type === 'Lecke') await adminApi.toggleLessonStatus(id, nextStatus);
+                if (type === 'Feladat') await adminApi.toggleExerciseStatus(id, nextStatus);
+                if (type === 'Témakör') setTopics(previous => previous.map(t => t.topicId === id ? { ...t, active: nextStatus } : t));
                 setMessage({ text: `${type} státusza frissítve!`, type: 'success' });
                 window.dispatchEvent(new Event('adminActionOccurred'));
+                return true;
             } catch (error) {
                 setMessage({ text: `Hiba a(z) ${type} módosításakor.`, type: 'danger', error});
             } finally {
@@ -155,42 +120,20 @@ const CurriculumManager = () => {
         }
     };
 
-    const getPreview = (content) => {
-        if (!content) return "Nincs elérhető tartalom...";
-        if (content.question) return content.question;
-        return "Összetett feladat (kép / hang)...";
+    const handleShowPreview = async exercise => {
+        try {
+            const response = await adminApi.getExercise(exercise.exerciseId);
+            setPreviewModal({ show: true, exercise: response.data });
+        } catch { setMessage({ text: 'Nem sikerült betölteni az előnézetet. Próbáld újra!', type: 'danger' }); }
     };
-
-    const getDifficultyBadge = (diff) => {
-        switch(diff) {
-            case 'EASY': return 'success';
-            case 'MEDIUM': return 'warning text-dark';
-            case 'HARD': return 'danger';
-            default: return 'secondary';
-        }
-    };
-
-    const handleShowPreview = (exercise) => {
-        setPreviewModal({ show: true, exercise });
-    };
-
-    const availableLessonsForTarget = topics.find(t => t.topicId === targetTopicId)?.lessons || [];
-
-    // --- Témakörök csoportosítása nyelvek (courseCode) szerint ---
-    const groupedTopics = topics.reduce((acc, topic) => {
-        const code = topic.courseCode || 'en'; // Fallback
-        if (!acc[code]) {
-            acc[code] = [];
-        }
-        acc[code].push(topic);
-        return acc;
-    }, {});
 
     return (
         <div>
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type !== 'danger' && message.text ? { type: message.type, msg: message.text } : null} />
 
+            <ListNavigation list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isLoading || statusBusy} />
+            <p>A témakör keresése és lapozása az importálás célválasztóját is szűri.</p>
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4">
                 <Card.Body className="p-4">
                     <h3 className="h5 text-info fw-bold mb-4">Tananyag JSON Importálása</h3>
@@ -250,10 +193,12 @@ const CurriculumManager = () => {
                                         disabled={isLoading}
                                         onChange={(e) => {
                                             setTargetTopicId(e.target.value);
+                                            setTargetTopicLabel(e.target.selectedOptions[0]?.textContent || '');
                                             setTargetLessonId(''); // Reset lecke ha témakört vált
                                         }}
                                     >
                                         <option value="">-- Válassz Témakört --</option>
+                                        {targetTopicId && !topics.some(t => t.topicId === targetTopicId) && <option value={targetTopicId}>{targetTopicLabel} (másik oldalon)</option>}
                                         {topics.map(t => (
                                             <option key={t.topicId} value={t.topicId}>
                                                 [{AVAILABLE_COURSES[t.courseCode || 'en']?.flag}] {t.topicName}
@@ -269,19 +214,7 @@ const CurriculumManager = () => {
                             <Col md={4}>
                                 <Form.Group controlId="curriculum-import-lesson">
                                     <Form.Label className="text-secondary small fw-bold">Cél Lecke</Form.Label>
-                                    <Form.Select 
-                                        className="bg-dark text-light border-secondary shadow-sm"
-                                        value={targetLessonId}
-                                        onChange={(e) => setTargetLessonId(e.target.value)}
-                                        disabled={!targetTopicId || isLoading}
-                                    >
-                                        <option value="">-- Válassz Leckét --</option>
-                                        {availableLessonsForTarget.map(l => (
-                                           <option key={l.lessonId} value={l.lessonId}>
-                                                {l.title} ({l.difficulty})
-                                            </option>
-                                        ))}
-                                    </Form.Select>
+                                    <CurriculumChildren kind="lesson-picker" id={targetTopicId} value={targetLessonId} onSelect={setTargetLessonId} disabled={isLoading} />
                                 </Form.Group>
                             </Col>
                         )}
@@ -305,119 +238,15 @@ const CurriculumManager = () => {
 
             <h3 className="h4 text-light fw-bold mb-4">Meglévő Tananyagok (Kezelés)</h3>
             
-            {isLoadingTopics ? (
-                <div role="status" className="text-center py-4"><Spinner animation="border" variant="info" aria-hidden="true" /> Tananyagok betöltése…</div>
-            ) : topics.length === 0 ? (
-                <p className="text-secondary">Nincs még elérhető tananyag az adatbázisban.</p>
-            ) : (
-                Object.entries(groupedTopics).map(([courseCode, courseTopics]) => {
-                    const courseData = AVAILABLE_COURSES[courseCode] || { name: 'Ismeretlen', flag: '🏳️' };
-                    
-                    return (
-                        <div key={courseCode} className="mb-5">
-                            {/* Csoport Fejléc */}
-                            <h4 className="h5 text-info fw-bold mb-3 border-bottom border-secondary pb-2 d-flex align-items-center">
-                                <span aria-hidden="true" className="fs-3 me-2">{courseData.flag}</span>
-                                {courseData.name} Kurzus ({courseTopics.length} témakör)
-                            </h4>
-                            
-                            <Accordion className="border-secondary custom-dark-accordion">
-                                {courseTopics.map((topic) => (
-                                    <Accordion.Item eventKey={topic.topicId} key={topic.topicId} className={`bg-dark border-secondary mb-3 rounded-4 shadow-sm`}>
-                                        <div className="d-flex flex-wrap align-items-center gap-2 pe-3">
-                                        <Accordion.Header as="h5" className={`flex-grow-1 ${!topic.active ? 'bg-danger bg-opacity-10' : ''}`}>
-                                                <span className="text-light fw-bold fs-5">
-                                                    <span aria-hidden="true">📘 </span>{topic.topicName} {!topic.active && <Badge bg="danger" className="ms-3 fs-6">Felfüggesztve</Badge>}
-                                                </span>
-                                        </Accordion.Header>
-                                                <Button
-                                                    aria-label={`${topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: ${topic.topicName}`}
-                                                    aria-disabled={statusBusy}
-                                                    variant={topic.active ? "outline-danger" : "outline-success"} 
-                                                    size="sm" 
-                                                    className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2" 
-                                                    onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}
-                                                >
-                                                    <span aria-hidden="true">{topic.active ? '🛑' : '♻️'}</span> {topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}
-                                                </Button>
-                                            </div>
-                                        <Accordion.Body className={`bg-dark text-light border-top border-secondary p-4 ${!topic.active ? 'bg-danger bg-opacity-10' : ''}`}>
-
-                                            {topic.lessons && topic.lessons.length > 0 ? (
-                                                <div className="d-flex flex-column gap-4">
-                                                    {topic.lessons.map(lesson => (
-                                                        <Card key={lesson.lessonId} className={`bg-transparent border border-secondary shadow-sm rounded-4 ${!lesson.active ? 'bg-danger bg-opacity-10' : ''}`}>
-                                                            <Card.Header className="d-flex flex-wrap gap-2 justify-content-between align-items-center bg-black bg-opacity-25 border-bottom border-secondary py-3 px-4">
-                                                                <div>
-                                                                    <h6 className="fw-bold text-info fs-5 me-3 mb-0"><span aria-hidden="true">📄 </span>{lesson.title} (Sorszám: {lesson.orderIndex})</h6>
-                                                                    {!lesson.active && <Badge bg="danger" className="ms-3 fs-6">Felfüggesztve</Badge>}
-                                                                </div>
-                                                                <Button
-                                                                    aria-label={`${lesson.active ? 'Felfüggesztés' : 'Visszaállítás'}: ${lesson.title}`}
-                                                                    aria-disabled={statusBusy}
-                                                                    variant={lesson.active ? "outline-danger" : "outline-success"} 
-                                                                    size="sm" 
-                                                                    className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2" 
-                                                                    onClick={() => handleStatusToggle(lesson.lessonId, 'Lecke', lesson.title, lesson.active)}
-                                                                >
-                                                                    <span aria-hidden="true">{lesson.active ? '🛑' : '♻️'}</span> {lesson.active ? 'Felfüggesztés' : 'Visszaállítás'}
-                                                                </Button>
-                                                            </Card.Header>
-                                                            <Card.Body className="p-0">
-                                                                <ListGroup variant="flush">
-                                                                    {lesson.exercises?.map((exercise, exerciseIndex) => (
-                                                                        <ListGroup.Item key={exercise.exerciseId} className={`bg-transparent border-bottom border-secondary border-opacity-50 text-light d-flex flex-wrap justify-content-between align-items-center py-3 px-4 ${!exercise.active ? 'bg-danger bg-opacity-10' : ''}`}>
-                                                                            <div className="d-flex flex-wrap align-items-center gap-2 pe-3 mb-2 mb-md-0">
-                                                                                <span className="text-secondary">{exerciseIndex + 1}. feladat</span>
-                                                                               <Badge bg="info" text="dark" pill className="me-3 px-3 py-2 fw-bold" style={{ minWidth: '130px' }}>
-                                                                                    <span aria-hidden="true">🧩 </span>{exerciseTypeLabel(exercise.type)}
-                                                                                </Badge>
-                                                                                <Badge bg={getDifficultyBadge(exercise.difficulty)} pill className="me-3">{exercise.difficulty}</Badge>
-                                                                                <span className="text-secondary">
-                                                                                    <LanguageText text={getPreview(exercise.content)}
-                                                                                        lang={exercise.content?.questionLang || 'hu'} parts={exercise.content?.questionParts} />
-                                                                                </span>
-                                                                                {!exercise.active && <Badge bg="danger" className="ms-3">Felfüggesztve</Badge>}
-                                                                            </div>
-                                                                            
-                                                                            <div className="d-flex flex-wrap align-items-center gap-2">
-                                                                                <Button aria-label={`Megtekintés: ${lesson.title}, ${exerciseIndex + 1}. feladat`} variant="outline-info" size="sm" className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2" onClick={() => handleShowPreview(exercise)}>
-                                                                                    <span aria-hidden="true">👁️</span> Megtekintés
-                                                                                </Button>
-                                                                                <Button
-                                                                                    aria-label={`${exercise.active ? 'Felfüggesztés' : 'Visszaállítás'}: ${lesson.title}, ${exerciseIndex + 1}. feladat`}
-                                                                                    aria-disabled={statusBusy}
-                                                                                    variant={exercise.active ? "outline-danger" : "outline-success"} 
-                                                                                    size="sm" 
-                                                                                    className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2" 
-                                                                                    onClick={() => handleStatusToggle(exercise.exerciseId, 'Feladat', exercise.type, exercise.active)}
-                                                                                >
-                                                                                    <span aria-hidden="true">{exercise.active ? '🛑' : '♻️'}</span> {exercise.active ? 'Felfüggesztés' : 'Visszaállítás'}
-                                                                                </Button>
-                                                                            </div>
-                                                                        </ListGroup.Item>
-                                                                    ))}
-                                                                    {(!lesson.exercises || lesson.exercises.length === 0) && (
-                                                                        <ListGroup.Item className="bg-transparent border-0 text-secondary text-center py-4 fst-italic">
-                                                                            Nincsenek feladatok a leckében.
-                                                                        </ListGroup.Item>
-                                                                    )}
-                                                                </ListGroup>
-                                                            </Card.Body>
-                                                        </Card>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <p className="text-secondary text-center mb-0 fst-italic">Nincsenek leckék ebben a témakörben.</p>
-                                            )}
-                                        </Accordion.Body>
-                                    </Accordion.Item>
-                                ))}
-                            </Accordion>
-                        </div>
-                    );
-                })
-            )}
+            {isLoadingTopics && <p role="status">Tananyagok betöltése…</p>}
+            {topics.map(topic => <Card key={topic.topicId} className="bg-dark border-secondary mb-3">
+                <Card.Header className="d-flex flex-wrap gap-3 align-items-center">
+                    <h5><Button variant="outline-info" aria-label={topic.topicName} aria-expanded={expandedTopic === topic.topicId} onClick={() => setExpandedTopic(expandedTopic === topic.topicId ? null : topic.topicId)}>{topic.topicName}</Button></h5><span>{AVAILABLE_COURSES[topic.courseCode]?.name || topic.courseCode}</span>
+                    <Badge bg={topic.active ? 'success' : 'danger'}>{topic.active ? 'Aktív' : 'Felfüggesztve'}</Badge>
+                    <Button variant="outline-warning" aria-disabled={statusBusy} onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}>{topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: {topic.topicName}</Button>
+                </Card.Header>
+                {expandedTopic === topic.topicId && <Card.Body><CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy} /></Card.Body>}
+            </Card>)}
 
             {/* FELADAT ELŐNÉZET MODAL */}
             <Modal show={previewModal.show} onHide={() => setPreviewModal({ show: false, exercise: null })} aria-labelledby="curriculum-preview-title" centered size="lg">

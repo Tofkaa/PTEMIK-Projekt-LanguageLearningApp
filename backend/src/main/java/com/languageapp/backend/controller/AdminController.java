@@ -21,6 +21,7 @@ public class AdminController {
 
     private final CurriculumService curriculumService;
     private final AdminService adminService;
+    private final com.languageapp.backend.service.ListReadService lists;
 
     // --- CURRICULUM MANAGEMENT ---
     @PostMapping("/curriculum/import")
@@ -49,8 +50,8 @@ public class AdminController {
     }
 
     @GetMapping("/curriculum/topics")
-    public ResponseEntity<List<com.languageapp.backend.dto.response.TopicAdminResponse>> getAllTopics() {
-        return ResponseEntity.ok(adminService.getAllTopics());
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllTopics(@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
     @PostMapping("/curriculum/topic/{topicId}/lesson/import")
@@ -77,8 +78,8 @@ public class AdminController {
 
 
     @GetMapping("/users")
-    public ResponseEntity<List<AdminService.UserAdminDTO>> getAllUsers() {
-        return ResponseEntity.ok(adminService.getAllUsers());
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllUsers(@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
     @PutMapping("/users/{userId}/role")
@@ -122,8 +123,8 @@ public class AdminController {
 
     // --- CLASSROOM MANAGEMENT ---
     @GetMapping("/classrooms")
-    public ResponseEntity<List<com.languageapp.backend.dto.response.ClassroomAdminResponse>> getAllClassrooms() {
-        return ResponseEntity.ok(adminService.getAllClassrooms());
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllClassrooms(@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.classrooms(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
     @PutMapping("/classrooms/{id}/status")
@@ -137,7 +138,18 @@ public class AdminController {
 
     // --- SYSTEM LOGS ---
     @GetMapping("/logs")
-    public ResponseEntity<List<com.languageapp.backend.dto.response.AdminLogResponse>> getSystemLogs() {
-        return ResponseEntity.ok(adminService.getSystemLogs());
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getSystemLogs(@RequestParam java.util.Map<String,String> params) {
+        return ResponseEntity.ok(lists.logs(com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
+
+    @GetMapping("/curriculum/topic/{id}/lessons")
+    public Object lessons(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
+        return lists.lessons(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
+    }
+    @GetMapping("/curriculum/lesson/{id}/exercises")
+    public Object exercises(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
+        return lists.exercises(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
+    }
+    @GetMapping("/curriculum/exercise/{id}")
+    public Object preview(@PathVariable UUID id) { return adminService.getExercisePreview(id); }
 }

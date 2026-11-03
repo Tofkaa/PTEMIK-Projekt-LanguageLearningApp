@@ -2,7 +2,9 @@ import { vocabularyViewedScope } from '../utils/viewedStore';
 import { useState, useEffect } from 'react';
 import { Container, Card, Table, Button, Form, Spinner, Badge, Row, Col, Alert } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
-import useScopedData from '../hooks/useScopedData';
+import useCursorList from '../hooks/useCursorList';
+import ListNavigation from '../components/ListNavigation';
+import api from '../services/api';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { setScopedCounter } from '../utils/viewedStore.js';
@@ -15,7 +17,9 @@ const VocabularyHub = () => {
     const [dateOrder, setDateOrder] = useState('ASC');
     const { user } = useAuth();
     const scope = JSON.stringify([user?.userId, user?.activeCourseCode, user?.activeCourseId, user?.activeCourseRevision]);
-    const { data: vocabulary, isLoading, error } = useScopedData('/vocabulary/hub', scope, Boolean(user), { courseId: user?.activeCourseId });
+    const list = useCursorList((params, signal) => api.get('/vocabulary/hub', { params, signal }),
+        { courseId: user?.activeCourseId, q: searchTerm, state: filterLevel, direction: dateOrder }, scope);
+    const { items: vocabulary, isLoading, error } = list;
     const { notifications } = useNotifications();
 
     useEffect(() => {
@@ -32,25 +36,7 @@ const VocabularyHub = () => {
         return 'success'; // 6 = mesteri
     };
 
-    const reviewTime = value => {
-        const time = Date.parse(value);
-        // Missing dates already mean immediately due in this view.
-        return Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY;
-    };
-    const filteredVocabulary = vocabulary.filter(item => {
-        const matchesSearch = item.word.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                              item.translation.toLowerCase().includes(searchTerm.toLowerCase());
-        
-        if (filterLevel === 'ALL') return matchesSearch;
-        if (filterLevel === 'MASTERED') return matchesSearch && item.mastered;
-        if (filterLevel === 'LEARNING') return matchesSearch && !item.mastered;
-        return matchesSearch;
-    }).sort((a, b) => {
-        const left = reviewTime(a.nextPracticeAt);
-        const right = reviewTime(b.nextPracticeAt);
-        const comparison = (left > right) - (left < right);
-        return dateOrder === 'ASC' ? comparison : -comparison;
-    });
+    const filteredVocabulary = vocabulary;
 
     if (isLoading) {
         return (
@@ -112,7 +98,7 @@ const VocabularyHub = () => {
                             onChange={(e) => setFilterLevel(e.target.value)}
                             className="bg-black text-light border-secondary shadow-none"
                         >
-                            <option value="ALL">Összes szó ({vocabulary.length})</option>
+                            <option value="ALL">Összes szó</option>
                             <option value="LEARNING">Tanulás alatt</option>
                             <option value="MASTERED">Mesteri szintű</option>
                         </Form.Select>
@@ -129,6 +115,7 @@ const VocabularyHub = () => {
                 </Row>
             </Card>
 
+            <ListNavigation list={list} label="Szószedet" />
             {/* Vocabulary Table */}
             <Card className="bg-dark border-secondary shadow-lg rounded-4 overflow-hidden">
                 <div className="table-responsive" role="region" tabIndex={0} aria-label="Szószedet, görgethető táblázat">

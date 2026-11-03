@@ -10,7 +10,7 @@ import { adminApi } from '../../services/adminApi';
 import api from '../../services/api';
 
 vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllTopics: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
+    getAllTopics: vi.fn(), getLessons: vi.fn(), getExercises: vi.fn(), getExercise: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
     toggleExerciseStatus: vi.fn(), importCurriculum: vi.fn(), importLessons: vi.fn(), importExercises: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
@@ -29,6 +29,18 @@ const friend = { friendshipId: 'friendship', friendId: 'friend', name: 'Tesztel�
 beforeEach(() => {
     vi.resetAllMocks();
     adminApi.getAllTopics.mockResolvedValue({ data: structuredClone([topic]) });
+    adminApi.getLessons.mockImplementation(async () => {
+        const response = await adminApi.getAllTopics.mock.results.at(-1)?.value;
+        return { data: { items: response.data[0]?.lessons || [] } };
+    });
+    adminApi.getExercises.mockImplementation(async () => {
+        const response = await adminApi.getAllTopics.mock.results.at(-1)?.value;
+        return { data: { items: (response.data[0]?.lessons?.[0]?.exercises || []).map(e => ({ ...e, question: e.content?.question, questionLang: e.content?.questionLang, questionParts: e.content?.questionParts })) } };
+    });
+    adminApi.getExercise.mockImplementation(async id => {
+        const response = await adminApi.getAllTopics.mock.results.at(-1)?.value;
+        return { data: response.data[0].lessons[0].exercises.find(e => e.exerciseId === id) };
+    });
     api.get.mockImplementation(url => Promise.resolve({ data: url.includes('pending') ? [request]
         : url.includes('accepted') ? [friend] : [{ lessonId: 'lesson', title: 'Gyümölcsök', courseCode: 'en' }] }));
 });
@@ -61,11 +73,27 @@ describe('CMS controls', () => {
         adminApi.getAllTopics.mockResolvedValue({ data: [data] });
         render(<CurriculumManager />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
         for (const text of screen.getAllByText('Which animal can fly?')) expect(text).toHaveAttribute('lang', 'en');
         for (const index of [1, 2]) {
             expect(screen.getByRole('button', { name: `Megtekintés: Gyümölcsök, ${index}. feladat` })).toBeInTheDocument();
             expect(screen.getByRole('button', { name: `Felfüggesztés: Gyümölcsök, ${index}. feladat` })).toBeInTheDocument();
         }
+    });
+
+    it('preserves author-declared language spans in paged mixed-language questions', async () => {
+        const data = structuredClone(topic);
+        data.lessons[0].exercises[0].content = {
+            question: 'How do you say Anya?', questionLang: 'en',
+            questionParts: [{ text: 'How do you say ', lang: 'en' }, { text: 'Anya', lang: 'hu' }, { text: '?', lang: 'en' }],
+        };
+        adminApi.getAllTopics.mockResolvedValue({ data: [data] });
+        render(<CurriculumManager />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        expect(await screen.findByText('Anya')).toHaveAttribute('lang', 'hu');
+        expect(screen.getByText('How do you say')).toHaveAttribute('lang', 'en');
     });
 
     it('separates the accordion toggle from its status action and labels every import field', async () => {
@@ -74,6 +102,8 @@ describe('CMS controls', () => {
         expect(container.querySelector('button button')).toBeNull();
         expect(screen.getByRole('button', { name: 'Témakör Felfüggesztése: Alapszavak' })).not.toBe(toggle);
         fireEvent.click(toggle);
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
         expect(toggle).toHaveAttribute('aria-expanded', 'true');
         expect(adminApi.toggleTopicStatus).not.toHaveBeenCalled();
         expect(screen.getByRole('button', { name: 'Felfüggesztés: Gyümölcsök' })).toBeInTheDocument();
@@ -82,9 +112,8 @@ describe('CMS controls', () => {
         expect(screen.getByRole('combobox', { name: 'Nyelv (Kurzus)' })).toHaveValue('en');
         expect(screen.getByRole('heading', { name: 'Tananyag JSON Importálása', level: 3 })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Meglévő Tananyagok (Kezelés)', level: 3 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: /Angol Kurzus/, level: 4 })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Alapszavak', level: 5 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: /Gyümölcsök \(Sorszám:/, level: 6 })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: 'Gyümölcsök', level: 6 })).toBeInTheDocument();
         fireEvent.change(screen.getByRole('combobox', { name: 'Mit szeretnél importálni?' }), { target: { value: 'EXERCISE' } });
         fireEvent.change(screen.getByRole('combobox', { name: 'Cél Témakör' }), { target: { value: 'topic' } });
         expect(screen.getByRole('combobox', { name: 'Cél Lecke' })).toBeEnabled();
@@ -102,7 +131,7 @@ describe('CMS controls', () => {
         expect(adminApi.toggleTopicStatus).toHaveBeenCalledTimes(1);
         expect(button).toHaveFocus();
         await act(async () => resolveUpdate({}));
-        expect(screen.getByRole('status')).toHaveTextContent('Témakör státusza frissítve!');
+        expect(screen.getByText('Témakör státusza frissítve!').closest('[role="status"]')).toBeInTheDocument();
         expect(button).toHaveAccessibleName('Témakör Visszaállítása: Alapszavak');
         expect(button).toHaveFocus();
     });
@@ -110,6 +139,8 @@ describe('CMS controls', () => {
     it('opens a named preview and returns focus when it is closed', async () => {
         render(<CurriculumManager />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
         const preview = screen.getByRole('button', { name: /Megtekintés: Gyümölcsök/ });
         preview.focus();
         fireEvent.click(preview);
@@ -129,6 +160,8 @@ describe('CMS controls', () => {
         adminApi.getAllTopics.mockResolvedValue({ data: [data] });
         render(<CurriculumManager />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
         fireEvent.click(screen.getByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' }));
         const dialog = await screen.findByRole('dialog', { name: 'Feleletválasztás – Előnézet' });
         const options = data.lessons[0].exercises[0].content.options;
@@ -166,7 +199,7 @@ describe('CMS controls', () => {
         const submit = screen.getByRole('button', { name: 'Kiválasztott JSON Importálása' });
         submit.focus();
         fireEvent.click(submit);
-        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Tananyag sikeresen importálva!'));
+        await waitFor(() => expect(screen.getByText('Tananyag sikeresen importálva!').closest('[role="status"]')).toBeInTheDocument());
         expect(adminApi.importCurriculum).toHaveBeenCalledExactlyOnceWith([{ topicName: 'Új témakör', courseCode: 'en' }]);
         expect(submit).toHaveFocus();
         expect(submit).toHaveAttribute('aria-disabled', 'true');

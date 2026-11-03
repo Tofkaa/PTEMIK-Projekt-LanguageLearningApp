@@ -27,7 +27,7 @@ const history = [{ challengeId: 'duel', challengerName: 'Admin', opponentName: '
 beforeEach(() => {
     vi.resetAllMocks();
     notifications.totalHistory = 0;
-    adminApi.getAllUsers.mockResolvedValue({ data: structuredClone(users) });
+    adminApi.getAllUsers.mockImplementation(async params => ({ data: { items: structuredClone(users).filter(u => (u.name + u.email).toLowerCase().includes(params.q || '')) } }));
     adminApi.updateUserRole.mockResolvedValue({});
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
@@ -174,9 +174,9 @@ describe('admin user operations preserve the working context', () => {
         expect(screen.getByRole('region')).toHaveAttribute('tabindex', '0');
         search.focus();
         fireEvent.change(search, { target: { value: 'anna@' } });
-        expect(screen.getByText('Összes: 1 fő')).toHaveAttribute('role', 'status');
+        expect(await screen.findByText('Ezen az oldalon: 1 fő')).toHaveAttribute('role', 'status');
         fireEvent.change(search, { target: { value: 'nincs-talalat' } });
-        expect(screen.getByText('Összes: 0 fő')).toHaveAttribute('aria-atomic', 'true');
+        expect(await screen.findByText('Ezen az oldalon: 0 fő')).toHaveAttribute('aria-atomic', 'true');
         expect(screen.getByText('Nincs találat.')).toBeInTheDocument();
         expect(search).toHaveFocus();
     });

@@ -1,11 +1,12 @@
-import { safeError } from '../utils/safeError';
+import useCursorList from '../hooks/useCursorList';
+import ListNavigation from '../components/ListNavigation';
 /**
  * @file AssignmentSubmissions.jsx
  * @description Teacher dashboard view for evaluating and grading student submissions.
  * Displays aggregate performance stats, individual sessions, and an interactive grading modal.
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { Container, Card, Button, Badge, Table, Modal, Form, Spinner, Row, Col, Alert } from 'react-bootstrap';
 import { assignmentApi } from '../services/assignmentApi';
@@ -27,8 +28,12 @@ const AssignmentSubmissions = () => {
     const classroomName = location.state?.classroomName || 'Osztályterem';
     const timeLimitMinutes = location.state?.timeLimitMinutes || null;
 
-    const [sessions, setSessions] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('DESC');
+    const list = useCursorList((params, signal) => assignmentApi.getAssignmentSessions(assignmentId, params, signal), { q: query, direction }, assignmentId);
+    const { items: sessions, setItems: setSessions, isLoading } = list;
+    const [summary, setSummary] = useState(null);
+    const [summaryError, setSummaryError] = useState('');
     
     // Grading modal states
     const [selectedSession, setSelectedSession] = useState(null);
@@ -36,7 +41,7 @@ const AssignmentSubmissions = () => {
     const [gradeForm, setGradeForm] = useState({ teacherScore: '', teacherComment: '' });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedPreviewIndex, setExpandedPreviewIndex] = useState(null);
-    const [loadError, setLoadError] = useState('');
+    const loadError = list.error;
     const [gradeError, setGradeError] = useState('');
     const [gradeConflict, setGradeConflict] = useState(false);
     const [isReloadingGrade, setIsReloadingGrade] = useState(false);
@@ -82,33 +87,25 @@ const AssignmentSubmissions = () => {
     /**
      * Fetches all completed sessions for the selected assignment.
      */
-    const fetchSessions = useCallback(async () => {
-        setIsLoading(true);
-        setLoadError('');
-        try {
-            const res = await assignmentApi.getAssignmentSessions(assignmentId);
-            setSessions(res.data);
-        } catch (error) {
-            console.error("Hiba a beadott munkák lekérésekor:", safeError(error));
-            setLoadError('Nem sikerült lekérni a listát. Ellenőrizd a kapcsolatot és a jogosultságodat, majd próbáld újra!');
-        } finally {
-            setIsLoading(false);
-        }
-    }, [assignmentId]);
-
+    const fetchSessions = list.reload;
     useEffect(() => {
-        let isMounted = true;
-        const load = async () => {
-            if (isMounted) await fetchSessions();
-        };
-        load();
-        return () => { isMounted = false; }; 
-    }, [fetchSessions]);
+        let active = true;
+        assignmentApi.getSubmissionSummary(assignmentId).then(response => { if (active) { setSummary(response.data); setSummaryError(''); } })
+            .catch(() => { if (active) setSummaryError('Az összesítés nem tölthető be.'); });
+        return () => { active = false; };
+    }, [assignmentId, list.items]);
 
     /**
      * Prepares and opens the grading modal with the selected session's data.
      */
-    const openGradingModal = (session) => {
+    const openGradingModal = async (summary) => {
+        const view = ++gradingView.current;
+        let session;
+        try {
+            const response = await assignmentApi.getPublishedSession(summary.sessionId);
+            if (view !== gradingView.current) return;
+            session = response.data;
+        } catch { if (view === gradingView.current) setFeedback({ type: 'danger', msg: 'A beadás nem tölthető be. Próbáld újra!' }); return; }
         gradingView.current += 1;
         setSelectedSession(session);
         setGradeForm({
@@ -133,11 +130,11 @@ const AssignmentSubmissions = () => {
         const view = gradingView.current;
         setIsReloadingGrade(true);
         try {
-            const response = await assignmentApi.getAssignmentSessions(assignmentId);
+            const response = await assignmentApi.getPublishedSession(selectedSession.sessionId);
             if (view !== gradingView.current) return;
-            const current = response.data.find(session => session.sessionId === selectedSession.sessionId);
+            const current = response.data;
             if (!current) { setGradeError('A beadás már nem található. Frissítsd a listát.'); return; }
-            setSessions(response.data);
+            setSessions(previous => previous.map(session => session.sessionId === current.sessionId ? current : session));
             setSelectedSession(current);
             setLatestGrade(current);
             setGradeConflict(false);
@@ -183,28 +180,7 @@ const AssignmentSubmissions = () => {
         }
     };
 
-    const getHardestQuestion = () => {
-        if (!sessions || sessions.length === 0) return "Nincs elég adat";
-        const mistakeCounts = {};
-        let totalMistakes = 0;
-
-        sessions.forEach(session => {
-            if (session.answers) {
-                session.answers.forEach(ans => {
-                    if (!ans.correct) {
-                        mistakeCounts[ans.question] = (mistakeCounts[ans.question] || 0) + 1;
-                        totalMistakes++;
-                    }
-                });
-            }
-        });
-
-        if (totalMistakes === 0) return "Mindenki hibátlan!";
-        const sortedMistakes = Object.entries(mistakeCounts).sort((a, b) => b[1] - a[1]);
-        return { question: sortedMistakes[0][0], count: sortedMistakes[0][1] };
-    };
-
-    const hardest = getHardestQuestion();
+    const hardest = summary?.hardest || (summary?.total ? 'Mindenki hibátlan!' : 'Nincs elég adat');
 
     if (isLoading) {
         return <Container role="status" className="d-flex justify-content-center align-items-center" style={{ height: '50vh' }}><Spinner animation="border" variant="info" aria-hidden="true" /> Beadott munkák betöltése…</Container>;
@@ -222,18 +198,20 @@ const AssignmentSubmissions = () => {
             <LearningFeedback error={loadError} feedback={feedback} />
             {loadError && <Button variant="outline-info" onClick={fetchSessions}>Lista újratöltése</Button>}
 
+            <ListNavigation list={list} label="Beadások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isGradingModalOpen} />
+            {summaryError && <Alert variant="warning">{summaryError}</Alert>}
             <Row className="mb-4 g-3">
                 <Col md={4}>
                     <div className="p-3 bg-dark border border-secondary rounded text-center shadow-sm h-100 d-flex flex-column justify-content-center">
                         <div className="small text-secondary mb-1">Beadási arány</div>
-                        <div className="fs-4 fw-bold text-light">{sessions.length} db</div>
+                        <div className="fs-4 fw-bold text-light">{summary?.total ?? "–"} db</div>
                     </div>
                 </Col>
                 <Col md={4}>
                     <div className="p-3 bg-dark border border-info rounded text-center shadow-sm h-100 d-flex flex-column justify-content-center">
                         <div className="small text-secondary mb-1">Teszt Átlagpontszám</div>
                         <div className="fs-4 fw-bold app-accent-text">
-                            {sessions.length > 0 ? Math.round(sessions.reduce((acc, s) => acc + (s.teacherScore !== null ? s.teacherScore : s.finalScore), 0) / sessions.length) : 0}%
+                            {summary?.average ?? "–"}%
                         </div>
                     </div>
                 </Col>

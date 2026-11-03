@@ -1,0 +1,56 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import useCursorList from './useCursorList';
+import ListNavigation from '../components/ListNavigation';
+
+afterEach(cleanup);
+function View({ fetchPage, scope = 'student-en' }) {
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('ASC');
+    const list = useCursorList(fetchPage, { q: query, direction }, scope);
+    return <><ListNavigation list={list} label="Tesztlista" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+        <ul>{list.items.map(item => <li key={item.id}>{item.label}</li>)}</ul></>;
+}
+const response = (label, nextCursor = null) => ({ data: { items: [{ id: label, label }], nextCursor, hasMore: Boolean(nextCursor) } });
+it('keeps a single page mounted, navigates both ways and preserves keyboard focus', async () => {
+    const fetchPage = vi.fn(async params => params.cursor ? response('Second') : response('First', 'after-first'));
+    render(<View fetchPage={fetchPage} />);
+    await screen.findByText('First');
+    const next = screen.getByRole('button', { name: 'Következő oldal' }); next.focus(); fireEvent.click(next);
+    await screen.findByText('Second'); expect(screen.queryByText('First')).not.toBeInTheDocument(); expect(next).toHaveFocus();
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'after-first', limit: 25 }), expect.any(AbortSignal));
+    fireEvent.click(next); expect(fetchPage).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Előző oldal' })); await screen.findByText('First');
+});
+it('resets navigation on every search/order change, including returning to an earlier query', async () => {
+    const fetchPage = vi.fn(async params => response(`${params.q || 'all'}-${params.cursor || 'first'}`, 'more'));
+    render(<View fetchPage={fetchPage} />); await screen.findByText('all-first');
+    fireEvent.click(screen.getByRole('button', { name: 'Következő oldal' })); await screen.findByText('all-more');
+    const search = screen.getByRole('searchbox'); search.focus(); fireEvent.change(search, { target: { value: 'new' } });
+    await screen.findByText('new-first'); expect(search).toHaveFocus();
+    fireEvent.change(search, { target: { value: '' } }); await screen.findByText('all-first');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'DESC' } });
+    await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: undefined, direction: 'DESC' }), expect.any(AbortSignal)));
+});
+it('aborts old work and ignores a delayed response after switching course or account', async () => {
+    let finish; const fetchPage = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; })).mockResolvedValue(response('German'));
+    const view = render(<View fetchPage={fetchPage} />);
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(1));
+    view.rerender(<View fetchPage={fetchPage} scope="other-student-de" />);
+    await screen.findByText('German'); expect(fetchPage.mock.calls[0][1].aborted).toBe(true);
+    await act(async () => finish(response('Old English'))); expect(screen.queryByText('Old English')).not.toBeInTheDocument();
+});
+it('retains controls and focuses an in-place retry after a failed page request', async () => {
+    const fetchPage = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(response('Recovered'));
+    render(<View fetchPage={fetchPage} />); await screen.findByRole('alert');
+    const retry = screen.getByRole('button', { name: 'Újrapróbálás' }); retry.focus(); fireEvent.click(retry);
+    await screen.findByText('Recovered'); expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+it('ignores duplicate navigation while a new page is loading', async () => {
+    let finish;
+    const fetchPage = vi.fn().mockResolvedValueOnce(response('First', 'more')).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<View fetchPage={fetchPage} />); await screen.findByText('First');
+    const next = screen.getByRole('button', { name: 'Következő oldal' }); fireEvent.click(next); fireEvent.click(next);
+    expect(fetchPage).toHaveBeenCalledTimes(2); await act(async () => finish(response('Second'))); await screen.findByText('Second');
+});

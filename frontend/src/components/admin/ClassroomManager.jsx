@@ -1,25 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import useCursorList from '../../hooks/useCursorList';
+import ListNavigation from '../ListNavigation';
+import React, { useState } from 'react';
 import { Table, Badge, Button, Spinner } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import LearningFeedback from '../LearningFeedback';
 
 const ClassroomManager = () => {
-    const [classrooms, setClassrooms] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
+    const [query, setQuery] = useState('');
+    const [direction, setDirection] = useState('ASC');
+    const list = useCursorList(adminApi.getAllClassrooms, { q: query, direction });
+    const { items: classrooms, setItems: setClassrooms, isLoading } = list;
     const [message, setMessage] = useState({ text: '', type: '' });
     const [statusBusy, setStatusBusy] = useState(false);
-
-    useEffect(() => { fetchClassrooms(); }, []);
-
-    const fetchClassrooms = async () => {
-        setIsLoading(true);
-        try {
-            const response = await adminApi.getAllClassrooms();
-            setClassrooms(response.data);
-        } catch (error) {
-            setMessage({ text: 'Hiba az osztálytermek betöltésekor.', type: 'danger' }, error);
-        } finally { setIsLoading(false); }
-    };
 
     const handleStatusToggle = async (id, currentStatus) => {
         if (statusBusy) return;
@@ -45,6 +37,7 @@ const ClassroomManager = () => {
         <div>
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
+            <ListNavigation list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
             <div role="region" tabIndex={0} aria-label="Osztálytermek, görgethető táblázat" className="table-responsive">
             <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                 <caption className="visually-hidden">Osztálytermek moderációja</caption>

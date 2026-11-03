@@ -1,0 +1,78 @@
+package com.languageapp.backend.service;
+
+import com.languageapp.backend.dto.request.ListQuery;
+import com.languageapp.backend.dto.response.CursorPage;
+import com.languageapp.backend.exception.ResourceNotFoundException;
+import com.languageapp.backend.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+
+/** Bounded scalar read models. Curriculum collections and exercise solutions are fetched separately. */
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly=true, timeout=10)
+public class ListReadService {
+    private final CursorLists lists;
+    private final ObjectMapper json;
+    private final UserRepository users;
+
+    private CursorPage<Object> read(String from,String where,String id,String key,String type,String fields,Map<String,Object> args,ListQuery q) {
+        return lists.page(from,where,id,key,type,"jsonb_build_object("+fields+")::text",args,q,r->json.readValue(r.payload(),Object.class));
+    }
+    private Map<String,Object> args(ListQuery q) { return new HashMap<>(Map.of("q",q.pattern(),"state",q.state())); }
+    private String search(String... columns) {
+        return "(" + Arrays.stream(columns).map(c->"lower(coalesce("+c+",'')) like :q escape '!' ").collect(java.util.stream.Collectors.joining(" or ")) + ")";
+    }
+    private String active(String column,ListQuery q) {
+        q.states("ALL","ACTIVE","INACTIVE");
+        return " and (:state='ALL' or "+column+"=(:state='ACTIVE'))";
+    }
+    public CursorPage<Object> users(ListQuery q) {
+        return read("users u",search("u.name","u.email")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
+                "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role",args(q),q);
+    }
+    public CursorPage<Object> logs(ListQuery q) {
+        q.states("ALL");
+        return read("admin_logs l join users u on u.user_id=l.admin_id",search("u.name","u.email","l.action_type","l.details"),
+                "l.log_id","l.logged_at","timestamptz","'logId',l.log_id,'actionType',l.action_type,'details',l.details,'loggedAt',l.logged_at,'admin',jsonb_build_object('name',u.name,'email',u.email)",args(q),q);
+    }
+    public CursorPage<Object> classrooms(ListQuery q) {
+        return read("classrooms c join users u on u.user_id=c.teacher_id",search("c.name","u.name","u.email","c.invite_code")+active("c.is_active",q),
+                "c.classroom_id","lower(c.name)","text","'classroomId',c.classroom_id,'name',c.name,'description',c.description,'inviteCode',c.invite_code,'createdAt',c.created_at,'active',c.is_active,'teacherName',u.name,'teacherEmail',u.email",args(q),q);
+    }
+    public CursorPage<Object> topics(ListQuery q) {
+        return read("lesson_topics t join courses c on c.course_id=t.course_id",search("t.name","c.language_code")+active("t.is_active",q),
+                "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseCode',c.language_code,'active',t.is_active",args(q),q);
+    }
+    public CursorPage<Object> lessons(UUID topic,ListQuery q) {
+        var args=args(q);args.put("topic",topic);
+        return read("lessons l","l.topic_id=:topic and "+search("l.title")+active("l.is_active",q),"l.lesson_id","coalesce(l.order_index,0)","integer",
+                "'lessonId',l.lesson_id,'title',l.title,'orderIndex',l.order_index,'active',l.is_active",args,q);
+    }
+    public CursorPage<Object> exercises(UUID lesson,ListQuery q) {
+        var args=args(q);args.put("lesson",lesson);
+        return read("exercises e","e.lesson_id=:lesson and "+search("e.type","e.difficulty","e.content->>'question'")+active("e.is_active",q),"e.exercise_id","e.exercise_id","uuid",
+                "'exerciseId',e.exercise_id,'type',e.type,'difficulty',e.difficulty,'question',e.content->>'question','questionLang',e.content->>'questionLang','questionParts',e.content->'questionParts','active',e.is_active",args,q);
+    }
+    public CursorPage<Object> vocabulary(String email,UUID course,ListQuery q) {
+        q.states("ALL","LEARNING","MASTERED");
+        var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));
+        var args=args(q);args.put("owner",user.getUserId());args.put("course",course==null?user.getActiveCourse().getCourseId():course);
+        return read("student_vocabulary v","v.user_id=:owner and v.course_id=:course and "+search("v.word","v.translation")
+                        +" and (:state='ALL' or (:state='MASTERED' and v.srs_level>=4) or (:state='LEARNING' and v.srs_level<4))",
+                "v.vocabulary_id","coalesce(v.next_practice_at,'epoch'::timestamptz)","timestamptz",
+                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4",args,q);
+    }
+    public CursorPage<Object> challenges(String email,boolean history,ListQuery q) {
+        q.states("ALL");
+        var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));
+        var args=args(q);args.put("owner",user.getUserId());
+        return read("challenges c join users a on a.user_id=c.challenger_id join users b on b.user_id=c.opponent_id join lessons l on l.lesson_id=c.lesson_id join lesson_topics t on t.topic_id=l.topic_id join courses co on co.course_id=t.course_id left join users w on w.user_id=c.winner_id",
+                "(c.challenger_id=:owner or c.opponent_id=:owner) and " +(history?"c.status in ('COMPLETED','DECLINED','EXPIRED')":"c.status in ('DRAFT','PENDING') and c.end_time>current_timestamp")
+                        +" and "+search("a.name","b.name","l.title"),"c.challenge_id","coalesce(c.end_time,c.start_time,'epoch'::timestamptz)","timestamptz",
+                "'challengeId',c.challenge_id,'lessonId',l.lesson_id,'challengerName',a.name,'opponentName',b.name,'lessonTitle',l.title,'difficulty',c.target_difficulty,'status',c.status,'isMyTurn',((c.status='DRAFT' and c.challenger_id=:owner) or (c.status='PENDING' and c.opponent_id=:owner)),'expiresAt',c.end_time,'startTime',c.start_time,'completedAt',c.completed_at,'winnerName',case when w.user_id is not null then w.name when c.status='COMPLETED' then 'Döntetlen' else null end,'courseCode',co.language_code",args,q);
+    }
+}

@@ -1,5 +1,6 @@
-import { safeError } from '../../utils/safeError';
-import { useId, useRef, useState, useEffect } from 'react';
+import useCursorList from '../../hooks/useCursorList';
+import ListNavigation from '../ListNavigation';
+import { useId, useRef, useState } from 'react';
 import { Table, Badge, Button, Form, Spinner, InputGroup } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi'; 
 import { formatToLocalDisplay } from '../../utils/dateUtils';
@@ -8,37 +9,17 @@ import LearningFeedback from '../LearningFeedback';
 
 const UserManagement = () => {
     const { user: currentUser } = useAuth(); 
-    const [users, setUsers] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [direction, setDirection] = useState('ASC');
+    const list = useCursorList(adminApi.getAllUsers, { q: searchTerm, direction });
+    const { items: users, setItems: setUsers, isLoading, pending: isRefreshing } = list;
     const [message, setMessage] = useState({ text: '', type: '' });
     const [busyUserId, setBusyUserId] = useState(null);
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const mutationPending = useRef(false);
-    const fetchPending = useRef(false);
+    const fetchPending = { current: isRefreshing };
     const id = useId();
 
-    useEffect(() => {
-        fetchUsers();
-    }, []);
-
-    const fetchUsers = async () => {
-        if (fetchPending.current || mutationPending.current) return;
-        fetchPending.current = true;
-        setIsRefreshing(true);
-        try {
-            const response = await adminApi.getAllUsers();
-            setUsers(response.data);
-            setMessage({ text: '', type: '' }); 
-        } catch (error) {
-            console.error("Hiba a felhasználók lekérésekor:", safeError(error));
-            setMessage({ text: 'Nem sikerült betölteni a felhasználókat. Ellenőrizd a kapcsolatot.', type: 'danger' });
-        } finally {
-            fetchPending.current = false;
-            setIsRefreshing(false);
-            setIsLoading(false);
-        }
-    };
+    const fetchUsers = () => { if (!mutationPending.current && !isRefreshing) list.reload(); };
 
     const handleRoleChange = async (userId, newRole) => {
         if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
@@ -85,11 +66,7 @@ const UserManagement = () => {
         }
     };
 
-    // Kliensoldali keresés név vagy email alapján
-    const filteredUsers = users.filter(u => 
-        (u.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (u.email || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const filteredUsers = users;
 
     if (isLoading) {
         return <div role="status" className="text-center py-5"><Spinner animation="border" variant="light" aria-hidden="true" /> Felhasználók betöltése…</div>;
@@ -112,11 +89,12 @@ const UserManagement = () => {
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </InputGroup>
-                <Badge role="status" aria-atomic="true" bg="secondary" className="fs-6 px-3 py-2">Összes: {filteredUsers.length} fő</Badge>
+                <Badge role="status" aria-atomic="true" bg="secondary" className="fs-6 px-3 py-2">Ezen az oldalon: {filteredUsers.length} fő</Badge>
                 <Button type="button" variant="outline-secondary" aria-disabled={isRefreshing || busyUserId !== null}
                     aria-busy={isRefreshing} onClick={fetchUsers}>Felhasználók újratöltése</Button>
             </div>
 
+            <ListNavigation list={list} label="Felhasználók" direction={direction} setDirection={setDirection} disabled={busyUserId !== null} />
             <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                     <caption className="visually-hidden">Felhasználók, fiókstátuszok és jogosultságok kezelése</caption>
