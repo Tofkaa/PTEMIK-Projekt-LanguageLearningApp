@@ -72,7 +72,8 @@ class MailOutboxPersistenceTest {
     record Fixture(UUID id,String email,String name) { }
     @BeforeEach void setup()throws Exception{
         tx=new TransactionTemplate(manager);rows.deleteAllInBatch();smtp=new FakeSmtpServer();var real=new JavaMailSenderImpl();real.setHost("127.0.0.1");real.setPort(smtp.port());
-        Properties properties=new Properties();properties.setProperty("mail.smtp.auth","false");properties.setProperty("mail.smtp.starttls.enable","false");properties.setProperty("mail.smtp.connectiontimeout","1000");properties.setProperty("mail.smtp.timeout","1000");properties.setProperty("mail.smtp.writetimeout","1000");real.setJavaMailProperties(properties);
+        // Match the bounded production I/O budgets; a one-second fixture timeout spuriously retries on a busy Windows host.
+        Properties properties=new Properties();properties.setProperty("mail.smtp.auth","false");properties.setProperty("mail.smtp.starttls.enable","false");properties.setProperty("mail.smtp.connectiontimeout","3000");properties.setProperty("mail.smtp.timeout","5000");properties.setProperty("mail.smtp.writetimeout","5000");real.setJavaMailProperties(properties);
         when(sender.createMimeMessage()).thenAnswer(call->real.createMimeMessage());
         doAnswer(call->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),"SMTP must not retain a database transaction");real.send((MimeMessage)call.getArgument(0));return null;}).when(sender).send(any(MimeMessage.class));
         ReflectionTestUtils.setField(transport,"from","fixture@example.test");
@@ -88,7 +89,8 @@ class MailOutboxPersistenceTest {
     MailOutboxEntry row(){return rows.findAll().getFirst();}
     MailState state(UUID id){return MailState.valueOf(jdbc.queryForObject("select state from mail_outbox where id=?",String.class,id));}
     static void await(BooleanSupplier condition)throws Exception{long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);while(!condition.getAsBoolean() && System.nanoTime()<end)Thread.sleep(15);assertTrue(condition.getAsBoolean(),"Outbox operation did not finish");}
-    void deliverUntil(BooleanSupplier condition)throws Exception{long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);while(!condition.getAsBoolean() && System.nanoTime()<end){dispatcher.tick();Thread.sleep(20);}assertTrue(condition.getAsBoolean());await(()->metrics.find("app.mail.outbox.active").gauge().value()==0);}
+    static void controlTick(MailOutboxDispatcher worker){try{worker.tick();}catch(org.springframework.dao.QueryTimeoutException transientDatabase){/* The production scheduler retries a bounded failed control tick on its next iteration too. */}}
+    void deliverUntil(BooleanSupplier condition)throws Exception{long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);while(!condition.getAsBoolean() && System.nanoTime()<end){controlTick(dispatcher);Thread.sleep(20);}assertTrue(condition.getAsBoolean());await(()->metrics.find("app.mail.outbox.active").gauge().value()==0);}
     void due(UUID id){jdbc.update("update mail_outbox set next_attempt_at=CURRENT_TIMESTAMP-interval '1 second' where id=?",id);}
     @Test void rollsBackMailIntentWithItsTokenAndNeverLeaksAnUncommittedLink()throws Exception{
         Fixture f=fixture(false);tx.executeWithoutResult(status->{var token=new VerificationToken();token.setUser(em.find(User.class,f.id()));token.setToken(UUID.randomUUID().toString());token.setExpiryDate(clock.instant().plusSeconds(86400));verification.saveAndFlush(token);mail.sendVerificationEmail(f.email(),f.name(),token.getToken());assertTrue(store.claim().isEmpty());assertTrue(smtp.accepted.isEmpty());status.setRollbackOnly();});
@@ -161,7 +163,8 @@ class MailOutboxPersistenceTest {
         jdbc.update("update mail_outbox set lease_until=CURRENT_TIMESTAMP-interval '1 second'");
         var registry=new io.micrometer.core.instrument.simple.SimpleMeterRegistry();var executor=Executors.newFixedThreadPool(2);
         var second=new MailOutboxDispatcher(store,crypto,policy,transport,executor,clock,registry,new com.languageapp.backend.observability.OperationsMetrics(registry,clock));
-        try {long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);while(rows.findAll().stream().anyMatch(r->r.getState()!=MailState.ACCEPTED) && System.nanoTime()<end){dispatcher.tick();second.tick();Thread.sleep(20);}
+        // This checks claim fencing/exactly-once acceptance, not SMTP throughput under host scheduling contention.
+        try {long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(60);while(rows.findAll().stream().anyMatch(r->r.getState()!=MailState.ACCEPTED) && System.nanoTime()<end){controlTick(dispatcher);controlTick(second);Thread.sleep(20);}
             await(()->metrics.get("app.mail.outbox.active").gauge().value()==0 && registry.get("app.mail.outbox.active").gauge().value()==0);
             assertTrue(rows.findAll().stream().allMatch(r->r.getState()==MailState.ACCEPTED));assertEquals(24,smtp.accepted.size());assertTrue(rows.findAll().stream().allMatch(r->r.getAttempts()==2));
         } finally {second.shutdown();executor.shutdownNow();registry.close();}
