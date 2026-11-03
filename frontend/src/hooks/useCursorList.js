@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { getAuthEpoch } from '../services/authSession';
 const EMPTY = [];
 
@@ -13,6 +13,9 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
     const [failure, setFailure] = useState(null);
     const [settled, setSettled] = useState(false);
     const [revision, setRevision] = useState(0);
+    const topRef = useRef(null);
+    const attachTop = useCallback(node => { topRef.current = node; }, []);
+    const navigation = useRef(null);
     const fetchLatest = useEffectEvent(fetchPage);
     const serialized = JSON.stringify(params);
     const requestKey = JSON.stringify([key, cursor, revision]);
@@ -38,15 +41,35 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
     }, [key, serialized, cursor, revision, requestKey]);
     const current = result.key === key && result.cursor === cursor;
     const pending = (!current || result.revision !== revision) && !error;
+    useEffect(() => {
+        const intent = navigation.current;
+        if (!intent) return;
+        if (intent.key !== key) { navigation.current = null; return; }
+        if (pending || error || intent.cursor !== cursor) return;
+        navigation.current = null;
+        const top = topRef.current;
+        top?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+        // Move focus with a bottom-pager action, unless the user already moved elsewhere.
+        if (top && document.activeElement === intent.origin && !top.contains(intent.origin)) {
+            const equivalent = [...top.querySelectorAll('button')].find(button => button.getAttribute('aria-label') === intent.action);
+            (equivalent || top).focus({ preventScroll: true });
+        }
+    }, [pending, error, key, cursor]);
+    const moveTo = nextCursors => {
+        const origin = document.activeElement;
+        navigation.current = { key, cursor: nextCursors.at(-1), origin, action: origin?.getAttribute('aria-label') };
+        setPosition({ key, cursors: nextCursors });
+    };
     return {
+        attachTop,
         items: current ? result.items : EMPTY,
         setItems: update => setResult(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update })),
         isLoading: !settled && !error, pending, error, reload,
         page: cursors.length,
         hasPrevious: cursors.length > 1,
         hasNext: current && Boolean(result.nextCursor),
-        next: () => { if (!pending && current && result.nextCursor) setPosition({ key, cursors: [...cursors, result.nextCursor] }); },
-        previous: () => { if (!pending && cursors.length > 1) setPosition({ key, cursors: cursors.slice(0, -1) }); },
+        next: () => { if (!pending && current && result.nextCursor) moveTo([...cursors, result.nextCursor]); },
+        previous: () => { if (!pending && cursors.length > 1) moveTo(cursors.slice(0, -1)); },
         first: () => { setPosition({ key, cursors: [null] }); reload(); },
     };
 }

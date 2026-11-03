@@ -1,0 +1,65 @@
+.cms-heading, .cms-course-heading, .cms-topic-heading, .cms-lesson-heading, .cms-exercise-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.cms-heading { flex-wrap: wrap; margin-bottom: 1.5rem; }
+.cms-course { margin: 1.5rem 0 2rem; }
+.cms-course-heading { flex-wrap: wrap; padding: 0 .25rem .75rem; }
+.cms-topic { border: 1px solid var(--bs-border-color); border-radius: .9rem; overflow: hidden; margin-bottom: .75rem; }
+.cms-topic-heading { padding: .8rem 1rem; background: rgba(var(--bs-light-rgb), .025); }
+.cms-title { margin: 0; min-width: 0; flex: 1; }
+.cms-manager .cms-expand {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    width: 100%;
+    padding: .35rem 0;
+    text-align: start;
+    text-decoration: none;
+    font-weight: 600;
+    color: var(--bs-body-color);
+    overflow-wrap: anywhere;
+}
+.cms-manager .cms-expand:hover { color: var(--bs-info); }
+.cms-chevron { color: var(--bs-info); font-size: 1.45rem; width: .9rem; flex: 0 0 .9rem; line-height: 1; }
+.cms-actions { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.cms-manager .cms-actions .btn { border-radius: .6rem; font-size: .8rem; white-space: nowrap; padding: .35rem .7rem; }
+.cms-actions .badge { font-weight: 500; }
+.cms-topic-body { padding: .25rem 1rem .75rem; border-top: 1px solid var(--bs-border-color); }
+.cms-lesson { border: 1px solid var(--bs-border-color); border-radius: .65rem; margin-bottom: .6rem; overflow: hidden; }
+.cms-lesson-heading { padding: .6rem .8rem; }
+.cms-lesson-number { border-radius: .4rem; background: rgba(var(--bs-info-rgb), .1); color: var(--bs-info); padding: .25rem .5rem; font-size: .8rem; }
+.cms-lesson-body { padding: 0 .9rem .5rem; border-top: 1px solid var(--bs-border-color); }
+.cms-exercise + .cms-exercise { border-top: 1px solid var(--bs-border-color); }
+.cms-exercise-row { padding: 1rem .15rem; }
+.cms-exercise-copy { flex: 1; min-width: 0; }
+.cms-exercise-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; font-size: .75rem; color: var(--bs-secondary-color); margin-bottom: .4rem; }
+.cms-exercise-meta .badge { font-weight: 500; }
+.cms-question { font-size: .95rem; overflow-wrap: anywhere; }
+.cms-children .list-toolbar { margin: .6rem 0 .45rem; gap: .4rem; }
+.cms-children .list-search { max-width: 22rem; }
+.cms-children .list-toolbar .list-search > .form-control {
+    padding: .45rem .8rem .45rem 2.4rem;
+    font-size: .85rem;
+    font-weight: 500;
+    border-radius: .6rem !important;
+}
+.cms-children .list-search > svg { inset-inline-start: .8rem; width: 1rem; height: 1rem; }
+.cms-children .list-toolbar .list-refresh { flex-basis: 2rem; width: 2rem; height: 2rem; padding: .4rem; }
+.cms-children .list-page-summary { font-size: .75rem; }
+.cms-children .list-pagination { padding-top: .4rem; padding-bottom: .6rem; }
+.cms-inactive { background: rgba(var(--bs-danger-rgb), .045); }
+.cms-empty { padding: 1.25rem .5rem; color: var(--bs-secondary-color); }
+.cms-picker .list-toolbar { margin-top: .35rem; }
+.cms-picker .list-page-number { display: none; }
+.cms-picker .list-pagination { gap: .3rem; font-size: .75rem; }
+.cms-picker .list-page-actions .btn { font-size: .75rem; padding: .25rem .5rem; }
+@media (max-width: 767px) {
+    .cms-topic-heading, .cms-lesson-heading, .cms-exercise-row { flex-wrap: wrap; gap: .5rem; }
+    .cms-topic-heading > .cms-title, .cms-lesson-heading > .cms-title, .cms-exercise-copy { flex-basis: 100%; }
+    .cms-actions { margin-inline-start: auto; }
+    .cms-topic-body { padding-inline: .6rem; }
+    .cms-lesson-body { padding-inline: .6rem; }
+}

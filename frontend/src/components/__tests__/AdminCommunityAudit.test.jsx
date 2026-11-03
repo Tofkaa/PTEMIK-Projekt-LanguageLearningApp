@@ -174,9 +174,10 @@ describe('admin user operations preserve the working context', () => {
         expect(screen.getByRole('region')).toHaveAttribute('tabindex', '0');
         search.focus();
         fireEvent.change(search, { target: { value: 'anna@' } });
-        expect(await screen.findByText('1. oldal · 1 elem')).toHaveAttribute('role', 'status');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1. oldal · 1 elem'));
         fireEvent.change(search, { target: { value: 'nincs-talalat' } });
-        expect(await screen.findByText('1. oldal · 0 elem')).toHaveAttribute('aria-atomic', 'true');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1. oldal · 0 elem'));
+        expect(screen.getByRole('status')).toHaveAttribute('aria-atomic', 'true');
         expect(screen.getByText('Nincs találat.')).toBeInTheDocument();
         expect(search).toHaveFocus();
     });

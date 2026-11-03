@@ -1,11 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import useCursorList from './useCursorList';
 import ListNavigation from '../components/ListNavigation';
 import ListToolbar from '../components/ListToolbar';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const topPager = () => within(screen.getByRole('navigation', { name: 'Tesztlista lapozása felül' }));
 function View({ fetchPage, scope = 'student-en' }) {
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('ASC');
@@ -18,16 +19,16 @@ it('keeps a single page mounted, navigates both ways and preserves keyboard focu
     const fetchPage = vi.fn(async params => params.cursor ? response('Second') : response('First', 'after-first'));
     render(<View fetchPage={fetchPage} />);
     await screen.findByText('First');
-    const next = screen.getByRole('button', { name: 'Következő oldal' }); next.focus(); fireEvent.click(next);
+    const next = topPager().getByRole('button', { name: 'Következő oldal' }); next.focus(); fireEvent.click(next);
     await screen.findByText('Second'); expect(screen.queryByText('First')).not.toBeInTheDocument(); expect(next).toHaveFocus();
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'after-first', limit: 25 }), expect.any(AbortSignal));
     fireEvent.click(next); expect(fetchPage).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Előző oldal' })); await screen.findByText('First');
+    fireEvent.click(topPager().getByRole('button', { name: 'Előző oldal' })); await screen.findByText('First');
 });
 it('resets navigation on every search/order change, including returning to an earlier query', async () => {
     const fetchPage = vi.fn(async params => response(`${params.q || 'all'}-${params.cursor || 'first'}`, 'more'));
     render(<View fetchPage={fetchPage} />); await screen.findByText('all-first');
-    fireEvent.click(screen.getByRole('button', { name: 'Következő oldal' })); await screen.findByText('all-more');
+    fireEvent.click(topPager().getByRole('button', { name: 'Következő oldal' })); await screen.findByText('all-more');
     const search = screen.getByRole('searchbox'); search.focus(); fireEvent.change(search, { target: { value: 'new' } });
     await screen.findByText('new-first'); expect(search).toHaveFocus();
     fireEvent.change(search, { target: { value: '' } }); await screen.findByText('all-first');
@@ -52,7 +53,7 @@ it('ignores duplicate navigation while a new page is loading', async () => {
     let finish;
     const fetchPage = vi.fn().mockResolvedValueOnce(response('First', 'more')).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     render(<View fetchPage={fetchPage} />); await screen.findByText('First');
-    const next = screen.getByRole('button', { name: 'Következő oldal' }); fireEvent.click(next); fireEvent.click(next);
+    const next = topPager().getByRole('button', { name: 'Következő oldal' }); fireEvent.click(next); fireEvent.click(next);
     expect(fetchPage).toHaveBeenCalledTimes(2); await act(async () => finish(response('Second'))); await screen.findByText('Second');
 });
 
@@ -62,13 +63,13 @@ it('uses one refresh action that returns to the first page while keeping search 
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'anna' } }); await screen.findByText('anna-first');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'DESC' } });
     await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ direction: 'DESC' }), expect.any(AbortSignal)));
-    fireEvent.click(screen.getByRole('button', { name: 'Következő oldal' })); await screen.findByText('anna-more');
+    fireEvent.click(topPager().getByRole('button', { name: 'Következő oldal' })); await screen.findByText('anna-more');
     const refresh = screen.getByRole('button', { name: 'Tesztlista frissítése' }); refresh.focus(); fireEvent.click(refresh);
     await screen.findByText('anna-first');
     expect(refresh).toHaveFocus();
     expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'anna', direction: 'DESC', cursor: undefined }), expect.any(AbortSignal));
     expect(screen.queryByRole('button', { name: /Lista újratöltése|Frissítés az elejéről/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('list').compareDocumentPosition(screen.getByRole('navigation')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('list').compareDocumentPosition(screen.getByRole('navigation', { name: 'Tesztlista lapozása' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it('shows just the item summary on a single-page list, keeping refresh above the list', async () => {
@@ -77,4 +78,27 @@ it('shows just the item summary on a single-page list, keeping refresh above the
     expect(screen.queryByRole('button', { name: 'Következő oldal' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('1. oldal · 1 elem');
     expect(screen.getByRole('button', { name: 'Tesztlista frissítése' })).toBeInTheDocument();
+});
+
+it('scrolls to the list top after a bottom-page request finishes and moves focus to its upper counterpart', async () => {
+    let finish;
+    const fetchPage = vi.fn().mockResolvedValueOnce(response('First', 'more')).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { container } = render(<View fetchPage={fetchPage} />); await screen.findByText('First');
+    const top = container.querySelector('.list-controls'); top.scrollIntoView = vi.fn();
+    const bottomNext = within(screen.getByRole('navigation', { name: 'Tesztlista lapozása' })).getByRole('button', { name: 'Következő oldal' });
+    bottomNext.focus(); fireEvent.click(bottomNext);
+    expect(top.scrollIntoView).not.toHaveBeenCalled();
+    await act(async () => finish(response('Second'))); await screen.findByText('Second');
+    expect(top.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start', behavior: 'instant' });
+    expect(topPager().getByRole('button', { name: 'Következő oldal' })).toHaveFocus();
+});
+
+it('does not steal focus if the user moves away while the next page is loading', async () => {
+    let finish;
+    const fetchPage = vi.fn().mockResolvedValueOnce(response('First', 'more')).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<><button>Másik művelet</button><View fetchPage={fetchPage} /></>); await screen.findByText('First');
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Tesztlista lapozása' })).getByRole('button', { name: 'Következő oldal' }));
+    const other = screen.getByRole('button', { name: 'Másik művelet' }); other.focus();
+    await act(async () => finish(response('Second'))); await screen.findByText('Second');
+    expect(other).toHaveFocus();
 });

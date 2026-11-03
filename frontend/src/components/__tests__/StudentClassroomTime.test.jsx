@@ -80,7 +80,7 @@ describe('scheduled classroom assignment', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' }));
         await screen.findByText('first answer');
         expect(screen.queryByRole('button', { name: /Válaszok betöltése/ })).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Következő oldal' }));
+        fireEvent.click(within(screen.getByRole('navigation', { name: 'Próbálkozások lapozása felül' })).getByRole('button', { name: 'Következő oldal' }));
         await screen.findByText('second answer');
         expect(screen.queryByText('first answer')).not.toBeInTheDocument();
         expect(assignmentApi.getPublishedSession).toHaveBeenCalledTimes(2);

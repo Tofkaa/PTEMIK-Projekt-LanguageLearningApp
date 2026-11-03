@@ -408,6 +408,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                     <Modal.Title id="assignment-results-title" className="app-accent-text fw-bold">Eredmények: {selectedAssignmentTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="p-4 custom-scrollbar" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+                    <ListNavigation list={results} label="Próbálkozások" position="top" />
                     {results.pending && <p role="status">Eredmények és válaszok betöltése…</p>}
                     {!results.pending && studentSessions.length === 0 ? (
                         <p className="text-muted">Nincs elérhető értékelés.</p>

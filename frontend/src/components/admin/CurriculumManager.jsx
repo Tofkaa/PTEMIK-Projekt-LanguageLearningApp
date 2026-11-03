@@ -9,6 +9,7 @@ import LanguageText from '../LanguageText';
 import ExerciseImage from '../ExerciseImage';
 import LearningFeedback from '../LearningFeedback';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
+import './CurriculumManager.css';
 
 const AVAILABLE_COURSES = {
     'en': { name: 'Angol', flag: '🇬🇧' },
@@ -17,6 +18,7 @@ const AVAILABLE_COURSES = {
 };
 
 const CurriculumManager = () => {
+    const [showImport, setShowImport] = useState(false);
     const [selectedFile, setSelectedFile] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const [statusBusy, setStatusBusy] = useState(false);
@@ -129,15 +131,20 @@ const CurriculumManager = () => {
     };
 
     return (
-        <div>
+        <div className="cms-manager">
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type !== 'danger' && message.text ? { type: message.type, msg: message.text } : null} />
 
-            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isLoading || statusBusy} />
-            <p>A témakör keresése és lapozása az importálás célválasztóját is szűri.</p>
+            <div className="cms-heading">
+                <div><h3 className="h4 fw-bold mb-1">Tananyagok</h3>
+                    <p className="text-secondary mb-0">Kurzusok, témakörök és leckék kezelése.</p></div>
+                <Button variant="outline-info" size="sm" aria-expanded={showImport} aria-controls="curriculum-import-panel"
+                    onClick={() => setShowImport(value => !value)}>Tananyag importálása</Button>
+            </div>
+            <section id="curriculum-import-panel" hidden={!showImport} aria-label="Tananyag importálása">
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4">
                 <Card.Body className="p-4">
-                    <h3 className="h5 text-info fw-bold mb-4">Tananyag JSON Importálása</h3>
+                    <h3 className="h5 text-info fw-bold mb-4">Tananyag importálása</h3>
                     
                     <Row className="mb-4">
                         <Col md={3}>
@@ -188,24 +195,8 @@ const CurriculumManager = () => {
                             <Col md={4}>
                                 <Form.Group controlId="curriculum-import-topic">
                                     <Form.Label className="text-secondary small fw-bold">Cél Témakör</Form.Label>
-                                    <Form.Select 
-                                        className="bg-dark text-light border-secondary shadow-sm"
-                                        value={targetTopicId}
-                                        disabled={isLoading}
-                                        onChange={(e) => {
-                                            setTargetTopicId(e.target.value);
-                                            setTargetTopicLabel(e.target.selectedOptions[0]?.textContent || '');
-                                            setTargetLessonId(''); // Reset lecke ha témakört vált
-                                        }}
-                                    >
-                                        <option value="">-- Válassz Témakört --</option>
-                                        {targetTopicId && !topics.some(t => t.topicId === targetTopicId) && <option value={targetTopicId}>{targetTopicLabel} (másik oldalon)</option>}
-                                        {topics.map(t => (
-                                            <option key={t.topicId} value={t.topicId}>
-                                                [{AVAILABLE_COURSES[t.courseCode || 'en']?.flag}] {t.topicName}
-                                            </option>
-                                        ))}
-                                    </Form.Select>
+                                    <CurriculumChildren kind="topic-picker" value={targetTopicId} selectedLabel={targetTopicLabel}
+                                        onSelect={(id, label) => { setTargetTopicId(id); setTargetTopicLabel(label); setTargetLessonId(''); }} disabled={isLoading} />
                                 </Form.Group>
                             </Col>
                         )}
@@ -225,9 +216,9 @@ const CurriculumManager = () => {
                         <Form.Label>Tananyag JSON-fájlja</Form.Label>
                         <Form.Control type="file" accept=".json" disabled={isLoading} aria-describedby="curriculum-import-help" onChange={handleFileChange} className="bg-dark text-light border-secondary rounded-3" />
                         <Form.Text id="curriculum-import-help" className="text-secondary">
-                            {importLevel === 'FULL_TOPIC' && "Tölts fel egy JSON array-t, ami TopicImportRequest objektumokat tartalmaz."}
-                            {importLevel === 'LESSON' && "Tölts fel egy JSON array-t, ami LessonImportRequest objektumokat tartalmaz."}
-                            {importLevel === 'EXERCISE' && "Tölts fel egy JSON array-t, ami ExerciseImportRequest objektumokat tartalmaz."}
+                            {importLevel === 'FULL_TOPIC' && "Témaköröket, leckéket és feladatokat tartalmazó JSON-fájl. (TopicImportRequest lista)"}
+                            {importLevel === 'LESSON' && "Az új leckéket és feladataikat tartalmazó JSON-fájl."}
+                            {importLevel === 'EXERCISE' && "A kiválasztott leckéhez hozzáadandó feladatok JSON-fájlja."}
                         </Form.Text>
                     </Form.Group>
 
@@ -237,18 +228,34 @@ const CurriculumManager = () => {
                 </Card.Body>
             </Card>
 
-            <h3 className="h4 text-light fw-bold mb-4">Meglévő Tananyagok (Kezelés)</h3>
-            
+            </section>
+            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isLoading || statusBusy} />
             {isLoadingTopics && <p role="status">Tananyagok betöltése…</p>}
-            {topics.map(topic => <Card key={topic.topicId} className="bg-dark border-secondary mb-3">
-                <Card.Header className="d-flex flex-wrap gap-3 align-items-center">
-                    <h5><Button variant="outline-info" aria-label={topic.topicName} aria-expanded={expandedTopic === topic.topicId} onClick={() => setExpandedTopic(expandedTopic === topic.topicId ? null : topic.topicId)}>{topic.topicName}</Button></h5><span>{AVAILABLE_COURSES[topic.courseCode]?.name || topic.courseCode}</span>
-                    <Badge bg={topic.active ? 'success' : 'danger'}>{topic.active ? 'Aktív' : 'Felfüggesztve'}</Badge>
-                    <Button variant="outline-warning" aria-disabled={statusBusy} onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}>{topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: {topic.topicName}</Button>
-                </Card.Header>
-                {expandedTopic === topic.topicId && <Card.Body><CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy} /></Card.Body>}
-            </Card>)}
-
+            {!list.pending && topics.length === 0 && <p className="cms-empty">Nincs a keresésnek megfelelő témakör.</p>}
+            {Object.entries(topics.reduce((groups, topic) => {
+                (groups[topic.courseCode] ||= []).push(topic); return groups;
+            }, {})).map(([code, courseTopics]) => <section key={code} className="cms-course" aria-label={`${AVAILABLE_COURSES[code]?.name || code} kurzus`}>
+                <div className="cms-course-heading"><h4 className="h5 mb-0">
+                    <span aria-hidden="true">{AVAILABLE_COURSES[code]?.flag} </span>{AVAILABLE_COURSES[code]?.name || code}</h4>
+                    <span className="text-secondary small">{courseTopics.length} témakör ezen az oldalon</span></div>
+                <div className="cms-topics">
+                    {courseTopics.map(topic => <div key={topic.topicId} className={`cms-topic ${!topic.active ? 'cms-inactive' : ''}`}>
+                        <div className="cms-topic-heading">
+                            <h5 className="cms-title"><Button variant="link" className="cms-expand" aria-label={topic.topicName}
+                                aria-expanded={expandedTopic === topic.topicId} aria-controls={`topic-${topic.topicId}`}
+                                onClick={() => setExpandedTopic(expandedTopic === topic.topicId ? null : topic.topicId)}>
+                                <span className="cms-chevron" aria-hidden="true">{expandedTopic === topic.topicId ? '⌄' : '›'}</span>{topic.topicName}</Button></h5>
+                            <div className="cms-actions"><Badge bg={topic.active ? 'success' : 'danger'}>{topic.active ? 'Aktív' : 'Felfüggesztve'}</Badge>
+                                <Button variant={topic.active ? 'outline-danger' : 'outline-success'} size="sm" aria-disabled={statusBusy}
+                                    aria-label={`${topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: ${topic.topicName}`}
+                                    onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}>{topic.active ? 'Felfüggesztés' : 'Visszaállítás'}</Button></div>
+                        </div>
+                        {expandedTopic === topic.topicId && <div id={`topic-${topic.topicId}`} className="cms-topic-body">
+                            <CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy} />
+                        </div>}
+                    </div>)}
+                </div>
+            </section>)}
             <ListNavigation list={list} label="Témakörök" disabled={isLoading || statusBusy} />
             {/* FELADAT ELŐNÉZET MODAL */}
             <Modal show={previewModal.show} onHide={() => setPreviewModal({ show: false, exercise: null })} aria-labelledby="curriculum-preview-title" centered size="lg">
@@ -294,12 +301,7 @@ const CurriculumManager = () => {
                 </Modal.Body>
             </Modal>
 
-            <style>{`
-                .custom-dark-accordion .accordion-button { background-color: var(--bs-dark); color: white; border-radius: 12px; }
-                .custom-dark-accordion .accordion-button:not(.collapsed) { background-color: #2b3035; color: var(--bs-info); box-shadow: inset 0 -1px 0 rgba(255,255,255,0.1); }
-                .custom-dark-accordion .accordion-button::after { filter: invert(1) grayscale(100%) brightness(200%); }
-                .hover-scale:hover { transform: scale(1.02); }
-            `}</style>
+
         </div>
     );
 };
