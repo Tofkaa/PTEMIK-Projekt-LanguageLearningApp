@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import StudentClassroomDetail from '../StudentClassroomDetail';
@@ -8,6 +8,7 @@ vi.mock('../../services/assignmentApi', () => ({
     assignmentApi: {
         getClassroomAssignments: vi.fn(),
         getMyAssignmentSessions: vi.fn(),
+        getPublishedSession: vi.fn(),
         getStudentClassroomStatistics: vi.fn(),
     },
 }));
@@ -40,6 +41,7 @@ describe('scheduled classroom assignment', () => {
             attemptsUsed: 0, test: true, completed: false,
         }] });
         assignmentApi.getStudentClassroomStatistics.mockResolvedValue({ data: null });
+        assignmentApi.getPublishedSession.mockResolvedValue({ data: { resultsAvailable: true, finalScore: 75, teacherScore: 80, answers: [] } });
     });
 
     afterEach(() => {
@@ -62,6 +64,63 @@ describe('scheduled classroom assignment', () => {
         expect(within(modal).getByText(/tanári közzététel után/)).toHaveAttribute('role', 'status');
         expect(within(modal).getAllByText(/Gép:/)).toHaveLength(1);
         expect(within(modal).getByText('Gép: 75%')).toBeInTheDocument();
+        expect(assignmentApi.getPublishedSession).toHaveBeenCalledExactlyOnceWith('published', expect.any(AbortSignal));
+    });
+
+    it('automatically shows published answers and loads the next page without an extra answer button', async () => {
+        vi.useRealTimers();
+        assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true }] });
+        assignmentApi.getMyAssignmentSessions.mockImplementation(async (_id, params) => ({ data: {
+            items: [{ sessionId: params.cursor ? 'second' : 'first', resultsAvailable: true }], nextCursor: params.cursor ? null : 'more',
+        } }));
+        assignmentApi.getPublishedSession.mockImplementation(async id => ({ data: { resultsAvailable: true, finalScore: 100, teacherScore: 100,
+            answers: [{ question: `${id} question`, studentAnswer: `${id} answer`, correct: true }] } }));
+        await openClassroom();
+        fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' }));
+        await screen.findByText('first answer');
+        expect(screen.queryByRole('button', { name: /Válaszok betöltése/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Következő oldal' }));
+        await screen.findByText('second answer');
+        expect(screen.queryByText('first answer')).not.toBeInTheDocument();
+        expect(assignmentApi.getPublishedSession).toHaveBeenCalledTimes(2);
+    });
+
+    it('offers answer retry only after a failed automatic load and keeps other published answers visible', async () => {
+        vi.useRealTimers();
+        assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true }] });
+        assignmentApi.getMyAssignmentSessions.mockResolvedValue({ data: { items: [
+            { sessionId: 'failed', resultsAvailable: true }, { sessionId: 'good', resultsAvailable: true },
+        ] } });
+        assignmentApi.getPublishedSession.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ data: {
+            resultsAvailable: true, finalScore: 100, teacherScore: 100, answers: [{ question: 'Question', studentAnswer: 'Visible answer', correct: true }],
+        } });
+        await openClassroom();
+        fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' }));
+        const retry = await screen.findByRole('button', { name: 'Válaszok újrapróbálása: 1. próbálkozás' });
+        expect(screen.getByText('Visible answer')).toBeInTheDocument();
+        fireEvent.click(retry);
+        await waitFor(() => expect(screen.getAllByText('Visible answer')).toHaveLength(2));
+        expect(screen.queryByRole('button', { name: /Válaszok újrapróbálása/ })).not.toBeInTheDocument();
+        expect(assignmentApi.getPublishedSession).toHaveBeenCalledTimes(3);
+    });
+
+    it.each(['Ablak bezárása', 'Bezárás'])('aborts pending answer work via %s and ignores the late response', async closeLabel => {
+        vi.useRealTimers();
+        assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true }] });
+        assignmentApi.getMyAssignmentSessions.mockResolvedValue({ data: { items: [{ sessionId: 'pending', resultsAvailable: true }] } });
+        let finish;
+        assignmentApi.getPublishedSession.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        await openClassroom();
+        fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' }));
+        await waitFor(() => expect(assignmentApi.getPublishedSession).toHaveBeenCalledTimes(1));
+        const signal = assignmentApi.getPublishedSession.mock.calls[0][1];
+        fireEvent.click(screen.getByRole('button', { name: closeLabel, exact: true }));
+        expect(signal.aborted).toBe(true);
+        await act(async () => finish({ data: { resultsAvailable: true, answers: [{ question: 'Late answer' }] } }));
+        expect(screen.queryByText('Late answer')).not.toBeInTheDocument();
     });
 
     it('enables starting at the scheduled instant without reloading or refetching', async () => {

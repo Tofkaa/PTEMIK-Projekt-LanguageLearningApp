@@ -1,5 +1,6 @@
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from '../components/ListNavigation';
+import ListToolbar from '../components/ListToolbar';
 /**
  * @file AssignmentSubmissions.jsx
  * @description Teacher dashboard view for evaluating and grading student submissions.
@@ -41,7 +42,6 @@ const AssignmentSubmissions = () => {
     const [gradeForm, setGradeForm] = useState({ teacherScore: '', teacherComment: '' });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedPreviewIndex, setExpandedPreviewIndex] = useState(null);
-    const loadError = list.error;
     const [gradeError, setGradeError] = useState('');
     const [gradeConflict, setGradeConflict] = useState(false);
     const [isReloadingGrade, setIsReloadingGrade] = useState(false);
@@ -87,7 +87,6 @@ const AssignmentSubmissions = () => {
     /**
      * Fetches all completed sessions for the selected assignment.
      */
-    const fetchSessions = list.reload;
     useEffect(() => {
         let active = true;
         assignmentApi.getSubmissionSummary(assignmentId).then(response => { if (active) { setSummary(response.data); setSummaryError(''); } })
@@ -195,10 +194,9 @@ const AssignmentSubmissions = () => {
                 <p className="h4 text-secondary">{classroomName}</p>
                 <h1 className="h2 fw-bold m-0 app-accent-text">Beadott munkák: {assignmentTitle}</h1>
             </div>
-            <LearningFeedback error={loadError} feedback={feedback} />
-            {loadError && <Button variant="outline-info" onClick={fetchSessions}>Lista újratöltése</Button>}
+            <LearningFeedback feedback={feedback} />
 
-            <ListNavigation list={list} label="Beadások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isGradingModalOpen} />
+            <ListToolbar list={list} label="Beadások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isGradingModalOpen} />
             {summaryError && <Alert variant="warning">{summaryError}</Alert>}
             <Row className="mb-4 g-3">
                 <Col md={4}>
@@ -294,6 +292,7 @@ const AssignmentSubmissions = () => {
                 </Card.Body>
             </Card>
 
+            <ListNavigation list={list} label="Beadások" disabled={isGradingModalOpen} />
             {/* GRADING MODAL */}
             <Modal show={isGradingModalOpen} onHide={closeGradingModal} aria-labelledby="grading-modal-title" size="lg" centered contentClassName="bg-dark text-light border-secondary">
                 <Modal.Header closeButton closeLabel="Értékelés bezárása" className="border-secondary">

@@ -66,7 +66,7 @@ describe('admin user operations preserve the working context', () => {
         fireEvent.change(select, { target: { value: 'TEACHER' } });
         fireEvent.change(select, { target: { value: 'ADMIN' } });
         fireEvent.click(screen.getByRole('button', { name: suspendName }));
-        fireEvent.click(screen.getByRole('button', { name: 'Felhasználók újratöltése' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Felhasználók frissítése' }));
         expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'TEACHER');
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
         expect(confirm).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ describe('admin user operations preserve the working context', () => {
             .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
         render(<UserManagement />);
         await screen.findByRole('alert');
-        const retry = screen.getByRole('button', { name: 'Felhasználók újratöltése' });
+        const retry = screen.getByRole('button', { name: 'Felhasználók frissítése' });
         const table = screen.getByRole('table');
         retry.focus();
         fireEvent.click(retry);
@@ -166,7 +166,7 @@ describe('admin user operations preserve the working context', () => {
 
     it('announces filtered counts without moving focus and exposes named table relationships', async () => {
         render(<UserManagement />);
-        const search = await screen.findByRole('textbox', { name: 'Felhasználók keresése név vagy e-mail alapján' });
+        const search = await screen.findByRole('searchbox', { name: 'Felhasználók keresése név vagy e-mail alapján' });
         const table = screen.getByRole('table', { name: 'Felhasználók, fiókstátuszok és jogosultságok kezelése' });
         expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
         within(table).getAllByRole('columnheader').forEach(header => expect(header).toHaveAttribute('scope', 'col'));
@@ -174,9 +174,9 @@ describe('admin user operations preserve the working context', () => {
         expect(screen.getByRole('region')).toHaveAttribute('tabindex', '0');
         search.focus();
         fireEvent.change(search, { target: { value: 'anna@' } });
-        expect(await screen.findByText('Ezen az oldalon: 1 fő')).toHaveAttribute('role', 'status');
+        expect(await screen.findByText('1. oldal · 1 elem')).toHaveAttribute('role', 'status');
         fireEvent.change(search, { target: { value: 'nincs-talalat' } });
-        expect(await screen.findByText('Ezen az oldalon: 0 fő')).toHaveAttribute('aria-atomic', 'true');
+        expect(await screen.findByText('1. oldal · 0 elem')).toHaveAttribute('aria-atomic', 'true');
         expect(screen.getByText('Nincs találat.')).toBeInTheDocument();
         expect(search).toHaveFocus();
     });

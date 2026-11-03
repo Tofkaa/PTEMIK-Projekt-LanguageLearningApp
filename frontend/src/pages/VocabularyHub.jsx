@@ -115,7 +115,6 @@ const VocabularyHub = () => {
                 </Row>
             </Card>
 
-            <ListNavigation list={list} label="Szószedet" />
             {/* Vocabulary Table */}
             <Card className="bg-dark border-secondary shadow-lg rounded-4 overflow-hidden">
                 <div className="table-responsive" role="region" tabIndex={0} aria-label="Szószedet, görgethető táblázat">
@@ -156,6 +155,7 @@ const VocabularyHub = () => {
                 </Table>
                 </div>
             </Card>
+            <ListNavigation list={list} label="Szószedet" />
         </Container>
     );
 };

@@ -1,5 +1,6 @@
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
+import ListToolbar from './ListToolbar';
 /**
  * @file ActiveChallenges.jsx
  * @description Displays the list of ongoing duels for the authenticated user.
@@ -47,7 +48,7 @@ const ActiveChallenges = () => {
 
     return (
         <div className="p-3">
-            <ListNavigation list={list} label="Aktív kihívások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+            <ListToolbar list={list} label="Aktív kihívások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
             {!list.pending && challenges.length === 0 && <p>Nincs megjeleníthető kihívás.</p>}
             <h2 className="h5 text-light mb-4">Aktív Kihívások ({challenges.length})</h2>
             <Row>
@@ -85,6 +86,7 @@ const ActiveChallenges = () => {
                     );
                 })}
             </Row>
+            <ListNavigation list={list} label="Aktív kihívások" />
         </div>
     );
 };

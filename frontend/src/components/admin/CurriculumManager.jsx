@@ -1,5 +1,6 @@
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
+import ListToolbar from '../ListToolbar';
 import CurriculumChildren from './CurriculumChildren';
 import React, { useState } from 'react';
 import { Card, Form, Button, Spinner, Badge, Modal, Row, Col } from 'react-bootstrap';
@@ -132,7 +133,7 @@ const CurriculumManager = () => {
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type !== 'danger' && message.text ? { type: message.type, msg: message.text } : null} />
 
-            <ListNavigation list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isLoading || statusBusy} />
+            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isLoading || statusBusy} />
             <p>A témakör keresése és lapozása az importálás célválasztóját is szűri.</p>
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4">
                 <Card.Body className="p-4">
@@ -248,6 +249,7 @@ const CurriculumManager = () => {
                 {expandedTopic === topic.topicId && <Card.Body><CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy} /></Card.Body>}
             </Card>)}
 
+            <ListNavigation list={list} label="Témakörök" disabled={isLoading || statusBusy} />
             {/* FELADAT ELŐNÉZET MODAL */}
             <Modal show={previewModal.show} onHide={() => setPreviewModal({ show: false, exercise: null })} aria-labelledby="curriculum-preview-title" centered size="lg">
                 <Modal.Header closeButton closeLabel="Előnézet bezárása" className="bg-dark border-secondary">

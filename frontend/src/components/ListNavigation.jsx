@@ -1,18 +1,29 @@
-import { Button, Form } from 'react-bootstrap';
+import { Button } from 'react-bootstrap';
+import './ListControls.css';
 
-export default function ListNavigation({ list, label, query, setQuery, direction, setDirection, disabled = false }) {
-    return <nav className="d-flex flex-wrap align-items-center gap-3 my-3" aria-label={`${label} lapozása`}>
-        {setQuery && <Form.Control type="search" aria-label={`${label} keresése`} placeholder="Keresés…"
-            style={{ maxWidth: 320 }} value={query} maxLength={100} aria-disabled={disabled} onChange={e => { if (!disabled) setQuery(e.target.value); }} />}
-        {setDirection && <Form.Select aria-label={`${label} sorrendje`} style={{ maxWidth: 220 }} value={direction}
-            aria-disabled={disabled} onChange={e => { if (!disabled) setDirection(e.target.value); }}><option value="ASC">Növekvő</option><option value="DESC">Csökkenő</option></Form.Select>}
-        <Button type="button" variant="outline-info" aria-disabled={list.pending || disabled || !list.hasPrevious}
-            onClick={() => { if (!disabled) list.previous(); }}>Előző oldal</Button>
-        <span role="status" aria-atomic="true">{list.page}. oldal · {list.items.length} elem{list.pending ? ' · Betöltés…' : ''}</span>
-        <Button type="button" variant="outline-info" aria-disabled={list.pending || disabled || !list.hasNext}
-            onClick={() => { if (!disabled) list.next(); }}>Következő oldal</Button>
-        <Button type="button" variant="outline-secondary" aria-disabled={list.pending || disabled} onClick={() => { if (!list.pending && !disabled) list.reload(); }}>{list.error ? 'Újrapróbálás' : 'Lista újratöltése'}</Button>
-        <Button type="button" variant="outline-secondary" aria-disabled={list.pending || disabled} onClick={() => { if (!list.pending && !disabled) list.first(); }}>Frissítés az elejéről</Button>
-        {list.error && <span role="alert">{list.error}</span>}
-    </nav>;
+export default function ListNavigation({ list, label, disabled = false }) {
+    const busy = list.pending || disabled;
+    return <div className="list-footer">
+        {list.error && <div className="list-error">
+            <span role="alert">{list.error}</span>
+            <Button type="button" size="sm" variant="outline-info" aria-disabled={busy} aria-busy={list.pending}
+                onClick={() => { if (!busy) list.reload(); }}>Újrapróbálás</Button>
+        </div>}
+        <nav className="list-pagination" aria-label={`${label} lapozása`}>
+            <span className="list-page-summary" role="status" aria-atomic="true">
+                {list.pending ? 'Betöltés…' : `${list.page}. oldal · ${list.items.length} elem`}
+            </span>
+            {(list.pending || list.hasPrevious || list.hasNext) && <div className="list-page-actions">
+                <Button type="button" size="sm" variant="outline-secondary" aria-label="Előző oldal"
+                    aria-disabled={busy || !list.hasPrevious} onClick={() => { if (!busy && list.hasPrevious) list.previous(); }}>
+                    <span aria-hidden="true">‹</span> Előző
+                </Button>
+                <span className="list-page-number" aria-hidden="true">{list.page}</span>
+                <Button type="button" size="sm" variant="outline-secondary" aria-label="Következő oldal"
+                    aria-disabled={busy || !list.hasNext} onClick={() => { if (!busy && list.hasNext) list.next(); }}>
+                    Következő <span aria-hidden="true">›</span>
+                </Button>
+            </div>}
+        </nav>
+    </div>;
 }

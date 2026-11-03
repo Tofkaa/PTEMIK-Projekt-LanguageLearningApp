@@ -13,6 +13,31 @@ import { parseServerDate, formatToLocalDisplay } from '../utils/dateUtils';
 import { useCurrentTime } from '../hooks/useCurrentTime';
 import ExercisePreviewCard from '../components/ExercisePreviewCard';
 
+async function loadStudentResults(assignmentId, params, signal) {
+    if (!assignmentId) return { data: { items: [] } };
+    const response = await assignmentApi.getMyAssignmentSessions(assignmentId, params, signal);
+    const page = Array.isArray(response.data) ? { items: response.data } : response.data;
+    const items = [...(page.items || [])];
+    let next = 0;
+    // Only the visible page is expanded, with a bounded number of detail requests.
+    await Promise.all(Array.from({ length: Math.min(4, items.length) }, async () => {
+        while (next < items.length) {
+            if (signal.aborted) return;
+            const index = next++;
+            const session = items[index];
+            if (session.resultsAvailable === false) continue;
+            try {
+                const detail = await assignmentApi.getPublishedSession(session.sessionId, signal);
+                items[index] = { ...detail.data, sessionId: session.sessionId, detailsLoaded: true };
+            } catch (error) {
+                if (signal.aborted) throw error;
+                items[index] = { ...session, answersError: true };
+            }
+        }
+    }));
+    return { data: { ...page, items } };
+}
+
 const StudentClassroomDetail = ({ classroom }) => {
     const { id: classroomId } = useParams();
     const navigate = useNavigate();
@@ -30,10 +55,8 @@ const StudentClassroomDetail = ({ classroom }) => {
     const [activeSubTab, setActiveSubTab] = useState('active');
 
     const [resultAssignment, setResultAssignment] = useState(null);
-    const results = useCursorList((params, signal) => resultAssignment
-        ? assignmentApi.getMyAssignmentSessions(resultAssignment, params, signal) : Promise.resolve({ data: { items: [] } }), {}, [user?.userId, resultAssignment]);
+    const results = useCursorList((params, signal) => loadStudentResults(resultAssignment, params, signal), {}, [user?.userId, resultAssignment]);
     const { items: studentSessions, setItems: setStudentSessions } = results;
-    const [detailError, setDetailError] = useState('');
     const [isResultModalOpen, setIsResultModalOpen] = useState(false);
     const [selectedAssignmentTitle, setSelectedAssignmentTitle] = useState('');
 
@@ -124,14 +147,21 @@ const StudentClassroomDetail = ({ classroom }) => {
         setResultAssignment(assignment.assignmentId);
         setSelectedAssignmentTitle(assignment.title);
         setIsResultModalOpen(true);
-        setDetailError('');
+    };
+    const closeStudentResultModal = () => {
+        setIsResultModalOpen(false);
+        setResultAssignment(null);
+        setExpandedPreviewId(null);
     };
     const loadAnswers = async sessionId => {
+        if (studentSessions.find(s => s.sessionId === sessionId)?.detailsPending) return;
+        setStudentSessions(previous => previous.map(s => s.sessionId === sessionId ? { ...s, detailsPending: true } : s));
         try {
             const response = await assignmentApi.getPublishedSession(sessionId);
-            setStudentSessions(previous => previous.map(s => s.sessionId === sessionId ? { ...response.data, detailsLoaded: true } : s));
-            setDetailError('');
-        } catch { setDetailError('A válaszok nem tölthetők be. Próbáld újra!'); }
+            setStudentSessions(previous => previous.map(s => s.sessionId === sessionId ? { ...response.data, sessionId, detailsLoaded: true } : s));
+        } catch {
+            setStudentSessions(previous => previous.map(s => s.sessionId === sessionId ? { ...s, detailsPending: false, answersError: true } : s));
+        }
     };
 
     const togglePreview = (id) => {
@@ -373,14 +403,13 @@ const StudentClassroomDetail = ({ classroom }) => {
             </Tabs>
 
             {/* RESULTS PREVIEW MODAL */}
-            <Modal show={isResultModalOpen} onHide={() => setIsResultModalOpen(false)} aria-labelledby="assignment-results-title" size="lg" centered contentClassName="bg-dark text-light border-secondary">
+            <Modal show={isResultModalOpen} onHide={closeStudentResultModal} aria-labelledby="assignment-results-title" size="lg" centered contentClassName="bg-dark text-light border-secondary">
                 <Modal.Header closeButton closeLabel="Ablak bezárása" className="border-secondary">
                     <Modal.Title id="assignment-results-title" className="app-accent-text fw-bold">Eredmények: {selectedAssignmentTitle}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="p-4 custom-scrollbar" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                    <ListNavigation list={results} label="Próbálkozások" />
-                    {detailError && <p role="alert">{detailError}</p>}
-                    {studentSessions.length === 0 ? (
+                    {results.pending && <p role="status">Eredmények és válaszok betöltése…</p>}
+                    {!results.pending && studentSessions.length === 0 ? (
                         <p className="text-muted">Nincs elérhető értékelés.</p>
                     ) : (
                         studentSessions.map((session, idx) => (
@@ -404,7 +433,11 @@ const StudentClassroomDetail = ({ classroom }) => {
                                     </div>
                                 )}
 
-                                {!session.detailsLoaded && <Button variant="outline-info" onClick={() => loadAnswers(session.sessionId)}>Válaszok betöltése: {idx + 1}. próbálkozás</Button>}
+                                {session.answersError && <div className="mb-3">
+                                    <p role="alert">A válaszokat nem sikerült betölteni.</p>
+                                    <Button variant="outline-info" size="sm" aria-disabled={session.detailsPending} aria-busy={session.detailsPending}
+                                        onClick={() => loadAnswers(session.sessionId)}>Válaszok újrapróbálása: {idx + 1}. próbálkozás</Button>
+                                </div>}
                                 <div className="text-secondary fw-bold mb-3">Válaszaid:</div>
                                 <ul className="list-unstyled">
                                     {session.answers?.map((ans, i) => {
@@ -452,9 +485,10 @@ const StudentClassroomDetail = ({ classroom }) => {
                             </div>
                         ))
                     )}
+                    <ListNavigation list={results} label="Próbálkozások" />
                 </Modal.Body>
                 <Modal.Footer className="border-secondary">
-                    <Button variant="outline-secondary" onClick={() => setIsResultModalOpen(false)}>Bezárás</Button>
+                    <Button variant="outline-secondary" onClick={closeStudentResultModal}>Bezárás</Button>
                 </Modal.Footer>
             </Modal>
 

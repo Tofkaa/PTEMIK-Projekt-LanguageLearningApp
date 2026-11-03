@@ -1,7 +1,8 @@
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
+import ListToolbar from '../ListToolbar';
 import React, { useState, useEffect } from 'react';
-import { Table, Badge, Spinner, Alert, Card } from 'react-bootstrap';
+import { Table, Badge, Spinner, Card } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
 
@@ -10,7 +11,6 @@ const SystemLogs = () => {
     const [direction, setDirection] = useState('DESC');
     const list = useCursorList(adminApi.getSystemLogs, { q: query, direction });
     const { items: logs, isLoading } = list;
-    const error = list.error;
 
     useEffect(() => {
         window.addEventListener('adminActionOccurred', list.reload);
@@ -69,13 +69,8 @@ const SystemLogs = () => {
 
     return (
         <Card className="bg-dark border-secondary shadow-lg">
-            <Card.Body className="p-0">
-                <ListNavigation list={list} label="Rendszernapló" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
-                {error && (
-                    <div className="p-3">
-                        <Alert variant="danger" className="m-0">{error}</Alert>
-                    </div>
-                )}
+            <Card.Body className="p-3">
+                <ListToolbar list={list} label="Rendszernapló" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
                 
                 <div role="region" aria-label="Rendszernapló, görgethető táblázat" tabIndex={0} className="table-responsive custom-scrollbar" style={{ maxHeight: '600px' }}>
                     <Table hover variant="dark" className="admin-data-table m-0 align-middle border-secondary" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
@@ -117,6 +112,7 @@ const SystemLogs = () => {
                         </tbody>
                     </Table>
                 </div>
+                <ListNavigation list={list} label="Rendszernapló" />
             </Card.Body>
         </Card>
     );

@@ -1,5 +1,6 @@
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
+import ListToolbar from '../ListToolbar';
 import React, { useState } from 'react';
 import { Table, Badge, Button, Spinner } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
@@ -37,7 +38,7 @@ const ClassroomManager = () => {
         <div>
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
-            <ListNavigation list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
+            <ListToolbar list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
             <div role="region" tabIndex={0} aria-label="Osztálytermek, görgethető táblázat" className="table-responsive">
             <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                 <caption className="visually-hidden">Osztálytermek moderációja</caption>
@@ -73,6 +74,7 @@ const ClassroomManager = () => {
                 </tbody>
             </Table>
             </div>
+            <ListNavigation list={list} label="Osztálytermek" disabled={statusBusy} />
         </div>
     );
 };

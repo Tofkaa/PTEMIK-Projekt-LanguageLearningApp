@@ -1,5 +1,6 @@
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
+import ListToolbar from './ListToolbar';
 /**
  * @file ChallengeHistory.jsx
  * @description Renders a read-only log of all closed (Completed, Expired, Declined) challenges.
@@ -56,7 +57,7 @@ const ChallengeHistory = () => {
 
     return (
         <div className="p-3">
-            <ListNavigation list={list} label="Kihívástörténet" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+            <ListToolbar list={list} label="Kihívástörténet" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
             {!list.pending && history.length === 0 && <p>Nincs megjeleníthető kihívás.</p>}
             <h2 className="h5 text-light mb-4">Előzmények ({history.length})</h2>
             <Row>
@@ -98,6 +99,7 @@ const ChallengeHistory = () => {
                     );
                 })}
             </Row>
+            <ListNavigation list={list} label="Kihívástörténet" />
         </div>
     );
 };

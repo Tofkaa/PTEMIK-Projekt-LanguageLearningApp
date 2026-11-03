@@ -1,7 +1,8 @@
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
+import ListToolbar from '../ListToolbar';
 import { useId, useRef, useState } from 'react';
-import { Table, Badge, Button, Form, Spinner, InputGroup } from 'react-bootstrap';
+import { Table, Badge, Button, Form, Spinner } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi'; 
 import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
@@ -18,8 +19,6 @@ const UserManagement = () => {
     const mutationPending = useRef(false);
     const fetchPending = { current: isRefreshing };
     const id = useId();
-
-    const fetchUsers = () => { if (!mutationPending.current && !isRefreshing) list.reload(); };
 
     const handleRoleChange = async (userId, newRole) => {
         if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
@@ -77,24 +76,9 @@ const UserManagement = () => {
             <LearningFeedback error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
 
-            <div className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-3">
-                <InputGroup style={{ maxWidth: '400px' }}>
-                    <InputGroup.Text aria-hidden="true" className="bg-dark text-secondary border-secondary">🔍</InputGroup.Text>
-                    <Form.Control
-                        aria-label="Felhasználók keresése név vagy e-mail alapján"
-                        type="text"
-                        placeholder="Keresés név vagy email alapján..."
-                        className="bg-dark text-light border-secondary"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </InputGroup>
-                <Badge role="status" aria-atomic="true" bg="secondary" className="fs-6 px-3 py-2">Ezen az oldalon: {filteredUsers.length} fő</Badge>
-                <Button type="button" variant="outline-secondary" aria-disabled={isRefreshing || busyUserId !== null}
-                    aria-busy={isRefreshing} onClick={fetchUsers}>Felhasználók újratöltése</Button>
-            </div>
-
-            <ListNavigation list={list} label="Felhasználók" direction={direction} setDirection={setDirection} disabled={busyUserId !== null} />
+            <ListToolbar list={list} label="Felhasználók" query={searchTerm} setQuery={setSearchTerm}
+                searchLabel="Felhasználók keresése név vagy e-mail alapján" placeholder="Keresés név vagy email alapján…"
+                direction={direction} setDirection={setDirection} disabled={busyUserId !== null} />
             <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                     <caption className="visually-hidden">Felhasználók, fiókstátuszok és jogosultságok kezelése</caption>
@@ -194,6 +178,7 @@ const UserManagement = () => {
                     </tbody>
                 </Table>
             </div>
+            <ListNavigation list={list} label="Felhasználók" disabled={busyUserId !== null} />
         </div>
     );
 };

@@ -3,6 +3,7 @@ import { Badge, Button, Card, Form } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
+import ListToolbar from '../ListToolbar';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
 import LanguageText from '../LanguageText';
 
@@ -15,7 +16,7 @@ export default function CurriculumChildren({ kind, id, revision, value, onSelect
     { q: query }, [kind, id, revision]);
     const label = exercises ? 'Feladatok' : 'Leckék';
     return <div>
-        <ListNavigation list={list} label={label} query={query} setQuery={setQuery} disabled={disabled} />
+        <ListToolbar list={list} label={label} query={query} setQuery={setQuery} disabled={disabled} />
         {kind === 'lesson-picker' ? <Form.Select id="curriculum-import-lesson" aria-label="Cél Lecke" value={value}
             disabled={!id || disabled} onChange={e => onSelect(e.target.value)}>
             <option value="">-- Válassz Leckét --</option>
@@ -41,5 +42,6 @@ export default function CurriculumChildren({ kind, id, revision, value, onSelect
                     parentTitle={item.title} onStatus={onStatus} onPreview={onPreview} disabled={disabled} />}
             </Card.Body></Card>;
         })}
+        <ListNavigation list={list} label={label} disabled={disabled} />
     </div>;
 }
