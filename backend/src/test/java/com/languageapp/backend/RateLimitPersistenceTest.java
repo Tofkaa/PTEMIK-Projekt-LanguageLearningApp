@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @EnabledIfEnvironmentVariable(named="RATE_LIMIT_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_rate_limit_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${RATE_LIMIT_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false",
+@SpringBootTest(properties={"spring.datasource.url=${RATE_LIMIT_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class RateLimitPersistenceTest {
     @Autowired RequestBudgetStore store;

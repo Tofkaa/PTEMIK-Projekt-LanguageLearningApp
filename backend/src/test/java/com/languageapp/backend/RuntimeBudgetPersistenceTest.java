@@ -28,7 +28,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="RUNTIME_BUDGET_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_runtime_check_[a-zA-Z0-9_]+")
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.datasource.url=${RUNTIME_BUDGET_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false",
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.datasource.url=${RUNTIME_BUDGET_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 @TestPropertySource(locations="classpath:capacity.properties")
 @Import(RuntimeBudgetPersistenceTest.Probe.class)

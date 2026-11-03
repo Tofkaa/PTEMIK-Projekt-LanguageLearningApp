@@ -179,7 +179,7 @@ def main():
             if name != utc:
                 postgres.sql(f'CREATE DATABASE "{name}";')
             env[variable] = f"jdbc:postgresql://127.0.0.1:{postgres.port}/{name}"
-        # Preserve legacy ddl-auto=validate coverage against a fresh, data-free schema.
+        # Clone the migrated, data-free schema for timezone coverage; every fixture uses Flyway + validate.
         maven(env, "clean", "test", "-Dtest=BackendApplicationTests", release=args.java_release)
         postgres.sql(f'CREATE DATABASE "{utc}" TEMPLATE "{smoke}";')
         started = time.time()

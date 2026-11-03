@@ -11,7 +11,7 @@ import java.util.*;
 
 /** Short leases are committed before acquiring any domain locks. A crashed worker is retried. */
 @Repository
-@DependsOn("expirySchema")
+@DependsOn("flywayInitializer")
 public class ExpiryWorkStore {
     public enum Kind {
         ASSIGNMENT("assignment_sessions", "session_id", "expiry_due_at", "expiry_due_at is not null"),

@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 /** Schema creation is allowed only in an explicitly named, disposable PostgreSQL database. */
 @EnabledIfEnvironmentVariable(named = "ACCOUNT_DELETION_TEST_DATABASE_URL", matches = "jdbc:postgresql://[^/]+/languageapp_deletion_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties = {"spring.datasource.url=${ACCOUNT_DELETION_TEST_DATABASE_URL}",
-        "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class AccountDeletionPersistenceTest {
     @Autowired AccountDeletionService service;

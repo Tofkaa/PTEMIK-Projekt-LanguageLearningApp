@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Never creates a schema in the application's database. Opt-in disposable database only. */
 @EnabledIfEnvironmentVariable(named="INVITATION_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_invitation_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${INVITATION_TEST_DATABASE_URL}", "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false"})
+@SpringBootTest(properties={"spring.datasource.url=${INVITATION_TEST_DATABASE_URL}", "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false"})
 class InvitationPersistenceTest {
     @Autowired InvitationService invitations;
     @Autowired org.springframework.jdbc.core.JdbcTemplate quotaJdbc;

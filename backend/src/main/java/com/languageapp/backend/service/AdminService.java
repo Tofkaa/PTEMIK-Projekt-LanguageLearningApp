@@ -137,6 +137,7 @@ public class AdminService {
 
     @Transactional
     public void importAchievements(List<Achievement> achievements) {
+        achievementRepository.lockBootstrapImports();
         achievementRepository.saveAll(achievements);
     }
 

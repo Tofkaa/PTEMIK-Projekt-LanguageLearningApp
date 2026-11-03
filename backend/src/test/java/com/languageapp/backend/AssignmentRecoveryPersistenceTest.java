@@ -24,7 +24,7 @@ import static org.mockito.Mockito.*;
 
 /** Never creates tables in an application database: opt-in, disposable database name is mandatory. */
 @EnabledIfEnvironmentVariable(named="ASSIGNMENT_RECOVERY_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_exam_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${ASSIGNMENT_RECOVERY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false"})
+@SpringBootTest(properties={"spring.datasource.url=${ASSIGNMENT_RECOVERY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false"})
 class AssignmentRecoveryPersistenceTest {
     @Autowired AssignmentService service;
     @Autowired AssignmentSessionRepository sessions;

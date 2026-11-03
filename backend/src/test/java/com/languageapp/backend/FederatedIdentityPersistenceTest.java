@@ -40,7 +40,7 @@ import static org.mockito.Mockito.*;
 
 /** Loopback provider only; all schemas are confined to the explicitly opted-in disposable database. */
 @EnabledIfEnvironmentVariable(named="OAUTH_IDENTITY_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_oauth_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${OAUTH_IDENTITY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create",
+@SpringBootTest(properties={"spring.datasource.url=${OAUTH_IDENTITY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.show-sql=false","jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class FederatedIdentityPersistenceTest {
     @Autowired FederatedIdentityService federated;

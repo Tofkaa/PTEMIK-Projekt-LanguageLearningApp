@@ -1,6 +1,5 @@
 package com.languageapp.backend.scheduler;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,7 +8,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 
-/** Versioned PostgreSQL migration, after Hibernate creates/updates the base tables. */
+/** Test-only fixture for the former expiry schema installer; production DDL belongs to Flyway. */
 @Component
 @DependsOn("entityManagerFactory")
 public class ExpirySchema {
@@ -19,7 +18,7 @@ public class ExpirySchema {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(manager);
     }
-    @PostConstruct void migrate() throws java.io.IOException {
+     void migrate() throws java.io.IOException {
         String sql = new ClassPathResource("db/expiry-v1.sql").getContentAsString(StandardCharsets.UTF_8);
         tx.executeWithoutResult(status -> {
             jdbc.execute("select pg_advisory_xact_lock(72422001)");

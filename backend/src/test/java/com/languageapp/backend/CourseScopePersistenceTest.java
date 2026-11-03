@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @EnabledIfEnvironmentVariable(named="COURSE_SCOPE_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_course_scope_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${COURSE_SCOPE_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create",
+@SpringBootTest(properties={"spring.datasource.url=${COURSE_SCOPE_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.show-sql=false","spring.datasource.hikari.maximum-pool-size=2","spring.datasource.hikari.connection-timeout=1000",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class CourseScopePersistenceTest {

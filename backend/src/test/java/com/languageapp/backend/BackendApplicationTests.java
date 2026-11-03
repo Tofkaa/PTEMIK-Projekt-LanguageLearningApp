@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         matches = "jdbc:postgresql://[^/]+/languageapp_smoke_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties = {
         "spring.datasource.url=${APPLICATION_SMOKE_TEST_DATABASE_URL}",
-        "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="
 })
 class BackendApplicationTests {

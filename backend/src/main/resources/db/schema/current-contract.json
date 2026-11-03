@@ -1,0 +1,3414 @@
+{
+  "columns": [
+    {
+      "table": "account_deletion_tokens",
+      "column": "requests_in_window",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "expires_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "last_requested_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "rate_window_start",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "account_fingerprint",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "token_hash",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "account_deletion_tokens",
+      "column": "session_hash",
+      "type": "character varying(128)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "achievements",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "achievements",
+      "column": "achievement_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "achievements",
+      "column": "description",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "achievements",
+      "column": "icon_url",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "achievements",
+      "column": "name",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "achievements",
+      "column": "criteria",
+      "type": "jsonb",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "logged_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "admin_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "log_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "target_classroom_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "target_lesson_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "target_user_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "action_type",
+      "type": "character varying(100)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "admin_logs",
+      "column": "details",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "extra_minutes",
+      "type": "integer",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "unlimited",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "available_until_override",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "assignment_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_accommodations",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_exercises",
+      "column": "assignment_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_exercises",
+      "column": "exercise_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "effective_time_limit_minutes",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "final_score",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "is_graded",
+      "type": "boolean",
+      "nullable": true,
+      "default": "false"
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "teacher_score",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "timing_initialized",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "draft_revision",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "draft_saved_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "effective_available_until",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "finished_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "started_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "assignment_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "session_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "allocated_exercise_ids",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "draft_state",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "raw_answers",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "teacher_comment",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "expiry_due_at",
+      "type": "timestamp with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "expiry_retry_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "'-infinity'::timestamp with time zone"
+    },
+    {
+      "table": "assignment_sessions",
+      "column": "expiry_token",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "column": "seed_key",
+      "type": "character varying(200)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "column": "checksum",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "column": "entity_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "column": "outcome",
+      "type": "character varying(16)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "column": "applied_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table": "challenges",
+      "column": "completed_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "end_time",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "start_time",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "challenge_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "challenger_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "opponent_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "winner_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "status",
+      "type": "character varying(50)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "target_difficulty",
+      "type": "character varying(50)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "challenges",
+      "column": "expiry_retry_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "'-infinity'::timestamp with time zone"
+    },
+    {
+      "table": "challenges",
+      "column": "expiry_token",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "allow_dictionary",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "allow_latesubmission",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "allow_retries",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "has_feedback",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "is_randomized",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "is_test",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "max_attempts",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "question_count",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "time_limit_minutes",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "available_from",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "available_until",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "assignment_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "classroom_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "generation_mode",
+      "type": "character varying(20)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "description",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classroom_assignments",
+      "column": "title",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_members",
+      "column": "joined_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_members",
+      "column": "classroom_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_members",
+      "column": "classroom_member_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_members",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classroom_members",
+      "column": "status",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "invite_code",
+      "type": "character varying(10)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "classroom_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "teacher_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "description",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "classrooms",
+      "column": "name",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "courses",
+      "column": "language_code",
+      "type": "character varying(10)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()"
+    },
+    {
+      "table": "courses",
+      "column": "language_name",
+      "type": "character varying(50)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "flag_url",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "completed_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "started_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "attempt_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "accepted_answers",
+      "type": "jsonb",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "questions",
+      "type": "jsonb",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "column": "result",
+      "type": "jsonb",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "failed_attempts",
+      "type": "integer",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "otp_code",
+      "type": "character varying(6)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "expiry_date",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()"
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "email_change_tokens",
+      "column": "new_email",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "exercise_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "difficulty",
+      "type": "character varying(50)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "type",
+      "type": "character varying(50)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "audio_url",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "image_url",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "content",
+      "type": "jsonb",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "exercises",
+      "column": "correct_answer",
+      "type": "jsonb",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "friendships",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "friendships",
+      "column": "friend_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "friendships",
+      "column": "friendship_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "friendships",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "friendships",
+      "column": "status",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "expires_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "revoked_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "updated_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "kind",
+      "type": "character varying(12)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "classroom_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "invitation_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "owner_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "token",
+      "type": "character varying(43)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "invitation_links",
+      "column": "scope_key",
+      "type": "character varying(100)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "challenge_guarded",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "manual_practice",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "started_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "attempt_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "challenge_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "lesson_lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "user_user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "difficulty",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "exercise_ids",
+      "type": "jsonb",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "exercise_snapshot",
+      "type": "jsonb",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_attempts",
+      "column": "submission_result",
+      "type": "jsonb",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lesson_topics",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_topics",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_topics",
+      "column": "topic_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lesson_topics",
+      "column": "description",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lesson_topics",
+      "column": "name",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "order_index",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "language",
+      "type": "character varying(10)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "topic_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "description",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "lessons",
+      "column": "title",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "attempts",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "completed_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "expires_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "lease_until",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "next_attempt_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "lease_token",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "state",
+      "type": "character varying(16)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "kind",
+      "type": "character varying(32)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "last_failure",
+      "type": "character varying(32)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "dedup_key",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "key_id",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "mail_outbox",
+      "column": "encrypted_payload",
+      "type": "bytea",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "attempts",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "lease_until",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "next_attempt_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "lease_token",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "media_deletion_tasks",
+      "column": "public_id",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_identities",
+      "column": "linked_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_identities",
+      "column": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_identities",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_identities",
+      "column": "provider",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_identities",
+      "column": "subject",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "failed_attempts",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "requests_in_window",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "confirmed_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "expires_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "last_requested_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "rate_window_start",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "request_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "session_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "provider",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "authorization_hash",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "code_hash",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "confirmation_hash",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "fingerprint",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "session_hash",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "state_hash",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "provider_email",
+      "type": "character varying(254)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "oauth_link_intents",
+      "column": "provider_subject",
+      "type": "character varying(255)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "password_reset_tokens",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "password_reset_tokens",
+      "column": "expiry_date",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "password_reset_tokens",
+      "column": "token_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "password_reset_tokens",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "password_reset_tokens",
+      "column": "token",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "highest_score",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "is_completed",
+      "type": "boolean",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "completed_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "last_attempt_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "progress_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "progress",
+      "column": "completed_difficulty",
+      "type": "character varying(50)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "refresh_tokens",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "refresh_tokens",
+      "column": "expiry_date",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "refresh_tokens",
+      "column": "refresh_token_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "refresh_tokens",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "refresh_tokens",
+      "column": "token_hash",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "request_budgets",
+      "column": "next_at",
+      "type": "bigint",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "request_budgets",
+      "column": "bucket_key",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "challenge_guarded",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "results",
+      "column": "correct_answers_count",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "is_challenge_result",
+      "type": "boolean",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "is_test_result",
+      "type": "boolean",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "manual_practice",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "results",
+      "column": "score",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "time_taken",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "total_questions_count",
+      "type": "integer",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "submitted_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "challenge_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "lesson_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "result_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "results",
+      "column": "difficulty",
+      "type": "character varying(50)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "srs_level",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "first_seen_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "last_practiced_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "next_practice_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "vocabulary_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "source",
+      "type": "character varying(50)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "word",
+      "type": "character varying(100)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "translation",
+      "type": "character varying(200)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "feedback_enabled",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "user_achievements",
+      "column": "achieved_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "presented_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "read_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "achievement_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "user_achievement_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "user_achievements",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "is_active",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "is_verified",
+      "type": "boolean",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "last_activity_date",
+      "type": "date",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "streak",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "user_tag",
+      "type": "character varying(4)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "xp",
+      "type": "integer",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "active_course_revision",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "users",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "last_login",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "row_version",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "users",
+      "column": "terms_accepted_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "friend_code",
+      "type": "character varying(10)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "active_course_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "last_course_intent_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "auth_provider",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": "'LOCAL'::character varying"
+    },
+    {
+      "table": "users",
+      "column": "preferred_difficulty",
+      "type": "character varying(20)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "role",
+      "type": "character varying(50)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "email",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "name",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "password_hash",
+      "type": "character varying(255)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "profile_picture_url",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "users",
+      "column": "provider_id",
+      "type": "character varying(255)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "verification_tokens",
+      "column": "created_at",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "verification_tokens",
+      "column": "expiry_date",
+      "type": "timestamp(6) with time zone",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "verification_tokens",
+      "column": "token_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "verification_tokens",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "verification_tokens",
+      "column": "token",
+      "type": "character varying(255)",
+      "nullable": false,
+      "default": null
+    }
+  ],
+  "constraints": [
+    {
+      "table": "account_deletion_tokens",
+      "name": "account_deletion_tokens_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id)",
+      "valid": true
+    },
+    {
+      "table": "achievements",
+      "name": "achievements_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "admin_logs",
+      "name": "admin_logs_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (log_id)",
+      "valid": true
+    },
+    {
+      "table": "admin_logs",
+      "name": "fkoix4xxbvhimiroqel44k3h7uk",
+      "type": "f",
+      "definition": "FOREIGN KEY (admin_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "assignment_accommodations_extra_minutes_check",
+      "type": "c",
+      "definition": "CHECK ((extra_minutes >= 0))",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "assignment_accommodations_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "fk7y7ghc11san54lqvafcw3nc4c",
+      "type": "f",
+      "definition": "FOREIGN KEY (assignment_id) REFERENCES classroom_assignments(assignment_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "fkeq4hu5erkqxn1bdjf8kafodo2",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "uk_assignment_accommodation",
+      "type": "u",
+      "definition": "UNIQUE (assignment_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_exercises",
+      "name": "fk3pk5x6xyu73y7sunoih9y65bg",
+      "type": "f",
+      "definition": "FOREIGN KEY (assignment_id) REFERENCES classroom_assignments(assignment_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_exercises",
+      "name": "fkam94hnsrkyfcofl1pif3q3cxr",
+      "type": "f",
+      "definition": "FOREIGN KEY (exercise_id) REFERENCES exercises(exercise_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "assignment_sessions_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (session_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "fkgff004yuia2rjmcjw80dlu9ja",
+      "type": "f",
+      "definition": "FOREIGN KEY (assignment_id) REFERENCES classroom_assignments(assignment_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "fkh25gbdonviwfs4u5mm17kq5fc",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "name": "bootstrap_seed_history_outcome_check",
+      "type": "c",
+      "definition": "CHECK (((outcome)::text = ANY ((ARRAY['REGISTERED'::character varying, 'CREATED'::character varying, 'ADOPTED'::character varying])::text[])))",
+      "valid": true
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "name": "bootstrap_seed_history_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (seed_key)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "challenges_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (challenge_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "challenges_status_check",
+      "type": "c",
+      "definition": "CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text, ('COMPLETED'::character varying)::text, ('DECLINED'::character varying)::text, ('EXPIRED'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "fk6i0ihvuy14cu5014rik8bh2o3",
+      "type": "f",
+      "definition": "FOREIGN KEY (lesson_id) REFERENCES lessons(lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "fkm0g80382v78i32u9q15fthgy9",
+      "type": "f",
+      "definition": "FOREIGN KEY (opponent_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "fkp3g5ahsfsus2779wu19379fxm",
+      "type": "f",
+      "definition": "FOREIGN KEY (winner_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "fks36ddehsxepgh4og09er7ny1x",
+      "type": "f",
+      "definition": "FOREIGN KEY (challenger_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_assignments",
+      "name": "classroom_assignments_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (assignment_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_assignments",
+      "name": "fkrfk72gmvhwvlaioibjsvsdyqu",
+      "type": "f",
+      "definition": "FOREIGN KEY (classroom_id) REFERENCES classrooms(classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "classroom_members_classroom_id_user_id_key",
+      "type": "u",
+      "definition": "UNIQUE (classroom_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "classroom_members_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (classroom_member_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "classroom_members_status_check",
+      "type": "c",
+      "definition": "CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('ACCEPTED'::character varying)::text, ('REJECTED'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "fk2ye3mv2v1nsg5q7cow8p5vf5j",
+      "type": "f",
+      "definition": "FOREIGN KEY (classroom_id) REFERENCES classrooms(classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "fkae2pqhbi4lljq0mr42lvgraq8",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "classrooms_invite_code_key",
+      "type": "u",
+      "definition": "UNIQUE (invite_code)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "classrooms_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "fka9yroaq9q8bkmi9o7vjt66qkk",
+      "type": "f",
+      "definition": "FOREIGN KEY (teacher_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "fkptrcjflhvj48duhcag4f3x9j0",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_language_code_key",
+      "type": "u",
+      "definition": "UNIQUE (language_code)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (course_id)",
+      "valid": true
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "name": "dynamic_practice_attempts_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (attempt_id)",
+      "valid": true
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "name": "fk623h84yyeojeenv51gty9j9kg",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id)",
+      "valid": true
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "name": "fkmoh1fl3n2jjc1o1ahfrus9v22",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "email_change_tokens_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "email_change_tokens_user_id_key",
+      "type": "u",
+      "definition": "UNIQUE (user_id)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "fk_email_change_user",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE",
+      "valid": true
+    },
+    {
+      "table": "exercises",
+      "name": "exercises_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (exercise_id)",
+      "valid": true
+    },
+    {
+      "table": "exercises",
+      "name": "fkes9e0n86cjfb0l6349clxvxc1",
+      "type": "f",
+      "definition": "FOREIGN KEY (lesson_id) REFERENCES lessons(lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "ck_r36_friend_not_self",
+      "type": "c",
+      "definition": "CHECK ((user_id <> friend_id))",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "fk4mcscxflf13uk72aupf6uwbgn",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "fkt0mh1j446gu5rqba17rnknuil",
+      "type": "f",
+      "definition": "FOREIGN KEY (friend_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "friendships_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (friendship_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "friendships_status_check",
+      "type": "c",
+      "definition": "CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('ACCEPTED'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "fk20eg3lqeefvn7qy3kuf36nq7w",
+      "type": "f",
+      "definition": "FOREIGN KEY (classroom_id) REFERENCES classrooms(classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "fke6g0bil41w8a364qcola1xfnd",
+      "type": "f",
+      "definition": "FOREIGN KEY (owner_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (invitation_id)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_scope_key_key",
+      "type": "u",
+      "definition": "UNIQUE (scope_key)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_token_key",
+      "type": "u",
+      "definition": "UNIQUE (token)",
+      "valid": true
+    },
+    {
+      "table": "lesson_attempts",
+      "name": "fk12h6mkcgxfrnvubltugdg4wqm",
+      "type": "f",
+      "definition": "FOREIGN KEY (lesson_lesson_id) REFERENCES lessons(lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_attempts",
+      "name": "fkg1xk386uanlpaq3jukj5jwvnv",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_attempts",
+      "name": "lesson_attempts_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (attempt_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_topics",
+      "name": "fkev5e3dpqii5gs0l1ryelupw58",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_topics",
+      "name": "lesson_topics_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (topic_id)",
+      "valid": true
+    },
+    {
+      "table": "lessons",
+      "name": "fk838q271ou6dth6g4qckg0mlkf",
+      "type": "f",
+      "definition": "FOREIGN KEY (topic_id) REFERENCES lesson_topics(topic_id)",
+      "valid": true
+    },
+    {
+      "table": "lessons",
+      "name": "lessons_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "fkk9dtkeimaddgwt6dinki6cp2b",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "mail_outbox_kind_check",
+      "type": "c",
+      "definition": "CHECK (((kind)::text = ANY (ARRAY[('VERIFICATION'::character varying)::text, ('PASSWORD_RESET'::character varying)::text, ('ACCOUNT_DELETION'::character varying)::text, ('EMAIL_CHANGE_OTP'::character varying)::text, ('EMAIL_CHANGE_NOTICE'::character varying)::text, ('OAUTH_LINK_OTP'::character varying)::text, ('OAUTH_LINK_NOTICE'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "mail_outbox_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "mail_outbox_state_check",
+      "type": "c",
+      "definition": "CHECK (((state)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('SENDING'::character varying)::text, ('RETRY'::character varying)::text, ('ACCEPTED'::character varying)::text, ('EXPIRED'::character varying)::text, ('CANCELLED'::character varying)::text, ('FAILED'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "uq_mail_intent",
+      "type": "u",
+      "definition": "UNIQUE (dedup_key)",
+      "valid": true
+    },
+    {
+      "table": "media_deletion_tasks",
+      "name": "media_deletion_tasks_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (public_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "fkcwhpmr8ej1s107ds2ex7afd65",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "oauth_identities_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "oauth_identities_provider_check",
+      "type": "c",
+      "definition": "CHECK (((provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "uk_oauth_provider_subject",
+      "type": "u",
+      "definition": "UNIQUE (provider, subject)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "uk_oauth_user_provider",
+      "type": "u",
+      "definition": "UNIQUE (user_id, provider)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_authorization_hash_key",
+      "type": "u",
+      "definition": "UNIQUE (authorization_hash)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_confirmation_hash_key",
+      "type": "u",
+      "definition": "UNIQUE (confirmation_hash)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_provider_check",
+      "type": "c",
+      "definition": "CHECK (((provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_request_id_key",
+      "type": "u",
+      "definition": "UNIQUE (request_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "fkk3ndxg5xp6v7wd4gjyusp15gq",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "password_reset_tokens_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (token_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "password_reset_tokens_token_key",
+      "type": "u",
+      "definition": "UNIQUE (token)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "fk7fyumbty8qgbd7sfbbjnqdo62",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "fkl0j4exxbrn12496b20t6o1kb3",
+      "type": "f",
+      "definition": "FOREIGN KEY (lesson_id) REFERENCES lessons(lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "progress_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (progress_id)",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "fk1lih5y2npsf8u5o3vhdb9y0os",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "refresh_tokens_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (refresh_token_id)",
+      "valid": true
+    },
+    {
+      "table": "request_budgets",
+      "name": "request_budgets_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (bucket_key)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "fk2tcf06lfue7s3om2fyh1tt032",
+      "type": "f",
+      "definition": "FOREIGN KEY (challenge_id) REFERENCES challenges(challenge_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "fkr1f5bj1n0u8whnrc9fjtseyx",
+      "type": "f",
+      "definition": "FOREIGN KEY (lesson_id) REFERENCES lessons(lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "fkxtl9ahma532if6r68yvgo7ck",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "results_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (result_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "fk2d00tq968vx08f7exmmovvymu",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "fkm1yoyjij8ow9n98ago4288cg0",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "student_vocabulary_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (vocabulary_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "uk_vocab_user_course_word",
+      "type": "u",
+      "definition": "UNIQUE (user_id, course_id, word)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "fk6vt5fpu0uta41vny1x6vpk45k",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "fk8ipvec6cs8t3g8515thtlsxuf",
+      "type": "f",
+      "definition": "FOREIGN KEY (achievement_id) REFERENCES achievements(achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "user_achievements_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "fk30eln17xo6cky5iq856pmad9b",
+      "type": "f",
+      "definition": "FOREIGN KEY (active_course_id) REFERENCES courses(course_id)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_auth_provider_check",
+      "type": "c",
+      "definition": "CHECK (((auth_provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_email_key",
+      "type": "u",
+      "definition": "UNIQUE (email)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_friend_code_key",
+      "type": "u",
+      "definition": "UNIQUE (friend_code)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_preferred_difficulty_check",
+      "type": "c",
+      "definition": "CHECK (((preferred_difficulty)::text = ANY (ARRAY[('EASY'::character varying)::text, ('MEDIUM'::character varying)::text, ('HARD'::character varying)::text, ('DYNAMIC'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_role_check",
+      "type": "c",
+      "definition": "CHECK (((role)::text = ANY (ARRAY[('STUDENT'::character varying)::text, ('TEACHER'::character varying)::text, ('ADMIN'::character varying)::text, ('DELETED'::character varying)::text])))",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "fk54y8mqsnq1rtyf581sfmrbp4f",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id)",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "verification_tokens_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (token_id)",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "verification_tokens_token_key",
+      "type": "u",
+      "definition": "UNIQUE (token)",
+      "valid": true
+    }
+  ],
+  "indexes": [
+    {
+      "table": "account_deletion_tokens",
+      "name": "account_deletion_tokens_pkey",
+      "definition": "CREATE UNIQUE INDEX account_deletion_tokens_pkey ON public.account_deletion_tokens USING btree (user_id)",
+      "valid": true
+    },
+    {
+      "table": "account_deletion_tokens",
+      "name": "idx_deletion_expiry_cleanup",
+      "definition": "CREATE INDEX idx_deletion_expiry_cleanup ON public.account_deletion_tokens USING btree (expires_at, user_id)",
+      "valid": true
+    },
+    {
+      "table": "achievements",
+      "name": "achievements_pkey",
+      "definition": "CREATE UNIQUE INDEX achievements_pkey ON public.achievements USING btree (achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "admin_logs",
+      "name": "admin_logs_pkey",
+      "definition": "CREATE UNIQUE INDEX admin_logs_pkey ON public.admin_logs USING btree (log_id)",
+      "valid": true
+    },
+    {
+      "table": "admin_logs",
+      "name": "idx_r24_logs_time",
+      "definition": "CREATE INDEX idx_r24_logs_time ON public.admin_logs USING btree (logged_at, log_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "assignment_accommodations_pkey",
+      "definition": "CREATE UNIQUE INDEX assignment_accommodations_pkey ON public.assignment_accommodations USING btree (id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_accommodations",
+      "name": "uk_assignment_accommodation",
+      "definition": "CREATE UNIQUE INDEX uk_assignment_accommodation ON public.assignment_accommodations USING btree (assignment_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "assignment_sessions_pkey",
+      "definition": "CREATE UNIQUE INDEX assignment_sessions_pkey ON public.assignment_sessions USING btree (session_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_r24_sessions_time",
+      "definition": "CREATE INDEX idx_r24_sessions_time ON public.assignment_sessions USING btree (assignment_id, started_at, session_id) WHERE (finished_at IS NOT NULL)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_sessions_assignment_started",
+      "definition": "CREATE INDEX idx_sessions_assignment_started ON public.assignment_sessions USING btree (assignment_id, started_at DESC)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_sessions_assignment_user",
+      "definition": "CREATE INDEX idx_sessions_assignment_user ON public.assignment_sessions USING btree (assignment_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_sessions_expiry_due",
+      "definition": "CREATE INDEX idx_sessions_expiry_due ON public.assignment_sessions USING btree (expiry_due_at, session_id) WHERE (expiry_due_at IS NOT NULL)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_sessions_expiry_ready",
+      "definition": "CREATE INDEX idx_sessions_expiry_ready ON public.assignment_sessions USING btree (GREATEST(expiry_due_at, expiry_retry_at), session_id) WHERE (expiry_due_at IS NOT NULL)",
+      "valid": true
+    },
+    {
+      "table": "assignment_sessions",
+      "name": "idx_sessions_user_graded",
+      "definition": "CREATE INDEX idx_sessions_user_graded ON public.assignment_sessions USING btree (user_id, is_graded, started_at DESC)",
+      "valid": true
+    },
+    {
+      "table": "bootstrap_seed_history",
+      "name": "bootstrap_seed_history_pkey",
+      "definition": "CREATE UNIQUE INDEX bootstrap_seed_history_pkey ON public.bootstrap_seed_history USING btree (seed_key)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "challenges_pkey",
+      "definition": "CREATE UNIQUE INDEX challenges_pkey ON public.challenges USING btree (challenge_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_challenges_challenger_status",
+      "definition": "CREATE INDEX idx_challenges_challenger_status ON public.challenges USING btree (challenger_id, status)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_challenges_expiry_due",
+      "definition": "CREATE INDEX idx_challenges_expiry_due ON public.challenges USING btree (end_time, challenge_id) WHERE (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text])) AND (end_time IS NOT NULL))",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_challenges_expiry_ready",
+      "definition": "CREATE INDEX idx_challenges_expiry_ready ON public.challenges USING btree (GREATEST(end_time, expiry_retry_at), challenge_id) WHERE (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text])) AND (end_time IS NOT NULL))",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_challenges_opponent_status",
+      "definition": "CREATE INDEX idx_challenges_opponent_status ON public.challenges USING btree (opponent_id, status)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_challenges_status_end",
+      "definition": "CREATE INDEX idx_challenges_status_end ON public.challenges USING btree (status, end_time)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_r24_challenger_time",
+      "definition": "CREATE INDEX idx_r24_challenger_time ON public.challenges USING btree (challenger_id, COALESCE(end_time, start_time, '1970-01-01 00:00:00+00'::timestamp with time zone), challenge_id)",
+      "valid": true
+    },
+    {
+      "table": "challenges",
+      "name": "idx_r24_opponent_time",
+      "definition": "CREATE INDEX idx_r24_opponent_time ON public.challenges USING btree (opponent_id, COALESCE(end_time, start_time, '1970-01-01 00:00:00+00'::timestamp with time zone), challenge_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_assignments",
+      "name": "classroom_assignments_pkey",
+      "definition": "CREATE UNIQUE INDEX classroom_assignments_pkey ON public.classroom_assignments USING btree (assignment_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_assignments",
+      "name": "idx_assignments_classroom_created",
+      "definition": "CREATE INDEX idx_assignments_classroom_created ON public.classroom_assignments USING btree (classroom_id, created_at DESC)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "classroom_members_classroom_id_user_id_key",
+      "definition": "CREATE UNIQUE INDEX classroom_members_classroom_id_user_id_key ON public.classroom_members USING btree (classroom_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "classroom_members_pkey",
+      "definition": "CREATE UNIQUE INDEX classroom_members_pkey ON public.classroom_members USING btree (classroom_member_id)",
+      "valid": true
+    },
+    {
+      "table": "classroom_members",
+      "name": "idx_members_user_status_room",
+      "definition": "CREATE INDEX idx_members_user_status_room ON public.classroom_members USING btree (user_id, status, classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "classrooms_invite_code_key",
+      "definition": "CREATE UNIQUE INDEX classrooms_invite_code_key ON public.classrooms USING btree (invite_code)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "classrooms_pkey",
+      "definition": "CREATE UNIQUE INDEX classrooms_pkey ON public.classrooms USING btree (classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "idx_classrooms_teacher",
+      "definition": "CREATE INDEX idx_classrooms_teacher ON public.classrooms USING btree (teacher_id, classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "classrooms",
+      "name": "idx_r24_rooms_name",
+      "definition": "CREATE INDEX idx_r24_rooms_name ON public.classrooms USING btree (lower((name)::text), classroom_id)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_language_code_key",
+      "definition": "CREATE UNIQUE INDEX courses_language_code_key ON public.courses USING btree (language_code)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_pkey",
+      "definition": "CREATE UNIQUE INDEX courses_pkey ON public.courses USING btree (course_id)",
+      "valid": true
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "name": "dynamic_practice_attempts_pkey",
+      "definition": "CREATE UNIQUE INDEX dynamic_practice_attempts_pkey ON public.dynamic_practice_attempts USING btree (attempt_id)",
+      "valid": true
+    },
+    {
+      "table": "dynamic_practice_attempts",
+      "name": "idx_dynamic_attempt_owner_course",
+      "definition": "CREATE INDEX idx_dynamic_attempt_owner_course ON public.dynamic_practice_attempts USING btree (user_id, course_id, completed_at)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "email_change_tokens_pkey",
+      "definition": "CREATE UNIQUE INDEX email_change_tokens_pkey ON public.email_change_tokens USING btree (id)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "email_change_tokens_user_id_key",
+      "definition": "CREATE UNIQUE INDEX email_change_tokens_user_id_key ON public.email_change_tokens USING btree (user_id)",
+      "valid": true
+    },
+    {
+      "table": "email_change_tokens",
+      "name": "idx_email_change_expiry_cleanup",
+      "definition": "CREATE INDEX idx_email_change_expiry_cleanup ON public.email_change_tokens USING btree (expiry_date, id)",
+      "valid": true
+    },
+    {
+      "table": "exercises",
+      "name": "exercises_pkey",
+      "definition": "CREATE UNIQUE INDEX exercises_pkey ON public.exercises USING btree (exercise_id)",
+      "valid": true
+    },
+    {
+      "table": "exercises",
+      "name": "idx_r24_exercises_id",
+      "definition": "CREATE INDEX idx_r24_exercises_id ON public.exercises USING btree (lesson_id, exercise_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "friendships_pkey",
+      "definition": "CREATE UNIQUE INDEX friendships_pkey ON public.friendships USING btree (friendship_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "idx_friends_receiver_status",
+      "definition": "CREATE INDEX idx_friends_receiver_status ON public.friendships USING btree (friend_id, status, user_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "idx_friends_sender_status",
+      "definition": "CREATE INDEX idx_friends_sender_status ON public.friendships USING btree (user_id, status, friend_id)",
+      "valid": true
+    },
+    {
+      "table": "friendships",
+      "name": "uk_r36_friend_pair",
+      "definition": "CREATE UNIQUE INDEX uk_r36_friend_pair ON public.friendships USING btree (LEAST(user_id, friend_id), GREATEST(user_id, friend_id))",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_pkey",
+      "definition": "CREATE UNIQUE INDEX invitation_links_pkey ON public.invitation_links USING btree (invitation_id)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_scope_key_key",
+      "definition": "CREATE UNIQUE INDEX invitation_links_scope_key_key ON public.invitation_links USING btree (scope_key)",
+      "valid": true
+    },
+    {
+      "table": "invitation_links",
+      "name": "invitation_links_token_key",
+      "definition": "CREATE UNIQUE INDEX invitation_links_token_key ON public.invitation_links USING btree (token)",
+      "valid": true
+    },
+    {
+      "table": "lesson_attempts",
+      "name": "lesson_attempts_pkey",
+      "definition": "CREATE UNIQUE INDEX lesson_attempts_pkey ON public.lesson_attempts USING btree (attempt_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_attempts",
+      "name": "uk_r09_attempt_participant",
+      "definition": "CREATE UNIQUE INDEX uk_r09_attempt_participant ON public.lesson_attempts USING btree (challenge_id, user_user_id) WHERE ((challenge_id IS NOT NULL) AND challenge_guarded)",
+      "valid": true
+    },
+    {
+      "table": "lesson_topics",
+      "name": "idx_r24_topics_name",
+      "definition": "CREATE INDEX idx_r24_topics_name ON public.lesson_topics USING btree (lower((name)::text), topic_id)",
+      "valid": true
+    },
+    {
+      "table": "lesson_topics",
+      "name": "lesson_topics_pkey",
+      "definition": "CREATE UNIQUE INDEX lesson_topics_pkey ON public.lesson_topics USING btree (topic_id)",
+      "valid": true
+    },
+    {
+      "table": "lessons",
+      "name": "idx_r24_lessons_order",
+      "definition": "CREATE INDEX idx_r24_lessons_order ON public.lessons USING btree (topic_id, COALESCE(order_index, 0), lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "lessons",
+      "name": "lessons_pkey",
+      "definition": "CREATE UNIQUE INDEX lessons_pkey ON public.lessons USING btree (lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "idx_mail_lease",
+      "definition": "CREATE INDEX idx_mail_lease ON public.mail_outbox USING btree (state, lease_until, id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "idx_mail_owner",
+      "definition": "CREATE INDEX idx_mail_owner ON public.mail_outbox USING btree (user_id, created_at, id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "idx_mail_ready",
+      "definition": "CREATE INDEX idx_mail_ready ON public.mail_outbox USING btree (state, next_attempt_at, id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "idx_mail_retention",
+      "definition": "CREATE INDEX idx_mail_retention ON public.mail_outbox USING btree (completed_at, id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "mail_outbox_pkey",
+      "definition": "CREATE UNIQUE INDEX mail_outbox_pkey ON public.mail_outbox USING btree (id)",
+      "valid": true
+    },
+    {
+      "table": "mail_outbox",
+      "name": "uq_mail_intent",
+      "definition": "CREATE UNIQUE INDEX uq_mail_intent ON public.mail_outbox USING btree (dedup_key)",
+      "valid": true
+    },
+    {
+      "table": "media_deletion_tasks",
+      "name": "idx_media_cleanup_due",
+      "definition": "CREATE INDEX idx_media_cleanup_due ON public.media_deletion_tasks USING btree (next_attempt_at, lease_until)",
+      "valid": true
+    },
+    {
+      "table": "media_deletion_tasks",
+      "name": "media_deletion_tasks_pkey",
+      "definition": "CREATE UNIQUE INDEX media_deletion_tasks_pkey ON public.media_deletion_tasks USING btree (public_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "oauth_identities_pkey",
+      "definition": "CREATE UNIQUE INDEX oauth_identities_pkey ON public.oauth_identities USING btree (id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "uk_oauth_provider_subject",
+      "definition": "CREATE UNIQUE INDEX uk_oauth_provider_subject ON public.oauth_identities USING btree (provider, subject)",
+      "valid": true
+    },
+    {
+      "table": "oauth_identities",
+      "name": "uk_oauth_user_provider",
+      "definition": "CREATE UNIQUE INDEX uk_oauth_user_provider ON public.oauth_identities USING btree (user_id, provider)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "idx_oauth_link_expiry_cleanup",
+      "definition": "CREATE INDEX idx_oauth_link_expiry_cleanup ON public.oauth_link_intents USING btree (expires_at, user_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_authorization_hash_key",
+      "definition": "CREATE UNIQUE INDEX oauth_link_intents_authorization_hash_key ON public.oauth_link_intents USING btree (authorization_hash)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_confirmation_hash_key",
+      "definition": "CREATE UNIQUE INDEX oauth_link_intents_confirmation_hash_key ON public.oauth_link_intents USING btree (confirmation_hash)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_pkey",
+      "definition": "CREATE UNIQUE INDEX oauth_link_intents_pkey ON public.oauth_link_intents USING btree (user_id)",
+      "valid": true
+    },
+    {
+      "table": "oauth_link_intents",
+      "name": "oauth_link_intents_request_id_key",
+      "definition": "CREATE UNIQUE INDEX oauth_link_intents_request_id_key ON public.oauth_link_intents USING btree (request_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "idx_reset_expiry_cleanup",
+      "definition": "CREATE INDEX idx_reset_expiry_cleanup ON public.password_reset_tokens USING btree (expiry_date, token_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "password_reset_tokens_pkey",
+      "definition": "CREATE UNIQUE INDEX password_reset_tokens_pkey ON public.password_reset_tokens USING btree (token_id)",
+      "valid": true
+    },
+    {
+      "table": "password_reset_tokens",
+      "name": "password_reset_tokens_token_key",
+      "definition": "CREATE UNIQUE INDEX password_reset_tokens_token_key ON public.password_reset_tokens USING btree (token)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "idx_progress_user_lesson_level",
+      "definition": "CREATE INDEX idx_progress_user_lesson_level ON public.progress USING btree (user_id, lesson_id, completed_difficulty)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "progress_pkey",
+      "definition": "CREATE UNIQUE INDEX progress_pkey ON public.progress USING btree (progress_id)",
+      "valid": true
+    },
+    {
+      "table": "progress",
+      "name": "uk_r36_progress_level",
+      "definition": "CREATE UNIQUE INDEX uk_r36_progress_level ON public.progress USING btree (user_id, lesson_id, completed_difficulty) NULLS NOT DISTINCT",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "idx_refresh_expiry_cleanup",
+      "definition": "CREATE INDEX idx_refresh_expiry_cleanup ON public.refresh_tokens USING btree (expiry_date, refresh_token_id)",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "idx_refresh_token_hash",
+      "definition": "CREATE INDEX idx_refresh_token_hash ON public.refresh_tokens USING btree (token_hash)",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "idx_refresh_user",
+      "definition": "CREATE INDEX idx_refresh_user ON public.refresh_tokens USING btree (user_id)",
+      "valid": true
+    },
+    {
+      "table": "refresh_tokens",
+      "name": "refresh_tokens_pkey",
+      "definition": "CREATE UNIQUE INDEX refresh_tokens_pkey ON public.refresh_tokens USING btree (refresh_token_id)",
+      "valid": true
+    },
+    {
+      "table": "request_budgets",
+      "name": "idx_request_budget_due",
+      "definition": "CREATE INDEX idx_request_budget_due ON public.request_budgets USING btree (next_at)",
+      "valid": true
+    },
+    {
+      "table": "request_budgets",
+      "name": "request_budgets_pkey",
+      "definition": "CREATE UNIQUE INDEX request_budgets_pkey ON public.request_budgets USING btree (bucket_key)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "idx_results_challenge_user",
+      "definition": "CREATE INDEX idx_results_challenge_user ON public.results USING btree (challenge_id, user_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "idx_results_user_lesson",
+      "definition": "CREATE INDEX idx_results_user_lesson ON public.results USING btree (user_id, lesson_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "idx_results_user_submitted",
+      "definition": "CREATE INDEX idx_results_user_submitted ON public.results USING btree (user_id, submitted_at DESC)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "results_pkey",
+      "definition": "CREATE UNIQUE INDEX results_pkey ON public.results USING btree (result_id)",
+      "valid": true
+    },
+    {
+      "table": "results",
+      "name": "uk_r09_result_participant",
+      "definition": "CREATE UNIQUE INDEX uk_r09_result_participant ON public.results USING btree (challenge_id, user_id) WHERE ((challenge_id IS NOT NULL) AND challenge_guarded)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "idx_r24_vocab_due",
+      "definition": "CREATE INDEX idx_r24_vocab_due ON public.student_vocabulary USING btree (user_id, course_id, COALESCE(next_practice_at, '1970-01-01 00:00:00+00'::timestamp with time zone), vocabulary_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "idx_vocab_user_course_due",
+      "definition": "CREATE INDEX idx_vocab_user_course_due ON public.student_vocabulary USING btree (user_id, course_id, next_practice_at)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "student_vocabulary_pkey",
+      "definition": "CREATE UNIQUE INDEX student_vocabulary_pkey ON public.student_vocabulary USING btree (vocabulary_id)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "uk_r36_vocab_key",
+      "definition": "CREATE UNIQUE INDEX uk_r36_vocab_key ON public.student_vocabulary USING btree (user_id, course_id, NORMALIZE(lower(btrim((word)::text)), NFC))",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "uk_vocab_user_course_word",
+      "definition": "CREATE UNIQUE INDEX uk_vocab_user_course_word ON public.student_vocabulary USING btree (user_id, course_id, word)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "idx_awards_user_achievement",
+      "definition": "CREATE INDEX idx_awards_user_achievement ON public.user_achievements USING btree (user_id, achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "uk_r36_user_achievement",
+      "definition": "CREATE UNIQUE INDEX uk_r36_user_achievement ON public.user_achievements USING btree (user_id, achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "user_achievements",
+      "name": "user_achievements_pkey",
+      "definition": "CREATE UNIQUE INDEX user_achievements_pkey ON public.user_achievements USING btree (user_achievement_id)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "idx_r24_users_name",
+      "definition": "CREATE INDEX idx_r24_users_name ON public.users USING btree (lower((name)::text), user_id)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "uk_r16_email_key",
+      "definition": "CREATE UNIQUE INDEX uk_r16_email_key ON public.users USING btree (lower(btrim((email)::text)))",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "uk_r16_name_tag",
+      "definition": "CREATE UNIQUE INDEX uk_r16_name_tag ON public.users USING btree (btrim((name)::text), user_tag) WHERE (((role)::text <> 'DELETED'::text) AND ((password_hash)::text IS DISTINCT FROM 'DELETED'::text))",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_email_key",
+      "definition": "CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_friend_code_key",
+      "definition": "CREATE UNIQUE INDEX users_friend_code_key ON public.users USING btree (friend_code)",
+      "valid": true
+    },
+    {
+      "table": "users",
+      "name": "users_pkey",
+      "definition": "CREATE UNIQUE INDEX users_pkey ON public.users USING btree (user_id)",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "idx_verification_expiry_cleanup",
+      "definition": "CREATE INDEX idx_verification_expiry_cleanup ON public.verification_tokens USING btree (expiry_date, token_id)",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "verification_tokens_pkey",
+      "definition": "CREATE UNIQUE INDEX verification_tokens_pkey ON public.verification_tokens USING btree (token_id)",
+      "valid": true
+    },
+    {
+      "table": "verification_tokens",
+      "name": "verification_tokens_token_key",
+      "definition": "CREATE UNIQUE INDEX verification_tokens_token_key ON public.verification_tokens USING btree (token)",
+      "valid": true
+    }
+  ],
+  "functions": [
+    {
+      "name": "expiry_assignment_refresh_v1",
+      "definition": "CREATE OR REPLACE FUNCTION public.expiry_assignment_refresh_v1()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n    update assignment_sessions set started_at=started_at where assignment_id=new.assignment_id and finished_at is null;\r\n    return new;\r\nend $function$\n"
+    },
+    {
+      "name": "expiry_classroom_refresh_v1",
+      "definition": "CREATE OR REPLACE FUNCTION public.expiry_classroom_refresh_v1()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n    update assignment_sessions s set started_at=s.started_at from classroom_assignments a\r\n        where s.assignment_id=a.assignment_id and a.classroom_id=new.classroom_id and s.finished_at is null;\r\n    return new;\r\nend $function$\n"
+    },
+    {
+      "name": "expiry_session_due_v1",
+      "definition": "CREATE OR REPLACE FUNCTION public.expiry_session_due_v1()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare a classroom_assignments%rowtype; minutes integer; until_at timestamptz;\r\nbegin\r\n    select * into a from classroom_assignments where assignment_id=new.assignment_id;\r\n    new.expiry_due_at := null;\r\n    if new.finished_at is null and new.allocated_exercise_ids is not null\r\n       and a.is_active and not a.allow_latesubmission\r\n       and exists(select 1 from classrooms where classroom_id=a.classroom_id and is_active) then\r\n        if new.timing_initialized then\r\n            minutes := new.effective_time_limit_minutes; until_at := new.effective_available_until;\r\n        else\r\n            minutes := case when a.time_limit_minutes>0 then a.time_limit_minutes else null end;\r\n            until_at := a.available_until;\r\n        end if;\r\n        new.expiry_due_at := least(until_at, new.started_at + minutes * interval '1 minute');\r\n    end if;\r\n    return new;\r\nend $function$\n"
+    }
+  ],
+  "triggers": [
+    {
+      "table": "assignment_sessions",
+      "name": "expiry_session_v1",
+      "definition": "CREATE TRIGGER expiry_session_v1 BEFORE INSERT OR UPDATE OF assignment_id, started_at, finished_at, allocated_exercise_ids, timing_initialized, effective_time_limit_minutes, effective_available_until ON public.assignment_sessions FOR EACH ROW EXECUTE FUNCTION expiry_session_due_v1()"
+    },
+    {
+      "table": "classroom_assignments",
+      "name": "expiry_assignment_v1",
+      "definition": "CREATE TRIGGER expiry_assignment_v1 AFTER UPDATE OF time_limit_minutes, available_until, allow_latesubmission, is_active, classroom_id ON public.classroom_assignments FOR EACH ROW WHEN (((old.time_limit_minutes IS DISTINCT FROM new.time_limit_minutes) OR (old.available_until IS DISTINCT FROM new.available_until) OR (old.allow_latesubmission IS DISTINCT FROM new.allow_latesubmission) OR (old.is_active IS DISTINCT FROM new.is_active) OR (old.classroom_id IS DISTINCT FROM new.classroom_id))) EXECUTE FUNCTION expiry_assignment_refresh_v1()"
+    },
+    {
+      "table": "classrooms",
+      "name": "expiry_classroom_v1",
+      "definition": "CREATE TRIGGER expiry_classroom_v1 AFTER UPDATE OF is_active ON public.classrooms FOR EACH ROW WHEN ((old.is_active IS DISTINCT FROM new.is_active)) EXECUTE FUNCTION expiry_classroom_refresh_v1()"
+    }
+  ]
+}

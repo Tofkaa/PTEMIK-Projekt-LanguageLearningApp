@@ -1,23 +1,22 @@
 package com.languageapp.backend.config;
 
 import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Non-destructive indexes for the bounded read models; versioned migration adoption remains R26. */
+/** Test-only fixture for historical index-idempotence checks; production indexes are versioned by Flyway. */
 @Component
 @Order(20)
-public class ListPagingSchema implements ApplicationRunner {
+public class ListPagingSchema {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     public ListPagingSchema(JdbcTemplate jdbc,PlatformTransactionManager manager) {
         this.jdbc=jdbc;tx=new TransactionTemplate(manager);tx.setTimeout(30);
     }
-    @Override public void run(ApplicationArguments ignored) {
+    public void run(ApplicationArguments ignored) {
         tx.executeWithoutResult(status->{
             jdbc.execute("set local lock_timeout='5s'");
             jdbc.execute("select pg_advisory_xact_lock(72435024)");

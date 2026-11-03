@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named="MAIL_OUTBOX_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_mail_outbox_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${MAIL_OUTBOX_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false","app.mail.outbox.enabled=false","management.health.mail.enabled=false"})
+@SpringBootTest(properties={"spring.datasource.url=${MAIL_OUTBOX_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","app.mail.outbox.enabled=false","management.health.mail.enabled=false"})
 class MailOutboxPersistenceTest {
     @Autowired MailOutboxQueue queue;
     @Autowired AuthenticationService authentication;

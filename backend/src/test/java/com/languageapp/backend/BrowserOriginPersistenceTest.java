@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Synthetic accounts and an explicitly opted-in disposable PostgreSQL database only. */
 @EnabledIfEnvironmentVariable(named="SECURITY_FOUNDATIONS_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_security_fix_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties={"spring.datasource.url=${SECURITY_FOUNDATIONS_TEST_DATABASE_URL}",
-        "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false", "app.frontend.url=https://localhost",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false", "app.frontend.url=https://localhost",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class BrowserOriginPersistenceTest {
     @Autowired WebApplicationContext context;

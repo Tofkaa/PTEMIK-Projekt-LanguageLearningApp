@@ -22,7 +22,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="LIST_PAGING_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_paging_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${LIST_PAGING_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false"})
+@SpringBootTest(properties={"spring.datasource.url=${LIST_PAGING_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false"})
 class ListPagingPersistenceTest {
     @Autowired ListReadService lists;
     @Autowired AssignmentService work;

@@ -10,6 +10,8 @@ import java.util.UUID;
 
 @Repository
 public interface LessonTopicRepository extends JpaRepository<LessonTopic, UUID> {
+    @Query(value="select 1 from pg_advisory_xact_lock(72426002)",nativeQuery=true)
+    int lockBootstrapImports();
     @Query(value = "SELECT t.* FROM lesson_topics t", nativeQuery = true)
     List<LessonTopic> findAllTopicsIncludingDeleted();
 

@@ -2,7 +2,6 @@ package com.languageapp.backend.config;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -11,12 +10,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** Hibernate update does not evolve old enum CHECKs. Admit the explicit deletion state before erasure. */
+/** Test-only fixture for the historical enum CHECK upgrade; production startup uses Flyway. */
 @Component @Order(-100) @RequiredArgsConstructor
-public class UserRoleSchema implements ApplicationRunner {
+public class UserRoleSchema {
     private final JdbcTemplate jdbc;
     private final PlatformTransactionManager transactions;
-    @Override public void run(ApplicationArguments ignored){ensure();}
+    public void run(ApplicationArguments ignored){ensure();}
     public void ensure() {
         var tx=new TransactionTemplate(transactions);tx.setTimeout(10);
         tx.executeWithoutResult(status->{

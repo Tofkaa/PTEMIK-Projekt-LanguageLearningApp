@@ -1,6 +1,5 @@
 package com.languageapp.backend.config;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,7 +28,7 @@ public class ChallengeAttemptSchema {
             """,r -> {counts.put(r.getString("domain"),r.getLong("groups"));});
         return counts;
     }
-    @PostConstruct public void install() throws java.io.IOException {
+     public void install() throws java.io.IOException {
         String ddl=new ClassPathResource("db/challenge-attempt-v1.sql").getContentAsString(StandardCharsets.UTF_8);
         tx.executeWithoutResult(status -> {
             jdbc.execute("set local lock_timeout='5s'");jdbc.execute("set local statement_timeout='45s'");jdbc.execute("select pg_advisory_xact_lock(72409001)");

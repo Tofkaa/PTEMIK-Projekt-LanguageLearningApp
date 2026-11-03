@@ -25,7 +25,7 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 @EnabledIfEnvironmentVariable(named="PERSONAL_DATA_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_personal_data_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${PERSONAL_DATA_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false"})
+@SpringBootTest(properties={"spring.datasource.url=${PERSONAL_DATA_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false"})
 class PersonalDataPersistenceTest {
     @Autowired UserService profiles;
     @Autowired PersonalDataLifecycle lifecycle;

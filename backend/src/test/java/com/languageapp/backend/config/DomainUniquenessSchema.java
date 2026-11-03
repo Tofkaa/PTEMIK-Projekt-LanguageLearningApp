@@ -1,6 +1,5 @@
 package com.languageapp.backend.config;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,7 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
-/** Non-destructive preflight and atomic uniqueness installation after Hibernate prepares the base schema. */
+/** Test-only compatibility fixture for the former guarded uniqueness upgrade; production DDL belongs to Flyway. */
 @Component
 @DependsOn("entityManagerFactory")
 public class DomainUniquenessSchema {
@@ -37,7 +36,7 @@ public class DomainUniquenessSchema {
         return result;
     }
 
-    @PostConstruct
+
     public void install() throws java.io.IOException {
         String ddl=new ClassPathResource("db/domain-uniqueness-v1.sql").getContentAsString(StandardCharsets.UTF_8);
         tx.executeWithoutResult(status -> {

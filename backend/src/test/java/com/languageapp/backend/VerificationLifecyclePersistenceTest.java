@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 /** Opt-in only: never connects to or creates a schema in the developer's application database. */
 @EnabledIfEnvironmentVariable(named="VERIFICATION_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_verification_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties={"spring.datasource.url=${VERIFICATION_TEST_DATABASE_URL}",
-        "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false",
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class VerificationLifecyclePersistenceTest {
     @Autowired AuthenticationService auth;

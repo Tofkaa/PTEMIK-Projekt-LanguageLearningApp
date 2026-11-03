@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named="TOKEN_CLEANUP_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_token_cleanup_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${TOKEN_CLEANUP_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false",
+@SpringBootTest(properties={"spring.datasource.url=${TOKEN_CLEANUP_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class ExpiredTokenCleanupPersistenceTest {
     static final Instant NOW=Instant.parse("2026-10-28T10:00:00Z");

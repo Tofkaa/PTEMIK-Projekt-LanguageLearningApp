@@ -53,6 +53,7 @@ public class CurriculumService {
     @Transactional
     public void importTopicAndLessons(TopicImportRequest request) {
         validateTopic(request);
+        topicRepository.lockBootstrapImports();
         log.info("curriculum.import.started");
         String targetCourseCode = request.getCourseCode() != null ? request.getCourseCode() : "en";
 
@@ -133,7 +134,7 @@ public class CurriculumService {
         }
     }
 
-    private void validateTopic(TopicImportRequest request) {
+    public void validateTopic(TopicImportRequest request) {
         com.languageapp.backend.validation.CurriculumRules.topic(request);
         if(request.getLessons()!=null) validateLessons(request.getLessons());
     }

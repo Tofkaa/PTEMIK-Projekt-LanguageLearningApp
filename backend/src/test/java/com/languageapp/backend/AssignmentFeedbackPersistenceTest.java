@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Only a new opt-in disposable PostgreSQL database may receive this schema. */
 @EnabledIfEnvironmentVariable(named="ASSIGNMENT_FEEDBACK_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_feedback_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${ASSIGNMENT_FEEDBACK_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false",
+@SpringBootTest(properties={"spring.datasource.url=${ASSIGNMENT_FEEDBACK_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class AssignmentFeedbackPersistenceTest {
     @Autowired AssignmentService service;

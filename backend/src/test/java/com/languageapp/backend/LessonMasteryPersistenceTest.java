@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Opt-in: table creation is permitted only in an explicitly disposable PostgreSQL database. */
 @EnabledIfEnvironmentVariable(named="LESSON_MASTERY_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_mastery_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties={"spring.datasource.url=${LESSON_MASTERY_TEST_DATABASE_URL}",
-        "spring.jpa.hibernate.ddl-auto=create", "spring.jpa.show-sql=false"})
+        "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false"})
 class LessonMasteryPersistenceTest {
     @Autowired LessonService lessons;
     @Autowired EvaluationService evaluation;

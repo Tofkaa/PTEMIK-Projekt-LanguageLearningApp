@@ -1,0 +1,21 @@
+{
+  "constraints": {
+    "challenges.challenges_status_check": "CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text, ('COMPLETED'::character varying)::text, ('DECLINED'::character varying)::text, ('EXPIRED'::character varying)::text])))",
+    "classroom_members.classroom_members_status_check": "CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('ACCEPTED'::character varying)::text, ('REJECTED'::character varying)::text])))",
+    "friendships.friendships_status_check": "CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('ACCEPTED'::character varying)::text])))",
+    "mail_outbox.mail_outbox_kind_check": "CHECK (((kind)::text = ANY (ARRAY[('VERIFICATION'::character varying)::text, ('PASSWORD_RESET'::character varying)::text, ('ACCOUNT_DELETION'::character varying)::text, ('EMAIL_CHANGE_OTP'::character varying)::text, ('EMAIL_CHANGE_NOTICE'::character varying)::text, ('OAUTH_LINK_OTP'::character varying)::text, ('OAUTH_LINK_NOTICE'::character varying)::text])))",
+    "mail_outbox.mail_outbox_state_check": "CHECK (((state)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('SENDING'::character varying)::text, ('RETRY'::character varying)::text, ('ACCEPTED'::character varying)::text, ('EXPIRED'::character varying)::text, ('CANCELLED'::character varying)::text, ('FAILED'::character varying)::text])))",
+    "oauth_identities.oauth_identities_provider_check": "CHECK (((provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+    "oauth_link_intents.oauth_link_intents_provider_check": "CHECK (((provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+    "users.users_auth_provider_check": "CHECK (((auth_provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('GOOGLE'::character varying)::text, ('DISCORD'::character varying)::text])))",
+    "users.users_preferred_difficulty_check": "CHECK (((preferred_difficulty)::text = ANY (ARRAY[('EASY'::character varying)::text, ('MEDIUM'::character varying)::text, ('HARD'::character varying)::text, ('DYNAMIC'::character varying)::text])))",
+    "users.users_role_check": "CHECK (((role)::text = ANY (ARRAY[('STUDENT'::character varying)::text, ('TEACHER'::character varying)::text, ('ADMIN'::character varying)::text, ('DELETED'::character varying)::text])))"
+  },
+  "indexes": {
+    "challenges.idx_challenges_expiry_due": "CREATE INDEX idx_challenges_expiry_due ON public.challenges USING btree (end_time, challenge_id) WHERE (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text])) AND (end_time IS NOT NULL))",
+    "challenges.idx_challenges_expiry_ready": "CREATE INDEX idx_challenges_expiry_ready ON public.challenges USING btree (GREATEST(end_time, expiry_retry_at), challenge_id) WHERE (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PENDING'::character varying)::text])) AND (end_time IS NOT NULL))"
+  },
+  "triggers": {
+    "classroom_assignments.expiry_assignment_v1": "CREATE TRIGGER expiry_assignment_v1 AFTER UPDATE OF time_limit_minutes, available_until, allow_latesubmission, is_active, classroom_id ON public.classroom_assignments FOR EACH ROW WHEN (((old.time_limit_minutes IS DISTINCT FROM new.time_limit_minutes) OR (old.available_until IS DISTINCT FROM new.available_until) OR (old.allow_latesubmission IS DISTINCT FROM new.allow_latesubmission) OR (old.is_active IS DISTINCT FROM new.is_active) OR (old.classroom_id IS DISTINCT FROM new.classroom_id))) EXECUTE FUNCTION expiry_assignment_refresh_v1()"
+  }
+}

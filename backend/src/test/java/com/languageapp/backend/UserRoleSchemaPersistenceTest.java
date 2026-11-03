@@ -12,7 +12,7 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="USER_ROLE_SCHEMA_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_user_role_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${USER_ROLE_SCHEMA_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false"})
+@SpringBootTest(properties={"spring.datasource.url=${USER_ROLE_SCHEMA_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false"})
 class UserRoleSchemaPersistenceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRoleSchema schema;

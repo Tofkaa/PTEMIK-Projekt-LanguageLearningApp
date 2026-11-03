@@ -103,6 +103,10 @@
     "environment": "MAIL_OUTBOX_TEST_DATABASE_URL",
     "prefix": "languageapp_mail_outbox_check_"
   },
+  "MigrationBootstrapPersistenceTest": {
+    "environment": "MIGRATION_BOOTSTRAP_TEST_DATABASE_URL",
+    "prefix": "languageapp_migrations_check_"
+  },
   "OAuthLinkPersistenceTest": {
     "environment": "OAUTH_LINK_TEST_DATABASE_URL",
     "prefix": "languageapp_oauth_link_check_"

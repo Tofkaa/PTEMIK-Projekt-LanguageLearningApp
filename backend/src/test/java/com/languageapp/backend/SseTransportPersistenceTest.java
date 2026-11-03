@@ -31,7 +31,7 @@ import java.util.function.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="SSE_TRANSPORT_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_sse_transport_check_[a-zA-Z0-9_]+")
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.datasource.url=${SSE_TRANSPORT_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","server.address=127.0.0.1","app.sse.bus.enabled=true",
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"spring.datasource.url=${SSE_TRANSPORT_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","server.address=127.0.0.1","app.sse.bus.enabled=true",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @org.springframework.test.context.TestPropertySource(locations="classpath:capacity.properties")

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @EnabledIfEnvironmentVariable(named="OBSERVABILITY_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_observability_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${OBSERVABILITY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create","spring.jpa.show-sql=false","management.endpoints.web.exposure.include=health,metrics","management.endpoint.health.show-details=never","management.health.mail.enabled=false",
+@SpringBootTest(properties={"spring.datasource.url=${OBSERVABILITY_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","management.endpoints.web.exposure.include=health,metrics","management.endpoint.health.show-details=never","management.health.mail.enabled=false",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 @org.springframework.context.annotation.Import(ObservabilityPersistenceTest.Probes.class)
 class ObservabilityPersistenceTest {

@@ -1,6 +1,5 @@
 package com.languageapp.backend.config;
 
-import jakarta.annotation.PostConstruct;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,7 +29,7 @@ public class IdentityUniquenessSchema {
             """,r -> {result.put(r.getString("domain"),r.getLong("groups"));});
         return result;
     }
-    @PostConstruct public void install() throws java.io.IOException {
+     public void install() throws java.io.IOException {
         String ddl=new ClassPathResource("db/identity-uniqueness-v1.sql").getContentAsString(StandardCharsets.UTF_8);
         tx.executeWithoutResult(status -> {
             jdbc.execute("set local lock_timeout='5s'");jdbc.execute("set local statement_timeout='45s'");

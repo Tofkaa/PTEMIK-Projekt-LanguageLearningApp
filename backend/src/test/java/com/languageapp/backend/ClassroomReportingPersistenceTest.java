@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @EnabledIfEnvironmentVariable(named="REPORTING_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_reporting_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${REPORTING_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=create",
+@SpringBootTest(properties={"spring.datasource.url=${REPORTING_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate",
         "spring.jpa.show-sql=false","spring.jpa.properties.hibernate.generate_statistics=true",
         "logging.level.org.hibernate.stat=OFF","logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=OFF",
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
