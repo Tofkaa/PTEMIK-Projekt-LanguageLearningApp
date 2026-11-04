@@ -13,4 +13,15 @@ class StudentExerciseViewTest {
         assertTrue(StudentExerciseView.exercises(List.of(e),false).getFirst().getContent().containsKey("hintParts"));
     }
     @Test void nullableLegacyContentRemainsRepresentable() {assertNull(StudentExerciseView.exercises(List.of(new Exercise()),true).getFirst().getContent());}
+    @Test void assignmentDtoHasOnlyTheStablePromptFields() {
+        Exercise source=new Exercise();source.setExerciseId(UUID.randomUUID());source.setCorrectAnswer(Map.of("answer","secret"));
+        source.setContent(Map.of("question","Prompt","answer_hash","secret","hint","hint"));
+        var response=StudentExerciseView.responses(List.of(source),true).getFirst();
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        var tree=mapper.readTree(mapper.writeValueAsString(response));
+        assertEquals(Set.of("exerciseId","difficulty","type","content","audioUrl","imageUrl","active"),tree.propertyNames());
+        assertEquals(Map.of("question","Prompt"),response.getContent());
+        assertFalse(tree.has("correctAnswer"));assertFalse(tree.has("lesson"));
+        assertEquals("secret",source.getCorrectAnswer().get("answer"));
+    }
 }

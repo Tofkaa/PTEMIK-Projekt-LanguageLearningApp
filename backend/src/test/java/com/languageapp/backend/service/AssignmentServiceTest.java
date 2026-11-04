@@ -53,6 +53,7 @@ class AssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        AssignmentTestModules.wire(assignmentService, accommodationRepository, sessionRepository, clock, evaluationService, streakService, sseService);
         teacher = new User();
         teacher.setUserId(UUID.randomUUID());
         teacher.setEmail("tanar@test.com");

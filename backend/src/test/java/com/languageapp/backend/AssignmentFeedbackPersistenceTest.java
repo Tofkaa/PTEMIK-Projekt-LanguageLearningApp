@@ -118,10 +118,10 @@ class AssignmentFeedbackPersistenceTest {
     }
     @Test void hiddenScoreDoesNotLeakThroughStudentOrClassAverages(){
         var f=fixture(true,false);finish(f);var stats=service.getStudentClassroomStats(f.room(),f.student().getEmail());
-        assertEquals(0.0,stats.get("myAverage"));assertEquals(0.0,stats.get("classAverage"));assertEquals(1,stats.get("completedCount"));
+        assertEquals(0.0,stats.myAverage());assertEquals(0.0,stats.classAverage());assertEquals(1,stats.completedCount());
         assertEquals(100.0,service.getClassroomStatistics(f.room(),f.teacher().getEmail()).getClassAverage());
         var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);service.gradeSession(f.session(),grade,f.teacher().getEmail());
-        assertEquals(75.0,service.getStudentClassroomStats(f.room(),f.student().getEmail()).get("myAverage"));
+        assertEquals(75.0,service.getStudentClassroomStats(f.room(),f.student().getEmail()).myAverage());
     }
     @Test void creationRejectsSecondChanceWithoutFeedback(){
         var f=fixture(true,false);var r=new AssignmentCreateRequest();r.setTitle("Invalid");r.setTest(true);r.setAllowRetries(true);r.setExerciseIds(List.of(f.exercise()));

@@ -162,7 +162,7 @@ public class AssignmentController {
 
 
     @GetMapping("/classroom/{classroomId}/my-statistics")
-    public ResponseEntity<java.util.Map<String, Object>> getMyClassroomStatistics(
+    public ResponseEntity<StudentClassroomStatisticsResponse> getMyClassroomStatistics(
             @PathVariable UUID classroomId,
             Authentication auth) {
         return ResponseEntity.ok(assignmentService.getStudentClassroomStats(classroomId, auth.getName()));
@@ -185,5 +185,5 @@ public class AssignmentController {
     }
     @GetMapping("/{id}/submission-summary")
     @PreAuthorize("hasRole('TEACHER')")
-    public Object submissionSummary(@PathVariable UUID id,Authentication auth) { return assignmentService.submissionSummary(id,auth.getName()); }
+    public AssignmentSubmissionSummary submissionSummary(@PathVariable UUID id,Authentication auth) { return assignmentService.submissionSummary(id,auth.getName()); }
 }

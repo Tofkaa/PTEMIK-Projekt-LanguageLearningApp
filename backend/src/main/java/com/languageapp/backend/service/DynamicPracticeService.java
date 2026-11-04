@@ -2,6 +2,8 @@ package com.languageapp.backend.service;
 
 import com.languageapp.backend.dto.request.*;
 import com.languageapp.backend.dto.response.DynamicExerciseDTO;
+import com.languageapp.backend.dto.response.DynamicPracticeResult;
+import com.languageapp.backend.dto.response.AchievementFeedback;
 import com.languageapp.backend.entity.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
@@ -23,6 +25,7 @@ public class DynamicPracticeService {
     private final StreakService streak;
     private final AchievementService achievements;
     private final Clock clock;
+    private final tools.jackson.databind.ObjectMapper json;
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
 
@@ -68,7 +71,7 @@ public class DynamicPracticeService {
 
     /** Shared account lock serializes allocation, first-answer checks, SRS changes and one final reward. */
     @Transactional
-    public Map<String,Object> submit(String email, DynamicPracticeSubmitRequest request) {
+    public DynamicPracticeResult submit(String email, DynamicPracticeSubmitRequest request) {
         if (request.getAttemptId() == null || request.getResults() == null || request.getResults().isEmpty()
                 || request.getResults().size() > MAX_QUESTIONS || request.getTimeTakenSeconds() < 0) throw invalid();
         var submittedIds = new HashSet<UUID>();
@@ -79,7 +82,7 @@ public class DynamicPracticeService {
 
         User user = account(email);
         var attempt = owned(user, request.getAttemptId());
-        if (attempt.getCompletedAt() != null) return attempt.getResult();
+        if (attempt.getCompletedAt() != null) return json.convertValue(attempt.getResult(), DynamicPracticeResult.class);
         if (request.getResults().size() != attempt.getQuestions().size()) throw invalid();
 
         int correct = 0, earnedXp = 0, applied = 0;
@@ -112,21 +115,16 @@ public class DynamicPracticeService {
 
         int total = attempt.getQuestions().size();
         if (correct == total && applied == total) earnedXp += 10;
-        List<?> awards = List.of();
+        List<AchievementFeedback> awards = List.of();
         if (applied > 0) {
             user.setXp(user.getXp() + earnedXp);
             streak.updateActivity(user);
             awards = achievements.checkAndAwardAchievements(user, correct * 100 / total);
         }
-        var result = new LinkedHashMap<String,Object>();
-        result.put("newAchievements", awards);
-        result.put("correctCount", correct);
-        result.put("totalQuestions", total);
-        result.put("earnedXp", earnedXp);
-        result.put("newStreak", user.getStreak());
+        var result = new DynamicPracticeResult(awards,correct,total,earnedXp,user.getStreak());
         attempt.setAcceptedAnswers(accepted);
         attempt.setCompletedAt(now);
-        attempt.setResult(result);
+        attempt.setResult(json.convertValue(result,new tools.jackson.core.type.TypeReference<Map<String,Object>>() { }));
         return result;
     }
 

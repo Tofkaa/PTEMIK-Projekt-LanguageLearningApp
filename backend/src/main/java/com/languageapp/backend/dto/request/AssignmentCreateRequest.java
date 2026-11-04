@@ -39,7 +39,7 @@ public class AssignmentCreateRequest {
     private Instant availableFrom;
     private Instant availableUntil;
     private Integer timeLimitMinutes;
-    private String generationMode;
+    private com.languageapp.backend.enums.AssignmentGenerationMode generationMode;
     private Integer questionCount;
     private List<UUID> exerciseIds;
     @Valid

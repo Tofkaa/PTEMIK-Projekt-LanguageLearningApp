@@ -65,11 +65,6 @@
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
 
-		<dependency>
-			<groupId>com.fasterxml.jackson.core</groupId>
-			<artifactId>jackson-databind</artifactId>
-		</dependency>
-
 		<!-- Already supplied at runtime by starter-mail; compile access for typed SMTP reply classification. -->
 		<dependency>
 			<groupId>org.eclipse.angus</groupId>

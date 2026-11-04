@@ -52,7 +52,7 @@ public class ChallengeController {
      * @return A list of active ChallengeDTOs.
      */
     @GetMapping("/active")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getActiveChallenges(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ChallengeRow>> getActiveChallenges(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.challenges(authentication.getName(),false,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
 
@@ -63,7 +63,7 @@ public class ChallengeController {
      * @return A list of historical ChallengeDTOs.
      */
     @GetMapping("/history")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getChallengeHistory(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ChallengeRow>> getChallengeHistory(Authentication authentication,@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.challenges(authentication.getName(),true,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
 }

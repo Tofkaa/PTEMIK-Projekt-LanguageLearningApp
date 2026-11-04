@@ -33,6 +33,7 @@ class AssignmentRecoveryTest {
     Exercise first, second;
 
     @BeforeEach void setup() {
+        AssignmentTestModules.wire(service, accommodationRepository, sessionRepository, clock, evaluationService, streakService, sseService);
         lenient().when(clock.instant()).thenReturn(now);
         student = new User(); student.setUserId(UUID.randomUUID()); student.setEmail("student@example.test");
         User teacher = new User(); teacher.setEmail("teacher@example.test");
@@ -78,13 +79,13 @@ class AssignmentRecoveryTest {
     @Test void randomSubsetAndOrderStayFixedAcrossResume() {
         assignment.setRandomized(true); assignment.setGenerationMode("RANDOM_SUBSET"); assignment.setQuestionCount(1);
         var original = service.startAssignment(assignment.getAssignmentId(),student.getEmail());
-        var originalIds=original.getExercises().stream().map(Exercise::getExerciseId).toList();
+        var originalIds=original.getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList();
         for(int i=0;i<10;i++) {
             var resumed=service.startAssignment(assignment.getAssignmentId(),student.getEmail()).getExercises();
-            assertEquals(originalIds,resumed.stream().map(Exercise::getExerciseId).toList());
+            assertEquals(originalIds,resumed.stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
             assertNotSame(original.getExercises().getFirst(),resumed.getFirst());
         }
-        assertEquals(originalIds,service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getExercises().stream().map(Exercise::getExerciseId).toList());
+        assertEquals(originalIds,service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
     }
     @Test void staleTabCannotOverwriteNewerDraft() {
         var old = draft(); service.saveDraft(session.getSessionId(),old,student.getEmail());

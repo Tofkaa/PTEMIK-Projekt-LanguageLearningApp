@@ -15,6 +15,9 @@ public final class StudentExerciseView {
             view.setContent(clean(source.getContent(),strict));return view;
         }).toList();
     }
+    public static List<com.languageapp.backend.dto.response.ExerciseSnapshot> responses(List<Exercise> exercises, boolean strict) {
+        return exercises(exercises,strict).stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::from).toList();
+    }
     private static Map<String,Object> clean(Map<String,Object> source,boolean strict) {
         if(source==null)return null;
         Map<String,Object> view=new LinkedHashMap<>();

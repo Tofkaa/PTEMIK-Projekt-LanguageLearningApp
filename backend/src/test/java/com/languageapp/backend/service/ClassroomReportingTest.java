@@ -20,6 +20,8 @@ class ClassroomReportingTest {
     @InjectMocks AssignmentService service;
     UUID roomId=UUID.randomUUID(),studentId=UUID.randomUUID(),assignmentId=UUID.randomUUID();
     @BeforeEach void setup() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "reporting", new AssignmentReporting(assignments,members,sessions, new AssignmentJson(tools.jackson.databind.json.JsonMapper.builder().build()), null));
+
         User teacher=new User();teacher.setEmail("owner@example.test");Classroom room=new Classroom();room.setTeacher(teacher);
         when(classrooms.findById(roomId)).thenReturn(Optional.of(room));
     }

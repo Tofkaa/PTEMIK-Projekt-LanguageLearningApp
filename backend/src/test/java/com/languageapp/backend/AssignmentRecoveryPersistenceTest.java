@@ -60,7 +60,7 @@ class AssignmentRecoveryPersistenceTest {
             return new Created(a.getAssignmentId(),student.getEmail());
         });
         var started=service.startAssignment(created.id(),created.email());
-        return new Fixture(started.getSessionId(),created.email(),started.getExercises().stream().map(Exercise::getExerciseId).toList());
+        return new Fixture(started.getSessionId(),created.email(),started.getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
     }
     AssignmentDraftRequest draft(Fixture f) {var d=new AssignmentDraftRequest();d.setQueue(f.queue());d.setCurrentAnswer("apple");return d;}
     AssignmentSubmitRequest submit(Fixture f) {var r=new AssignmentSubmitRequest();r.setRevision(0L);var a=new ExerciseSubmission();a.setExerciseId(f.queue().getFirst());a.setAnswer("apple");r.setAnswers(List.of(a));return r;}
@@ -68,7 +68,7 @@ class AssignmentRecoveryPersistenceTest {
     @Test void allocationAndPartialInputSurviveIndependentTransactions() {
         Fixture f=fixture();service.saveDraft(f.session(),draft(f),f.email());
         var recovered=service.recoverSession(f.session(),f.email());
-        assertEquals(f.queue(),recovered.sessionData().getExercises().stream().map(Exercise::getExerciseId).toList());
+        assertEquals(f.queue(),recovered.sessionData().getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
         assertEquals("apple",recovered.draft().getCurrentAnswer());assertEquals(1,recovered.revision());
     }
     @Test void simultaneousDraftsAtSameRevisionHaveExactlyOneWinner() throws Exception {

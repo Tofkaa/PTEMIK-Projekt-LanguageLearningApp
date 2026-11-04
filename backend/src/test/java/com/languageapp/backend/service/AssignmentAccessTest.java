@@ -31,6 +31,9 @@ class AssignmentAccessTest {
     @InjectMocks AssignmentService service;
     UUID classroomId, studentId;
     @BeforeEach void setup() {
+        AssignmentTestModules.wire(service, accommodations, sessions, clock, evaluation, streak, sse);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "reporting", new AssignmentReporting(assignments,members,sessions, new AssignmentJson(tools.jackson.databind.json.JsonMapper.builder().build()), null));
+
         classroomId=UUID.randomUUID(); studentId=UUID.randomUUID();
         var teacher=new User(); teacher.setEmail("owner@example.test");
         var room=new Classroom();room.setClassroomId(classroomId);room.setTeacher(teacher);
@@ -63,7 +66,7 @@ class AssignmentAccessTest {
         student();var member=new ClassroomMember();member.setStatus(MembershipStatus.ACCEPTED);
         when(members.findByClassroom_ClassroomIdAndUser_UserId(classroomId,studentId)).thenReturn(Optional.of(member));
         assertTrue(service.getAssignmentsByClassroom(classroomId,"student@example.test").isEmpty());
-        assertEquals(0,service.getStudentClassroomStats(classroomId,"student@example.test").get("completedCount"));
+        assertEquals(0,service.getStudentClassroomStats(classroomId,"student@example.test").completedCount());
     }
     @Test void theOwnerCanReadTheFullStatisticsWithoutAMembershipRecord() {
         assertTrue(service.getClassroomStatistics(classroomId,"owner@example.test").getStudentProgress().isEmpty());

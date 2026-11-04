@@ -257,17 +257,14 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<Achievement> getAllAchievements() {
-        return achievementRepository.findAll();
+    public List<com.languageapp.backend.dto.response.AchievementAdminView> getAllAchievements() {
+        return achievementRepository.findAll().stream().map(com.languageapp.backend.dto.response.AchievementAdminView::from).toList();
     }
 
     @Transactional(readOnly=true)
-    public Object getExercisePreview(UUID id) {
+    public com.languageapp.backend.dto.response.AdminExercisePreview getExercisePreview(UUID id) {
         var e=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
-        var result=new java.util.LinkedHashMap<String,Object>();
-        result.put("exerciseId",e.getExerciseId()); result.put("type",e.getType()); result.put("difficulty",e.getDifficulty());
-        result.put("content",e.getContent()); result.put("correctAnswer",e.getCorrectAnswer());
-        result.put("imageUrl",e.getImageUrl()); result.put("audioUrl",e.getAudioUrl()); result.put("active",e.isActive());
-        return result;
+        return new com.languageapp.backend.dto.response.AdminExercisePreview(e.getExerciseId(),e.getType(),e.getDifficulty(),
+                e.getContent(),e.getCorrectAnswer(),e.getImageUrl(),e.getAudioUrl(),e.isActive());
     }
 }

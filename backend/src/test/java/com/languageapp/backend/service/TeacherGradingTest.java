@@ -23,6 +23,7 @@ class TeacherGradingTest {
     @InjectMocks AssignmentService service;
     AssignmentSession session;
     @BeforeEach void setup() {
+        AssignmentTestModules.wire(service, null, sessions, java.time.Clock.systemUTC(), null, null, sse);
         var teacher=new User();teacher.setEmail("teacher@example.test");
         var student=new User();student.setEmail("student@example.test");
         var room=new Classroom();room.setTeacher(teacher);

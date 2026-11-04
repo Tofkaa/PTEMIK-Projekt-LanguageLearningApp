@@ -92,7 +92,7 @@ class ObservabilityPersistenceTest {
             .andExpect(status().is(status)).andExpect(jsonPath("$.status").value(status)).andExpect(jsonPath("$.timestamp").exists()).andReturn();
         var response=result.getResponse();String id=response.getHeader("X-Request-ID");
         assertEquals(id,com.languageapp.backend.observability.RequestDiagnostics.valid(id));
-        assertEquals(id,new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getContentAsString()).get("requestId").asText());
+        assertEquals(id,tools.jackson.databind.json.JsonMapper.builder().build().readTree(response.getContentAsString()).get("requestId").asText());
         assertFalse(response.getContentAsString().contains("PRIVATE"));
         if(status==429)assertEquals("7",response.getHeader("Retry-After"));
     }

@@ -114,7 +114,7 @@ class ClassroomReportingPersistenceTest {
                 new HashSet<>(analytics.getAssignmentHeaders().stream().map(a -> a.getAssignmentId()).toList()));
         assertEquals(3,sessions.findBestClassroomAnalyticsSessions(f.room().getClassroomId()).size());
         var mine=service.getStudentClassroomStats(f.room().getClassroomId(),f.first().getEmail());
-        assertEquals(Map.of("completedCount",2,"totalAssignments",2,"myAverage",33.3,"classAverage",33.3),mine);
+        assertEquals(new com.languageapp.backend.dto.response.StudentClassroomStatisticsResponse(2,2,33.3,33.3),mine);
     }
     @Test void analyticsUseOnlyBestFinishedAttemptAndPreserveZeroVersusMissingScore() {
         Fixture f=fixture();UUID id=f.exercise().getExerciseId();
@@ -200,6 +200,10 @@ class ClassroomReportingPersistenceTest {
         mvc.perform(get(root+"/my-statistics").header("Authorization",token(f.pending()))).andExpect(status().isForbidden());
         String response=mvc.perform(get(root+"/my-statistics").header("Authorization",token(f.first()))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertFalse(response.contains(f.second().getEmail()));assertFalse(response.contains("studentProgress"));
+        var payload=json.readTree(response);
+        assertEquals(Set.of("completedCount","totalAssignments","myAverage","classAverage"),payload.propertyNames());
+        assertTrue(payload.path("completedCount").isIntegralNumber());
+        assertTrue(payload.path("myAverage").isNumber());
         mvc.perform(get(root+"/statistics").header("Authorization",token(f.teacher()))).andExpect(status().isOk());
     }
     @Test void emptyClassroomReturnsEmptyReports() {

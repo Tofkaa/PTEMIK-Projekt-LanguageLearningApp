@@ -38,6 +38,7 @@ class AssignmentAccommodationTest {
     ClassroomMember member;
 
     @BeforeEach void setup() {
+        AssignmentTestModules.wire(service, accommodationRepository, sessionRepository, clock, evaluationService, streakService, sseService);
         teacher = new User(); teacher.setUserId(UUID.randomUUID()); teacher.setEmail("teacher@test.invalid");
         student = new User(); student.setUserId(UUID.randomUUID()); student.setEmail("student@test.invalid");
         Classroom classroom = new Classroom();

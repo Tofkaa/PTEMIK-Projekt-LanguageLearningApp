@@ -1,6 +1,5 @@
 package com.languageapp.backend.dto.response;
 
-import com.languageapp.backend.entity.Exercise;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import java.time.Instant;
@@ -19,7 +18,7 @@ public class AssignmentStartResponse {
     private Integer timeLimitMinutes;
     private boolean allowRetries;
     private boolean hasFeedback;
-    private List<Exercise> exercises;
+    private List<ExerciseSnapshot> exercises;
     private UUID classroomId;
     private AssignmentTimingResponse timing;
     private UUID courseId;

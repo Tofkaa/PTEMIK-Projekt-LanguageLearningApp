@@ -50,7 +50,7 @@ public class AdminController {
     }
 
     @GetMapping("/curriculum/topics")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllTopics(@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.TopicRow>> getAllTopics(@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
@@ -78,7 +78,7 @@ public class AdminController {
 
 
     @GetMapping("/users")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllUsers(@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.UserRow>> getAllUsers(@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
@@ -117,13 +117,13 @@ public class AdminController {
     }
 
     @GetMapping("/achievements")
-    public ResponseEntity<List<com.languageapp.backend.entity.Achievement>> getAllAchievements() {
+    public ResponseEntity<List<com.languageapp.backend.dto.response.AchievementAdminView>> getAllAchievements() {
         return ResponseEntity.ok(adminService.getAllAchievements());
     }
 
     // --- CLASSROOM MANAGEMENT ---
     @GetMapping("/classrooms")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getAllClassrooms(@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ClassroomRow>> getAllClassrooms(@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.classrooms(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
@@ -138,18 +138,18 @@ public class AdminController {
 
     // --- SYSTEM LOGS ---
     @GetMapping("/logs")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getSystemLogs(@RequestParam java.util.Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LogRow>> getSystemLogs(@RequestParam java.util.Map<String,String> params) {
         return ResponseEntity.ok(lists.logs(com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
     }
 
     @GetMapping("/curriculum/topic/{id}/lessons")
-    public Object lessons(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LessonRow> lessons(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
         return lists.lessons(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
     }
     @GetMapping("/curriculum/lesson/{id}/exercises")
-    public Object exercises(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ExerciseRow> exercises(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
         return lists.exercises(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
     }
     @GetMapping("/curriculum/exercise/{id}")
-    public Object preview(@PathVariable UUID id) { return adminService.getExercisePreview(id); }
+    public com.languageapp.backend.dto.response.AdminExercisePreview preview(@PathVariable UUID id) { return adminService.getExercisePreview(id); }
 }

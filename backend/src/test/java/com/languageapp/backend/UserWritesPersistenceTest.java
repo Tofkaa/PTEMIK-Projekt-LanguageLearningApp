@@ -196,7 +196,7 @@ class UserWritesPersistenceTest {
         Fixture f=fixture();
         var column=jdbc.queryForMap("select is_nullable,column_default from information_schema.columns where table_schema=current_schema() and table_name='users' and column_name='row_version'");
         assertEquals("NO",column.get("is_nullable"));assertTrue(column.get("column_default").toString().contains("0"));
-        assertFalse(new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(new User()).has("rowVersion"));
+        assertFalse(tools.jackson.databind.json.JsonMapper.builder().build().valueToTree(new User()).has("rowVersion"));
         assertEquals(0,f.user().getRowVersion());
     }
     @Test void twoActivitiesOnOneBudapestDayIncrementTheStreakOnlyOnce() throws Exception {

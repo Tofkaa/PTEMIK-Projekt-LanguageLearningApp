@@ -1,26 +1,20 @@
 package com.languageapp.backend.security;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
-import java.time.Duration;
 
 @Slf4j @Service
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     private final FederatedIdentityService identities;
     private final OAuthLinkService links;
-    public CustomOAuth2UserService(FederatedIdentityService identities, OAuthLinkService links) {
+    public CustomOAuth2UserService(FederatedIdentityService identities, OAuthLinkService links,
+            @org.springframework.beans.factory.annotation.Qualifier("oauthUserInfoClient") org.springframework.web.client.RestOperations client) {
         this.links=links;
         this.identities=identities;
-        SimpleClientHttpRequestFactory factory=new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(5)); factory.setReadTimeout(Duration.ofSeconds(10));
-        RestTemplate client=new RestTemplate(factory); client.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
         setRestOperations(client);
     }
     @Override

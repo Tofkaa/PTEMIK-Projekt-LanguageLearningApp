@@ -18,6 +18,8 @@ class TranslationClientTest {
     HttpServer server;
     ExecutorService providerThreads;
     TranslationClient client;
+    java.net.http.HttpClient http;
+    TranslationPayloadReader reader = new TranslationPayloadReader(tools.jackson.databind.json.JsonMapper.builder().build());
     RequestBudgetStore budgets=mock(RequestBudgetStore.class);
     AtomicInteger calls=new AtomicInteger(),active=new AtomicInteger(),maximum=new AtomicInteger();
     AtomicReference<String> body=new AtomicReference<>("{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"alma\"}}");
@@ -25,6 +27,7 @@ class TranslationClientTest {
     AtomicReference<String> query=new AtomicReference<>();
     volatile long delay;
     @BeforeEach void setup()throws Exception {
+        http=new com.languageapp.backend.config.OutboundClients().translationHttpClient();
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);providerThreads=Executors.newFixedThreadPool(8);server.setExecutor(providerThreads);
         server.createContext("/get",exchange->{
             query.set(exchange.getRequestURI().getRawQuery());
@@ -34,9 +37,9 @@ class TranslationClientTest {
                 byte[] bytes=body.get().getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(status.get(),bytes.length);exchange.getResponseBody().write(bytes);
             }catch(java.io.IOException cancelled){/* Expected cancellation by bounded clients. */}
             finally{active.decrementAndGet();exchange.close();}
-        });server.start();client=new TranslationClient(Clock.systemUTC(),"http://127.0.0.1:"+server.getAddress().getPort()+"/get",500,budgets);
+        });server.start();client=new TranslationClient(Clock.systemUTC(),"http://127.0.0.1:"+server.getAddress().getPort()+"/get",500,budgets,reader,http);
     }
-    @AfterEach void stop(){client.close();server.stop(0);providerThreads.shutdownNow();}
+    @AfterEach void stop(){client.close();http.close();server.stop(0);providerThreads.shutdownNow();}
     @Test void successfulPublicTranslationsAreCachedAndDeduplicated() {
         assertEquals("alma",client.translateAll("en",List.of("apple","apple")).get("apple"));
         assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));assertEquals(1,calls.get());
@@ -74,6 +77,14 @@ class TranslationClientTest {
         status.set(503);assertThrows(TranslationUnavailableException.class,()->client.translateAll("en",List.of("one","two")));
         status.set(200);assertEquals("alma",client.translateAll("en",List.of("one")).get("one"));
     }
+    @Test void providerNestingBudgetDoesNotRelaxOrMutateTheApplicationMapper() {
+        String nested="[".repeat(40)+"0"+"]".repeat(40);
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        assertDoesNotThrow(()->mapper.readTree(nested));
+        var bounded=new TranslationPayloadReader(mapper);
+        assertThrows(tools.jackson.core.JacksonException.class,()->bounded.read(nested.getBytes(StandardCharsets.UTF_8)));
+        assertDoesNotThrow(()->mapper.readTree(nested));
+    }
     @Test void immediateRetryAfterFailedFlightStartsFreshProviderWork() {
         for(int n=0;n<20;n++) {
             String word="retry"+n;status.set(503);
@@ -103,7 +114,7 @@ class TranslationClientTest {
     @Test void cacheExpiryAndProviderQuotaAreBounded() {
         client.close();var instant=new AtomicReference<>(Instant.parse("2026-10-28T10:00:00Z"));
         Clock mutable=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId zone){return this;}public Instant instant(){return instant.get();}};
-        client=new TranslationClient(mutable,"http://127.0.0.1:"+server.getAddress().getPort()+"/get",2000,budgets);
+        client=new TranslationClient(mutable,"http://127.0.0.1:"+server.getAddress().getPort()+"/get",2000,budgets,reader,http);
         for(int n=0;n<120;n++)client.translateAll("en",List.of("word"+n));
         assertThrows(TooManyRequestsException.class,()->client.translateAll("en",List.of("over-quota")));
         client.translateAll("en",List.of("word0"));assertEquals(120,calls.get());

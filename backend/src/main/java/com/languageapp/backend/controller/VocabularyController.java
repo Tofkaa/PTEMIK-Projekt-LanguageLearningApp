@@ -83,7 +83,7 @@ public class VocabularyController {
     }
 
     @GetMapping("/hub")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<Object>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId,@RequestParam Map<String,String> params) {
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.VocabularyRow>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId,@RequestParam Map<String,String> params) {
         return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
     }
 
@@ -97,7 +97,7 @@ public class VocabularyController {
         return ResponseEntity.ok(practice.check(principal.getName(),request));
     }
     @PostMapping("/practice/submit")
-    public ResponseEntity<Map<String,Object>> submitDynamicPractice(Principal principal,@Valid @RequestBody DynamicPracticeSubmitRequest request){
+    public ResponseEntity<com.languageapp.backend.dto.response.DynamicPracticeResult> submitDynamicPractice(Principal principal,@Valid @RequestBody DynamicPracticeSubmitRequest request){
         return ResponseEntity.ok(practice.submit(principal.getName(),request));
     }
 }

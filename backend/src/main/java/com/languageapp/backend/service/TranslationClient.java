@@ -1,6 +1,5 @@
 package com.languageapp.backend.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.languageapp.backend.exception.TranslationUnavailableException;
 import com.languageapp.backend.exception.TooManyRequestsException;
 import com.languageapp.backend.security.RequestBudgetStore;
@@ -26,8 +25,7 @@ public class TranslationClient {
     private final URI endpoint;
     private final int timeoutMillis;
     private final HttpClient http;
-    private final ObjectMapper json=new ObjectMapper(com.fasterxml.jackson.core.JsonFactory.builder()
-            .streamReadConstraints(com.fasterxml.jackson.core.StreamReadConstraints.builder().maxNestingDepth(32).build()).build());
+    private final TranslationPayloadReader json;
     private final ThreadPoolExecutor workers=new ThreadPoolExecutor(PARALLELISM,PARALLELISM,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(4),task->{Thread thread=new Thread(task,"dictionary-translation");thread.setDaemon(true);return thread;},new ThreadPoolExecutor.AbortPolicy());
     private final Map<Key,CompletableFuture<String>> flights=new HashMap<>();
@@ -39,11 +37,11 @@ public class TranslationClient {
     private record Cached(String translation,Instant expiresAt) { }
 
     public TranslationClient(Clock clock,@Value("${app.translation.url:https://api.mymemory.translated.net/get}") String endpoint,
-            @Value("${app.translation.timeout-ms:4000}") int timeoutMillis, RequestBudgetStore budgets) {
-        this.clock=clock;this.endpoint=URI.create(endpoint);this.budgets=budgets;
+            @Value("${app.translation.timeout-ms:4000}") int timeoutMillis, RequestBudgetStore budgets, TranslationPayloadReader json,
+            @org.springframework.beans.factory.annotation.Qualifier("translationHttpClient") HttpClient http) {
+        this.clock=clock;this.endpoint=URI.create(endpoint);this.budgets=budgets;this.json=json;this.http=http;
         if(timeoutMillis<100 || timeoutMillis>10000)throw new IllegalArgumentException("Invalid dictionary timeout");
         this.timeoutMillis=timeoutMillis;
-        this.http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).followRedirects(HttpClient.Redirect.NEVER).build();
     }
     /** All-or-nothing result, bounded wait and a sliding window of at most four pending words per request. */
     public Map<String,String> translateAll(String language,List<String> words) {
@@ -106,7 +104,7 @@ public class TranslationClient {
         try {
             var received=response.get(timeoutMillis,TimeUnit.MILLISECONDS);
             if(received.statusCode()!=200)throw new TranslationUnavailableException();
-            var root=json.readTree(received.body());
+            var root=json.read(received.body());
             var value=root.path("responseData").path("translatedText");
             if(root.path("responseStatus").asInt()!=200 || !value.isTextual())throw new TranslationUnavailableException();
             String text=value.asText().trim();
@@ -131,5 +129,5 @@ public class TranslationClient {
         @Override public void onError(Throwable error){result.completeExceptionally(new TranslationUnavailableException());}
         @Override public void onComplete(){result.complete(bytes.toByteArray());}
     }
-    @PreDestroy public void close(){workers.shutdownNow();http.close();}
+    @PreDestroy public void close(){workers.shutdownNow();}
 }

@@ -98,7 +98,7 @@ class AuthRetryPersistenceTest {
         assertEquals(0,effects());
         var refreshed=mvc.perform(post("/api/auth/refresh").header("Origin","http://localhost:5173").cookie(new MockCookie("refreshToken",session.rawToken())))
                 .andExpect(status().isOk()).andReturn();
-        String fresh=new com.fasterxml.jackson.databind.ObjectMapper().readTree(refreshed.getResponse().getContentAsString()).get("accessToken").asText();
+        String fresh=tools.jackson.databind.json.JsonMapper.builder().build().readTree(refreshed.getResponse().getContentAsString()).get("accessToken").asText();
         mvc.perform(post(path()).header("Authorization","Bearer "+fresh)).andExpect(status().isOk())
                 .andExpect(header().doesNotExist(ApiErrors.AUTH_REJECTION_HEADER));
         assertEquals(1,effects());

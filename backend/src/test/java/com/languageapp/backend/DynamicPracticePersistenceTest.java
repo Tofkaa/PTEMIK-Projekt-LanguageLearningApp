@@ -83,7 +83,7 @@ class DynamicPracticePersistenceTest {
     @Test void noDueWordsCreateNoAttemptAndNoReward(){Fixture f=fixture(1,false);var start=service.start(f.email,f.course);assertNull(start.attemptId());assertTrue(start.exercises().isEmpty());assertTrue(attempts.findByUserUserId(f.user).isEmpty());assertEquals(10,xp(f));verifyNoInteractions(streak,achievements);}
     @Test void rawCorrectAnswersAreEvaluatedAndRewardedExactlyOnceAcrossRetries(){
         Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);
-        var first=service.submit(f.email,request);var repeat=service.submit(f.email,request);assertEquals(first,repeat);assertEquals(12,first.get("earnedXp"));assertEquals(22,xp(f));
+        var first=service.submit(f.email,request);var repeat=service.submit(f.email,request);assertEquals(first,repeat);assertEquals(12,first.earnedXp());assertEquals(22,xp(f));
         var word=words.findById(f.words.getFirst()).orElseThrow();assertEquals(2,word.getSrsLevel());assertEquals(NOW.plus(Duration.ofDays(3)),word.getNextPracticeAt());
         verify(streak,times(1)).updateActivity(any());verify(achievements,times(1)).checkAndAwardAchievements(any(),eq(100));assertTrue(service.start(f.email,f.course).exercises().isEmpty());
     }
@@ -92,7 +92,7 @@ class DynamicPracticePersistenceTest {
         var bad=new DynamicPracticeCheckRequest(start.attemptId(),q.getExerciseId(),"WRONG");var first=service.check(f.email,bad);assertFalse(first.correct());
         var retry=service.check(f.email,new DynamicPracticeCheckRequest(start.attemptId(),q.getExerciseId(),q.getAnswer()));assertEquals(first,retry);
         assertThrows(BadRequestException.class,()->service.submit(f.email,good));assertEquals(10,xp(f));assertNull(attempts.findById(start.attemptId()).orElseThrow().getCompletedAt());
-        assertEquals(0,service.submit(f.email,submit(start.attemptId(),false)).get("earnedXp"));assertEquals(0,words.findById(f.words.getFirst()).orElseThrow().getSrsLevel());
+        assertEquals(0,service.submit(f.email,submit(start.attemptId(),false)).earnedXp());assertEquals(0,words.findById(f.words.getFirst()).orElseThrow().getSrsLevel());
     }
     @Test void checkingReturnsTheServerAcceptedAnswerWithoutAwardingXp(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var q=submit(start.attemptId(),true).getResults().getFirst();
         var checked=service.check(f.email,new DynamicPracticeCheckRequest(start.attemptId(),q.getExerciseId(),"  "+q.getAnswer().toUpperCase(Locale.ROOT)+"  "));assertTrue(checked.correct());assertEquals(10,xp(f));assertNull(words.findById(f.words.getFirst()).orElseThrow().getLastPracticedAt());verifyNoInteractions(streak,achievements);}
@@ -107,13 +107,13 @@ class DynamicPracticePersistenceTest {
     }
     @Test void aWordPracticedElsewhereCannotEarnDuplicateXpOrThePerfectBonus(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);
         vocabulary.recordPracticeResult(f.words.getFirst(),f.email,true);var before=words.findById(f.words.getFirst()).orElseThrow().getNextPracticeAt();clearInvocations(achievements);
-        assertEquals(0,service.submit(f.email,submit(start.attemptId(),true)).get("earnedXp"));assertEquals(10,xp(f));assertEquals(before,words.findById(f.words.getFirst()).orElseThrow().getNextPracticeAt());verifyNoInteractions(streak);verify(achievements,never()).checkAndAwardAchievements(any(),anyInt());}
+        assertEquals(0,service.submit(f.email,submit(start.attemptId(),true)).earnedXp());assertEquals(10,xp(f));assertEquals(before,words.findById(f.words.getFirst()).orElseThrow().getNextPracticeAt());verifyNoInteractions(streak);verify(achievements,never()).checkAndAwardAchievements(any(),anyInt());}
     @Test void concurrentStartsShareOnePendingAllocation()throws Exception{Fixture f=fixture(1,true);var pool=Executors.newFixedThreadPool(2);var go=new CountDownLatch(1);
         try{Callable<UUID> job=()->{go.await();return service.start(f.email,f.course).attemptId();};var a=pool.submit(job);var b=pool.submit(job);go.countDown();assertEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));assertEquals(1,attempts.findByUserUserId(f.user).size());}finally{go.countDown();pool.shutdownNow();}}
     @Test void concurrentSubmissionsHaveOneRewardAndOneSrsTransition()throws Exception{Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);var pool=Executors.newFixedThreadPool(2);var go=new CountDownLatch(1);
-        try{Callable<Map<String,Object>> job=()->{go.await();return service.submit(f.email,request);};var a=pool.submit(job);var b=pool.submit(job);go.countDown();assertEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));}finally{go.countDown();pool.shutdownNow();}
+        try{Callable<com.languageapp.backend.dto.response.DynamicPracticeResult> job=()->{go.await();return service.submit(f.email,request);};var a=pool.submit(job);var b=pool.submit(job);go.countDown();assertEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));}finally{go.countDown();pool.shutdownNow();}
         assertEquals(22,xp(f));assertEquals(2,words.findById(f.words.getFirst()).orElseThrow().getSrsLevel());verify(streak,times(1)).updateActivity(any());}
-    @Test void rollbackDoesNotLeaveARewardOrConsumedAttempt(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);tx.executeWithoutResult(s->{service.submit(f.email,submit(start.attemptId(),true));s.setRollbackOnly();});assertEquals(10,xp(f));assertNull(attempts.findById(start.attemptId()).orElseThrow().getResult());assertEquals(12,service.submit(f.email,submit(start.attemptId(),true)).get("earnedXp"));}
+    @Test void rollbackDoesNotLeaveARewardOrConsumedAttempt(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);tx.executeWithoutResult(s->{service.submit(f.email,submit(start.attemptId(),true));s.setRollbackOnly();});assertEquals(10,xp(f));assertNull(attempts.findById(start.attemptId()).orElseThrow().getResult());assertEquals(12,service.submit(f.email,submit(start.attemptId(),true)).earnedXp());}
     @Test void accountExportIncludesRawPracticeDataAndDeletionRemovesIt(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var q=submit(start.attemptId(),true).getResults().getFirst();service.check(f.email,new DynamicPracticeCheckRequest(start.attemptId(),q.getExerciseId(),"WRONG"));
         var data=profiles.exportUserData(f.email);assertEquals(1,((List<?>)data.get("dynamicPracticeAttempts")).size());assertFalse(json.writeValueAsString(data.get("dynamicPracticeAttempts")).contains("expectedAnswer"));
         profiles.deleteAndAnonymizeMyAccount(f.email,"Practice-password",true);assertTrue(attempts.findByUserUserId(f.user).isEmpty());assertFalse(attempts.existsById(start.attemptId()));}
@@ -132,7 +132,7 @@ class DynamicPracticePersistenceTest {
     @Test void aDeletedDictionaryEntryCannotBeRewardedFromAnOlderAllocation() {
         Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);
         tx.executeWithoutResult(s->words.deleteById(f.words.getFirst()));
-        assertEquals(0,service.submit(f.email,request).get("earnedXp"));assertEquals(10,xp(f));verifyNoInteractions(streak,achievements);
+        assertEquals(0,service.submit(f.email,request).earnedXp());assertEquals(10,xp(f));verifyNoInteractions(streak,achievements);
     }
     @Test void anotherTabCanReadFrozenFeedbackAfterCompletionWithoutAnotherReward() {
         Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);

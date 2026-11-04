@@ -121,7 +121,7 @@ class ListPagingPersistenceTest {
         assertEquals("OWN_INPUT",work.publishedSession(f.session,f.teacher.getEmail()).getAnswers().getFirst().getStudentAnswer());
         jdbc.update("update assignment_sessions set is_graded=true where session_id=?",f.session);
         assertTrue(work.publishedSession(f.session,f.student.getEmail()).isResultsAvailable());
-        assertEquals(1,work.submissionSummary(f.assignment,f.teacher.getEmail()).get("total") instanceof Number n?n.intValue():-1);
+        assertEquals(1,work.submissionSummary(f.assignment,f.teacher.getEmail()).total());
         assertTrue(json.writeValueAsString(work.submissionSummary(f.assignment,f.teacher.getEmail())).contains("HARD_QUESTION"));
     }
     @Test void sessionScopeIsRecheckedForEveryPageAndDetail(){
