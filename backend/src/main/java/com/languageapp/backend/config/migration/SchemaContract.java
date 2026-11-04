@@ -14,6 +14,7 @@ public final class SchemaContract {
     private final JsonNode expected;
     private final JsonNode current;
     private final JsonNode deparseVariants;
+    private final JsonNode currentDeparseVariants;
     private final String catalogSql;
     private final String baselineDescription;
     private static final Map<String,String> LEGACY_DEFAULTS=Map.of(
@@ -32,6 +33,7 @@ public final class SchemaContract {
             expected=json.readTree(contract);
             current=json.readTree(new ClassPathResource("db/schema/current-contract.json").getContentAsByteArray());
             deparseVariants=json.readTree(variants);
+            currentDeparseVariants=json.readTree(new ClassPathResource("db/schema/current-deparse-variants.json").getContentAsByteArray());
             catalogSql=new ClassPathResource("db/baseline/catalog-query.sql").getContentAsString(StandardCharsets.UTF_8);
             var digest=MessageDigest.getInstance("SHA-256");digest.update(lines(contract));digest.update(lines(schema));digest.update(lines(variants));
             baselineDescription="Verified R24 v1 "+HexFormat.of().formatHex(digest.digest());
@@ -65,7 +67,7 @@ public final class SchemaContract {
         require(actual.path("role_checks").asInt()==1 && constraints.stream().anyMatch(row->row.path("table").asText().equals("users") && row.path("name").asText().equals("users_role_check")),"user-role checks");
         for(var constraint:required.path("constraints")) {
             String table=constraint.path("table").asText(),name=constraint.path("name").asText();
-            boolean found=constraints.stream().anyMatch(row->table.equals(row.path("table").asText()) && matches("constraints",constraint,row) && row.path("valid").asBoolean());
+            boolean found=constraints.stream().anyMatch(row->table.equals(row.path("table").asText()) && matches("constraints",constraint,row,adopting) && row.path("valid").asBoolean());
             if (!found && table.equals("email_change_tokens") && constraint.path("type").asText().equals("f")) {
                 String cascading=normalize(constraint.path("definition").asText()+" ON DELETE CASCADE");
                 found=constraints.stream().anyMatch(row->table.equals(row.path("table").asText()) && sql(row).equals(cascading) && row.path("valid").asBoolean());
@@ -85,23 +87,31 @@ public final class SchemaContract {
             String name=wanted.path("name").asText();
             boolean managed=name.startsWith("idx_") || name.startsWith("uk_r");
             require(indexes.stream().anyMatch(row->row.path("table").equals(wanted.path("table"))
-                    && (!managed || name.equals(row.path("name").asText())) && matches("indexes",wanted,row) && row.path("valid").asBoolean()),"index "+name);
+                    && (!managed || name.equals(row.path("name").asText())) && matches("indexes",wanted,row,adopting) && row.path("valid").asBoolean()),"index "+name);
         }
         for(String kind:List.of("functions","triggers")) {
             var current=index(actual.path(kind),"name");
             for(var wanted:required.path(kind)) {
                 var found=current.get(key(wanted,"name"));
-                require(found!=null && matches(kind,wanted,found),kind+" "+key(wanted,"name"));
+                require(found!=null && matches(kind,wanted,found,adopting),kind+" "+key(wanted,"name"));
             }
         }
     }
     private static void setting(Connection connection,String key,String value) throws java.sql.SQLException {
         try(var statement=connection.prepareStatement("select set_config(?,?,false)")){statement.setString(1,key);statement.setString(2,value);statement.execute();}
     }
-    private boolean matches(String kind,JsonNode wanted,JsonNode actual) {
+    private boolean matches(String kind,JsonNode wanted,JsonNode actual,boolean adopting) {
         String found=definition(kind,actual.path("definition").asText());
         String required=definition(kind,wanted.path("definition").asText());
         if(found.equals(required))return true;
+        // pg_dump/restore can move the varchar-to-text cast from an array to its elements.
+        // Current-schema variants must never broaden the immutable R24 adoption contract.
+        if(!adopting) {
+            var variants=currentDeparseVariants.path(kind).path(key(wanted,"name"));
+            var currentDefinition=index(current.path(kind),"name").get(key(wanted,"name"));
+            if(currentDefinition!=null && required.equals(definition(kind,currentDefinition.path("definition").asText())))
+                for(var variant:variants)if(found.equals(definition(kind,variant.asText())))return true;
+        }
         JsonNode initial=index(expected.path(kind),"name").get(key(wanted,"name"));
         JsonNode alternative=deparseVariants.path(kind).path(key(wanted,"name"));
         Set<String> reviewed=new HashSet<>();

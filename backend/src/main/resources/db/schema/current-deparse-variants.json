@@ -1,0 +1,7 @@
+{
+  "constraints": {
+    "bootstrap_seed_history.bootstrap_seed_history_outcome_check": [
+      "CHECK (((outcome)::text = ANY (ARRAY[('REGISTERED'::character varying)::text, ('CREATED'::character varying)::text, ('ADOPTED'::character varying)::text])))"
+    ]
+  }
+}

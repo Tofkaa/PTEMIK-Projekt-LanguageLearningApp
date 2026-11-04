@@ -151,6 +151,21 @@ class MigrationBootstrapPersistenceTest {
         withLineEndings(true,()->assertEquals(expected,new SchemaContract(json).baselineDescription()));
         withLineEndings(false,()->assertEquals(expected,new SchemaContract(json).baselineDescription()));
     }
+    @Test void restoredSeedOutcomeCheckAcceptsOnlyTheReviewedEquivalentPredicate() throws Exception {
+        var source=copy();migrate(source);var db=new JdbcTemplate(source);
+        UUID id=sentinel(db,"LOCAL");String before=userHash(db,id);
+        var contract=new SchemaContract(json);String fingerprint=contract.baselineDescription();
+        String restored="CHECK (((outcome)::text = ANY (ARRAY[('REGISTERED'::character varying)::text, ('CREATED'::character varying)::text, ('ADOPTED'::character varying)::text])))";
+        db.execute("alter table bootstrap_seed_history drop constraint bootstrap_seed_history_outcome_check");
+        db.execute("alter table bootstrap_seed_history add constraint bootstrap_seed_history_outcome_check "+restored);
+        assertEquals(restored,db.queryForObject("select pg_get_constraintdef(oid) from pg_constraint where conrelid='bootstrap_seed_history'::regclass and conname='bootstrap_seed_history_outcome_check'",String.class));
+        migrate(source);assertEquals(before,userHash(db,id));assertEquals(fingerprint,new SchemaContract(json).baselineDescription());
+        for(String alteration:List.of(restored.replace("ADOPTED","UNREVIEWED"),restored+" NOT VALID")) {
+            db.execute("alter table bootstrap_seed_history drop constraint bootstrap_seed_history_outcome_check");
+            db.execute("alter table bootstrap_seed_history add constraint bootstrap_seed_history_outcome_check "+alteration);
+            assertThrows(IllegalStateException.class,()->migrate(source));assertEquals(before,userHash(db,id));
+        }
+    }
     @Test void metadataVerificationRestoresTheCallersTimezoneAndSearchPath() throws Exception {
         try(var connection=Objects.requireNonNull(jdbc.getDataSource()).getConnection();var statement=connection.createStatement()) {
             statement.execute("set time zone 'Pacific/Honolulu'");statement.execute("set search_path=pg_catalog,public");
