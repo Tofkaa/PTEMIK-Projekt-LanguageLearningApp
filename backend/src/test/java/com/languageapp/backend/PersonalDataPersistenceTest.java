@@ -149,6 +149,45 @@ class PersonalDataPersistenceTest {
         }finally{release.countDown();pool.shutdownNow();}
     }
 
+    @Test void staleCleanupCandidateCannotAnonymizeAnAlreadyCleanedAccountAgain() throws Exception {
+        Fixture f=fixture();jdbc.update("update users set is_active=false,password_hash='DELETED' where user_id=?",f.student.getUserId());
+        long barrier=UUID.randomUUID().getLeastSignificantBits() & Long.MAX_VALUE;
+        var delayed=new JdbcTemplate(jdbc.getDataSource()) {
+            @Override public <T> List<T> queryForList(String sql,Class<T> type) {
+                if(sql.contains("for update of u skip locked limit 1"))
+                    sql=sql.replace("from users u where","from users u cross join (select pg_advisory_xact_lock("+barrier+")) r39_barrier where");
+                return super.queryForList(sql,type);
+            }
+        };
+        var node=new LegacyPersonalDataCleanup(delayed,users,profiles,manager);
+        var pool=Executors.newSingleThreadExecutor();
+        try(var guard=jdbc.getDataSource().getConnection();var statement=guard.createStatement()) {
+            statement.execute("select pg_advisory_lock("+barrier+")");
+            try {
+                var stale=pool.submit(node::cleanBatch);
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
+                boolean waiting=false;
+                while(System.nanoTime()<deadline) {
+                    waiting=jdbc.queryForObject("select count(*) from pg_stat_activity where datname=current_database() and wait_event='advisory' and query like ?",
+                            Integer.class,"%pg_advisory_xact_lock("+barrier+")%")>0;
+                    if(waiting)break;
+                    Thread.sleep(10);
+                }
+                assertTrue(waiting,"The second statement must hold its old snapshot before the first worker commits");
+                assertEquals(1,legacy.cleanBatch());
+                String erasedEmail=users.findById(f.student.getUserId()).orElseThrow().getEmail();
+                long revision=jdbc.queryForObject("select draft_revision from assignment_sessions where session_id=?",Long.class,f.session);
+                statement.execute("select pg_advisory_unlock("+barrier+")");
+                assertEquals(0,stale.get(15,TimeUnit.SECONDS));
+                assertEquals(erasedEmail,users.findById(f.student.getUserId()).orElseThrow().getEmail());
+                assertEquals(revision,jdbc.queryForObject("select draft_revision from assignment_sessions where session_id=?",Long.class,f.session));
+                assertEquals(0,legacy.cleanBatch());
+            } finally {
+                statement.execute("select pg_advisory_unlock("+barrier+")");
+            }
+        } finally {pool.shutdownNow();}
+    }
+
     @Test void legacyDeletionBackfillIsIdempotentAndPreservesActiveUsersPrivateData() throws Exception {
         Fixture f=fixture();jdbc.update("update users set is_active=false,password_hash='DELETED' where user_id=?",f.student.getUserId());
         var node=new LegacyPersonalDataCleanup(jdbc,users,profiles,manager);var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);

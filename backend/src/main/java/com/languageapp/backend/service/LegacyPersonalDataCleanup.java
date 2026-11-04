@@ -21,8 +21,8 @@ public class LegacyPersonalDataCleanup implements ApplicationRunner {
     private final UserService profiles;
     private final PlatformTransactionManager transactions;
     @org.springframework.beans.factory.annotation.Value("${app.privacy.legacy-cleanup.enabled:true}") private boolean enabled;
-    private static final String CANDIDATE="""
-        select u.user_id from users u where u.role<>'ADMIN' and (u.role='DELETED' or u.password_hash='DELETED') and (
+    private static final String NEEDS_ERASURE="""
+        u.role<>'ADMIN' and (u.role='DELETED' or u.password_hash='DELETED') and (
           u.role<>'DELETED' or u.is_active or u.is_verified or u.provider_id is not null or u.profile_picture_url is not null
           or u.friend_code is not null or u.last_login is not null or u.terms_accepted_at is not null or u.auth_provider<>'LOCAL'
           or exists(select 1 from verification_tokens t where t.user_id=u.user_id)
@@ -44,8 +44,11 @@ public class LegacyPersonalDataCleanup implements ApplicationRunner {
           or exists(select 1 from challenges t where (t.challenger_id=u.user_id or t.opponent_id=u.user_id) and t.status in ('DRAFT','PENDING'))
           or exists(select 1 from assignment_sessions t where t.user_id=u.user_id and (t.raw_answers is not null or t.draft_state is not null or t.allocated_exercise_ids is not null or t.teacher_comment is not null or t.finished_at is null))
           or exists(select 1 from admin_logs t where (t.admin_id=u.user_id or t.target_user_id=u.user_id) and t.details is distinct from '[Személyes adatok eltávolítva]')
-        ) order by u.user_id for update of u skip locked limit 1
+        )
         """;
+    private static final String CANDIDATE="select u.user_id from users u where "+NEEDS_ERASURE
+            +" order by u.user_id for update of u skip locked limit 1";
+    private static final String RECHECK="select exists(select 1 from users u where u.user_id=? and ("+NEEDS_ERASURE+"))";
     @Override public void run(ApplicationArguments ignored){if(enabled)cleanBatch();}
     @Scheduled(fixedDelay=60000,initialDelay=60000) public void scheduled(){if(enabled)cleanBatch();}
     public synchronized int cleanBatch() {
@@ -56,6 +59,10 @@ public class LegacyPersonalDataCleanup implements ApplicationRunner {
                 boolean found=Boolean.TRUE.equals(tx.execute(status->{
                     var ids=jdbc.queryForList(CANDIDATE,UUID.class);if(ids.isEmpty())return false;
                     var account=users.findForSessionUpdate(ids.getFirst()).orElseThrow();
+                    // READ COMMITTED's candidate statement may retain old snapshots of the child tables
+                    // even when FOR UPDATE rechecks the newly committed user tuple. Once the user lock
+                    // is held, a fresh statement must confirm that any erasure work still exists.
+                    if(!Boolean.TRUE.equals(jdbc.queryForObject(RECHECK,Boolean.class,account.getUserId())))return false;
                     // Lock and all erasure work share one transaction, including media retirement.
                     profiles.anonymizeAccount(account);return true;
                 }));
