@@ -245,6 +245,18 @@ python scripts/quality_gate.py integration
 
 Az integrációs runner saját eldobható adatbázisokat hoz létre; ne helyettesítsd őket az alkalmazás adatbázisával. A tesztek nem helyettesítik a kézi képernyőolvasós és használhatósági ellenőrzéseket.
 
+### Vizsga- és statisztikamodulok
+
+Az `AssignmentService` végzi a jogosultság-ellenőrzést és tartja a tranzakcióhatárokat. A csomagon belüli `AssignmentTiming`, `AssignmentAllocation`, `AssignmentDrafts` és `AssignmentGrading` kezeli az időszabályokat, rögzített kiosztást, piszkozatot és értékelést. Ezek a hívó tranzakciójában és a már megszerzett zárak mellett dolgoznak; az `AssignmentEvents` csak sikeres commit után értesít. Az `AssignmentReporting` állítja össze a statisztikát és az analitikát a meglévő, szűrt és batchelt lekérdezésekből.
+
+Az `AssignmentJson` a konfigurált Jackson 3 mapperből készít típusos olvasókat a mentett kiosztáshoz, piszkozathoz és válaszokhoz. A régi mentések hiányzó logikai mezőinek alapértékét csak ezek az olvasók kezelik. A vizsgák `ExerciseSnapshot` DTO-t adnak vissza JPA-entitás helyett; a kezdési/visszaállítási nézet előtte a meglévő megoldás- és tipszűrésen is átmegy. Az új kiosztás `generationMode` mezője `FIXED` vagy `RANDOM_SUBSET`, hiányában `FIXED`; ismeretlen érték hibás kérés. A régi adatbázisbeli kiosztási beállításokat nem írjuk át.
+
+A `ListViews`, a statisztikai és adminnézeti DTO-k rögzítik a válaszmezőket. A dinamikus gyakorlás `DynamicPracticeResult` válasza az ismételt beadáskor is típusos; a korábbi JSONB-eredmények kompatibilisen visszaolvashatók. A validált, feladattípusonként eltérő tananyagtartalom, a szó→szint szótár és a táblánkénti sajátadat-export továbbra is a saját sémáját követi. A ranglista számítása a `LeaderboardService`-ben van.
+
+Az alkalmazáskód JSON-kezelése Jackson 3-at használ; a JWT-könyvtár saját Jackson 2 runtime-adaptere külön függőség marad. Az `OutboundClients` adja a névvel ellátott fordító- és OAuth-klienseket. A fordító 32 szintes parserkorlátja, válaszméret-, worker-, kvóta- és időkorlátai külön megmaradnak; a HTTP-kliens lezárását a Spring kezeli.
+
+A frontendben a `ClassroomStatistics` kezeli a statisztikanézetet, az `AssignmentBuilder` a feladatösszeállítást, a `ProfilePictureSettings` a képkivágást és feltöltést. Az e-mail-, jelszó- és adatvédelmi folyamatok külön `EmailChangeSettings`, `PasswordChangeSettings` és `PrivacySettings` komponensben vannak. Az oldalakon marad a navigáció és a közös adatok kezelése.
+
 
 ## Üzemeltetési diagnosztika
 
