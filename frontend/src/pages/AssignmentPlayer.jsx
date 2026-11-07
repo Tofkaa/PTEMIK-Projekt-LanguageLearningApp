@@ -1,5 +1,5 @@
 import { safeError } from '../utils/safeError';
-import { VocabularyCourseProvider } from '../context/VocabularyCourseContext';
+import { VocabularyCourseProvider, useVocabularyCourse } from '../context/VocabularyCourseContext';
 import { useAuth } from '../context/AuthContext';
 import { getAuthEpoch } from '../services/authSession';
 /**
@@ -24,6 +24,7 @@ import LiveDuration from '../components/LiveDuration.jsx';
 import useStageFocus from '../hooks/useStageFocus';
 import AssignmentReview from '../components/AssignmentReview';
 import useAssignmentDraft from '../hooks/useAssignmentDraft';
+import { hasCourseWords } from '../utils/courseText';
 
 /**
  * @component
@@ -53,13 +54,14 @@ const AssignmentLoader = ({ sessionId }) => {
         <LearningFeedback error={error} />
         {error && <Button onClick={() => setReload(value => value + 1)}>Betöltés újrapróbálása</Button>}
     </Container>;
-    return <VocabularyCourseProvider courseId={attempt.sessionData?.courseId} courseCode={attempt.sessionData?.courseCode}>
+    return <VocabularyCourseProvider courseId={attempt.sessionData?.courseId} courseCode={attempt.sessionData?.courseCode} dictionaryEnabled={attempt.sessionData?.dictionaryEnabled}>
     <AssignmentPlayerSession key={`${sessionId}:${reload}`} attempt={attempt} onReload={() => {
         setAttempt(null); setReload(value => value + 1);
     }} /></VocabularyCourseProvider>;
 };
 
 const AssignmentPlayerSession = ({ attempt, onReload }) => {
+    const course = useVocabularyCourse();
     const { sessionId } = useParams();
     const navigate = useNavigate();
     const sessionData = attempt.sessionData;
@@ -452,18 +454,18 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
 
                         {currentExercise.content?.question && (
                             (() => {
-                                const cleanQuestion = currentExercise.content.question.replace('Translate: ', '').replace('Translate to English: ', '');
-                                const isEnglishQuestion = currentExercise.content?.questionLang === 'en';
+                                const question = currentExercise.content.question;
+                                const hasDictionaryWords = hasCourseWords(currentExercise.content, course.courseCode);
                                 const isDictAllowedByAssignment = details?.allowDictionary ?? true; 
                                 
-                                const showDictionary = isEnglishQuestion && isDictAllowedByAssignment;
-                                const showHint = !isEnglishQuestion && currentExercise.content?.hint && isDictAllowedByAssignment;
+                                const showDictionary = hasDictionaryWords && isDictAllowedByAssignment;
+                                const showHint = (!hasDictionaryWords || !course.dictionaryEnabled) && currentExercise.content?.hint && isDictAllowedByAssignment;
 
                                 return (
                                     <div className="mb-4 text-center">
                                         <h2 tabIndex={0} lang={currentExercise.content?.questionLang || 'hu'} className="fs-4 fw-bold p-3 border border-secondary rounded bg-black bg-opacity-25 mx-auto text-body" style={{ maxWidth: '800px' }}>
                                                 <ClickableText 
-                                                    text={cleanQuestion} 
+                                                    text={question}
                                                     lang={currentExercise.content?.questionLang}
                                                     languageParts={currentExercise.content?.questionParts}
                                                     disabled={!showDictionary}
@@ -472,7 +474,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                                                     hintDirection={currentExercise.content.hintDirection}
                                                 />
                                         </h2>
-                                        {showDictionary && <p lang="hu" className="small text-body-secondary mt-3">Az aláhúzott szavak fordítása Enterrel vagy Szóközzel megnyitható.</p>}
+                                        {showDictionary && (course.dictionaryEnabled || currentExercise.content?.hint) && <p lang="hu" className="small text-body-secondary mt-3">Az aláhúzott szavak fordítása Enterrel vagy Szóközzel megnyitható.</p>}
 
                                         {showHint && (
                                             <div tabIndex={0} role="note" aria-labelledby="assignment-hint-title" aria-describedby="assignment-hint-content" className="d-inline-block text-start mt-2 px-3 py-2 rounded shadow-sm" style={{ backgroundColor: 'rgba(13, 202, 240, 0.1)', borderLeft: '4px solid #0dcaf0' }}>

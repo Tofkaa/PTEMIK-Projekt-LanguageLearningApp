@@ -7,6 +7,16 @@ import Settings from '../../pages/Settings';
 import { classroomApi } from '../../services/classroomApi';
 import { assignmentApi } from '../../services/assignmentApi';
 
+vi.mock('../../services/courseApi', () => ({ courseApi: {
+    list: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+    adminList: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+} }));
 vi.mock('../../services/classroomApi', () => ({ classroomApi: { getTeacherClassrooms: vi.fn() } }));
 vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn() } }));
 vi.mock('../../services/api', () => ({ default: { put: vi.fn() } }));
@@ -32,7 +42,7 @@ describe('named modal controls', () => {
         const dialog = await screen.findByRole('dialog', { name: 'Új osztály létrehozása' });
         expect(within(dialog).getByRole('textbox', { name: 'Osztály neve' })).toBeRequired();
         expect(within(dialog).getByRole('textbox', { name: 'Leírás' })).toBeInTheDocument();
-        expect(within(dialog).getByRole('combobox', { name: 'Tanított Nyelv (Kurzus)' })).toHaveValue('en');
+        await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Tanított Nyelv (Kurzus)' })).toHaveValue('course-en'));
         const close = within(dialog).getByRole('button', { name: 'Ablak bezárása' });
         close.focus();
         if (method === 'Escape') fireEvent.keyDown(close, { key: 'Escape', keyCode: 27 });

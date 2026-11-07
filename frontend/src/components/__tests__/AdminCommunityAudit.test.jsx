@@ -6,6 +6,7 @@ import SystemLogs from '../admin/SystemLogs';
 import ChallengeHistory from '../ChallengeHistory';
 import AdminDashboard from '../../pages/AdminDashboard';
 import { adminApi } from '../../services/adminApi';
+import { courseApi } from '../../services/courseApi';
 import api from '../../services/api';
 
 const notifications = vi.hoisted(() => ({ totalHistory: 0 }));
@@ -16,6 +17,7 @@ vi.mock('../../services/adminApi', () => ({ adminApi: {
     getAllTopics: vi.fn(), getAllAchievements: vi.fn(), getAllClassrooms: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../services/courseApi', () => ({ courseApi: { adminList: vi.fn() } }));
 
 const users = [
     { userId: 'self', name: 'Admin', email: 'admin@example.test', role: 'ADMIN', active: true },
@@ -26,6 +28,7 @@ const history = [{ challengeId: 'duel', challengerName: 'Admin', opponentName: '
 
 beforeEach(() => {
     vi.resetAllMocks();
+    courseApi.adminList.mockResolvedValue({ data: { items: [] } });
     notifications.totalHistory = 0;
     adminApi.getAllUsers.mockImplementation(async params => ({ data: { items: structuredClone(users).filter(u => (u.name + u.email).toLowerCase().includes(params.q || '')) } }));
     adminApi.updateUserRole.mockResolvedValue({});
@@ -189,7 +192,7 @@ describe('community background updates and log semantics', () => {
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló'];
+        const names = ['Felhasználók', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló'];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {

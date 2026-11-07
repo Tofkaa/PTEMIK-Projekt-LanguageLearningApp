@@ -19,14 +19,7 @@ import TranslationHint from '../components/TranslationHint.jsx';
 import DurationText from '../components/DurationText.jsx';
 import LiveDuration from '../components/LiveDuration.jsx';
 import useStageFocus from '../hooks/useStageFocus';
-
-
-const LANGUAGE_NAMES = {
-        'hu': 'Magyar',
-        'en': 'Angol',
-        'es': 'Spanyol',
-        'de': 'Német'
-    };
+import { hasCourseWords, languageName } from '../utils/courseText';
 
 const SALT = import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT;
 const generateHash = (input) => {
@@ -454,8 +447,8 @@ const LessonPlayer = () => {
         
         const getTitle = () => {
             if (type === 'TRANSLATION') {
-                const qLang = LANGUAGE_NAMES[content?.questionLang] || content?.questionLang?.toUpperCase() || 'Ismeretlen';
-                const aLang = LANGUAGE_NAMES[content?.answerLang] || content?.answerLang?.toUpperCase() || 'Ismeretlen';
+                const qLang = languageName(content?.questionLang);
+                const aLang = languageName(content?.answerLang);
                 return `Fordítás (${qLang} ➔ ${aLang})`;
             }
             switch (type) {
@@ -465,7 +458,8 @@ const LessonPlayer = () => {
                 default: return 'Feladat';
             }
         };
-        const allowDictionary = content?.questionLang !== 'hu';
+        const allowDictionary = hasCourseWords(content, attempt?.courseCode || user?.activeCourseCode);
+        const courseDictionaryEnabled = attempt?.dictionaryEnabled ?? true;
         const Instruction = 'h1';
 
         return (
@@ -491,6 +485,7 @@ const LessonPlayer = () => {
                       <h2 tabIndex={0} lang={content?.questionLang || 'hu'} className="fw-bold text-light mb-0" style={{ lineHeight: '1.4', fontSize: '1.8rem' }}>
 
                                 <ClickableText 
+                                    key={`${currentExercise.exerciseId}:${currentIndex}`}
                                     text={questionText} 
                                     lang={content?.questionLang}
                                     languageParts={content?.questionParts}
@@ -502,9 +497,9 @@ const LessonPlayer = () => {
                                     onWordClick={(word) => setClickedWords(prev => new Set(prev).add(word))}
                                 />
                         </h2>
-                        {allowDictionary && !challengeId && <p lang="hu" className="small text-body-secondary mt-3 mb-0">Az aláhúzott szavak fordítása Enterrel vagy Szóközzel megnyitható.</p>}
+                        {allowDictionary && !challengeId && (courseDictionaryEnabled || content?.hint) && <p lang="hu" className="small text-body-secondary mt-3 mb-0">Az aláhúzott szavak fordítása Enterrel vagy Szóközzel megnyitható.</p>}
 
-                       {!allowDictionary && content?.hint && (
+                       {(!allowDictionary || !courseDictionaryEnabled) && content?.hint && (
                             <div tabIndex={0} role="note" aria-labelledby="lesson-hint-title" aria-describedby="lesson-hint-content" className="d-inline-block text-start mt-2 px-3 py-2 rounded" style={{ backgroundColor: 'rgba(13, 202, 240, 0.1)', borderLeft: '4px solid #0dcaf0' }}>
                                 <span id="lesson-hint-title" lang="hu" className="small text-light fw-bold text-uppercase" style={{ letterSpacing: '1px' }}>
                                     <i className="bi bi-lightbulb me-2 text-warning"></i>Tipp a fordításhoz
@@ -577,7 +572,7 @@ const LessonPlayer = () => {
     }
 
     return (
-        <VocabularyCourseProvider courseId={attempt?.courseId} courseCode={attempt?.courseCode}>
+        <VocabularyCourseProvider courseId={attempt?.courseId} courseCode={attempt?.courseCode} dictionaryEnabled={attempt?.dictionaryEnabled}>
         <div className="min-vh-100 pb-5 text-light d-flex align-items-center">
             <Container>
                 {/* Progress Bar Header */}

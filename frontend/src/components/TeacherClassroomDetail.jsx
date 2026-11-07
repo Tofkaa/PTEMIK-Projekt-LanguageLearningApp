@@ -29,7 +29,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
     const location = useLocation();
 
     const classroomName = classroom?.name || location.state?.className || 'Osztályterem Kezelése';
-    const classroomCourseCode = classroom?.courseCode || location.state?.courseCode || 'en';
+    const classroomCourseId = classroom?.courseId || location.state?.courseId;
 
     // State definitions
     const [pendingMembers, setPendingMembers] = useState([]);
@@ -277,7 +277,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
                     </span>}>
 
                     <div className="mb-4 mt-3">
-                        <AssignmentBuilder classroomId={classroomId} classroomCourseCode={classroomCourseCode} acceptedMembers={acceptedMembers} onCreated={fetchDashboardData} />
+                        <AssignmentBuilder classroomId={classroomId} classroomCourseId={classroomCourseId} acceptedMembers={acceptedMembers} onCreated={fetchDashboardData} />
                     </div>
 
             <Tabs id="teacher-assignment-tabs" aria-label="Kiosztott feladatok állapota" defaultActiveKey="active" className="mb-3 border-secondary custom-dark-tabs">

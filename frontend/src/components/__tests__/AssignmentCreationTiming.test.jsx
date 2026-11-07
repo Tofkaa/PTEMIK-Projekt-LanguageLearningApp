@@ -31,19 +31,19 @@ beforeEach(() => {
 });
 
 it('refreshes accepted members when a summary snapshot changes without new notification IDs', async () => {
-    const tree = <MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>;
+    const tree = <MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>;
     const view = render(tree);
     await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' });
     fireEvent.click(screen.getByRole('tab', { name: /Tagság kezelése/ }));
     expect(await screen.findByRole('button', { name: 'Kirúgás: Anna#undefined' })).toBeInTheDocument();
     classroomApi.getMembers.mockResolvedValue({ data: [] });
     notification.summaryRevision++;
-    view.rerender(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    view.rerender(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Kirúgás: Anna#undefined' })).not.toBeInTheDocument());
 });
 
 async function prepare() {
-    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' }));
     const dialog = await screen.findByRole('dialog', { name: 'Feladat / Tananyag Összeállítása' });
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Cím', exact: true }), { target: { value: 'Időpróba' } });
@@ -62,7 +62,7 @@ async function prepare() {
 async function openPendingMember(isProcessed = () => false) {
     const member = { memberId: 'member', userId: 'student', studentName: 'Anna', userTag: '42' };
     classroomApi.getMembers.mockImplementation((id, status) => Promise.resolve({ data: status === 'PENDING' && !isProcessed() ? [member] : [] }));
-    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
     await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' });
     fireEvent.click(screen.getByRole('tab', { name: 'Tagság kezelése' }));
     return screen.findByRole('button', { name: 'Csatlakozás elfogadása: Anna#42' });
@@ -77,7 +77,7 @@ it.each([0, 4])('names statistics and handles progress when the assignment count
         assignmentHeaders: [{ assignmentId: 'missing', title: 'Első vizsga' }, { assignmentId: 'zero', title: 'Második vizsga' }],
         heatmapData: [{ studentName: 'Anna', scores: { zero: 0 } }], topMistakes: [],
     } });
-    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
     await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' });
     fireEvent.click(screen.getByRole('tab', { name: 'Statisztika & Haladás' }));
     expect(await screen.findByRole('heading', { name: 'Osztálystatisztikák', level: 2 })).toBeInTheDocument();
@@ -103,7 +103,7 @@ it('marks mistake question languages separately and distinguishes repeated quest
     assignmentApi.getAdvancedClassroomStatistics.mockResolvedValue({ data: { assignmentHeaders: [], heatmapData: [],
         topMistakes: [1, 2].map(() => ({ question: 'Which animal can fly?', assignmentTitle: 'Vizsga', mistakeCount: 1, exercise })),
     } });
-    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
     await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' });
     fireEvent.click(screen.getByRole('tab', { name: 'Statisztika & Haladás' }));
     fireEvent.click(await screen.findByRole('tab', { name: 'Gyakori Hibák' }));

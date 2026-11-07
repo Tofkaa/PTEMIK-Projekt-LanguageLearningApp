@@ -7,9 +7,9 @@ export const lessonApi = {
   
     getAllLessons: () => api.get('/lessons/all-for-challenge'),
     getLessonExercises: (lessonId) => api.get(`/lessons/${lessonId}/exercises`),
-    getAllLessonsForChallenge: (courseCode) => {
+    getAllLessonsForChallenge: (courseId) => {
         return api.get('/lessons/all-for-challenge', {
-            params: { courseCode: courseCode }
+            params: { courseId }
         });
     }
 

@@ -17,6 +17,9 @@ import { assignmentApi } from '../../services/assignmentApi';
 
 const auth = vi.hoisted(() => ({ user: { userId: 'me', name: 'Teszt', userTag: '42', email: 'test@example.test',
     preferredDifficulty: 'DYNAMIC', authProvider: 'LOCAL' }, setUser: vi.fn(), logout: vi.fn() }));
+vi.mock('../../services/courseApi', () => ({ courseApi: {
+    list: async () => ({ data: { items: [{ courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true }] } }),
+} }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
@@ -162,13 +165,15 @@ describe('community ranking and challenge navigation', () => {
 });
 
 describe('persistent settings feedback and grading', () => {
-    it('labels registration choices without submitting a registration', () => {
+    it('labels registration choices without submitting a registration', async () => {
         render(<MemoryRouter><Register /></MemoryRouter>);
+        await screen.findByRole('option', { name: 'Angol (en)' });
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en'));
         expect(screen.getByRole('textbox', { name: 'Teljes név' })).toHaveAttribute('autocomplete', 'name');
         expect(screen.getByRole('textbox', { name: 'Email cím' })).toHaveAttribute('autocomplete', 'email');
         expect(screen.getByRole('button', { name: 'Belépés Google fiókkal' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Belépés Discord fiókkal' })).toBeInTheDocument();
-        expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('en');
+        expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en');
         expect(screen.getByRole('combobox', { name: 'Tanulási Mód' })).toHaveValue('DYNAMIC');
         const role = screen.getByRole('group', { name: 'Fiók típusa' });
         fireEvent.click(within(role).getByRole('radio', { name: 'Tanár' }));
@@ -179,6 +184,8 @@ describe('persistent settings feedback and grading', () => {
         api.post.mockRejectedValueOnce({ response: { data: { message: 'Ez az e-mail-cím már foglalt.' } } })
             .mockResolvedValueOnce({});
         render(<MemoryRouter><Register /></MemoryRouter>);
+        await screen.findByRole('option', { name: 'Angol (en)' });
+        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en'));
         fireEvent.change(screen.getByRole('textbox', { name: 'Teljes név' }), { target: { value: 'Teszt Elek' } });
         const email = screen.getByRole('textbox', { name: 'Email cím' });
         fireEvent.change(email, { target: { value: 'first@example.test' } });

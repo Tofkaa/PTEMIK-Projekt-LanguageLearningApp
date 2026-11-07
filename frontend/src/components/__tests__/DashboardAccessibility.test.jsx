@@ -5,12 +5,22 @@ import Dashboard from '../../pages/Dashboard';
 import NavigationBar from '../NavigationBar';
 import api from '../../services/api';
 
+vi.mock('../../services/courseApi', () => ({ courseApi: {
+    list: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+    adminList: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+} }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 vi.mock('../Leaderboard', () => ({ default: () => null }));
 vi.mock('../TutorialTour', () => ({ default: () => null }));
 vi.mock('../ThemeToggle', () => ({ default: () => null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({
-    user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseCode: 'en' },
+    user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseId: 'course-en', activeCourseCode: 'en' },
     changeLanguage: vi.fn(), logout: vi.fn(),
 }) }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
@@ -117,7 +127,8 @@ describe('dashboard screen reader context', () => {
         expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAccessibleName('Dashboard');
         expect(screen.getByRole('link', { name: 'Osztálytermek' })).toHaveAccessibleName('Osztálytermek');
         fireEvent.click(screen.getByRole('button', { name: 'Tanult nyelv: Angol' }));
-        expect(await screen.findByRole('button', { name: 'Angol' })).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByRole('button', { name: 'Spanyol' })).toHaveAttribute('aria-pressed', 'false');
+        expect(await screen.findByRole('option', { name: 'Angol (en)' })).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Kurzus kiválasztása' })).toHaveValue('course-en');
+        expect(screen.getByRole('option', { name: 'Spanyol (es)' })).toHaveValue('course-es');
     });
 });

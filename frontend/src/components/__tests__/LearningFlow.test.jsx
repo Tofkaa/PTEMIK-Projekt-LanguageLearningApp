@@ -52,8 +52,8 @@ async function openLesson() {
     api.post.mockClear();
 }
 
-async function openAssignment({ feedback = false, items = questions, dictionary = false } = {}) {
-    assignmentApi.getSession.mockResolvedValue({ data: { sessionData: { exercises: items, classroomId: 'classroom' },
+async function openAssignment({ feedback = false, items = questions, dictionary = false, courseCode, courseId } = {}) {
+    assignmentApi.getSession.mockResolvedValue({ data: { sessionData: { exercises: items, classroomId: 'classroom', courseCode, courseId },
         assignmentDetails: { hasFeedback: feedback, allowRetries: false, test: true, allowDictionary: dictionary }, revision: 0 } });
     await act(async () => {
     render(<MemoryRouter initialEntries={[{ pathname: '/assignment/session/example/play', state: {
@@ -85,6 +85,42 @@ function activate(name) {
 }
 
 describe('lesson focus and feedback', () => {
+    it('uses the fixed lesson course for a foreign span and auto-adds only its intact word', async () => {
+        const content = { question: 'Fordítsd: Äpfel', questionLang: 'hu-HU', answerLang: 'hu', questionParts: [
+            { text: 'Fordítsd: ', lang: 'hu-HU' }, { text: 'Äpfel', lang: 'de' },
+        ] };
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'german-attempt', courseId: 'course-de', courseCode: 'de',
+            exercises: [{ ...questions[0], content }] } });
+        await openLesson();
+        expect(screen.getByRole('button', { name: 'Äpfel' })).toHaveAttribute('lang', 'de');
+        typeAnswer('almák');
+        activate('Ellenőrzés');
+        await screen.findByText('Helyes válasz.');
+        expect(api.post).toHaveBeenCalledWith('/vocabulary/known-batch', { words: ['äpfel'], courseId: 'course-de' });
+    });
+
+    it('recomputes auto-add candidates for consecutive exercises with identical wording', async () => {
+        const content = { question: 'Äpfel', questionLang: 'de', answerLang: 'hu' };
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'german-attempt', courseId: 'course-de', courseCode: 'de',
+            exercises: questions.map(question => ({ ...question, content })) } });
+        await openLesson();
+        typeAnswer('almák');activate('Ellenőrzés');
+        await screen.findByText('Helyes válasz.');activate('Tovább');
+        typeAnswer('almák');activate('Ellenőrzés');
+        await screen.findByRole('button', { name: 'Befejezés és Értékelés' });
+        const batches = api.post.mock.calls.filter(([url]) => url === '/vocabulary/known-batch');
+        expect(batches).toHaveLength(2);
+        for (const [, body] of batches) expect(body).toEqual({ words: ['äpfel'], courseId: 'course-de' });
+    });
+
+    it('gets the translation task name from the declared languages for a new language', async () => {
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'italian-attempt', courseId: 'course-it', courseCode: 'it',
+            exercises: [{ ...questions[0], content: { question: 'Mela', questionLang: 'it', answerLang: 'hu' } }] } });
+        await openLesson();
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fordítás (Olasz ➔ Magyar)');
+        expect(screen.getByRole('button', { name: 'Mela' })).toHaveAttribute('lang', 'it');
+    });
+
     it.each([false, true])('offers replay only for ordinary practice after a failed result (challenge=%s)', async challenge => {
         api.post.mockImplementation(async url => ({ data: /\/attempts(?:\?|$)/.test(url)
             ? { attemptId: 'one-attempt', exercises: [questions[0]], difficulty: 'EASY' }
@@ -308,6 +344,52 @@ describe('lesson focus and feedback', () => {
 });
 
 describe('assignment flow', () => {
+    it.each([
+        ['de', 'Äpfel', 'äpfel'], ['fr', 'Été', 'été'], ['es', 'Niño', 'niño'],
+    ])('opens the %s course dictionary with the intact accented word', async (code, word, key) => {
+        await openAssignment({ dictionary: true, courseCode: code, courseId: `course-${code}`,
+            items: [{ ...questions[0], content: { question: word, questionLang: code, answerLang: 'hu' } }] });
+        api.post.mockResolvedValueOnce({ data: { translation: 'jelentés', srsLevel: 1 } });
+        fireEvent.click(screen.getByRole('button', { name: word }));
+        const dialog = await screen.findByRole('dialog');
+        await waitFor(() => expect(dialog).toHaveTextContent('jelentés'));
+        expect(api.post).toHaveBeenCalledWith('/vocabulary/lookup',
+            { word: key, source: 'LESSON', courseId: `course-${code}` },
+            expect.objectContaining({ signal: expect.any(AbortSignal), courseId: `course-${code}` }));
+    });
+
+    it.each([true, false])('respects teacher policy for a foreign span inside a Hungarian question: %s', async dictionary => {
+        await openAssignment({ dictionary, courseCode: 'de', courseId: 'course-de', items: [{ ...questions[0], content: {
+            question: 'Fordítsd: Äpfel', questionLang: 'hu', answerLang: 'hu', questionParts: [
+                { text: 'Fordítsd: ', lang: 'hu' }, { text: 'Äpfel', lang: 'de-DE' },
+            ],
+        } }] });
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Fordítsd: Äpfel');
+        if (dictionary) expect(screen.getByRole('button', { name: 'Äpfel' })).toHaveAttribute('lang', 'de-DE');
+        else expect(screen.queryByRole('button', { name: 'Äpfel' })).not.toBeInTheDocument();
+        expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('keeps a foreign question plain when the teacher disables the dictionary', async () => {
+        await openAssignment({ courseCode: 'de', courseId: 'course-de', items: [{ ...questions[0], content: {
+            question: 'Äpfel', questionLang: 'de', answerLang: 'hu',
+        } }] });
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Äpfel');
+        expect(screen.queryByRole('button', { name: 'Äpfel' })).not.toBeInTheDocument();
+        expect(api.post).not.toHaveBeenCalled();
+    });
+
+    it('preserves the original question and its language spans without stripping an English prefix', async () => {
+        await openAssignment({ dictionary: true, courseCode: 'de', courseId: 'course-de', items: [{ ...questions[0], content: {
+            question: 'Translate: Äpfel', questionLang: 'en', answerLang: 'hu', questionParts: [
+                { text: 'Translate: ', lang: 'en' }, { text: 'Äpfel', lang: 'de' },
+            ],
+        } }] });
+        expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Translate: Äpfel');
+        expect(screen.getByRole('button', { name: 'Äpfel' })).toHaveAttribute('lang', 'de');
+        expect(screen.queryByRole('button', { name: 'Translate' })).not.toBeInTheDocument();
+    });
+
     it.each([true, false])('respects teacher dictionary policy for bilingual hints: %s', async dictionary => {
         await openAssignment({ dictionary, items: [{ ...questions[0], content: { ...questions[0].content,
             hint: 'alma = apple', hintDirection: 'hu-to-target', hintParts: [

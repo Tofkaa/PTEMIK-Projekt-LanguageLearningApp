@@ -10,6 +10,9 @@ export const adminApi = {
     getSystemLogs: (params, signal) => api.get('/admin/logs', { params, signal }),
 
     // --- TANANYAG CMS ---
+    previewImport: data => api.post('/admin/curriculum/import/preview', data),
+    commitImport: data => api.post('/admin/curriculum/import/commit', data),
+    importTemplate: data => api.post('/admin/curriculum/import/template', data),
     importCurriculum: (data) => api.post('/admin/curriculum/import', data),
     importLessons: (topicId, data) => api.post(`/admin/curriculum/topic/${topicId}/lesson/import`, data),
     importExercises: (lessonId, data) => api.post(`/admin/curriculum/lesson/${lessonId}/exercise/import`, data),

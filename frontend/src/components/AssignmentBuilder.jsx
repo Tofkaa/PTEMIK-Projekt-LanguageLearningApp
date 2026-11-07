@@ -9,7 +9,7 @@ import AssignmentInitialTiming from './AssignmentInitialTiming';
 import LearningFeedback from './LearningFeedback';
 
 /** Teacher assignment creation state, selection and submission lifecycle. */
-export default function AssignmentBuilder({ classroomId, classroomCourseCode, acceptedMembers, onCreated }) {
+export default function AssignmentBuilder({ classroomId, classroomCourseId, acceptedMembers, onCreated }) {
     const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
     const [initialTiming, setInitialTiming] = useState({});
     const [assignmentError, setAssignmentError] = useState('');
@@ -46,12 +46,17 @@ export default function AssignmentBuilder({ classroomId, classroomCourseCode, ac
     const [previewExerciseId, setPreviewExerciseId] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const openAssignmentModal = async () => {
+        if (!classroomCourseId) {
+            setAssignmentError('Az osztályterem kurzusa nem tölthető be. Frissítsd az oldalt.');
+            return;
+        }
         try {
-            const res = await lessonApi.getAllLessonsForChallenge(classroomCourseCode);
+            const res = await lessonApi.getAllLessonsForChallenge(classroomCourseId);
             setLessons(res.data);
             setIsAssignmentModalOpen(true);
         } catch (error) {
             console.error("Hiba a leckék betöltésekor:", safeError(error));
+            setAssignmentError('Nem sikerült betölteni az osztályterem leckéit. Próbáld újra.');
         }
     };
 
@@ -177,6 +182,7 @@ export default function AssignmentBuilder({ classroomId, classroomCourseCode, ac
 
     return (<>
         <Button variant="primary" className="fw-bold px-4 shadow-sm" onClick={openAssignmentModal}>+ Új Feladat / Teszt Kiírása</Button>
+        {!isAssignmentModalOpen && <LearningFeedback error={assignmentError} />}
            <Modal
                 show={isAssignmentModalOpen}
                 aria-labelledby="assignment-builder-title"

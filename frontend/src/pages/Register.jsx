@@ -1,3 +1,4 @@
+import CoursePicker from '../components/CoursePicker';
 import { oauthAuthorizationUrl } from '../utils/oauthAuthorization';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import { readInvitation } from '../utils/invitationIntent';
@@ -12,11 +13,7 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import LearningFeedback from '../components/LearningFeedback';
 import useStageFocus from '../hooks/useStageFocus';
 
-const AVAILABLE_COURSES = {
-    'en': { name: 'Angol', flag: '🇬🇧' },
-    'es': { name: 'Spanyol', flag: '🇪🇸' },
-    'de': { name: 'Német', flag: '🇩🇪' }
-};
+
 
 const Register = () => {
     const { theme } = useTheme();
@@ -26,7 +23,7 @@ const Register = () => {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [preferredDifficulty, setPreferredDifficulty] = useState(sessionStorage.getItem('reg_preferredDifficulty') || 'DYNAMIC');
     const [role, setRole] = useState(sessionStorage.getItem('reg_role') || 'STUDENT');
-    const [courseCode, setCourseCode] = useState(sessionStorage.getItem('reg_courseCode') || 'en');
+    const [courseId, setCourseId] = useState(sessionStorage.getItem('reg_courseId') || '');
     
     const [acceptTerms, setAcceptTerms] = useState(sessionStorage.getItem('reg_acceptTerms') === 'true');
     
@@ -43,9 +40,9 @@ const Register = () => {
         sessionStorage.setItem('reg_email', email);
         sessionStorage.setItem('reg_preferredDifficulty', preferredDifficulty);
         sessionStorage.setItem('reg_role', role);
-        sessionStorage.setItem('reg_courseCode', courseCode);
+        sessionStorage.setItem('reg_courseId', courseId);
         sessionStorage.setItem('reg_acceptTerms', acceptTerms.toString());
-    }, [name, email, password, confirmPassword, preferredDifficulty, role, courseCode, acceptTerms]);
+    }, [name, email, password, confirmPassword, preferredDifficulty, role, courseId, acceptTerms]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -59,6 +56,7 @@ const Register = () => {
         const policyError = passwordError(password);
         if (policyError) { setError(policyError); return; }
         
+        if (!courseId) { setError('Válassz kurzust a regisztrációhoz.'); return; }
         setIsSubmitting(true);
         const epoch = beginAuthentication(false);
 
@@ -69,7 +67,7 @@ const Register = () => {
                 password,
                 preferredDifficulty,
                 role,
-                courseCode ,
+                courseId,
                 acceptTerms
             }, { _authEpoch: epoch, timeout: 15000, skipGlobalError: true }));
 
@@ -82,6 +80,7 @@ const Register = () => {
             sessionStorage.removeItem('reg_preferredDifficulty');
             sessionStorage.removeItem('reg_role');
             sessionStorage.removeItem('reg_courseCode');
+            sessionStorage.removeItem('reg_courseId');
             sessionStorage.removeItem('reg_acceptTerms');
 
         } catch (err) {
@@ -201,19 +200,7 @@ const Register = () => {
 
                                 <Form.Group controlId="registration-course" className="mb-4 p-3 border border-secondary rounded bg-dark bg-opacity-50 shadow-sm">
                                     <Form.Label className="text-light fw-bold"><span aria-hidden="true">🌍 </span>Melyik nyelvet szeretnéd tanulni?</Form.Label>
-                                    <Form.Select 
-                                        value={courseCode}
-                                        onChange={(e) => setCourseCode(e.target.value)}
-                                        className="bg-secondary text-light border-0 shadow-sm"
-                                        style={{ cursor: 'pointer' }}
-                                        disabled={isSubmitting}
-                                    >
-                                        {Object.entries(AVAILABLE_COURSES).map(([code, data]) => (
-                                            <option key={code} value={code}>
-                                                {data.flag} {data.name}
-                                            </option>
-                                        ))}
-                                    </Form.Select>
+                                    <CoursePicker id="registration-course" value={courseId} onChange={setCourseId} disabled={isSubmitting} />
                                 </Form.Group>
 
                                 <Form.Group controlId="registration-difficulty" className="mb-4 p-3 border border-secondary rounded bg-dark bg-opacity-50 shadow-sm">

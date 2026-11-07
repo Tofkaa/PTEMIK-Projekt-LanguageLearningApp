@@ -1,3 +1,4 @@
+import { courseDisplayName } from '../utils/courseDisplay';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
 import ListToolbar from './ListToolbar';
@@ -14,11 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext'
 import { formatToLocalDisplay } from '../utils/dateUtils';
 
-const AVAILABLE_COURSES = {
-    'en': { name: 'Angol', flag: '🇬🇧' },
-    'es': { name: 'Spanyol', flag: '🇪🇸' },
-    'de': { name: 'Német', flag: '🇩🇪' }
-};
+
 
 /**
  * @component
@@ -65,8 +62,8 @@ const ChallengeHistory = () => {
                     const iAmChallenger = challenge.challengerName === user?.name;
                     const opponentName = iAmChallenger ? challenge.opponentName : challenge.challengerName;
 
-                    const courseCode = challenge.language || challenge.courseCode || 'en'; 
-                    const courseData = AVAILABLE_COURSES[courseCode] || { name: 'Ismeretlen', flag: '🏳️' };
+                    const courseCode = challenge.language || challenge.courseCode;
+                    const courseData = { name: courseDisplayName({ ...challenge, courseCode }), flag: '' };
 
                     return (
                         <Col md={12} key={challenge.challengeId} className="mb-3">

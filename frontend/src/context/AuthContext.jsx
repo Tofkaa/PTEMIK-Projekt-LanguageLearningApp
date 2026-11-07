@@ -15,9 +15,19 @@ const courseKey = value => JSON.stringify([value?.userId, value?.activeCourseId,
 const mergeProfile = (current, data) => {
     if (!current) return { ...data, activeCourseRevision: revision(data) };
     const next = { ...current, ...data };
+    if (data.activeCourseId && data.activeCourseId !== current.activeCourseId && data.activeCourseRevision >= revision(current)) {
+        next.activeCourseName = data.activeCourseName;
+        next.activeCourseFlagUrl = data.activeCourseFlagUrl;
+        next.activeCourseDictionaryEnabled = data.activeCourseDictionaryEnabled;
+        next.activeCourseStatus = data.activeCourseStatus;
+    }
     if (!Number.isSafeInteger(data.activeCourseRevision) || data.activeCourseRevision < revision(current)) {
         next.activeCourseId = current.activeCourseId;
         next.activeCourseCode = current.activeCourseCode;
+        next.activeCourseName = current.activeCourseName;
+        next.activeCourseFlagUrl = current.activeCourseFlagUrl;
+        next.activeCourseDictionaryEnabled = current.activeCourseDictionaryEnabled;
+        next.activeCourseStatus = current.activeCourseStatus;
         next.activeCourseRevision = revision(current);
     }
     return next;
@@ -122,8 +132,10 @@ export const AuthProvider = ({ children }) => {
         const onFocus = () => { if (userRef.current) void refreshProfile(); };
         const onVisibility = () => { if (document.visibilityState === 'visible') onFocus(); };
         window.addEventListener('storage', onStorage); window.addEventListener('focus', onFocus);
+        window.addEventListener('course-catalog-updated', onFocus);
         document.addEventListener('visibilitychange', onVisibility);
-        return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onVisibility); };
+        return () => { window.removeEventListener('storage', onStorage); window.removeEventListener('focus', onFocus);
+            window.removeEventListener('course-catalog-updated', onFocus); document.removeEventListener('visibilitychange', onVisibility); };
     }, [refreshProfile]);
 
     const updateProfile = async userData => {
@@ -165,13 +177,13 @@ export const AuthProvider = ({ children }) => {
             }), true);
         } catch (error) { if (!axios.isCancel(error)) console.error('Error during server-side logout:', safeError(error)); }
     };
-    const changeLanguage = async courseCode => {
+    const changeLanguage = async courseId => {
         const snapshot = authSnapshot(); const request = ++courseRequest.current;
         ++vocabularyRequest.current; setVocabularyMap({});
         const pending = courseQueue.current.then(async () => {
             requireCurrentAuth(snapshot);
             try {
-                const response = await userApi.changeActiveCourse(courseCode, revision(userRef.current), crypto.randomUUID());
+                const response = await userApi.changeActiveCourse(courseId, revision(userRef.current), crypto.randomUUID());
                 requireCurrentAuth(snapshot);
                 const next = publishProfile(response.data, snapshot);
                 if (next) broadcastCourse(next);
@@ -193,10 +205,17 @@ export const AuthProvider = ({ children }) => {
     }, [publishProfile]);
     const syncCourseSelection = useCallback((ownerId, data) => {
         if (userRef.current?.userId !== ownerId || !data?.activeCourseId || !Number.isSafeInteger(data.activeCourseRevision)
-                || data.activeCourseRevision <= revision(userRef.current)) return false;
+                || data.activeCourseRevision < revision(userRef.current)) return false;
         const snapshot = authSnapshot();
+        const metadata = Object.fromEntries(['activeCourseName', 'activeCourseFlagUrl', 'activeCourseStatus', 'activeCourseDictionaryEnabled']
+            .filter(key => data[key] !== undefined).map(key => [key, data[key]]));
+        if (data.activeCourseRevision === revision(userRef.current)) {
+            if (data.activeCourseId === userRef.current.activeCourseId && Object.keys(metadata).some(key => metadata[key] !== userRef.current[key]))
+                publishProfile({ userId: ownerId, activeCourseId: data.activeCourseId, activeCourseRevision: data.activeCourseRevision, ...metadata }, snapshot);
+            return false;
+        }
         const next = publishProfile({ userId: ownerId, activeCourseId: data.activeCourseId,
-            activeCourseCode: data.activeCourseCode, activeCourseRevision: data.activeCourseRevision }, snapshot);
+            activeCourseCode: data.activeCourseCode, activeCourseRevision: data.activeCourseRevision, ...metadata }, snapshot);
         if (next) { broadcastCourse(next); void fetchVocabularyMap(snapshot, next); return true; }
         return false;
     }, [publishProfile, fetchVocabularyMap]);

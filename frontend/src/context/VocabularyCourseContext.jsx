@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
 import { useAuth } from './AuthContext';
 const VocabularyCourseContext = createContext(null);
-export function VocabularyCourseProvider({ courseId, courseCode, children }) {
-    return <VocabularyCourseContext.Provider value={courseId ? { courseId, courseCode, revision: 0 } : null}>
+export function VocabularyCourseProvider({ courseId, courseCode, dictionaryEnabled = true, children }) {
+    return <VocabularyCourseContext.Provider value={courseId ? { courseId, courseCode, dictionaryEnabled, revision: 0 } : null}>
         {children}
     </VocabularyCourseContext.Provider>;
 }
@@ -10,5 +10,5 @@ export function VocabularyCourseProvider({ courseId, courseCode, children }) {
 export function useVocabularyCourse() {
     const fixed = useContext(VocabularyCourseContext);
     const { user } = useAuth() || {};
-    return fixed || { courseId: user?.activeCourseId, courseCode: user?.activeCourseCode, revision: user?.activeCourseRevision };
+    return fixed || { courseId: user?.activeCourseId, courseCode: user?.activeCourseCode, dictionaryEnabled: user?.activeCourseDictionaryEnabled ?? true, revision: user?.activeCourseRevision };
 }

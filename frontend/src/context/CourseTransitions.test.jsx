@@ -43,6 +43,31 @@ it('serializes rapid switches in intent order and publishes the final course', a
     expect(screen.getByLabelText('course')).toHaveTextContent('es');
 });
 
+it('refreshes lifecycle and dictionary metadata without inventing a course selection revision', async () => {
+    await mount();vocabularyApi.getVocabularyMap.mockClear();
+    await act(() => auth.syncCourseSelection('student', { ...profile('en'), activeCourseName: 'Business English', activeCourseStatus: 'ARCHIVED', activeCourseDictionaryEnabled: false }));
+    expect(auth.user.activeCourseName).toBe('Business English');expect(auth.user.activeCourseDictionaryEnabled).toBe(false);
+    expect(auth.user.activeCourseStatus).toBe('ARCHIVED');expect(auth.user.activeCourseRevision).toBe(0);
+    expect(vocabularyApi.getVocabularyMap).not.toHaveBeenCalled();
+});
+
+it('switches between two course UUIDs sharing a language and reloads vocabulary by the new identity', async () => {
+    await mount();
+    await act(() => auth.updateProfile({ ...profile('en'), activeCourseId: 'general', activeCourseName: 'Általános angol' }));
+    let pending;
+    act(() => { pending = auth.changeLanguage('business'); });
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(userApi.changeActiveCourse).toHaveBeenCalledWith('business', 0, expect.any(String));
+    await act(async () => {
+        requests[0].resolve({ data: { ...profile('en'), activeCourseId: 'business', activeCourseName: 'Üzleti angol', activeCourseRevision: 1 } });
+        await pending;
+    });
+    expect(auth.user.activeCourseId).toBe('business');
+    expect(auth.user.activeCourseCode).toBe('en');
+    expect(auth.user.activeCourseName).toBe('Üzleti angol');
+    expect(vocabularyApi.getVocabularyMap).toHaveBeenLastCalledWith('business');
+});
+
 it('retains a committed intermediate course if a later switch fails', async () => {
     await mount(); let first, second;
     act(() => { first = auth.changeLanguage('de'); second = auth.changeLanguage('es').catch(() => 'failed'); });

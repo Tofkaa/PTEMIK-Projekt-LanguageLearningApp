@@ -1,3 +1,4 @@
+import { courseDisplayName } from '../utils/courseDisplay';
 import { safeError } from '../utils/safeError';
 import { useState, useEffect, useCallback } from 'react';
 import { classroomApi } from '../services/classroomApi';
@@ -7,11 +8,7 @@ import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 import { getUnseenIds } from '../utils/viewedStore';
 
-const AVAILABLE_COURSES = {
-    'en': { name: 'Angol', flag: '🇬🇧' },
-    'es': { name: 'Spanyol', flag: '🇪🇸' },
-    'de': { name: 'Német', flag: '🇩🇪' }
-};
+
 
 /**
  * Dashboard component for users with the STUDENT role.
@@ -145,7 +142,7 @@ const StudentClassrooms = () => {
                         const unseenResults = allUnseenResults.filter(id => id.startsWith(prefix)).length;
                         const totalClassroomPings = unseenAssignments + unseenResults;
 
-                        const courseData = AVAILABLE_COURSES[room.courseCode] || { name: 'Ismeretlen', flag: '🏳️' };
+                        const courseData = { name: courseDisplayName(room), flag: '' };
 
                         return (
                             <Col md={6} lg={4} key={room.classroomId}>

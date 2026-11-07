@@ -1,3 +1,4 @@
+import CoursePicker from './CoursePicker';
 import { safeError } from '../utils/safeError';
 /**
  * @file FriendList.jsx
@@ -14,11 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import LearningFeedback from './LearningFeedback';
 import AccessibleCode from './AccessibleCode';
 
-const AVAILABLE_COURSES = {
-    'en': { name: 'Angol', flag: '🇬🇧' },
-    'es': { name: 'Spanyol', flag: '🇪🇸' },
-    'de': { name: 'Német', flag: '🇩🇪' }
-};
+
 
 /**
  * @component
@@ -35,7 +32,7 @@ const FriendList = () => {
     const [showModal, setShowModal] = useState(false);
     const [selectedFriend, setSelectedFriend] = useState(null);
 
-    const [challengeCourse, setChallengeCourse] = useState(user?.activeCourseCode || 'en');
+    const [challengeCourse, setChallengeCourse] = useState(user?.activeCourseId || '');
     const [challengeDifficulty, setChallengeDifficulty] = useState('MEDIUM');
     const [lessons, setLessons] = useState([]);
     const [selectedLesson, setSelectedLesson] = useState('');
@@ -86,24 +83,20 @@ const FriendList = () => {
         }
     };
 
-    const fetchLessonsForChallenge = async (courseCode) => {
+    const fetchLessonsForChallenge = async (courseId) => {
         const requestId = ++lessonRequestId.current;
         setFetchingLessons(true);
         try {
 
             const response = await api.get('/lessons/all-for-challenge', {
-                params: { courseCode: courseCode }
+                params: { courseId }
             });
             if (requestId !== lessonRequestId.current) return;
             
             const fetchedLessons = response.data || [];
             
-            const filteredLessons = fetchedLessons.filter(l => 
-                !l.language || l.language === courseCode || l.courseCode === courseCode
-            );
+            const displayLessons = fetchedLessons;
 
-            const displayLessons = filteredLessons.length > 0 ? filteredLessons : fetchedLessons;
-            
             setLessons(displayLessons);
             
             if (displayLessons.length > 0) {
@@ -129,7 +122,7 @@ const FriendList = () => {
         setSelectedLesson('');
         setFetchingLessons(true);
         // Alapértelmezetten a felhasználó aktív nyelvével indítjuk a modalt
-        setChallengeCourse(user?.activeCourseCode || 'en');
+        setChallengeCourse(user?.activeCourseId || '');
         setShowModal(true);
     };
 
@@ -276,18 +269,8 @@ const FriendList = () => {
                         {/* 1. LÉPÉS: NYELV KIVÁLASZTÁSA */}
                         <Form.Group controlId="challenge-course" className="mb-3">
                             <Form.Label className="text-muted fw-bold">1. Milyen nyelven szeretnél párbajozni?</Form.Label>
-                            <Form.Select 
-                                className="bg-secondary text-light border-secondary shadow-none"
-                                value={challengeCourse}
-                                onChange={(e) => setChallengeCourse(e.target.value)}
-                                disabled={challengeLoading || fetchingLessons}
-                            >
-                                {Object.entries(AVAILABLE_COURSES).map(([code, data]) => (
-                                    <option key={code} value={code}>
-                                        {data.flag} {data.name}
-                                    </option>
-                                ))}
-                            </Form.Select>
+                            <CoursePicker includeEnrolled id="challenge-course" value={challengeCourse} onChange={setChallengeCourse}
+                                disabled={challengeLoading || fetchingLessons} />
                         </Form.Group>
 
                         {/* 2. LÉPÉS: NEHÉZSÉG KIVÁLASZTÁSA */}

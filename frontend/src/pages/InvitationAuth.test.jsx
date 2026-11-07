@@ -10,6 +10,16 @@ import api from '../services/api';
 import { clearInvitation, rememberInvitation } from '../utils/invitationIntent';
 
 const auth = vi.hoisted(() => ({ user: null, authenticate: vi.fn(), completeOAuthLogin: vi.fn() }));
+vi.mock('../services/courseApi', () => ({ courseApi: {
+    list: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+    adminList: async () => ({ data: { items: [
+        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+    ] } }),
+} }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../context/ThemeContext.jsx', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 vi.mock('../components/ThemeToggle.jsx', () => ({ default: () => null }));
@@ -64,6 +74,7 @@ it('does not treat a leftover browser token as an authenticated account', async 
 
 it('explains returning to the original tab and preserves its invitation through registration and login', async () => {
     render(<Tree path="/register" />);
+    await screen.findByRole('option', { name: 'Angol (en)' });
     fireEvent.change(screen.getByLabelText('Teljes név'), { target: { value: 'Teszt' } });
     fireEvent.change(screen.getByLabelText('Email cím'), { target: { value: 'new@example.test' } });
     fireEvent.change(screen.getByLabelText('Jelszó', { exact: true }), { target: { value: 'Invitation-new-2026!' } });

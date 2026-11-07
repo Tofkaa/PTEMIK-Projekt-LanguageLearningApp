@@ -1,3 +1,6 @@
+import CoursePicker from './CoursePicker';
+import LearningFeedback from './LearningFeedback';
+import { courseDisplayName } from '../utils/courseDisplay';
 import { safeError } from '../utils/safeError';
 import  { useState, useEffect, useCallback } from 'react';
 import { classroomApi } from '../services/classroomApi';
@@ -7,11 +10,7 @@ import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 import { getUnseenIds } from '../utils/viewedStore';
 
-const AVAILABLE_COURSES = {
-    'en': { name: 'Angol', flag: '🇬🇧' },
-    'es': { name: 'Spanyol', flag: '🇪🇸' },
-    'de': { name: 'Német', flag: '🇩🇪' }
-};
+
 
 /**
  * Dashboard component for users with the TEACHER role.
@@ -21,7 +20,8 @@ const TeacherClassrooms = () => {
     const { user } = useAuth();
     const [classrooms, setClassrooms] = useState([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [formData, setFormData] = useState({ name: '', description: '', courseCode: 'en' });
+    const [createError, setCreateError] = useState('');
+    const [formData, setFormData] = useState({ name: '', description: '', courseId: '' });
     const [isLoading, setIsLoading] = useState(true);
     const { notifications } = useNotifications();
 
@@ -55,13 +55,16 @@ const TeacherClassrooms = () => {
 
     const handleCreate = async (e) => {
         e.preventDefault();
+        setCreateError('');
+        if (!formData.courseId) { setCreateError('Válassz kurzust az osztályteremhez.'); return; }
         try {
             await classroomApi.createClassroom(formData);
             setIsModalOpen(false);
-            setFormData({ name: '', description: '', courseCode: 'en' });
+            setFormData({ name: '', description: '', courseId: '' });
             fetchClassrooms(true);
         } catch (error) {
             console.error("Failed to create classroom:", safeError(error));
+            setCreateError(error.response?.data?.message || 'Nem sikerült létrehozni az osztálytermet.');
         }
     };
 
@@ -100,7 +103,7 @@ const TeacherClassrooms = () => {
                         const unseenUngraded = allUnseenUngraded.filter(id => id.startsWith(prefix)).length;
                         const totalClassroomPings = unseenPending + unseenUngraded;
                         
-                        const courseData = AVAILABLE_COURSES[room.courseCode] || { name: 'Ismeretlen', flag: '🏳️' };
+                        const courseData = { name: courseDisplayName(room), flag: '' };
 
                         return (
                             <Col md={6} lg={4} key={room.classroomId}>
@@ -110,7 +113,7 @@ const TeacherClassrooms = () => {
                                             <span>
                                                 <span className="me-2" title={`Kurzus: ${courseData.name}`}>{courseData.flag}</span>
                                                 <Link className="stretched-link app-accent-link" to={`/classrooms/${room.classroomId}`}
-                                                    state={{ className: room.name, isOwner: true, courseCode: room.courseCode }}>{room.name}</Link>
+                                                    state={{ className: room.name, isOwner: true, courseId: room.courseId, courseCode: room.courseCode }}>{room.name}</Link>
                                             </span>
                                          
                                             {totalClassroomPings > 0 && (
@@ -148,6 +151,7 @@ const TeacherClassrooms = () => {
                 </Modal.Header>
                 <Form onSubmit={handleCreate}>
                     <Modal.Body>
+                        <LearningFeedback error={createError} />
                         <Form.Group className="mb-3" controlId="new-classroom-name">
                             <Form.Label className="text-secondary fw-bold">Osztály neve</Form.Label>
                             <Form.Control 
@@ -172,18 +176,8 @@ const TeacherClassrooms = () => {
                         {/* --- Choose Course --- */}
                         <Form.Group className="mb-3" controlId="new-classroom-course">
                             <Form.Label className="app-accent-text fw-bold">Tanított Nyelv (Kurzus)</Form.Label>
-                            <Form.Select 
-                                required
-                                className="bg-dark text-light border-info"
-                                value={formData.courseCode}
-                                onChange={(e) => setFormData({...formData, courseCode: e.target.value})}
-                            >
-                                {Object.entries(AVAILABLE_COURSES).map(([code, data]) => (
-                                    <option key={code} value={code}>
-                                        {data.flag} {data.name}
-                                    </option>
-                                ))}
-                            </Form.Select>
+                            <CoursePicker id="new-classroom-course" value={formData.courseId}
+                                onChange={courseId => setFormData(previous => ({ ...previous, courseId }))} />
                             <Form.Text className="text-muted small">
                                 Csak az ehhez a nyelvhez tartozó tananyagok lesznek elérhetőek az osztály számára!
                             </Form.Text>

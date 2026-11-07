@@ -133,7 +133,7 @@ const VocabularyHub = () => {
                         {filteredVocabulary.length > 0 ? (
                             filteredVocabulary.map(item => (
                                 <tr key={item.word} className="border-secondary">
-                                    <th scope="row" lang={user?.activeCourseCode || 'en'} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
+                                    <th scope="row" lang={user?.activeCourseCode || undefined} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
                                     <td lang="hu" className="text-start text-light opacity-90">{item.translation}</td>
                                     <td>
                                         <Badge bg={getSrsBadgeVariant(item.srsLevel)} className="px-3 py-2 rounded-pill">

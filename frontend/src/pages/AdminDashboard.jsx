@@ -5,6 +5,7 @@ import SystemLogs from '../components/admin/SystemLogs';
 import CurriculumManager from '../components/admin/CurriculumManager';
 import AchievementManager from '../components/admin/AchievementManager';
 import ClassroomManager from '../components/admin/ClassroomManager';
+import CourseManager from '../components/admin/CourseManager';
 
 const AdminDashboard = () => {
     return (
@@ -22,6 +23,7 @@ const AdminDashboard = () => {
                             <Nav.Item>
                                 <Nav.Link eventKey="users" className="fw-bold text-light"><span aria-hidden="true">👥 </span>Felhasználók</Nav.Link>
                             </Nav.Item>
+                            <Nav.Item><Nav.Link eventKey="courses" className="fw-bold text-light">Kurzusok</Nav.Link></Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="content" className="fw-bold text-light"><span aria-hidden="true">📚 </span>Tananyag CMS</Nav.Link>
                             </Nav.Item>
@@ -48,6 +50,9 @@ const AdminDashboard = () => {
                                 </div>
                             </Tab.Pane>
                             
+                            <Tab.Pane eventKey="courses"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                <h2 className="h4 text-info fw-bold mb-4">Kurzuskezelő</h2><CourseManager />
+                            </div></Tab.Pane>
                             <Tab.Pane eventKey="content">
                                  <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-info fw-bold mb-4">Tananyag Kezelő (CMS)</h2>
