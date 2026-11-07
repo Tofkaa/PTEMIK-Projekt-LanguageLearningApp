@@ -407,7 +407,7 @@ Curriculum list responses contain summaries without descendant collections or so
 
 Deployment adds ten non-unique `idx_r24_*` indexes, no columns or data rewrites. The indexes are part of the versioned V1 schema, with contract validation on existing R24 adoption. Back up the database, stop older backends, test the upgrade on a restored copy and deploy backend/frontend together because list response shapes changed. Existing indexes remain available to older images for rollback. Verify index presence, actual query plans and healthy containers after upgrade; page-size limits alone are not a capacity claim for arbitrary histories or searches.
 
-The backend and Nginx runtime stages require `libexpat>=2.10.0-r0`; rebuild their OS upgrade layers when updating this security floor, rather than reusing a cached older `apk upgrade` layer. Runtime image audits remain the verification gate.
+The backend and Nginx runtime stages require `libexpat>=2.10.0-r0` and `zlib>=1.4-r0`; rebuild their OS upgrade layers when updating this security floor, rather than reusing a cached older `apk upgrade` layer. Runtime image audits remain the verification gate.
 
 
 ### Versioned schema and resumable bootstrap (R26)
@@ -425,3 +425,14 @@ A pre-existing topic is adopted by course code and exact name as a whole, includ
 Deploy with a verified private backup and all older backends stopped. Test both empty installation and an isolated full restore, build the backend, then replace only the backend service. Keep the existing database volume and previous image tag. Verify both migration records, the seed ledger, readiness and preservation of the pre-existing application records. No manual column-add SQL or normal frontend change is required. Restarts must not add duplicate seed content or rewrite completed ledger entries. The role remains schema owner for migration DDL; its existing R27 non-superuser/connection limits remain applicable.
 
 Future schema changes need new `V<number>__description.sql` files and an updated current contract captured from an isolated migrated database using the shipped catalog query. Never edit applied migration files, immutable R24 adoption resources, recorded checksums or completed seed-v1 resources to bypass validation. Add an explicitly reviewed new seed version/manifest and loader entry for new bootstrap content. Do not call automatic repair/clean after a validation error; retain the backup, restore the reviewed files or prepare a forward migration, and repeat the isolated upgrade proof.
+
+
+### Dinamikus kurzusok és tananyagimport
+
+A kurzust UUID azonosítja; egy nyelvhez több, külön haladást és SRS-t vezető kurzus tartozhat. A magyar kezelőfelület magyar → idegen nyelvű, latin betűs tananyagokra készült. Az admin Kurzusok fülén állítható a cím, a célnyelv, a zászlókép, az alapértelmezés és az opcionális külső szótár. Új kurzus piszkozatként jön létre. Publikáláshoz aktív témakör/lecke és érvényes feladat kell; bekapcsolt szótárhoz sikeres próba is szükséges. Archiválás után a korábbi résztvevők folytathatják a tanulást; letiltás után új tanulás nem indulhat, de a megkezdett dolgozat befejezhető és az eredmények megmaradnak.
+
+A Tananyag CMS célfüggő JSON-mintát ad. Az 1-es formátum `schemaVersion: 1`, `level` (`FULL_TOPIC`, `LESSON`, `EXERCISE`) és `items` mezőkből áll; a célkurzust/témakört/leckét az adminfelületen kell kiválasztani. A korábbi listafájlok továbbra is ellenőrizhetők. Az import hozzáad, a meglévő tananyagot nem írja felül. Előbb szerveroldali előnézet készül a célról, darabszámokról és feladatmintákról; a hibák indexelt JSON-útvonallal jelennek meg. Menteni csak a változatlan fájlhoz, célhoz és adminhoz kötött, 15 percig érvényes előnézetet lehet, egy alkalommal. Hiba esetén a teljes import visszagördül.
+
+A használható szolgáltatói fordítások nyelvpár és normalizált szó/kifejezés szerint tartósan közösek, automatikus lejárat nélkül. A már eltárolt személyes vagy közös jelentés új külső kérés nélkül használható; sikertelen válaszból nem lesz használható találat. Rövid adatbázis-lease hangolja össze a párhuzamos példányokat; HTTP-hívás közben nincs nyitott adatbázis-tranzakció. A személyes SRS-kártyák továbbra is különállók. Az új automatikus kártyák rögzítik a közös fordítás azonosítóját és verzióját; a régi vagy saját jelentéseket nem emeljük át ellenőrizetlenül közös adatként. Az admin fordítás-/SRS-javító felület külön fejlesztési tétel.
+
+A V3–V5 migrációkat és a jelenlegi sémaszerződést backend/frontend frissítéssel együtt kell használni. Az alkalmazásfrissítés előtt teljes privát mentés és izolált visszatöltési/migrációs próba szükséges, a korábbi adatbázis-volume megtartásával. A korábban alkalmazott V1/V2 és a rögzített seed-források változatlanok.
