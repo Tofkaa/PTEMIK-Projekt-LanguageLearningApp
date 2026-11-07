@@ -16,8 +16,11 @@ public final class OAuthLinkAuthorization implements OAuth2AuthorizationRequestR
     private final HttpSessionOAuth2AuthorizationRequestRepository repository = new HttpSessionOAuth2AuthorizationRequestRepository();
     private final RestClientAuthorizationCodeTokenResponseClient tokenClient = new RestClientAuthorizationCodeTokenResponseClient();
     private final OAuthLinkService links;
-    public OAuthLinkAuthorization(ClientRegistrationRepository registrations, OAuthLinkService links) {
+    public OAuthLinkAuthorization(ClientRegistrationRepository registrations, OAuthLinkService links, String authorizationBase) {
         resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
+        String origin = new BrowserOriginPolicy(authorizationBase).origin();
+        resolver.setAuthorizationRequestCustomizer(builder -> builder.attributes(attributes ->
+                builder.redirectUri(origin + "/login/oauth2/code/" + attributes.get("registration_id"))));
         this.links = links;
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(java.time.Duration.ofSeconds(5));

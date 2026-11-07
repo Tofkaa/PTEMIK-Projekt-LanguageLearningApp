@@ -50,6 +50,8 @@ public class SecurityConfiguration {
     private final java.time.Clock clock;
     private final OAuthLinkService oauthLinks;
     private final org.springframework.security.oauth2.client.registration.ClientRegistrationRepository registrations;
+    @org.springframework.beans.factory.annotation.Value("${app.oauth.authorization-base-url:http://localhost:8080}")
+    private String oauthAuthorizationBase;
 
     /**
      * Configures the main security filter chain.
@@ -62,7 +64,7 @@ public class SecurityConfiguration {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         log.info("Initializing Security Filter Chain...");
 
-        OAuthLinkAuthorization linking = new OAuthLinkAuthorization(registrations, oauthLinks);
+        OAuthLinkAuthorization linking = new OAuthLinkAuthorization(registrations, oauthLinks, oauthAuthorizationBase);
         http
                 // Enable CORS with custom configuration
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
