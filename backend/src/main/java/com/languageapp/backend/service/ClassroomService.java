@@ -32,6 +32,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ClassroomService {
+    private final CourseAccess courseAccess;
 
     private final ClassroomRepository classroomRepository;
     private final ClassroomMemberRepository classroomMemberRepository;
@@ -55,9 +56,11 @@ public class ClassroomService {
             throw new BadRequestException("Csak tanár hozhat létre osztálytermet.");
         }
 
-        Course targetCourse = courseRepository.findByLanguageCode(request.getCourseCode().toLowerCase())
-                .orElseThrow(() -> new BadRequestException("Nem található kurzus ezzel a kóddal: " + request.getCourseCode()));
+        if (request.getCourseId() == null && (request.getCourseCode() == null || request.getCourseCode().isBlank()))
+            throw new BadRequestException("Válassz kurzust az osztályteremhez.");
+        Course targetCourse = CourseSelection.selectable(courseRepository, request.getCourseId(), request.getCourseCode());
 
+        courseAccess.requireLearning(teacher.getUserId(),targetCourse.getCourseId(),true);
         Classroom classroom = new Classroom();
         classroom.setName(request.getName());
         classroom.setDescription(request.getDescription());
@@ -111,6 +114,7 @@ public class ClassroomService {
             throw new BadRequestException("Saját osztálytermedhez nem küldhetsz csatlakozási kérelmet.");
         var existing = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId());
         if (existing.isPresent()) return existing.get().getStatus();
+        courseAccess.requireLearning(student.getUserId(),classroom.getCourse().getCourseId());
         ClassroomMember member = new ClassroomMember();
         member.setClassroom(classroom); member.setUser(student); member.setStatus(MembershipStatus.PENDING);
         classroomMemberRepository.save(member);
@@ -134,6 +138,7 @@ public class ClassroomService {
                 .orElseThrow(() -> new ResourceNotFoundException("Join request not found."));
 
         if (isApproved) {
+            courseAccess.requireLearning(studentId,classroom.getCourse().getCourseId(),true);
             member.setStatus(MembershipStatus.ACCEPTED);
             classroomMemberRepository.save(member);
             log.info("classroom.member.accepted");
@@ -276,7 +281,8 @@ public class ClassroomService {
                 classroom.getCreatedAt(),
                 activeMemberCount,
                 classroom.getCourse().getCourseId(),
-                classroom.getCourse().getLanguageCode()
+                classroom.getCourse().getLanguageCode(),
+                classroom.getCourse().getTitle()
         );
     }
 

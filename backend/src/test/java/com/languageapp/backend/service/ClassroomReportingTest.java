@@ -13,6 +13,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ClassroomReportingTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock ClassroomAssignmentRepository assignments;
     @Mock ClassroomRepository classrooms;
     @Mock ClassroomMemberRepository members;

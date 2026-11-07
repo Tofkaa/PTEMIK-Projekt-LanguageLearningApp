@@ -17,12 +17,12 @@ public final class CurriculumRules {
     public static void topic(TopicImportRequest topic) {
         if (topic == null) fail("Hiányzó témakör.");
         text(topic.getTopicName(),255,"topicName");optional(topic.getDescription(),10_000,"description");
-        if (topic.getCourseCode() != null) text(topic.getCourseCode(),10,"courseCode");
+        if (topic.getCourseCode() != null) text(topic.getCourseCode(),64,"courseCode");
     }
     public static void lesson(LessonImportRequest lesson) {
         if (lesson == null) fail("Hiányzó lecke.");
         text(lesson.getTitle(),255,"title");optional(lesson.getDescription(),10_000,"description");
-        optional(lesson.getLanguage(),10,"language");
+        optional(lesson.getLanguage(),64,"language");
         if (lesson.getLanguage() != null) language(lesson.getLanguage());
         if (lesson.getOrderIndex() != null && lesson.getOrderIndex() < 0) fail("Az orderIndex nem lehet negatív.");
         if (lesson.getDifficulty() != null && !LEVELS.contains(lesson.getDifficulty())) fail("Érvénytelen leckenehézség.");

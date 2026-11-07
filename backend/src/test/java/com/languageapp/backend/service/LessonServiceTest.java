@@ -23,6 +23,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LessonServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
 
     @Mock private LessonRepository lessonRepository;
     @Mock private MasteryService masteryService;
@@ -56,6 +57,7 @@ class LessonServiceTest {
 
         LessonTopic topic = new LessonTopic();
         topic.setActive(true);
+        topic.setCourse(course);
 
         lesson = new Lesson();
         lesson.setLessonId(UUID.randomUUID());

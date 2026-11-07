@@ -15,6 +15,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class InvitationServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock InvitationLinkRepository invitations;
     @Mock UserRepository users;
     @Mock ClassroomRepository classrooms;

@@ -51,7 +51,7 @@ class IdentityUniquenessPersistenceTest {
         User u=new User();u.setEmail(email);u.setName(name);u.setUserTag(tag);u.setRole(role);return users.saveAndFlush(u);
     }
     void course() {tx.executeWithoutResult(s -> {
-        if(courses.findByLanguageCode("en").isEmpty()) {Course c=new Course();c.setLanguageCode("en");c.setLanguageName("English");em.persist(c);}
+        if(courses.findByLanguageCode("en").isEmpty()) {Course c=new Course();c.setLanguageCode("en");c.setLanguageName("English");c.setDefaultCourse(true);em.persist(c);}
     });}
     RegisterRequest request(String email,String name) {
         RegisterRequest r=new RegisterRequest();r.setEmail(email);r.setName(name);r.setPassword("StrongPassword123!");r.setRole(Role.STUDENT);r.setAcceptTerms(true);r.setCourseCode("en");return r;

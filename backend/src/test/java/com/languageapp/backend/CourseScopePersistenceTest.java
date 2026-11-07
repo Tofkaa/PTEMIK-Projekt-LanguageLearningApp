@@ -37,6 +37,9 @@ class CourseScopePersistenceTest {
     @Autowired LessonService lessons;
     @Autowired VocabularyLookupStore store;
     @Autowired UserRepository users;
+    @Autowired CourseRepository courses;
+    @Autowired CourseAdminService courseAdmin;
+    @Autowired CurriculumService curriculum;
     @Autowired StudentVocabularyRepository words;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
@@ -44,7 +47,7 @@ class CourseScopePersistenceTest {
     @Autowired WebApplicationContext context;
     @Autowired RefreshTokenService sessions;
     @Autowired JwtService jwt;
-    @MockitoBean TranslationClient translations;
+    @MockitoBean SharedDictionaryService translations;
     @MockitoBean AchievementService achievements;
     @MockitoBean DataSeeder seeder;
     @MockitoBean EmailService mail;
@@ -66,11 +69,135 @@ class CourseScopePersistenceTest {
         var user=new User();user.setEmail(UUID.randomUUID()+"@example.test");user.setName("Learner");user.setVerified(true);user.setActiveCourse(course);em.persist(user);em.flush();return user;
     });}
     String access(User user){var session=sessions.createSession(user.getUserId());return "Bearer "+jwt.generateSessionToken(
-            org.springframework.security.core.userdetails.User.withUsername(user.getEmail()).password("").roles("STUDENT").build(),session.id());}
+            org.springframework.security.core.userdetails.User.withUsername(user.getEmail()).password("").roles(user.getRole().name()).build(),session.id());}
+
+    User adminAccount(){var user=account();tx.executeWithoutResult(s->users.findById(user.getUserId()).orElseThrow().setRole(com.languageapp.backend.enums.Role.ADMIN));return users.findById(user.getUserId()).orElseThrow();}
+    com.languageapp.backend.dto.request.CourseSettingsRequest italian(boolean dictionary){return new com.languageapp.backend.dto.request.CourseSettingsRequest(0,"Italian-"+UUID.randomUUID(),"it","Olasz",null,dictionary,"it",dictionary?"mela":null);}
+    void content(UUID course){
+        var exercise=new com.languageapp.backend.dto.request.ExerciseImportRequest();exercise.setType("TRANSLATION");exercise.setDifficulty("EASY");
+        exercise.setContent(Map.of("question","Fordítsd le: alma","questionLang","hu","answerLang","it"));exercise.setCorrectAnswer(Map.of("answer","mela"));
+        var lesson=new com.languageapp.backend.dto.request.LessonImportRequest();lesson.setTitle("Első lecke");lesson.setLanguage("it");lesson.setOrderIndex(1);lesson.setExercises(List.of(exercise));
+        var topic=new com.languageapp.backend.dto.request.TopicImportRequest();topic.setCourseId(course);topic.setTopicName("Alapok");topic.setLessons(List.of(lesson));curriculum.importTopicAndLessons(topic);
+    }
+    @Test void adminCreationIsDraftAndEmptyCourseCannotBePublishedOrSelected() throws Exception {
+        var admin=adminAccount();var draft=courseAdmin.create(italian(false),admin.getEmail());
+        assertEquals(com.languageapp.backend.enums.CourseStatus.DRAFT,draft.status());assertFalse(courses.findById(draft.courseId()).orElseThrow().isActive());
+        assertThrows(BadRequestException.class,()->courseAdmin.status(draft.courseId(),new CourseAdminService.Status(draft.version(),com.languageapp.backend.enums.CourseStatus.PUBLISHED),admin.getEmail()));
+        var learner=account();assertThrows(ForbiddenException.class,()->profiles.changeActiveCourse(learner.getEmail(),draft.courseId(),null,0,UUID.randomUUID()));
+        mvc.perform(get("/api/courses").param("q",draft.title())).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/admin/courses").header("Authorization",access(admin)).param("q",draft.title()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].status").value("DRAFT"));
+    }
+    @Test void studentsCannotCreateOrEditCoursesThroughAdminEndpoints() throws Exception {
+        var learner=account();String token=access(learner);
+        mvc.perform(post("/api/admin/courses").header("Authorization",token).contentType("application/json")
+                .content("{\"title\":\"Forbidden\",\"languageCode\":\"it\",\"languageName\":\"Olasz\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/courses").header("Authorization",token)).andExpect(status().isForbidden());
+    }
+    @Test void archivedCourseRemainsAvailableToPriorLearnersButCannotAcquireNewLearners() throws Exception {
+        var admin=adminAccount();var draft=courseAdmin.create(italian(false),admin.getEmail());content(draft.courseId());
+        var published=courseAdmin.status(draft.courseId(),new CourseAdminService.Status(draft.version(),com.languageapp.backend.enums.CourseStatus.PUBLISHED),admin.getEmail());
+        var old=account();profiles.changeActiveCourse(old.getEmail(),published.courseId(),null,0,UUID.randomUUID());
+        var away=otherCourse();profiles.changeActiveCourse(old.getEmail(),away.getCourseId(),null,1,UUID.randomUUID());
+        var archived=courseAdmin.status(published.courseId(),new CourseAdminService.Status(published.version(),com.languageapp.backend.enums.CourseStatus.ARCHIVED),admin.getEmail());
+        assertEquals(archived.courseId(),profiles.changeActiveCourse(old.getEmail(),archived.courseId(),null,2,UUID.randomUUID()).getActiveCourseId());
+        var newcomer=account();assertThrows(ForbiddenException.class,()->profiles.changeActiveCourse(newcomer.getEmail(),archived.courseId(),null,0,UUID.randomUUID()));
+        mvc.perform(get("/api/courses").header("Authorization",access(old)).param("q",archived.title()).param("includeEnrolled","true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+        mvc.perform(get("/api/courses").header("Authorization",access(newcomer)).param("q",archived.title()).param("includeEnrolled","true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
+        assertFalse(lessons.getAllLessonsForUser(old.getEmail()).isEmpty());
+    }
+    @Test void staleAdminVersionsCannotOverwriteSettingsAndLanguageLocksAfterContent() {
+        var admin=adminAccount();var draft=courseAdmin.create(italian(false),admin.getEmail());
+        var update=new com.languageapp.backend.dto.request.CourseSettingsRequest(draft.version(),"Updated title","it","Olasz",null,false,"it",null);
+        var saved=courseAdmin.update(draft.courseId(),update,admin.getEmail());assertTrue(saved.version()>draft.version());
+        assertThrows(ConflictException.class,()->courseAdmin.update(draft.courseId(),update,admin.getEmail()));content(draft.courseId());
+        var different=new com.languageapp.backend.dto.request.CourseSettingsRequest(saved.version(),saved.title(),"fr","Francia",null,false,"fr",null);
+        assertThrows(BadRequestException.class,()->courseAdmin.update(saved.courseId(),different,admin.getEmail()));
+    }
+    @Test void disabledExternalDictionaryMakesNoProviderCallAndPreservesStoredVocabulary() {
+        var admin=adminAccount();var draft=courseAdmin.create(italian(false),admin.getEmail());content(draft.courseId());
+        var published=courseAdmin.status(draft.courseId(),new CourseAdminService.Status(draft.version(),com.languageapp.backend.enums.CourseStatus.PUBLISHED),admin.getEmail());
+        var learner=account();profiles.changeActiveCourse(learner.getEmail(),published.courseId(),null,0,UUID.randomUUID());clearInvocations(translations);
+        assertThrows(BadRequestException.class,()->service.lookupAndSaveWord(learner.getEmail(),"mela","LESSON",published.courseId()));
+        service.addKnownWordsBatch(learner.getEmail(),List.of("mela"),published.courseId());verify(translations,never()).translateAll(anyString(),anyList());
+        tx.executeWithoutResult(s->{var entry=new StudentVocabulary();entry.setUser(em.getReference(User.class,learner.getUserId()));entry.setCourse(em.getReference(Course.class,published.courseId()));entry.setWord("mela");entry.setTranslation("alma");entry.setSrsLevel(4);em.persist(entry);});
+        assertEquals("alma",service.lookupAndSaveWord(learner.getEmail(),"mela","LESSON",published.courseId()).getTranslation());verify(translations,never()).translateAll(anyString(),anyList());
+    }
+    @Test void providerProbeIsOutsideTransactionAndDefaultCourseCannotBeDisabled() {
+        var admin=adminAccount();var draft=courseAdmin.create(italian(true),admin.getEmail());content(draft.courseId());
+        assertNotNull(courseAdmin.probe(draft.courseId(),new CourseAdminService.Version(draft.version())).translation());
+        var published=courseAdmin.status(draft.courseId(),new CourseAdminService.Status(draft.version(),com.languageapp.backend.enums.CourseStatus.PUBLISHED),admin.getEmail());
+        var selected=courseAdmin.makeDefault(published.courseId(),new CourseAdminService.Version(published.version()),admin.getEmail());
+        assertTrue(selected.defaultCourse());assertThrows(BadRequestException.class,()->courseAdmin.status(selected.courseId(),new CourseAdminService.Status(selected.version(),com.languageapp.backend.enums.CourseStatus.DISABLED),admin.getEmail()));
+    }
 
     Course otherCourse() { return tx.execute(s -> {
         var c=new Course();c.setLanguageCode(UUID.randomUUID().toString().substring(0,8));c.setLanguageName("Other course");em.persist(c);em.flush();return c;
     }); }
+    @Test void sameLanguageCoursesUseExplicitIdentityAndKeepSeparateSrsData() {
+        User u=account();Course a=u.getActiveCourse();
+        Course b=tx.execute(s->{var c=new Course();c.setLanguageCode(a.getLanguageCode());c.setLanguageName("Same language");c.setTitle("Second course");em.persist(c);em.flush();return c;});
+        var first=service.lookupAndSaveWord(u.getEmail(),"apple","LESSON",a.getCourseId());
+        tx.executeWithoutResult(s->words.findById(first.getVocabularyId()).orElseThrow().setSrsLevel(4));
+        assertThrows(BadRequestException.class,()->profiles.changeActiveCourse(u.getEmail(),a.getLanguageCode(),0,UUID.randomUUID()));
+        UUID intent=UUID.randomUUID();
+        assertEquals(b.getCourseId(),profiles.changeActiveCourse(u.getEmail(),b.getCourseId(),null,0,intent).getActiveCourseId());
+        assertEquals(1,profiles.changeActiveCourse(u.getEmail(),b.getCourseId(),null,0,intent).getActiveCourseRevision());
+        assertThrows(ConflictException.class,()->profiles.changeActiveCourse(u.getEmail(),a.getCourseId(),null,1,intent));
+        var second=service.lookupAndSaveWord(u.getEmail(),"apple","LESSON",b.getCourseId());
+        assertNotEquals(first.getVocabularyId(),second.getVocabularyId());
+        assertEquals(4,words.findById(first.getVocabularyId()).orElseThrow().getSrsLevel());
+        assertEquals(1,users.findCourseSelection(u.getEmail()).orElseThrow().revision());
+    }
+    @Test void publicCourseCatalogIsBoundedSearchableAndExcludesInactiveCourses() throws Exception {
+        String prefix="Catalog-"+UUID.randomUUID();
+        tx.executeWithoutResult(s->{for(int i=0;i<3;i++){var c=new Course();c.setLanguageCode("it");c.setLanguageName("Italian");c.setTitle(prefix+"-"+i);c.setActive(i<2);em.persist(c);}});
+        var response=mvc.perform(get("/api/courses").param("q",prefix).param("limit","1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.hasMore").value(true)).andReturn();
+        var json=new tools.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString());
+        String id=json.path("items").get(0).path("courseId").asText();
+        mvc.perform(get("/api/courses").param("q",prefix).param("limit","1").param("cursor",json.path("nextCursor").asText()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.hasMore").value(false))
+                .andExpect(jsonPath("$.items[0].courseId").value(org.hamcrest.Matchers.not(id)));
+        mvc.perform(get("/api/courses").param("limit","101")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/admin/courses")).andExpect(status().isUnauthorized());
+    }
+    @Test void uuidCourseSelectionHttpContractDoesNotConfuseTwoCoursesSharingALanguage() throws Exception {
+        User u=account();Course b=tx.execute(s->{var c=new Course();c.setLanguageCode(u.getActiveCourse().getLanguageCode());c.setLanguageName("Other");c.setTitle("Business course");em.persist(c);em.flush();return c;});
+        String token=access(u), intent=UUID.randomUUID().toString();
+        mvc.perform(patch("/api/users/me/active-course").header("Authorization",token).param("courseId",b.getCourseId().toString())
+                        .param("expectedRevision","0").param("intentId",intent))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCourseId").value(b.getCourseId().toString()))
+                .andExpect(jsonPath("$.activeCourseName").value("Business course"));
+        mvc.perform(patch("/api/users/me/active-course").header("Authorization",token).param("courseId",b.getCourseId().toString())
+                        .param("expectedRevision","0").param("intentId",intent))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCourseRevision").value(1));
+        mvc.perform(patch("/api/users/me/active-course").header("Authorization",token).param("courseCode",b.getLanguageCode())
+                        .param("expectedRevision","1").param("intentId",UUID.randomUUID().toString()))
+                .andExpect(status().isBadRequest());
+    }
+    @Test void legacyRegionalLanguageTagsAreCaseInsensitiveAndInactiveCoursesCannotBeSelected() {
+        Course c=tx.execute(s->{var value=new Course();value.setLanguageCode("de-AT");value.setLanguageName("Austrian German");em.persist(value);em.flush();return value;});
+        assertEquals(c.getCourseId(),CourseSelection.selectable(courses,null," DE-at ").getCourseId());
+        tx.executeWithoutResult(s->courses.findById(c.getCourseId()).orElseThrow().setActive(false));
+        assertThrows(BadRequestException.class,()->CourseSelection.selectable(courses,c.getCourseId(),null));
+    }
+    @Test void uuidLessonDropdownReadsOnlyTheRequestedCourseWithinItsReadTransaction() throws Exception {
+        User u=account();Course b=tx.execute(s->{
+            var second=new Course();second.setLanguageCode(u.getActiveCourse().getLanguageCode());second.setLanguageName("Other course");em.persist(second);
+            for(Course course:List.of(u.getActiveCourse(),second)) {
+                var topic=new LessonTopic();topic.setName("Topic");topic.setCourse(em.getReference(Course.class,course.getCourseId()));em.persist(topic);
+                var lesson=new Lesson();lesson.setTopic(topic);lesson.setTitle(course==second?"Business lesson":"General lesson");em.persist(lesson);
+            }
+            em.flush();return second;
+        });
+        mvc.perform(get("/api/lessons/all-for-challenge").header("Authorization",access(u)).param("courseId",b.getCourseId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Business lesson"));
+    }
     @Test void repeatedIntentIsIdempotentAndOldOrReusedIntentsCannotOverwrite() {
         User u=account();Course b=otherCourse();UUID first=UUID.randomUUID();
         var accepted=profiles.changeActiveCourse(u.getEmail(),b.getLanguageCode(),0,first);

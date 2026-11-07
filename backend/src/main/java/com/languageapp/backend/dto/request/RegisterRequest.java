@@ -21,10 +21,13 @@ public class RegisterRequest {
     @NotNull(message = "Role must be specified")
     private Role role;
 
+    private java.util.UUID courseId;
     private String courseCode;
 
     @NotNull(message = "Az ÁSZF elfogadása kötelező!")
     @AssertTrue(message = "Az ÁSZF elfogadása kötelező!")
     private Boolean acceptTerms;
-    public void setEmail(String value) {this.email=com.languageapp.backend.security.IdentityKeys.email(value);}
+    public void setEmail(String value) {
+        this.email=com.languageapp.backend.security.IdentityKeys.email(value);
+    }
 }

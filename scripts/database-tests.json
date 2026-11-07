@@ -67,6 +67,10 @@
     "environment": "DOMAIN_UNIQUENESS_TEST_DATABASE_URL",
     "prefix": "languageapp_uniqueness_check_"
   },
+  "DynamicCourseWorkflowPersistenceTest": {
+    "environment": "DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",
+    "prefix": "languageapp_dynamic_courses_check_"
+  },
   "DynamicPracticePersistenceTest": {
     "environment": "DYNAMIC_PRACTICE_TEST_DATABASE_URL",
     "prefix": "languageapp_practice_check_"

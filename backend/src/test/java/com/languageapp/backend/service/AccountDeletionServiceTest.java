@@ -21,6 +21,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AccountDeletionServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock Clock clock;
     @Mock UserRepository users;
     @Mock AccountDeletionTokenRepository tokens;

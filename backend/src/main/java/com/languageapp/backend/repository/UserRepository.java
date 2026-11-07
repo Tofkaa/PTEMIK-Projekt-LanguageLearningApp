@@ -41,8 +41,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value="update users set active_course_id=:courseId, active_course_revision=active_course_revision+1, last_course_intent_id=:intent, row_version=row_version+1 " +
             "where user_id=:id and active_course_revision=:revision and is_active=true and role<>'DELETED'",nativeQuery=true)
     int changeCourseSelection(@Param("id") UUID id,@Param("courseId") UUID courseId,@Param("revision") long revision,@Param("intent") UUID intent);
-    record NotificationUser(UUID userId,int xp,UUID courseId,String courseCode,long courseRevision) { }
-    @Query("select new com.languageapp.backend.repository.UserRepository$NotificationUser(u.userId,u.xp,c.courseId,c.languageCode,u.activeCourseRevision) " +
+    record NotificationUser(UUID userId,int xp,UUID courseId,String courseCode,long courseRevision,
+            String courseName,String flagUrl,com.languageapp.backend.enums.CourseStatus courseStatus,Boolean dictionaryEnabled) {
+        public NotificationUser(UUID user,int xp,UUID course,String code,long revision){this(user,xp,course,code,revision,null,null,com.languageapp.backend.enums.CourseStatus.PUBLISHED,true);}
+    }
+    @Query("select new com.languageapp.backend.repository.UserRepository$NotificationUser(u.userId,u.xp,c.courseId,c.languageCode,u.activeCourseRevision,c.title,c.flagUrl,c.status,c.dictionaryEnabled) " +
             "from User u left join u.activeCourse c where lower(trim(u.email))=lower(trim(:email))")
     Optional<NotificationUser> findNotificationUser(@Param("email") String email);
 

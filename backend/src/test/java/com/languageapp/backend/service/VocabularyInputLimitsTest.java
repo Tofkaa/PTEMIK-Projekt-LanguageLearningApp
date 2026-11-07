@@ -14,13 +14,14 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class VocabularyInputLimitsTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock Clock clock;
     @Mock StudentVocabularyRepository vocabulary;
     @Mock UserRepository users;
     @Mock StreakService streak;
     @Mock AchievementService achievements;
     @Mock VocabularyLookupStore lookupStore;
-    @Mock TranslationClient translations;
+    @Mock SharedDictionaryService translations;
     @InjectMocks VocabularyService service;
     @Mock DynamicPracticeAttemptRepository attempts;
     @InjectMocks DynamicPracticeService practice;

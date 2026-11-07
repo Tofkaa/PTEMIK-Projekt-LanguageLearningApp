@@ -28,6 +28,7 @@ import static org.mockito.Mockito.*;
 class AssignmentRecoveryPersistenceTest {
     @Autowired AssignmentService service;
     @Autowired AssignmentSessionRepository sessions;
+    @Autowired CourseAdminService courseAdmin;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
     @MockitoBean DataSeeder seeder;
@@ -70,6 +71,22 @@ class AssignmentRecoveryPersistenceTest {
         var recovered=service.recoverSession(f.session(),f.email());
         assertEquals(f.queue(),recovered.sessionData().getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
         assertEquals("apple",recovered.draft().getCurrentAnswer());assertEquals(1,recovered.revision());
+    }
+    @Test void courseDisableBlocksNewExamStartsButKeepsAnAllocatedExamRecoverableAndSubmittable() {
+        Fixture f=fixture();
+        record State(UUID course,long version,String admin,UUID assignment,String newcomer) { }
+        State state=tx.execute(status->{
+            var session=em.find(AssignmentSession.class,f.session());var course=session.getAssignment().getClassroom().getCourse();
+            String key=UUID.randomUUID().toString();
+            var admin=new User();admin.setName("Admin");admin.setEmail("admin-"+key+"@example.test");admin.setRole(com.languageapp.backend.enums.Role.ADMIN);admin.setVerified(true);em.persist(admin);
+            var newcomer=new User();newcomer.setName("New learner");newcomer.setEmail("new-"+key+"@example.test");newcomer.setActiveCourse(course);em.persist(newcomer);
+            var member=new ClassroomMember();member.setClassroom(session.getAssignment().getClassroom());member.setUser(newcomer);member.setStatus(MembershipStatus.ACCEPTED);em.persist(member);em.flush();
+            return new State(course.getCourseId(),course.getVersion(),admin.getEmail(),session.getAssignment().getAssignmentId(),newcomer.getEmail());
+        });
+        courseAdmin.status(state.course(),new CourseAdminService.Status(state.version(),com.languageapp.backend.enums.CourseStatus.DISABLED),state.admin());
+        assertThrows(com.languageapp.backend.exception.ForbiddenException.class,()->service.startAssignment(state.assignment(),state.newcomer()));
+        assertEquals(f.queue(),service.recoverSession(f.session(),f.email()).sessionData().getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
+        service.submitAssignment(f.session(),submit(f),f.email());assertNotNull(sessions.findById(f.session()).orElseThrow().getFinishedAt());
     }
     @Test void simultaneousDraftsAtSameRevisionHaveExactlyOneWinner() throws Exception {
         Fixture f=fixture();var pool=Executors.newFixedThreadPool(2);var start=new CountDownLatch(1);

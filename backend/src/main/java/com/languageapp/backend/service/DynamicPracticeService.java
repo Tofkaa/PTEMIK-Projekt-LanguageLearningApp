@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 @Service @RequiredArgsConstructor
 public class DynamicPracticeService {
+    private final CourseAccess courseAccess;
     private final UserRepository users;
     private final StudentVocabularyRepository vocabularyRepository;
     private final DynamicPracticeAttemptRepository attempts;
@@ -37,6 +38,7 @@ public class DynamicPracticeService {
         User user=account(email);requireCourse(user,courseId);
         var pending=attempts.findFirstByUser_UserIdAndCourse_CourseIdAndCompletedAtIsNullOrderByStartedAtDesc(user.getUserId(),courseId);
         if(pending.isPresent())return publicStart(pending.get());
+        courseAccess.requireLearning(user.getUserId(),courseId,true);
         var dueWords=vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(
                 user.getUserId(),courseId,clock.instant(),PageRequest.of(0,MAX_QUESTIONS));
         if(dueWords.isEmpty())return new Start(null,List.of());

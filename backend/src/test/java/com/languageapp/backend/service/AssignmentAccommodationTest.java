@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class AssignmentAccommodationTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock ClassroomAssignmentRepository assignmentRepository;
     @Mock ClassroomRepository classroomRepository;
     @Mock ExerciseRepository exerciseRepository;

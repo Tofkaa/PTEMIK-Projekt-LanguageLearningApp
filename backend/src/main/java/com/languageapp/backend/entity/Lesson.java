@@ -38,7 +38,7 @@ public class Lesson {
     @Column(name = "order_index")
     private Integer orderIndex;
 
-    @Column(length = 10)
+    @Column(length = 64)
     private String language;
 
     @Column(columnDefinition = "TEXT")

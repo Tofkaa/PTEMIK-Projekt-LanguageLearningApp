@@ -35,6 +35,23 @@ public class ListReadService {
         return read("users u",search("u.name","u.email")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
                 "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role",args(q),q,UserRow.class);
     }
+    public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail) {
+        q.states("ALL");
+        var parameters=args(q);
+        UUID owner=enrolledEmail==null?null:users.findCourseSelection(enrolledEmail).orElseThrow(()->new ResourceNotFoundException("User not found")).userId();
+        parameters.put("owner",owner);
+        return read("courses c", search("c.title", "c.language_name", "c.language_code") + " and c.is_active and (c.status='PUBLISHED' or c.status='ARCHIVED' and exists(select 1 from course_enrollments e where e.user_id=:owner and e.course_id=c.course_id))",
+                "c.course_id", "case when c.is_default then '0' else '1' end || lower(c.title)", "text",
+                "'courseId',c.course_id,'title',c.title,'languageCode',c.language_code,'languageName',c.language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c.status,'dictionaryEnabled',c.dictionary_enabled",
+                parameters, q, com.languageapp.backend.dto.response.CourseResponse.class);
+    }
+    public CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> adminCourses(ListQuery q) {
+        q.states("ALL","DRAFT","PUBLISHED","ARCHIVED","DISABLED");
+        return read("courses c",search("c.title","c.language_name","c.language_code")+" and (:state='ALL' or c.status=:state)",
+                "c.course_id","case when c.is_default then '0' else '1' end || lower(c.title)","text",
+                "'courseId',c.course_id,'version',c.row_version,'title',c.title,'languageCode',c.language_code,'languageName',c.language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c.status,'dictionaryEnabled',c.dictionary_enabled,'dictionaryLanguageCode',coalesce(c.dictionary_language_code,c.language_code),'dictionaryProbeWord',c.dictionary_probe_word,'languageLocked',(exists(select 1 from lesson_topics t where t.course_id=c.course_id) or exists(select 1 from course_enrollments e where e.course_id=c.course_id))",
+                args(q),q,com.languageapp.backend.dto.response.CourseAdminResponse.class);
+    }
     public CursorPage<LogRow> logs(ListQuery q) {
         q.states("ALL");
         return read("admin_logs l join users u on u.user_id=l.admin_id",search("u.name","u.email","l.action_type","l.details"),
@@ -46,7 +63,7 @@ public class ListReadService {
     }
     public CursorPage<TopicRow> topics(ListQuery q) {
         return read("lesson_topics t join courses c on c.course_id=t.course_id",search("t.name","c.language_code")+active("t.is_active",q),
-                "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseCode',c.language_code,'active',t.is_active",args(q),q,TopicRow.class);
+                "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseId',c.course_id,'courseName',c.title,'courseCode',c.language_code,'active',t.is_active",args(q),q,TopicRow.class);
     }
     public CursorPage<LessonRow> lessons(UUID topic,ListQuery q) {
         var args=args(q);args.put("topic",topic);
@@ -74,6 +91,6 @@ public class ListReadService {
         return read("challenges c join users a on a.user_id=c.challenger_id join users b on b.user_id=c.opponent_id join lessons l on l.lesson_id=c.lesson_id join lesson_topics t on t.topic_id=l.topic_id join courses co on co.course_id=t.course_id left join users w on w.user_id=c.winner_id",
                 "(c.challenger_id=:owner or c.opponent_id=:owner) and " +(history?"c.status in ('COMPLETED','DECLINED','EXPIRED')":"c.status in ('DRAFT','PENDING') and c.end_time>current_timestamp")
                         +" and "+search("a.name","b.name","l.title"),"c.challenge_id","coalesce(c.end_time,c.start_time,'epoch'::timestamptz)","timestamptz",
-                "'challengeId',c.challenge_id,'lessonId',l.lesson_id,'challengerName',a.name,'opponentName',b.name,'lessonTitle',l.title,'difficulty',c.target_difficulty,'status',c.status,'isMyTurn',((c.status='DRAFT' and c.challenger_id=:owner) or (c.status='PENDING' and c.opponent_id=:owner)),'expiresAt',c.end_time,'startTime',c.start_time,'completedAt',c.completed_at,'winnerName',case when w.user_id is not null then w.name when c.status='COMPLETED' then 'Döntetlen' else null end,'courseCode',co.language_code",args,q,ChallengeRow.class);
+                "'challengeId',c.challenge_id,'lessonId',l.lesson_id,'challengerName',a.name,'opponentName',b.name,'lessonTitle',l.title,'difficulty',c.target_difficulty,'status',c.status,'isMyTurn',((c.status='DRAFT' and c.challenger_id=:owner) or (c.status='PENDING' and c.opponent_id=:owner)),'expiresAt',c.end_time,'startTime',c.start_time,'completedAt',c.completed_at,'winnerName',case when w.user_id is not null then w.name when c.status='COMPLETED' then 'Döntetlen' else null end,'courseCode',co.language_code,'courseId',co.course_id,'courseName',co.title",args,q,ChallengeRow.class);
     }
 }

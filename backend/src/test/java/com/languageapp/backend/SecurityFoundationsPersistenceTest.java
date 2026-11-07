@@ -265,22 +265,25 @@ class SecurityFoundationsPersistenceTest {
                 Map.of("question","Kérdés","questionLang","hu","answerLang","en","options",List.of("Apple","Banana")),
                 "correctAnswer",Map.of("answer",answer));
     }
-    Map<String,Object> importedTopic(String course,String answer) {
-        return Map.of("courseCode",course,"topicName","Import "+UUID.randomUUID(),"lessons",
+    Map<String,Object> importedTopic(UUID course,String answer) {
+        return Map.of("courseId",course,"topicName","Import "+UUID.randomUUID(),"lessons",
                 List.of(Map.of("title","Imported lesson","language","en","exercises",List.of(importedExercise(answer)))));
     }
     String admin(Fixture f) {
         tx.executeWithoutResult(status->users.findById(f.teacher.getUserId()).orElseThrow().setRole(Role.ADMIN));return auth(f.teacher);
     }
     @Test void curriculumImportIsAtomicForSchemaErrorsAndForALaterMissingCourse() throws Exception {
-        var f=fixture();String header=admin(f);String course=tx.execute(status->users.findById(f.student.getUserId()).orElseThrow().getActiveCourse().getLanguageCode());
+        var f=fixture();String header=admin(f);UUID course=tx.execute(status->{
+            var target=users.findById(f.student.getUserId()).orElseThrow().getActiveCourse();
+            target.setLanguageCode("en");return target.getCourseId();
+        });
         long topicCount=topics.count(),lessonCount=lessons.count(),exerciseCount=exercises.count();
         mvc.perform(post("/api/admin/curriculum/import").header("Authorization",header).contentType(MediaType.APPLICATION_JSON)
                 .content(transportJson.writeValueAsString(List.of(importedTopic(course,"Apple"),importedTopic(course,"Pear")))))
                 .andExpect(status().isBadRequest());
         assertEquals(topicCount,topics.count());assertEquals(lessonCount,lessons.count());assertEquals(exerciseCount,exercises.count());
         mvc.perform(post("/api/admin/curriculum/import").header("Authorization",header).contentType(MediaType.APPLICATION_JSON)
-                .content(transportJson.writeValueAsString(List.of(importedTopic(course,"Apple"),importedTopic("absent-xy","Apple")))))
+                .content(transportJson.writeValueAsString(List.of(importedTopic(course,"Apple"),importedTopic(UUID.randomUUID(),"Apple")))))
                 .andExpect(status().isNotFound());
         assertEquals(topicCount,topics.count());assertEquals(lessonCount,lessons.count());assertEquals(exerciseCount,exercises.count());
         mvc.perform(post("/api/admin/curriculum/import").header("Authorization",header).contentType(MediaType.APPLICATION_JSON)

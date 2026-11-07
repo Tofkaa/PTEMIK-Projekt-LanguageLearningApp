@@ -28,6 +28,7 @@ import java.time.temporal.ChronoUnit;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+    private final CourseAccess courseAccess;
     private final Clock clock;
     private static final int EMAIL_CHANGE_MAX_FAILURES = 5;
 
@@ -79,6 +80,10 @@ public class UserService {
                 .profilePictureUrl(user.getProfilePictureUrl())
                 .activeCourseId(user.getActiveCourse().getCourseId())
                 .activeCourseCode(user.getActiveCourse().getLanguageCode())
+                .activeCourseName(user.getActiveCourse().getTitle())
+                .activeCourseStatus(user.getActiveCourse().getStatus())
+                .activeCourseDictionaryEnabled(user.getActiveCourse().isDictionaryEnabled())
+                .activeCourseFlagUrl(user.getActiveCourse().getFlagUrl())
                 .activeCourseRevision(user.getActiveCourseRevision())
                 .authProvider(user.getAuthProvider() != null ? user.getAuthProvider().name() : "LOCAL")
                 .build();
@@ -137,22 +142,27 @@ public class UserService {
 
     @Transactional
     public UserResponse changeActiveCourse(String email, String courseCode, long expectedRevision, UUID intentId) {
-        if (courseCode == null || courseCode.isBlank() || expectedRevision < 0 || intentId == null)
+        return changeActiveCourse(email, null, courseCode, expectedRevision, intentId);
+    }
+
+    @Transactional
+    public UserResponse changeActiveCourse(String email, UUID courseId, String courseCode, long expectedRevision, UUID intentId) {
+        if ((courseId == null && (courseCode == null || courseCode.isBlank())) || expectedRevision < 0 || intentId == null)
             throw new BadRequestException("Érvényes kurzus, verzió és műveletazonosító szükséges.");
-        String code=courseCode.trim().toLowerCase(Locale.ROOT);
         var selection=userRepository.findCourseSelection(email).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (!intentId.equals(selection.lastIntentId()) && selection.revision()!=expectedRevision) throw courseConflict();
+        Course course=CourseSelection.resolve(courseRepository,courseId,courseCode);
+        UUID target=course.getCourseId();
         if (intentId.equals(selection.lastIntentId())) {
-            if (!code.equals(selection.code())) throw new com.languageapp.backend.exception.ConflictException("A műveletazonosító már másik kurzushoz tartozik.");
+            if (!target.equals(selection.courseId())) throw new com.languageapp.backend.exception.ConflictException("A műveletazonosító már másik kurzushoz tartozik.");
             return getUserProfile(email);
         }
-        if (selection.revision()!=expectedRevision) throw courseConflict();
-        Course course=code.equals(selection.code()) ? null : courseRepository.findByLanguageCode(code)
-                .orElseThrow(() -> new ResourceNotFoundException("Nem található kurzus ezzel a kóddal: "+code));
-        UUID target=course==null?selection.courseId():course.getCourseId();
+        courseAccess.requireLearning(selection.userId(),target);
         if (userRepository.changeCourseSelection(selection.userId(),target,expectedRevision,intentId)!=1) {
             var latest=userRepository.findCourseSelection(email).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-            if (!intentId.equals(latest.lastIntentId()) || !code.equals(latest.code())) throw courseConflict();
+            if (!intentId.equals(latest.lastIntentId()) || !target.equals(latest.courseId())) throw courseConflict();
         } else courseNotifications.sendPingAfterCommit(email);
+        courseAccess.requireLearning(selection.userId(),target,true);
         return getUserProfile(email);
     }
     private com.languageapp.backend.exception.ConflictException courseConflict() {

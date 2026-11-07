@@ -22,12 +22,13 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class VocabularyService {
+    private final CourseAccess courseAccess;
     private final Clock clock;
 
     private final StudentVocabularyRepository vocabularyRepository;
     private final UserRepository userRepository;
     private final VocabularyLookupStore lookupStore;
-    private final TranslationClient translations;
+    private final SharedDictionaryService translations;
     private final StreakService streakService;
     private final AchievementService achievementService;
 
@@ -41,7 +42,11 @@ public class VocabularyService {
         if(source!=null && source.length()>50)throw new com.languageapp.backend.exception.BadRequestException("A szótári forrás legfeljebb 50 karakter lehet.");
         var snapshot=lookupStore.snapshot(email,List.of(normalized),courseId);
         var existing=snapshot.existing().get(normalized);if(existing!=null)return existing;
-        String translation=translations.translateAll(snapshot.language(),List.of(normalized)).get(normalized);
+        String translation;
+        if(!snapshot.dictionaryEnabled()) {
+            translation=translations.cachedAll(snapshot.language(),List.of(normalized)).get(normalized);
+            if(translation==null)throw new com.languageapp.backend.exception.BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva, és nincs eltárolt közös fordítás.");
+        } else translation=translations.translateAll(snapshot.language(),List.of(normalized)).get(normalized);
         return lookupStore.saveLookup(email,snapshot,normalized,translation,source);
     }
 
@@ -63,6 +68,7 @@ public class VocabularyService {
 
         if (courseId != null && !courseId.equals(voc.getCourse().getCourseId()))
             throw new com.languageapp.backend.exception.ConflictException("A szó másik kurzushoz tartozik.");
+        courseAccess.requireLearning(owner.getUserId(),voc.getCourse().getCourseId());
         voc.setLastPracticedAt(clock.instant());
 
         if (isCorrect) {
@@ -100,6 +106,7 @@ public class VocabularyService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        courseAccess.requireLearning(user.getUserId(),courseId == null ? user.getActiveCourse().getCourseId() : courseId);
         Instant now = clock.instant();
 
         // Query due vocabulary specifically isolated to the active course ID
@@ -175,6 +182,7 @@ public class VocabularyService {
         var snapshot=lookupStore.snapshot(email,normalized,courseId);
         List<String> missing=normalized.stream().filter(word->!snapshot.existing().containsKey(word)).toList();
         if(missing.isEmpty())return;
+        if(!snapshot.dictionaryEnabled())return;
         var translated=translations.translateAll(snapshot.language(),missing);
         lookupStore.saveKnown(email,snapshot,translated);
     }

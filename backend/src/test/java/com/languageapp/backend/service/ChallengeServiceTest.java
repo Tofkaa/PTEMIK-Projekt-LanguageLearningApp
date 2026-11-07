@@ -33,6 +33,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ChallengeServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock private ChallengeSettlementService settlement;
     @Spy private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
@@ -78,6 +79,7 @@ class ChallengeServiceTest {
         lesson.setLessonId(UUID.randomUUID());
         lesson.setTitle("Test Duel Lesson");
         var topic=new com.languageapp.backend.entity.LessonTopic();lesson.setTopic(topic);
+        var course=new com.languageapp.backend.entity.Course();course.setCourseId(UUID.randomUUID());course.setLanguageCode("en");topic.setCourse(course);
         var exercise=new com.languageapp.backend.entity.Exercise();exercise.setExerciseId(UUID.randomUUID());exercise.setDifficulty("MEDIUM");exercise.setLesson(lesson);
         lesson.setExercises(List.of(exercise));
 

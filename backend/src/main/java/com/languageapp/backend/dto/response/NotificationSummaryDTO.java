@@ -26,6 +26,10 @@ public class NotificationSummaryDTO {
     private java.util.UUID activeCourseId;
     private String activeCourseCode;
     private long activeCourseRevision;
+    private String activeCourseName;
+    private String activeCourseFlagUrl;
+    private com.languageapp.backend.enums.CourseStatus activeCourseStatus;
+    private Boolean activeCourseDictionaryEnabled;
 
     public int getTotal() {
         return pendingFriendRequests + pendingChallenges +

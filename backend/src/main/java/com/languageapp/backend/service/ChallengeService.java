@@ -28,6 +28,7 @@ import java.time.temporal.ChronoUnit;
 @Service
 @RequiredArgsConstructor
 public class ChallengeService {
+    private final CourseAccess courseAccess;
     private final Clock clock;
 
     private final ChallengeRepository challengeRepository;
@@ -62,6 +63,8 @@ public class ChallengeService {
             throw new BadRequestException("Csak az elfogadott barátaidat hívhatod ki!");
         }
 
+        courseAccess.requireLearning(challenger.getUserId(),lesson.getTopic().getCourse().getCourseId(),true);
+        courseAccess.requireLearning(opponent.getUserId(),lesson.getTopic().getCourse().getCourseId());
         int days = request.getExpiresInDays();
         if (days < 1 || days > 7) {
             throw new BadRequestException("A lejárati időnek 1 és 7 nap között kell lennie.");

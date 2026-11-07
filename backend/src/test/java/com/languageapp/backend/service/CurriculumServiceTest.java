@@ -34,7 +34,7 @@ class CurriculumServiceTest {
 
     @Test void allBundledCurriculaPassTheSameSchemaAndAccessibilityChecksAsImports() throws Exception {
         var course=new com.languageapp.backend.entity.Course();course.setCourseId(UUID.randomUUID());
-        when(courseRepository.findByLanguageCode(anyString())).thenReturn(Optional.of(course));
+        when(courseRepository.findByLanguageCode(anyString())).thenAnswer(call->{var selected=new com.languageapp.backend.entity.Course();selected.setCourseId(course.getCourseId());selected.setLanguageCode(call.getArgument(0));return Optional.of(selected);});
         when(topicRepository.save(any())).thenAnswer(i->i.getArgument(0));
         when(lessonRepository.save(any())).thenAnswer(i->i.getArgument(0));
         var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
@@ -111,6 +111,7 @@ class CurriculumServiceTest {
         mockTopic = new LessonTopic();
         mockTopic.setTopicId(UUID.randomUUID());
         mockTopic.setName("Test Topic");
+        var course=new com.languageapp.backend.entity.Course();course.setCourseId(UUID.randomUUID());course.setLanguageCode("en");mockTopic.setCourse(course);
 
         mockLesson = new Lesson();
         mockLesson.setLessonId(UUID.randomUUID());
@@ -191,6 +192,7 @@ class CurriculumServiceTest {
 
     @Test void importsVisualAssessmentWithoutDerivingAltFromAnswer() {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
+        mockTopic.getCourse().setLanguageCode("de");
         var request = imageRequest();
         request.setCorrectAnswer(java.util.Map.of("answer", "Apfel"));
         curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(request));
@@ -237,6 +239,7 @@ class CurriculumServiceTest {
 
     @Test void importsExplicitHintLanguagesWithoutReversingOrChangingTheText() {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
+        mockTopic.getCourse().setLanguageCode("de");
         var request = hintRequest();
         curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(request));
         verify(exerciseRepository).save(argThat(e -> e.getContent().equals(request.getContent())));
@@ -244,6 +247,7 @@ class CurriculumServiceTest {
 
     @Test void rejectsHintWithoutDirectionOrLanguagePartsBeforeSaving() {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
+        mockTopic.getCourse().setLanguageCode("de");
         var request = hintRequest(); request.getContent().remove("hintDirection");
         assertThrows(BadRequestException.class, () -> curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(request)));
         request.getContent().put("hintDirection", "hu-to-target"); request.getContent().remove("hintParts");
@@ -253,6 +257,7 @@ class CurriculumServiceTest {
 
     @Test void rejectsHintPartsThatChangeTheDisplayedTextOrUseInvalidLanguage() {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
+        mockTopic.getCourse().setLanguageCode("de");
         var request = hintRequest();
         request.getContent().put("hintParts", List.of(java.util.Map.of("text", "Other", "lang", "de")));
         assertThrows(BadRequestException.class, () -> curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(request)));

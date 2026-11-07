@@ -116,9 +116,10 @@ public class LessonController {
      */
     @GetMapping("/all-for-challenge")
     public ResponseEntity<List<LessonResponse>> getAllLessonsForChallenge(
+            @RequestParam(required = false) UUID courseId,
             @RequestParam(required = false) String courseCode,
             Authentication authentication) {
         log.info("lesson.catalog.requested");
-        return ResponseEntity.ok(lessonService.getAllLessonsForChallengeDropdown(authentication.getName(), courseCode));
+        return ResponseEntity.ok(lessonService.getAllLessonsForChallengeDropdown(authentication.getName(), courseId, courseCode));
     }
 }

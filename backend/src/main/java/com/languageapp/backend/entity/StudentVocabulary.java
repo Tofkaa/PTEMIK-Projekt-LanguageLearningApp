@@ -47,6 +47,12 @@ public class StudentVocabulary {
     @Column(nullable = false, length = 200)
     private String translation;
 
+    @Column(name = "shared_translation_id")
+    private UUID sharedTranslationId;
+
+    @Column(name = "shared_translation_version")
+    private Long sharedTranslationVersion;
+
     /**
      * The origin of the saved word (e.g., "DICTIONARY_LOOKUP", "FAILED_TEST").
      */

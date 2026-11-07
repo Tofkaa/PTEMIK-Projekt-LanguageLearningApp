@@ -15,7 +15,7 @@ public final class ListViews {
     public record LogRow(UUID logId, String actionType, String details, String loggedAt, Actor admin) { }
     public record ClassroomRow(UUID classroomId, String name, String description, String inviteCode,
             String createdAt, boolean active, String teacherName, String teacherEmail) { }
-    public record TopicRow(UUID topicId, String topicName, String courseCode, boolean active) { }
+    public record TopicRow(UUID topicId, String topicName, UUID courseId, String courseName, String courseCode, boolean active) { }
     public record LessonRow(UUID lessonId, String title, Integer orderIndex, boolean active) { }
     public record ExerciseRow(UUID exerciseId, String type, String difficulty, String question,
             String questionLang, JsonNode questionParts, boolean active) { }
@@ -24,5 +24,5 @@ public final class ListViews {
     public record ChallengeRow(UUID challengeId, UUID lessonId, String challengerName, String opponentName,
             String lessonTitle, String difficulty, ChallengeStatus status,
             @com.fasterxml.jackson.annotation.JsonProperty("isMyTurn") boolean isMyTurn, String expiresAt,
-            String startTime, String completedAt, String winnerName, String courseCode) { }
+            String startTime, String completedAt, String winnerName, String courseCode, UUID courseId, String courseName) { }
 }

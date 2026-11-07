@@ -42,6 +42,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock private PersonalDataLifecycle personalData;
     @Mock private ProfileMediaCleanup mediaCleanup;
     @Mock private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;

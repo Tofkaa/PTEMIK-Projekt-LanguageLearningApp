@@ -1,0 +1,166 @@
+package com.languageapp.backend;
+
+import com.languageapp.backend.config.DataSeeder;
+import com.languageapp.backend.entity.*;
+import com.languageapp.backend.exception.*;
+import com.languageapp.backend.repository.*;
+import com.languageapp.backend.scheduler.*;
+import com.languageapp.backend.service.*;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.*;
+import tools.jackson.databind.ObjectMapper;
+import java.util.*;
+import java.util.concurrent.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@EnabledIfEnvironmentVariable(named="DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_dynamic_courses_check_[a-zA-Z0-9_]+")
+@SpringBootTest(properties={"spring.datasource.url=${DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","spring.datasource.hikari.maximum-pool-size=2","spring.datasource.hikari.connection-timeout=1000","jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
+class DynamicCourseWorkflowPersistenceTest {
+    @Autowired org.springframework.web.context.WebApplicationContext context;
+    @Autowired com.languageapp.backend.security.RefreshTokenService sessions;
+    @Autowired com.languageapp.backend.security.JwtService jwt;
+    @Autowired CurriculumImportService imports;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AdminService audit;
+    @Autowired SharedDictionaryService dictionary;
+    @Autowired SharedDictionaryStore dictionaryStore;
+    @Autowired VocabularyService vocabulary;
+    @Autowired UserRepository users;
+    @Autowired StudentVocabularyRepository words;
+    @Autowired EntityManager em;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired PlatformTransactionManager manager;
+    @Autowired com.zaxxer.hikari.HikariDataSource pool;
+    @MockitoBean TranslationClient provider;
+    @MockitoBean DataSeeder seeder;
+    @MockitoBean EmailService mail;
+    @MockitoBean SseService sse;
+    @MockitoBean ImageStorageService images;
+    @MockitoBean AchievementService achievements;
+    @MockitoBean AssignmentExpiryScheduler expiry;
+    @MockitoBean ChallengeScheduler challenges;
+    TransactionTemplate tx;
+    @BeforeEach void setup(){tx=new TransactionTemplate(manager);when(provider.translateAll(anyString(),anyList())).thenAnswer(c->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive());Map<String,String> result=new HashMap<>();for(String word:c.<List<String>>getArgument(1))result.put(word,"jelentés: "+word);return result;});}
+    UUID course(String language){return tx.execute(s->{var c=new Course();c.setLanguageCode(language);c.setLanguageName("Test");em.persist(c);em.flush();return c.getCourseId();});}
+    User account(UUID course){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Learner");u.setVerified(true);u.setActiveCourse(em.getReference(Course.class,course));em.persist(u);em.flush();return u;});}
+    String actor(){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Admin");u.setVerified(true);u.setRole(com.languageapp.backend.enums.Role.ADMIN);em.persist(u);em.flush();return u.getEmail();});}
+    Map<String,Object> exercise(String language){return Map.of("type","TRANSLATION","difficulty","EASY","content",Map.of("question","Fordítsd le: alma","questionLang","hu","answerLang",language),"correctAnswer",Map.of("answer","mela"));}
+    Map<String,Object> lesson(String language){return Map.of("title","Alapok","language",language,"orderIndex",1,"exercises",List.of(exercise(language)));}
+    CurriculumImportService.Request request(UUID course,String language,boolean legacy){Object items=List.of(Map.of("topicName","Téma","lessons",List.of(lesson(language))));return new CurriculumImportService.Request("FULL_TOPIC",course,null,null,json.valueToTree(legacy?items:Map.of("schemaVersion",1,"level","FULL_TOPIC","items",items)));}
+    int count(String table){return jdbc.queryForObject("select count(*) from "+table,Integer.class);}
+    @Test void previewDoesNotWriteAndCommitIsAppendOnlyAndReplayProtected(){
+        var id=course("it");var actor=actor();var r=request(id,"it",false);int before=count("lesson_topics");
+        var preview=imports.preview(r,actor);assertEquals(before,count("lesson_topics"));assertEquals(1,preview.topics());assertEquals(1,preview.exercises());assertFalse(preview.legacy());
+        imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor);assertEquals(before+1,count("lesson_topics"));
+        assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor));assertEquals(before+1,count("lesson_topics"));
+    }
+    @Test void laterInvalidExerciseHasAnExactPathAndWritesNothing(){
+        var r=request(course("it"),"it",false);var tree=(tools.jackson.databind.node.ObjectNode)r.document().deepCopy();
+        ((tools.jackson.databind.node.ObjectNode)tree.path("items").get(0).path("lessons").get(0).path("exercises").get(0)).put("type","UNSUPPORTED");
+        int before=count("lesson_topics");var error=assertThrows(BadRequestException.class,()->imports.preview(new CurriculumImportService.Request(r.level(),r.courseId(),null,null,tree),actor()));
+        assertTrue(error.getMessage().contains("$.items[0].lessons[0].exercises[0]"));assertEquals(before,count("lesson_topics"));
+    }
+    @Test void changedCourseOrActorOrPayloadRequiresANewPreview(){
+        var id=course("it");String actor=actor();var r=request(id,"it",false);var p=imports.preview(r,actor);
+        assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(r,p.previewToken()),actor()));
+        var changed=(tools.jackson.databind.node.ObjectNode)r.document().deepCopy();((tools.jackson.databind.node.ObjectNode)changed.path("items").get(0)).put("topicName","Megváltozott témakör");
+        assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(new CurriculumImportService.Request(r.level(),id,null,null,changed),p.previewToken()),actor));
+        jdbc.update("update courses set row_version=row_version+1 where course_id=?",id);
+        assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(r,p.previewToken()),actor));
+        assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(r,p.previewToken()+"x"),actor));
+    }
+    @Test void unknownVersionsAndFieldsAndCrossLanguageMetadataAreRejected(){
+        var id=course("it");var r=request(id,"it",false);var tree=(tools.jackson.databind.node.ObjectNode)r.document().deepCopy();tree.put("schemaVersion",2);
+        assertThrows(BadRequestException.class,()->imports.preview(new CurriculumImportService.Request("FULL_TOPIC",id,null,null,tree),actor()));
+        var wrong=request(id,"de",false);assertThrows(BadRequestException.class,()->imports.preview(wrong,actor()));
+        tree.put("schemaVersion",1);tree.put("itemz",1);assertTrue(assertThrows(BadRequestException.class,()->imports.preview(new CurriculumImportService.Request("FULL_TOPIC",id,null,null,tree),actor())).getMessage().contains("$.itemz"));
+    }
+    @Test void legacyListsAndBothPartialLevelsRemainAvailable(){
+        var id=course("it");var actor=actor();var r=request(id,"it",true);var p=imports.preview(r,actor);assertTrue(p.legacy());imports.commit(new CurriculumImportService.Commit(r,p.previewToken()),actor);
+        UUID topic=jdbc.queryForObject("select topic_id from lesson_topics where course_id=?",UUID.class,id);
+        var l=new CurriculumImportService.Request("LESSON",null,topic,null,json.valueToTree(Map.of("schemaVersion",1,"level","LESSON","items",List.of(lesson("it")))));
+        var lp=imports.preview(l,actor);assertEquals(id,lp.courseId());imports.commit(new CurriculumImportService.Commit(l,lp.previewToken()),actor);
+        UUID lesson=jdbc.queryForObject("select lesson_id from lessons where topic_id=? order by lesson_id limit 1",UUID.class,topic);
+        var e=new CurriculumImportService.Request("EXERCISE",null,null,lesson,json.valueToTree(List.of(exercise("it"))));var ep=imports.preview(e,actor);imports.commit(new CurriculumImportService.Commit(e,ep.previewToken()),actor);assertEquals(1,ep.exercises());
+        var sample=imports.template(new CurriculumImportService.Request("EXERCISE",null,null,lesson,null));assertEquals(1,sample.get("schemaVersion"));assertTrue(json.writeValueAsString(sample).contains("it"));
+    }
+    @Test void sharedValuesSurviveServiceRecreationAndDifferentCoursesButSrsStaysSeparate(){
+        String language="it-"+UUID.randomUUID().toString().substring(0,8);UUID a=course(language),b=course(language);var ua=account(a);var ub=account(b);
+        var first=vocabulary.lookupAndSaveWord(ua.getEmail()," MELA ","LESSON",a);
+        tx.executeWithoutResult(s->{var v=words.findById(first.getVocabularyId()).orElseThrow();v.setSrsLevel(5);});
+        var restarted=new SharedDictionaryService(provider,dictionaryStore);assertEquals("jelentés: mela",restarted.translateAll(language,List.of("mela")).get("mela"));
+        var second=vocabulary.lookupAndSaveWord(ub.getEmail(),"MELA","LESSON",b);assertNotEquals(first.getVocabularyId(),second.getVocabularyId());assertEquals(0,second.getSrsLevel());assertEquals(5,words.findById(first.getVocabularyId()).orElseThrow().getSrsLevel());
+        var va=words.findById(first.getVocabularyId()).orElseThrow();var vb=words.findById(second.getVocabularyId()).orElseThrow();assertNotNull(va.getSharedTranslationId());assertEquals(va.getSharedTranslationId(),vb.getSharedTranslationId());assertEquals(1L,va.getSharedTranslationVersion());verify(provider,times(1)).translateAll(anyString(),anyList());
+    }
+    @Test void separateLanguagesNeverShareAndLegacyPersonalMeaningsAreNotPromoted(){
+        String language="it-"+UUID.randomUUID().toString().substring(0,8);var id=course(language);var user=account(id);
+        tx.executeWithoutResult(s->{var v=new StudentVocabulary();v.setUser(em.getReference(User.class,user.getUserId()));v.setCourse(em.getReference(Course.class,id));v.setWord("mela");v.setTranslation("privát megjegyzés");em.persist(v);});
+        assertEquals("privát megjegyzés",vocabulary.lookupAndSaveWord(user.getEmail(),"mela",null,id).getTranslation());verifyNoInteractions(provider);
+        assertEquals(0,jdbc.queryForObject("select count(*) from dictionary_translations where source_language=?",Integer.class,language.toLowerCase(Locale.ROOT)));
+        dictionary.translateAll(language,List.of("mela"));dictionary.translateAll("de-"+UUID.randomUUID().toString().substring(0,8),List.of("mela"));verify(provider,times(2)).translateAll(anyString(),anyList());
+    }
+    @Test void parallelInstancesJoinTheSameLeaseWithoutRetainingDatabaseConnections()throws Exception {
+        String language="x-"+UUID.randomUUID();var entered=new CountDownLatch(1);var release=new CountDownLatch(1);var worker=Executors.newFixedThreadPool(2);
+        when(provider.translateAll(eq(language),anyList())).thenAnswer(c->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive());entered.countDown();assertTrue(release.await(8,TimeUnit.SECONDS));return Map.of("mela","alma");});
+        try {
+            var first=worker.submit(()->dictionary.translateAll(language,List.of("mela")));assertTrue(entered.await(5,TimeUnit.SECONDS));
+            assertEquals(0,pool.getHikariPoolMXBean().getActiveConnections());
+            var second=worker.submit(()->new SharedDictionaryService(provider,dictionaryStore).translateAll(language,List.of("MELA")));
+            release.countDown();assertEquals("alma",first.get(8,TimeUnit.SECONDS).get("mela"));assertEquals("alma",second.get(8,TimeUnit.SECONDS).get("MELA"));verify(provider,times(1)).translateAll(eq(language),anyList());
+        }finally{release.countDown();worker.shutdownNow();}
+    }
+    @Test void providerFailureDoesNotSaveAUsableValueAndCanBeRetried(){
+        String language="x-"+UUID.randomUUID();when(provider.translateAll(eq(language),anyList())).thenThrow(new TranslationUnavailableException()).thenReturn(Map.of("mela","alma"));
+        assertThrows(TranslationUnavailableException.class,()->dictionary.translateAll(language,List.of("mela")));
+        assertEquals(0,jdbc.queryForObject("select count(*) from dictionary_translations where source_language=? and translation is not null",Integer.class,language));assertEquals("alma",dictionary.translateAll(language,List.of("mela")).get("mela"));
+    }
+    @Test void lateProviderCompletionCannotOverwriteAnAdminCorrectedValue(){
+        String language="x-"+UUID.randomUUID();when(provider.translateAll(eq(language),anyList())).thenAnswer(c->{jdbc.update("update dictionary_translations set translation='javított',origin='ADMIN',translation_version=translation_version+1,lease_owner=null,lease_until=null where source_language=?",language);return Map.of("mela","hibás");});
+        assertEquals("javított",dictionary.translateAll(language,List.of("mela")).get("mela"));
+        clearInvocations(provider);assertEquals("javított",dictionary.translateAll(language,List.of("mela")).get("mela"));verifyNoInteractions(provider);
+    }
+    @Test void failedFinalAuditRollsBackTheWholeImportAndItsReceipt() {
+        var id=course("it");var actor=actor();var r=request(id,"it",false);var preview=imports.preview(r,actor);int before=count("lesson_topics"),receipts=count("curriculum_import_receipts");
+        doThrow(new IllegalStateException("synthetic audit failure")).when(audit).logImportAction(eq(actor),eq("CURRICULUM_IMPORTED"),anyString());
+        assertThrows(IllegalStateException.class,()->imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor));
+        assertEquals(before,count("lesson_topics"));assertEquals(receipts,count("curriculum_import_receipts"));
+        doCallRealMethod().when(audit).logImportAction(eq(actor),eq("CURRICULUM_IMPORTED"),anyString());
+        imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor);assertEquals(before+1,count("lesson_topics"));
+    }
+    @Test void cachedSharedMeaningIsUsableWithExternalDictionaryDisabled() {
+        String language="x-"+UUID.randomUUID();UUID id=course(language);var user=account(id);dictionary.translateAll(language,List.of("mela"));
+        jdbc.update("update courses set dictionary_enabled=false,row_version=row_version+1 where course_id=?",id);clearInvocations(provider);
+        var result=vocabulary.lookupAndSaveWord(user.getEmail(),"mela",null,id);assertEquals("jelentés: mela",result.getTranslation());assertNotNull(words.findById(result.getVocabularyId()).orElseThrow().getSharedTranslationId());verifyNoInteractions(provider);
+    }
+    @Test void expiredLeaseCanBeTakenOverAndInvalidProviderValuesNeverBecomeUsable() {
+        String language="x-"+UUID.randomUUID();UUID old=UUID.randomUUID();dictionaryStore.claim(language,"mela",old);
+        jdbc.update("update dictionary_translations set lease_until=clock_timestamp()-interval '1 second' where source_language=?",language);
+        when(provider.translateAll(eq(language),anyList())).thenReturn(Map.of("mela"," "));
+        assertThrows(TranslationUnavailableException.class,()->dictionary.translateAll(language,List.of("mela")));
+        assertEquals(0,jdbc.queryForObject("select count(*) from dictionary_translations where source_language=? and translation is not null",Integer.class,language));
+        when(provider.translateAll(eq(language),anyList())).thenReturn(Map.of("mela","alma"));assertEquals("alma",dictionary.translateAll(language,List.of("mela")).get("mela"));
+    }
+    @Test void courseSettingChangeDuringProviderWaitCannotSaveAnOutdatedCard() {
+        String language="x-"+UUID.randomUUID();var id=course(language);var user=account(id);
+        when(provider.translateAll(eq(language),anyList())).thenAnswer(c->{jdbc.update("update courses set dictionary_enabled=false,row_version=row_version+1 where course_id=?",id);return Map.of("mela","alma");});
+        assertThrows(ConflictException.class,()->vocabulary.lookupAndSaveWord(user.getEmail(),"mela",null,id));assertEquals(0,jdbc.queryForObject("select count(*) from student_vocabulary where user_id=?",Integer.class,user.getUserId()));
+    }
+
+    @Test void onlyAdminsCanPreviewSolutionsOrCommitImportsThroughHttp() throws Exception {
+        var user=account(course("it"));var r=request(user.getActiveCourse().getCourseId(),"it",false);
+        var session=sessions.createSession(user.getUserId());String token="Bearer "+jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(user.getEmail()).password("").roles("STUDENT").build(),session.id());
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/curriculum/import/preview").header("Authorization",token).contentType("application/json").content(json.writeValueAsString(r))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/curriculum/import/commit").header("Authorization",token).contentType("application/json").content("{}")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+    }
+
+}

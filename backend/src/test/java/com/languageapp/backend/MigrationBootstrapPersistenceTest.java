@@ -88,13 +88,13 @@ class MigrationBootstrapPersistenceTest {
     }
 
     @Test void freshStartupUsesVersionedMigrationsAndValidatedSchema(){
-        assertEquals(2,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));
+        assertEquals(5,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));
         assertEquals(10,jdbc.queryForObject("select count(*) from pg_indexes where indexname like 'idx_r24_%'",Integer.class));
         assertEquals("validate",environment.getRequiredProperty("spring.jpa.hibernate.ddl-auto"));
     }
     @Test void twoFreshReplicaInitializersConvergeOnOneHistory() throws Exception {
         var source=copy();together(()->migrate(source),()->migrate(source));var db=new JdbcTemplate(source);
-        assertEquals(2,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
+        assertEquals(5,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
         assertEquals(1,db.queryForObject("select count(*) from pg_tables where tablename='bootstrap_seed_history'",Integer.class));
     }
     @Test void twoLegacyReplicasAdoptOnlyTheVerifiedSchemaWithoutChangingExistingData() throws Exception {
@@ -103,6 +103,19 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history where type='BASELINE' and version='1'",Integer.class));
         assertEquals(new SchemaContract(json).baselineDescription(),db.queryForObject("select description from flyway_schema_history where type='BASELINE'",String.class));
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history where type='SQL' and version='2'",Integer.class));
+    }
+    @Test void courseIdentityUpgradePreservesExistingUsersAndCourseReferences() throws Exception {
+        var source=copy();Flyway.configure().configuration(flyway(source).getConfiguration()).target("2").load().migrate();
+        var db=new JdbcTemplate(source);UUID course=UUID.randomUUID();
+        db.update("insert into courses(course_id,language_code,language_name,is_active) values(?,'en','Original course',true)",course);
+        UUID user=sentinel(db,"LOCAL");db.update("update users set active_course_id=? where user_id=?",course,user);
+        String before=userHash(db,user);migrate(source);assertEquals(before,userHash(db,user));
+        assertEquals(course,db.queryForObject("select active_course_id from users where user_id=?",UUID.class,user));
+        assertEquals("Original course",db.queryForObject("select title from courses where course_id=?",String.class,course));
+        assertEquals(course,db.queryForObject("select course_id from courses where is_default",UUID.class));
+        db.update("insert into courses(course_id,language_code,language_name,title,is_active) values(?,'en','English','Second course',true)",UUID.randomUUID());
+        assertEquals(2,db.queryForObject("select count(*) from courses where language_code='en'",Integer.class));
+        migrate(source);assertEquals(before,userHash(db,user));
     }
     @Test void unrelatedNonemptyDatabaseCannotBeAutomaticallyBaselined() throws Exception {
         var source=copy();var db=new JdbcTemplate(source);db.execute("create table unrelated(id integer primary key)");
@@ -124,7 +137,7 @@ class MigrationBootstrapPersistenceTest {
         assertNull(db.queryForObject("select to_regclass('bootstrap_seed_history')",String.class));
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history",Integer.class));
         db.update("update users set auth_provider='LOCAL' where user_id=?",id);migrate(source);
-        assertEquals(2,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
+        assertEquals(5,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
         assertEquals(123,db.queryForObject("select xp from users where user_id=?",Integer.class,id));
     }
     @Test void migrationChecksumMismatchStopsStartupAndIsNeverRepairedAutomatically() throws Exception {
@@ -142,7 +155,7 @@ class MigrationBootstrapPersistenceTest {
     }
     @Test void unknownFutureMigrationStopsAnOlderApplication() throws Exception {
         var source=copy();migrate(source);var db=new JdbcTemplate(source);
-        db.update("insert into flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success) values(3,'999','unknown future','SQL','V999__future.sql',1,current_user,0,true)");
+        db.update("insert into flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success) values((select coalesce(max(installed_rank),0)+1 from flyway_schema_history),'999','unknown future','SQL','V999__future.sql',1,current_user,0,true)");
         assertThrows(RuntimeException.class,()->migrate(source));
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history where version='999'",Integer.class));
     }
@@ -209,7 +222,7 @@ class MigrationBootstrapPersistenceTest {
     @Test void historicInactiveTopicsAndCustomizedAwardsAreAdoptedWithoutOverwritingThem() throws Exception {
         var data=json.readTree(new ClassPathResource("data/curriculum-en.json").getContentAsByteArray());String name=data.get(0).path("topicName").asText();
         UUID course=UUID.randomUUID(),topic=UUID.randomUUID(),award=UUID.randomUUID();
-        jdbc.update("insert into courses(course_id,language_code,language_name,is_active) values(?,'en','Custom course',false)",course);
+        jdbc.update("insert into courses(course_id,language_code,language_name,title,is_active,status) values(?,'en','Custom course','Custom course',false,'DISABLED')",course);
         jdbc.update("insert into lesson_topics(topic_id,course_id,name,description,is_active) values(?,?,?,'KEEP_TEACHER_EDIT',false)",topic,course,name);
         String awardName=json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).get(0).path("name").asText();
         jdbc.update("insert into achievements(achievement_id,name,description,criteria,is_active) values(?,?,'KEEP_AWARD_EDIT','{\"custom\":true}',false)",award,awardName);
@@ -221,7 +234,7 @@ class MigrationBootstrapPersistenceTest {
     }
     @Test void historicDuplicateTopicGroupsArePreservedRatherThanMergedOrReinserted() throws Exception {
         String name=json.readTree(new ClassPathResource("data/curriculum-en.json").getContentAsByteArray()).get(0).path("topicName").asText();UUID course=UUID.randomUUID();
-        jdbc.update("insert into courses(course_id,language_code,language_name,is_active) values(?,'en','English',true)",course);
+        jdbc.update("insert into courses(course_id,language_code,language_name,title,is_active) values(?,'en','English','English',true)",course);
         for(int n=0;n<2;n++)jdbc.update("insert into lesson_topics(topic_id,course_id,name,is_active) values(?,?,?,true)",UUID.randomUUID(),course,name);
         bootstrap.initialize();assertEquals(2,jdbc.queryForObject("select count(*) from lesson_topics where course_id=? and name=?",Integer.class,course,name));
         assertNull(jdbc.queryForObject("select entity_id from bootstrap_seed_history where seed_key='v1/topic/en/0'",UUID.class));

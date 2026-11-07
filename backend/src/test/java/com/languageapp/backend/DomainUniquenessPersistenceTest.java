@@ -52,7 +52,7 @@ class DomainUniquenessPersistenceTest {
     @MockitoBean EmailService mail;
     @MockitoBean ImageStorageService images;
     @MockitoBean SseService sse;
-    @MockitoBean TranslationClient translations;
+    @MockitoBean SharedDictionaryService translations;
     @MockitoBean AssignmentExpiryScheduler expiry;
     @MockitoBean ChallengeScheduler scheduler;
     TransactionTemplate tx;

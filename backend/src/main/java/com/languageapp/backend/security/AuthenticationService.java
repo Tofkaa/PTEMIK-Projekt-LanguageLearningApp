@@ -33,6 +33,7 @@ import java.time.temporal.ChronoUnit;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
+    private final com.languageapp.backend.service.CourseAccess courseAccess;
     private final Clock clock;
 
     private final UserRepository userRepository;
@@ -88,12 +89,13 @@ public class AuthenticationService {
         user.setFriendCode(IdentityKeys.friendCode(userRepository));
         user.setUserTag(IdentityKeys.tag(userRepository,user.getName()));
 
-        String targetCourseCode = request.getCourseCode() != null ? request.getCourseCode() : "en";
-        Course defaultCourse = courseRepository.findByLanguageCode(targetCourseCode)
-                .orElseThrow(() -> new BadRequestException("Belső szerverhiba: A kiválasztott kurzus nem található!"));
+        Course defaultCourse = com.languageapp.backend.service.CourseSelection.selectable(
+                courseRepository, request.getCourseId(), request.getCourseCode());
         user.setActiveCourse(defaultCourse);
 
         userRepository.save(user);
+        userRepository.flush();
+        courseAccess.requireLearning(user.getUserId(),defaultCourse.getCourseId(),true);
         log.info("auth.registration.saved");
 
         String tokenStr = UUID.randomUUID().toString();

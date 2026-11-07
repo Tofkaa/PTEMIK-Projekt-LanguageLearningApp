@@ -17,6 +17,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class TeacherGradingTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock AssignmentSessionRepository sessions;
     @Mock ClassroomAssignmentRepository assignments;
     @Mock SseService sse;

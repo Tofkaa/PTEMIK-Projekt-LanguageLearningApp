@@ -60,7 +60,7 @@ class OAuthTransportPersistenceTest {
     @BeforeEach void setup(){tx=new TransactionTemplate(manager);mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();}
     Handoff handoff(String provider)throws Exception {
         User user=tx.execute(s->{
-            var course=courses.findByLanguageCode("en").orElseGet(()->{var c=new Course();c.setLanguageCode("en");c.setLanguageName("English");em.persist(c);return c;});
+            var course=courses.findByLanguageCode("en").orElseGet(()->{var c=new Course();c.setLanguageCode("en");c.setLanguageName("English");c.setDefaultCourse(true);em.persist(c);return c;});
             var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Chosen profile");u.setActiveCourse(course);u.setVerified(true);
             u.setAuthProvider(AuthProvider.valueOf(provider.toUpperCase()));u.setProviderId("subject-"+UUID.randomUUID());em.persist(u);em.flush();return u;
         });

@@ -94,7 +94,7 @@ class AccountPolicyPersistenceTest {
     void publicStudentTeacherAndDefaultRegistrationRemainAvailable(String role){
         tx.executeWithoutResult(s->{
             if(em.createQuery("select count(c) from Course c where c.languageCode='en'",Long.class).getSingleResult()==0){
-                var c=new Course();c.setLanguageCode("en");c.setLanguageName("English");em.persist(c);
+                var c=new Course();c.setLanguageCode("en");c.setLanguageName("English");c.setDefaultCourse(true);em.persist(c);
             }
         });
         var r=new RegisterRequest();r.setName("Registered"+UUID.randomUUID().toString().substring(0,8));r.setEmail(UUID.randomUUID()+"@example.test");

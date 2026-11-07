@@ -49,22 +49,33 @@ public class SeedBootstrap {
             return null;
         });
         int created=0,adopted=0,skipped=0;
+        Map<String,UUID> courseIds=new LinkedHashMap<>();
         for(CourseSeed course:plan.manifest.courses()) {
             String outcome=unit(plan.prefix+"/course/"+course.code(),plan.checksum,()->{
                 var existing=jdbc.queryForList("select course_id from courses where language_code=?",UUID.class,course.code());
+                if(existing.size()>1)throw new IllegalStateException("Ambiguous legacy seed course; choose its UUID before bootstrapping.");
                 if(!existing.isEmpty())return new Applied(existing.getFirst(),"ADOPTED");
-                UUID id=UUID.randomUUID();jdbc.update("insert into courses(course_id,language_code,language_name,is_active) values(?,?,?,true)",id,course.code(),course.name());
+                UUID id=UUID.randomUUID();jdbc.update("insert into courses(course_id,language_code,language_name,title,is_active) values(?,?,?,?,true)",id,course.code(),course.name(),course.name());
                 return new Applied(id,"CREATED");
             });
             if(outcome.equals("CREATED"))created++;else if(outcome.equals("ADOPTED"))adopted++;else skipped++;
+            courseIds.put(course.code(),jdbc.queryForObject("select entity_id from bootstrap_seed_history where seed_key=?",UUID.class,plan.prefix+"/course/"+course.code()));
         }
+        locked(()->{
+            if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from courses where is_default)",Boolean.class))) {
+                for(UUID id:courseIds.values()) if(jdbc.update("update courses set is_default=true where course_id=? and is_active",id)>0)break;
+            }
+            return null;
+        });
         for(TopicUnit topic:plan.topics) {
+            UUID courseId=courseIds.get(topic.topic.getCourseCode());
+            topic.topic.setCourseId(courseId);
             String outcome=unit(topic.key,topic.checksum,()->{
-                var existing=jdbc.queryForList("select t.topic_id from lesson_topics t join courses c on c.course_id=t.course_id where c.language_code=? and t.name=? order by t.topic_id limit 2",UUID.class,topic.topic.getCourseCode(),topic.topic.getTopicName());
+                var existing=jdbc.queryForList("select t.topic_id from lesson_topics t where t.course_id=? and t.name=? order by t.topic_id limit 2",UUID.class,courseId,topic.topic.getTopicName());
                 // Previous imports were atomic per topic too. Preserve historic edits and inactive topics.
                 if(!existing.isEmpty())return adopt(existing);
                 curriculum.importTopicAndLessons(topic.topic);topics.flush();
-                UUID id=jdbc.queryForObject("select t.topic_id from lesson_topics t join courses c on c.course_id=t.course_id where c.language_code=? and t.name=?",UUID.class,topic.topic.getCourseCode(),topic.topic.getTopicName());
+                UUID id=jdbc.queryForObject("select t.topic_id from lesson_topics t where t.course_id=? and t.name=?",UUID.class,courseId,topic.topic.getTopicName());
                 return new Applied(id,"CREATED");
             });
             if(outcome.equals("CREATED"))created++;else if(outcome.equals("ADOPTED"))adopted++;else skipped++;

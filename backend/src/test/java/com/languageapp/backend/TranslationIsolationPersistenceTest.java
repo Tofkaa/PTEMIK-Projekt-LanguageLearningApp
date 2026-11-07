@@ -42,7 +42,7 @@ class TranslationIsolationPersistenceTest {
     @Autowired WebApplicationContext context;
     @Autowired RefreshTokenService sessions;
     @Autowired JwtService jwt;
-    @MockitoBean TranslationClient translations;
+    @MockitoBean SharedDictionaryService translations;
     @MockitoBean AchievementService achievements;
     @MockitoBean DataSeeder seeder;
     @MockitoBean EmailService mail;

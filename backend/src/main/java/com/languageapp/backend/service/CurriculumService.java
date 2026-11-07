@@ -55,10 +55,9 @@ public class CurriculumService {
         validateTopic(request);
         topicRepository.lockBootstrapImports();
         log.info("curriculum.import.started");
-        String targetCourseCode = request.getCourseCode() != null ? request.getCourseCode() : "en";
-
-        Course course = courseRepository.findByLanguageCode(targetCourseCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Nem található kurzus ezzel a kóddal: " + targetCourseCode));
+        Course course = CourseSelection.resolve(courseRepository, request.getCourseId(), request.getCourseCode());
+        if (request.getLessons()!=null) for(var lesson:request.getLessons()) if(lesson.getExercises()!=null)
+            for(var exercise:lesson.getExercises()) validateCourseExercise(course.getLanguageCode(),exercise);
 
         LessonTopic topic = new LessonTopic();
         topic.setName(request.getTopicName());
@@ -83,6 +82,8 @@ public class CurriculumService {
                 .orElseThrow(() -> new ResourceNotFoundException("Topic nem található az importáláshoz!"));
 
         validateLessons(lessonRequests);
+        for(var lesson:lessonRequests) if(lesson.getExercises()!=null) for(var exercise:lesson.getExercises())
+            validateCourseExercise(existingTopic.getCourse().getLanguageCode(),exercise);
 
         importLessonsInternal(existingTopic, lessonRequests);
     }
@@ -96,6 +97,7 @@ public class CurriculumService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lecke nem található az importáláshoz!"));
 
         validateExercises(exerciseRequests);
+        for(var exercise:exerciseRequests) validateCourseExercise(lesson.getTopic().getCourse().getLanguageCode(),exercise);
 
         importExercisesInternal(lesson, exerciseRequests);
     }
@@ -194,6 +196,29 @@ public class CurriculumService {
             }
             requireLanguage(content.get("imageAltLang"));
         }
+    }
+
+    public void validateCourseExercise(String courseCode,ExerciseImportRequest exercise) {
+        com.languageapp.backend.validation.CurriculumRules.exercise(exercise);
+        validateAccessibilityMetadata(exercise);
+        String target=java.util.Locale.forLanguageTag(courseCode).getLanguage();
+        var content=exercise.getContent();
+        for(String field:List.of("questionLang","answerLang","imageAltLang")) if(content.get(field)!=null)
+            requireCourseLanguage(content.get(field),target);
+        for(String field:List.of("questionParts","hintParts")) if(content.get(field) instanceof List<?> parts)
+            for(var part:parts) if(part instanceof java.util.Map<?,?> segment) requireCourseLanguage(segment.get("lang"),target);
+        for(String field:List.of("question","hint","imageAlt")) if(content.get(field) instanceof String text)
+            com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
+        if(content.get("options") instanceof List<?> options)for(var option:options)
+            if(option instanceof String text)com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
+        if(exercise.getCorrectAnswer().get("answer") instanceof String text)
+            com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
+    }
+    private void requireCourseLanguage(Object value,String target) {
+        com.languageapp.backend.validation.CurriculumRules.language(value);
+        String language=java.util.Locale.forLanguageTag(com.languageapp.backend.validation.CourseSettingsRules.language((String)value)).getLanguage();
+        if(!language.equals("hu") && !language.equals(target))
+            throw new BadRequestException("A feladat nyelvjelölése csak magyar vagy a kurzus célnyelve lehet.");
     }
 
     private void requireLanguage(Object value) {

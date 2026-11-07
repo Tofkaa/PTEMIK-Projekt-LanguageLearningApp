@@ -16,6 +16,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class FederatedIdentityServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock UserRepository users;
     @Mock OAuthIdentityRepository identities;
     @Mock CourseRepository courses;
@@ -59,7 +60,7 @@ class FederatedIdentityServiceTest {
         verify(identities,never()).saveAndFlush(any());
     }
     @Test void enrollmentCreatesOnlyAVerifiedStudentAndItsProviderBinding() {
-        when(courses.findByLanguageCode("en")).thenReturn(Optional.of(new Course()));
+        when(courses.findFirstByDefaultCourseTrueAndIsActiveTrue()).thenReturn(Optional.of(new Course()));
         when(users.saveAndFlush(any())).thenAnswer(call->{User user=call.getArgument(0);user.setUserId(UUID.randomUUID());return user;});
         var binding=service.bind(claims()); assertNotNull(binding.userId());
         ArgumentCaptor<User> created=ArgumentCaptor.forClass(User.class);verify(users).saveAndFlush(created.capture());

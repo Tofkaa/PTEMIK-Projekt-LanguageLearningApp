@@ -12,6 +12,7 @@ import java.util.*;
 
 @Service @RequiredArgsConstructor
 public class FederatedIdentityService {
+    private final com.languageapp.backend.service.CourseAccess courseAccess;
     private final UserRepository users;
     private final OAuthIdentityRepository identities;
     private final CourseRepository courses;
@@ -47,9 +48,10 @@ public class FederatedIdentityService {
             user=new User(); user.setEmail(IdentityKeys.email(claims.email())); user.setName(claims.name().trim());
             user.setAuthProvider(claims.provider()); user.setProviderId(claims.subject());
             user.setRole(Role.STUDENT); user.setPreferredDifficulty(DifficultyLevel.DYNAMIC); user.setVerified(true);
-            user.setActiveCourse(courses.findByLanguageCode("en").orElseThrow(() -> OAuthClaims.failure("identity_unavailable")));
+            user.setActiveCourse(courses.findFirstByDefaultCourseTrueAndIsActiveTrue().orElseThrow(() -> OAuthClaims.failure("identity_unavailable")));
             user.setFriendCode(IdentityKeys.friendCode(users)); user.setUserTag(IdentityKeys.tag(users,user.getName())); user.setProfilePictureUrl(claims.picture());
             users.saveAndFlush(user);
+            courseAccess.requireLearning(user.getUserId(),user.getActiveCourse().getCourseId(),true);
         }
         OAuthIdentity identity=new OAuthIdentity(); identity.setProvider(claims.provider()); identity.setSubject(claims.subject()); identity.setUser(user);
         identities.saveAndFlush(identity);

@@ -76,6 +76,9 @@ public class SecurityConfiguration {
                         .requestMatchers(org.springframework.http.HttpMethod.GET,"/actuator/health/liveness","/actuator/health/readiness").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/**").permitAll() // Public endpoints (login, register)
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/courses").permitAll()
+                        .requestMatchers("/api/admin/curriculum/import/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/courses", "/api/admin/courses/**").hasRole("ADMIN")
                         .anyRequest().authenticated() // All other endpoints require valid JWT
                 )
 

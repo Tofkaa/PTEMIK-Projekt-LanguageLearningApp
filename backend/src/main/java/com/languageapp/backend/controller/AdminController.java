@@ -23,6 +23,11 @@ public class AdminController {
     private final AdminService adminService;
     private final com.languageapp.backend.service.ListReadService lists;
 
+    @GetMapping("/courses")
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(@RequestParam java.util.Map<String,String> params) {
+        return lists.adminCourses(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"));
+    }
+
     // --- CURRICULUM MANAGEMENT ---
     @PostMapping("/curriculum/import")
     public ResponseEntity<String> importCurriculum(@RequestBody java.util.List<TopicImportRequest> requests, Authentication auth) {

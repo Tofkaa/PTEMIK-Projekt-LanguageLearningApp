@@ -41,6 +41,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class LessonService {
+    private final CourseAccess courseAccess;
 
     @Value("${app.security.exercise-salt}")
     private String exerciseSalt;
@@ -65,6 +66,7 @@ public class LessonService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
 
+        courseAccess.requireLearning(user.getUserId(),courseId == null ? user.getActiveCourse().getCourseId() : courseId);
         String currentDifficulty = courseId == null ? userDifficultyCalculator.determineTargetDifficulty(user) : userDifficultyCalculator.determineTargetDifficulty(user,courseId);
         MasteryService.CourseSnapshot mastery = courseId == null ? masteryService.getCourseSnapshot(user) : masteryService.getCourseSnapshot(user,courseId);
 
@@ -117,6 +119,7 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("No lesson found with this ID!"));
 
+        courseAccess.requireLearning(user.getUserId(),lesson.getTopic().getCourse().getCourseId());
         if (!lesson.isActive() || !lesson.getTopic().isActive()) {
             throw new ForbiddenException("This lesson is currently unavailable.");
         }
@@ -150,6 +153,7 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
         if (!lesson.isActive() || !lesson.getTopic().isActive()) throw new ForbiddenException("Lesson unavailable");
+        courseAccess.requireLearning(user.getUserId(),lesson.getTopic().getCourse().getCourseId(),true);
         boolean manual = requestedDifficulty != null;
         if (manual && challengeId != null) throw new ForbiddenException("Challenge difficulty cannot be overridden");
         String difficulty;
@@ -210,7 +214,7 @@ public class LessonService {
                 .filter(e -> attempt.getExerciseIds().contains(e.getExerciseId()))
                 .map(LessonAttempt.AllocatedExercise::capture).toList());
         attemptRepository.save(attempt);
-        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant());
+        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant(),lesson.getTopic().getCourse().isDictionaryEnabled());
     }
 
     private LessonStartResponse challengeStartResponse(LessonAttempt attempt,Lesson lesson) {
@@ -218,24 +222,29 @@ public class LessonService {
             Exercise exercise=StudentExerciseView.exercises(List.of(snapshot.asExercise()),false).getFirst();exercise.setLesson(lesson);return mapToExerciseResponse(exercise,false);
         }).toList();
         return new LessonStartResponse(attempt.getAttemptId(),attempt.getDifficulty(),false,exercises,
-                lesson.getTopic().getCourse().getCourseId(),lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant());
+                lesson.getTopic().getCourse().getCourseId(),lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant(),lesson.getTopic().getCourse().isDictionaryEnabled());
     }
 
     @Transactional(readOnly = true)
     public List<LessonResponse> getAllLessonsForChallengeDropdown(String userEmail, String requestedCourseCode) {
+        return getAllLessonsForChallengeDropdown(userEmail, null, requestedCourseCode);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LessonResponse> getAllLessonsForChallengeDropdown(String userEmail, UUID requestedCourseId, String requestedCourseCode) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
 
         UUID targetCourseId;
 
-        if (requestedCourseCode != null && !requestedCourseCode.isBlank()) {
-            Course requestedCourse = courseRepository.findByLanguageCode(requestedCourseCode.toLowerCase().trim())
-                    .orElseThrow(() -> new ResourceNotFoundException("Requested course not found: " + requestedCourseCode));
+        if (requestedCourseId != null || requestedCourseCode != null && !requestedCourseCode.isBlank()) {
+            Course requestedCourse = CourseSelection.resolve(courseRepository, requestedCourseId, requestedCourseCode);
             targetCourseId = requestedCourse.getCourseId();
         } else {
             targetCourseId = user.getActiveCourse().getCourseId();
         }
 
+        courseAccess.requireLearning(user.getUserId(),targetCourseId);
         return lessonRepository.findByTopic_Course_CourseId(targetCourseId).stream()
                 .filter(lesson -> lesson.isActive() && lesson.getTopic().isActive())
                 .map(lesson -> new LessonResponse(

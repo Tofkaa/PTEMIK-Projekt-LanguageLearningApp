@@ -30,6 +30,10 @@ public class UserResponse {
     private String profilePictureUrl;
     private UUID activeCourseId;
     private String activeCourseCode;
+    private com.languageapp.backend.enums.CourseStatus activeCourseStatus;
+    private boolean activeCourseDictionaryEnabled;
+    private String activeCourseName;
+    private String activeCourseFlagUrl;
     private long activeCourseRevision;
     private String authProvider;
 }

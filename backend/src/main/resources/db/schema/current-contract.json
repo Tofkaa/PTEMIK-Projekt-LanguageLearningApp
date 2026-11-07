@@ -687,6 +687,27 @@
       "default": null
     },
     {
+      "table": "course_enrollments",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "course_enrollments",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "course_enrollments",
+      "column": "joined_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "CURRENT_TIMESTAMP"
+    },
+    {
       "table": "courses",
       "column": "is_active",
       "type": "boolean",
@@ -696,7 +717,7 @@
     {
       "table": "courses",
       "column": "language_code",
-      "type": "character varying(10)",
+      "type": "character varying(64)",
       "nullable": false,
       "default": null
     },
@@ -718,6 +739,160 @@
       "table": "courses",
       "column": "flag_url",
       "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "title",
+      "type": "character varying(150)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "is_default",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "courses",
+      "column": "status",
+      "type": "character varying(16)",
+      "nullable": false,
+      "default": "'PUBLISHED'::character varying"
+    },
+    {
+      "table": "courses",
+      "column": "row_version",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "courses",
+      "column": "dictionary_enabled",
+      "type": "boolean",
+      "nullable": false,
+      "default": "true"
+    },
+    {
+      "table": "courses",
+      "column": "dictionary_language_code",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "courses",
+      "column": "dictionary_probe_word",
+      "type": "character varying(100)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "column": "token_hash",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "column": "course_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "column": "imported_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "translation_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "source_language",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "target_language",
+      "type": "character varying(64)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "word_key",
+      "type": "character varying(100)",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "translation",
+      "type": "character varying(200)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "translation_version",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "origin",
+      "type": "character varying(16)",
+      "nullable": false,
+      "default": "'API'::character varying"
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "provider",
+      "type": "character varying(64)",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "created_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "updated_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "CURRENT_TIMESTAMP"
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "lease_owner",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "dictionary_translations",
+      "column": "lease_until",
+      "type": "timestamp with time zone",
       "nullable": true,
       "default": null
     },
@@ -1116,7 +1291,7 @@
     {
       "table": "lessons",
       "column": "language",
-      "type": "character varying(10)",
+      "type": "character varying(64)",
       "nullable": true,
       "default": null
     },
@@ -1765,6 +1940,20 @@
       "default": null
     },
     {
+      "table": "student_vocabulary",
+      "column": "shared_translation_id",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "shared_translation_version",
+      "type": "bigint",
+      "nullable": true,
+      "default": null
+    },
+    {
       "table": "user_achievements",
       "column": "feedback_enabled",
       "type": "boolean",
@@ -2243,10 +2432,45 @@
       "valid": true
     },
     {
+      "table": "course_enrollments",
+      "name": "course_enrollments_course_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE",
+      "valid": true
+    },
+    {
+      "table": "course_enrollments",
+      "name": "course_enrollments_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id, course_id)",
+      "valid": true
+    },
+    {
+      "table": "course_enrollments",
+      "name": "course_enrollments_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE",
+      "valid": true
+    },
+    {
       "table": "courses",
-      "name": "courses_language_code_key",
-      "type": "u",
-      "definition": "UNIQUE (language_code)",
+      "name": "courses_default_active_check",
+      "type": "c",
+      "definition": "CHECK (((NOT is_default) OR is_active))",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_default_published_check",
+      "type": "c",
+      "definition": "CHECK (((NOT is_default) OR ((status)::text = 'PUBLISHED'::text)))",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_lifecycle_active_check",
+      "type": "c",
+      "definition": "CHECK ((is_active = (((status)::text = 'PUBLISHED'::text) OR ((status)::text = 'ARCHIVED'::text))))",
       "valid": true
     },
     {
@@ -2254,6 +2478,62 @@
       "name": "courses_pkey",
       "type": "p",
       "definition": "PRIMARY KEY (course_id)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "courses_status_check",
+      "type": "c",
+      "definition": "CHECK ((((status)::text = 'DRAFT'::text) OR ((status)::text = 'PUBLISHED'::text) OR ((status)::text = 'ARCHIVED'::text) OR ((status)::text = 'DISABLED'::text)))",
+      "valid": true
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "name": "curriculum_import_receipts_course_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (course_id) REFERENCES courses(course_id) ON DELETE CASCADE",
+      "valid": true
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "name": "curriculum_import_receipts_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (token_hash)",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_key_unique",
+      "type": "u",
+      "definition": "UNIQUE (source_language, target_language, word_key)",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_origin_check",
+      "type": "c",
+      "definition": "CHECK ((((origin)::text = 'API'::text) OR ((origin)::text = 'ADMIN'::text)))",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_translations_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (translation_id)",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_value_check",
+      "type": "c",
+      "definition": "CHECK (((translation IS NULL) OR (length(TRIM(BOTH FROM translation)) > 0)))",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_version_check",
+      "type": "c",
+      "definition": "CHECK ((translation_version >= 0))",
       "valid": true
     },
     {
@@ -2657,6 +2937,13 @@
     },
     {
       "table": "student_vocabulary",
+      "name": "student_vocabulary_shared_translation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (shared_translation_id) REFERENCES dictionary_translations(translation_id) ON DELETE SET NULL",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
       "name": "uk_vocab_user_course_word",
       "type": "u",
       "definition": "UNIQUE (user_id, course_id, word)",
@@ -2948,15 +3235,63 @@
       "valid": true
     },
     {
-      "table": "courses",
-      "name": "courses_language_code_key",
-      "definition": "CREATE UNIQUE INDEX courses_language_code_key ON public.courses USING btree (language_code)",
+      "table": "course_enrollments",
+      "name": "course_enrollments_pkey",
+      "definition": "CREATE UNIQUE INDEX course_enrollments_pkey ON public.course_enrollments USING btree (user_id, course_id)",
+      "valid": true
+    },
+    {
+      "table": "course_enrollments",
+      "name": "idx_course_enrollments_course",
+      "definition": "CREATE INDEX idx_course_enrollments_course ON public.course_enrollments USING btree (course_id, user_id)",
       "valid": true
     },
     {
       "table": "courses",
       "name": "courses_pkey",
       "definition": "CREATE UNIQUE INDEX courses_pkey ON public.courses USING btree (course_id)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "idx_courses_catalog",
+      "definition": "CREATE INDEX idx_courses_catalog ON public.courses USING btree (((\nCASE\n    WHEN is_default THEN '0'::text\n    ELSE '1'::text\nEND || lower((title)::text))), course_id) WHERE is_active",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "idx_courses_language",
+      "definition": "CREATE INDEX idx_courses_language ON public.courses USING btree (language_code, course_id)",
+      "valid": true
+    },
+    {
+      "table": "courses",
+      "name": "uk_courses_default",
+      "definition": "CREATE UNIQUE INDEX uk_courses_default ON public.courses USING btree (is_default) WHERE is_default",
+      "valid": true
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "name": "curriculum_import_receipts_pkey",
+      "definition": "CREATE UNIQUE INDEX curriculum_import_receipts_pkey ON public.curriculum_import_receipts USING btree (token_hash)",
+      "valid": true
+    },
+    {
+      "table": "curriculum_import_receipts",
+      "name": "idx_curriculum_receipts_course",
+      "definition": "CREATE INDEX idx_curriculum_receipts_course ON public.curriculum_import_receipts USING btree (course_id)",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_key_unique",
+      "definition": "CREATE UNIQUE INDEX dictionary_key_unique ON public.dictionary_translations USING btree (source_language, target_language, word_key)",
+      "valid": true
+    },
+    {
+      "table": "dictionary_translations",
+      "name": "dictionary_translations_pkey",
+      "definition": "CREATE UNIQUE INDEX dictionary_translations_pkey ON public.dictionary_translations USING btree (translation_id)",
       "valid": true
     },
     {
@@ -3287,6 +3622,12 @@
       "table": "student_vocabulary",
       "name": "idx_vocab_user_course_due",
       "definition": "CREATE INDEX idx_vocab_user_course_due ON public.student_vocabulary USING btree (user_id, course_id, next_practice_at)",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
+      "name": "idx_vocabulary_shared_translation",
+      "definition": "CREATE INDEX idx_vocabulary_shared_translation ON public.student_vocabulary USING btree (shared_translation_id) WHERE (shared_translation_id IS NOT NULL)",
       "valid": true
     },
     {

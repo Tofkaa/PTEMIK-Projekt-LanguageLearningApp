@@ -32,6 +32,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AssignmentService {
+    private final CourseAccess courseAccess;
     private final ClassroomAssignmentRepository assignmentRepository;
     private final ClassroomRepository classroomRepository;
     private final ExerciseRepository exerciseRepository;
@@ -70,6 +71,7 @@ public class AssignmentService {
         if (!classroom.getTeacher().getEmail().equals(teacherEmail)) {
             throw new BadRequestException("Unauthorized to create assignments in this classroom.");
         }
+        courseAccess.requireLearning(classroom.getTeacher().getUserId(),classroom.getCourse().getCourseId(),true);
 
         if (request.getAvailableFrom() != null && request.getAvailableUntil() != null
                 && !request.getAvailableFrom().isBefore(request.getAvailableUntil())) {
@@ -204,6 +206,7 @@ public class AssignmentService {
             session = ongoingSession.get();
             log.info("assignment.resumed");
         } else {
+            courseAccess.requireLearning(user.getUserId(),assignment.getClassroom().getCourse().getCourseId(),true);
             Instant availableUntil = timing.configuredDeadline(assignment, user.getUserId());
             if (availableUntil != null && !clock.instant().isBefore(availableUntil)) {
                 throw new BadRequestException("A feladat egyéni beadási határideje lejárt.");
@@ -235,7 +238,7 @@ public class AssignmentService {
                 assignment.isHasFeedback(),
                 StudentExerciseView.responses(exercises,!assignment.isHasFeedback()),
                 assignment.getClassroom().getClassroomId(),
-                timing.timingResponse(session), assignment.getClassroom().getCourse().getCourseId(), assignment.getClassroom().getCourse().getLanguageCode()
+                timing.timingResponse(session), assignment.getClassroom().getCourse().getCourseId(), assignment.getClassroom().getCourse().getLanguageCode(), assignment.getClassroom().getCourse().isDictionaryEnabled()
         );
     }
 
@@ -290,7 +293,7 @@ public class AssignmentService {
         finishExpired(s);
         var a = s.getAssignment();
         return new AssignmentRecoveryResponse(new AssignmentStartResponse(id, s.getStartedAt(), s.getEffectiveTimeLimitMinutes(),
-                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), StudentExerciseView.responses(exercises,!a.isHasFeedback()), a.getClassroom().getClassroomId(), timing.timingResponse(s), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode()),
+                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), StudentExerciseView.responses(exercises,!a.isHasFeedback()), a.getClassroom().getClassroomId(), timing.timingResponse(s), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode(),a.getClassroom().getCourse().isDictionaryEnabled()),
                 mapToResponse(a, email), drafts.draft(s), s.getDraftRevision(), s.getDraftSavedAt());
     }
 

@@ -79,7 +79,7 @@ public class NotificationController {
         return ResponseEntity.ok(new NotificationSummaryDTO(
                 pendingFriends, pendingChallenges, totalFriends, totalHistory,
                 tPendingIds, tUngradedIds, sActiveIds, sGradedIds,
-                now.toEpochMilli(), dueVocabCount, user.xp(), selectedCourseId, activeCourseId, user.courseCode(), user.courseRevision()
+                now.toEpochMilli(), dueVocabCount, user.xp(), selectedCourseId, activeCourseId, user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(), user.dictionaryEnabled()
         ));
     }
 

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EvaluationServiceTest {
+    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Test void missingOrMalformedSolutionsCannotBeReportedAsCorrectOrGrantXp() {
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
         var submission=new ExerciseSubmission();submission.setExerciseId(testExercise.getExerciseId());submission.setAnswer("");

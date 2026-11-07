@@ -23,4 +23,10 @@ public class AssignmentStartResponse {
     private AssignmentTimingResponse timing;
     private UUID courseId;
     private String courseCode;
+    private boolean dictionaryEnabled;
+
+    public AssignmentStartResponse(UUID sessionId,Instant startedAt,Integer limit,boolean retries,boolean feedback,
+            List<ExerciseSnapshot> exercises,UUID classroomId,AssignmentTimingResponse timing,UUID course,String code) {
+        this(sessionId,startedAt,limit,retries,feedback,exercises,classroomId,timing,course,code,true);
+    }
 }

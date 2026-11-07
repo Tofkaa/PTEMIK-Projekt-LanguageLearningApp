@@ -69,7 +69,7 @@ class FederatedIdentityPersistenceTest {
         tx=new TransactionTemplate(manager);
         tx.executeWithoutResult(status->{
             if(courses.findByLanguageCode("en").isEmpty()) {
-                Course course=new Course();course.setLanguageCode("en");course.setLanguageName("English");em.persist(course);
+                Course course=new Course();course.setLanguageCode("en");course.setLanguageName("English");course.setDefaultCourse(true);em.persist(course);
             }
         });
         originalClient=(RestOperations)ReflectionTestUtils.getField(oauth,"restOperations");

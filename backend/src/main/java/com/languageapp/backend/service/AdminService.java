@@ -143,6 +143,7 @@ public class AdminService {
 
     @Transactional
     public void toggleTopicStatus(UUID topicId, boolean isActive, String adminEmail) {
+        topicRepository.lockBootstrapImports();
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();
         var topic = topicRepository.findById(topicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
@@ -157,6 +158,7 @@ public class AdminService {
 
     @Transactional
     public void toggleLessonStatus(UUID lessonId, boolean isActive, String adminEmail) {
+        topicRepository.lockBootstrapImports();
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();
         var lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
@@ -171,6 +173,7 @@ public class AdminService {
 
     @Transactional
     public void toggleExerciseStatus(UUID exerciseId, boolean isActive, String adminEmail) {
+        topicRepository.lockBootstrapImports();
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();
         var exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
@@ -232,7 +235,9 @@ public class AdminService {
                 com.languageapp.backend.dto.response.TopicAdminResponse.builder()
                         .topicId(topic.getTopicId())
                         .topicName(topic.getName())
-                        .courseCode(topic.getCourse() != null ? topic.getCourse().getLanguageCode() : "en")
+                        .courseId(topic.getCourse() != null ? topic.getCourse().getCourseId() : null)
+                        .courseName(topic.getCourse() != null ? topic.getCourse().getTitle() : null)
+                        .courseCode(topic.getCourse() != null ? topic.getCourse().getLanguageCode() : null)
                         .isActive(topic.isActive())
                         .lessons(topic.getLessons().stream().map(lesson ->
                                 com.languageapp.backend.dto.response.TopicAdminResponse.LessonDto.builder()

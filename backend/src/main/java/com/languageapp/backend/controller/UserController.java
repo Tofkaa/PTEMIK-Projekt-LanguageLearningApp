@@ -55,11 +55,12 @@ public class UserController {
      */
     @PatchMapping("/me/active-course")
     public ResponseEntity<UserResponse> updateActiveCourse(
-            @RequestParam String courseCode, @RequestParam long expectedRevision, @RequestParam java.util.UUID intentId,
+            @RequestParam(required=false) java.util.UUID courseId, @RequestParam(required=false) String courseCode,
+            @RequestParam long expectedRevision, @RequestParam java.util.UUID intentId,
             Authentication authentication) {
 
         log.info("profile.course.requested");
-        UserResponse updatedUser = userService.changeActiveCourse(authentication.getName(), courseCode, expectedRevision, intentId);
+        UserResponse updatedUser = userService.changeActiveCourse(authentication.getName(), courseId, courseCode, expectedRevision, intentId);
         return ResponseEntity.ok(updatedUser);
     }
 

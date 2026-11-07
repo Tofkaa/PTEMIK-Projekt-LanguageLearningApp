@@ -17,4 +17,5 @@ public class ClassroomResponse {
     private int activeMemberCount;
     private UUID courseId;
     private String courseCode;
+    private String courseName;
 }

@@ -12,6 +12,6 @@ public class ClassroomCreateRequest {
 
     private String description;
 
-    @NotBlank(message = "A kurzus kódja nem lehet üres.")
+    private java.util.UUID courseId;
     private String courseCode;
 }
