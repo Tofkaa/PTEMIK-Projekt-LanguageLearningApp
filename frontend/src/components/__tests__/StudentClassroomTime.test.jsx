@@ -170,3 +170,14 @@ describe('scheduled classroom assignment', () => {
         expect(screen.queryByRole('button',{name:'Indítás: Expired test'})).not.toBeInTheDocument();
     });
 });
+
+it('shows the server actionable count independently of historical completion', async () => {
+    vi.useRealTimers();
+    assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [] });
+    assignmentApi.getStudentClassroomStatistics.mockResolvedValue({ data: { completedCount: 2, totalAssignments: 9, remainingCount: 1, myAverage: 50, classAverage: 60 } });
+    await openClassroom();
+    fireEvent.click(screen.getByRole('tab', { name: /Saját Statisztikám/ }));
+    expect(await screen.findByText('Még 1 feladat vár rád!')).toBeInTheDocument();
+    expect(screen.getByText('2 / 9')).toBeInTheDocument();
+    cleanup();
+});

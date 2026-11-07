@@ -64,6 +64,23 @@ const StudentClassroomDetail = ({ classroom }) => {
     const [stats, setStats] = useState(null);
     const currentTime = useCurrentTime();
 
+    useEffect(() => {
+        if (activeMainTab !== 'statistics') return;
+        let active = true, pending = false;
+        const refresh = async () => {
+            if (pending || document.visibilityState === 'hidden') return;
+            pending = true;
+            try {
+                const response = await assignmentApi.getStudentClassroomStatistics(classroomId);
+                if (active) setStats(response.data);
+            } catch { /* Keep the last successful statistics until the next refresh. */ }
+            finally { pending = false; }
+        };
+        void refresh();
+        const timer = setInterval(refresh, 5000);
+        return () => { active = false; clearInterval(timer); };
+    }, [activeMainTab, classroomId, user?.userId]);
+
     // Az adott osztályteremhez tartozó olvasatlan elemek kiszűrése
     const classroomActiveIds = (notifications?.studentActiveAssignmentIds || []).filter(id => id.startsWith(`${classroomId}:`));
     const classroomGradedIds = (notifications?.studentGradedSessionIds || []).filter(id => id.startsWith(`${classroomId}:`));
@@ -392,9 +409,9 @@ const StudentClassroomDetail = ({ classroom }) => {
                                     className="border border-secondary bg-black"
                                 />
                                 <div className="mt-2 text-secondary small">
-                                    {stats.totalAssignments - stats.completedCount > 0 
-                                        ? `Még ${stats.totalAssignments - stats.completedCount} feladat vár rád!` 
-                                        : "Minden feladattal végeztél ebben az osztályban! 🌟"}
+                                    {stats.remainingCount > 0
+                                        ? `Még ${stats.remainingCount} feladat vár rád!`
+                                        : "Jelenleg nincs elvégezhető, hátralévő feladatod."}
                                 </div>
                             </Card>
                         </div>

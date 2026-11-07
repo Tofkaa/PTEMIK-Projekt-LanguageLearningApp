@@ -33,6 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AssignmentService {
     private final CourseAccess courseAccess;
+    private final StudentRemainingAssignments remainingAssignments;
     private final ClassroomAssignmentRepository assignmentRepository;
     private final ClassroomRepository classroomRepository;
     private final ExerciseRepository exerciseRepository;
@@ -657,7 +658,7 @@ public class AssignmentService {
         int completedCount = myProgress != null ? myProgress.getCompletedCount() : 0;
         double myAvg = myProgress != null ? myProgress.getAverageScore() : 0.0;
 
-        return new StudentClassroomStatisticsResponse(completedCount, allStats.getTotalAssignments(), myAvg, allStats.getClassAverage());
+        return new StudentClassroomStatisticsResponse(completedCount, allStats.getTotalAssignments(), myAvg, allStats.getClassAverage(), remainingAssignments.count(classroomId,email,clock.instant()));
     }
 
     private Classroom findClassroom(UUID classroomId) {

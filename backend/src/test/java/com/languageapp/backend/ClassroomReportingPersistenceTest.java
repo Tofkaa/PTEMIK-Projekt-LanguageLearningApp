@@ -94,6 +94,24 @@ class ClassroomReportingPersistenceTest {
     String wrong(UUID exercise,String question,String answer) {
         return "{\"question\":\""+question+"\",\"correct\":false,\"exercise\":{\"exerciseId\":\""+exercise+"\"},\"serverCorrectAnswer\":"+(answer==null?"null":"\""+answer+"\"")+"}";
     }
+    @Test void remainingCountsOnlyActionableUnfinishedAssignments() {
+        var f=fixture();var now=Instant.parse("2026-11-07T12:00:00Z");
+        tx.executeWithoutResult(status->{
+            var room=em.getReference(Classroom.class,f.room().getClassroomId());
+            var future=task(room,"Future");future.setAvailableFrom(now.plusSeconds(1));
+            var expired=task(room,"Expired");expired.setAvailableUntil(now);
+            var extended=task(room,"Individual extension");extended.setAvailableUntil(now.minusSeconds(1));
+            var ac=new AssignmentAccommodation();ac.setAssignment(extended);ac.setUser(em.getReference(User.class,f.first().getUserId()));ac.setAvailableUntilOverride(now.plusSeconds(1));em.persist(ac);
+            var late=task(room,"Late ongoing");late.setAvailableUntil(now.minusSeconds(1));late.setAllowLateSubmission(true);attempt(f.first(),late,null,null,0,false,null);
+            var timed=task(room,"Expired timer");timed.setTimeLimitMinutes(1);timed.setAllowLateSubmission(false);attempt(f.first(),timed,null,null,0,false,null);
+            var retry=task(room,"Already completed, retryable");retry.setMaxAttempts(5);attempt(f.first(),retry,100,null,0,true,null);
+            var disabled=task(room,"Disabled");disabled.setActive(false);
+        });
+        var counter=new StudentRemainingAssignments(new org.springframework.jdbc.core.JdbcTemplate(((org.springframework.orm.jpa.JpaTransactionManager)manager).getDataSource()));
+        assertEquals(4,counter.count(f.room().getClassroomId(),f.first().getEmail(),now));
+        assertEquals(4,counter.count(f.room().getClassroomId(),f.second().getEmail(),now));
+        assertEquals(0,counter.count(f.room().getClassroomId(),f.pending().getEmail(),now));
+    }
     @Test void aggregatesKeepAllFinishedAttemptsTeacherOverridesDistinctTasksAndZeroRules() {
         Fixture f=fixture();
         tx.executeWithoutResult(status -> {
@@ -114,7 +132,7 @@ class ClassroomReportingPersistenceTest {
                 new HashSet<>(analytics.getAssignmentHeaders().stream().map(a -> a.getAssignmentId()).toList()));
         assertEquals(3,sessions.findBestClassroomAnalyticsSessions(f.room().getClassroomId()).size());
         var mine=service.getStudentClassroomStats(f.room().getClassroomId(),f.first().getEmail());
-        assertEquals(new com.languageapp.backend.dto.response.StudentClassroomStatisticsResponse(2,2,33.3,33.3),mine);
+        assertEquals(new com.languageapp.backend.dto.response.StudentClassroomStatisticsResponse(2,2,33.3,33.3,0),mine);
     }
     @Test void analyticsUseOnlyBestFinishedAttemptAndPreserveZeroVersusMissingScore() {
         Fixture f=fixture();UUID id=f.exercise().getExerciseId();
@@ -201,7 +219,7 @@ class ClassroomReportingPersistenceTest {
         String response=mvc.perform(get(root+"/my-statistics").header("Authorization",token(f.first()))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertFalse(response.contains(f.second().getEmail()));assertFalse(response.contains("studentProgress"));
         var payload=json.readTree(response);
-        assertEquals(Set.of("completedCount","totalAssignments","myAverage","classAverage"),payload.propertyNames());
+        assertEquals(Set.of("completedCount","totalAssignments","myAverage","classAverage","remainingCount"),payload.propertyNames());
         assertTrue(payload.path("completedCount").isIntegralNumber());
         assertTrue(payload.path("myAverage").isNumber());
         mvc.perform(get(root+"/statistics").header("Authorization",token(f.teacher()))).andExpect(status().isOk());
