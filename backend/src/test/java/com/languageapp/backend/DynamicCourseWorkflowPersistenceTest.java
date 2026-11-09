@@ -136,6 +136,55 @@ class DynamicCourseWorkflowPersistenceTest {
         doCallRealMethod().when(audit).logImportAction(eq(actor),eq("CURRICULUM_IMPORTED"),anyString());
         imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor);assertEquals(before+1,count("lesson_topics"));
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"CURRICULUM_IMPORTED","LESSON_IMPORTED","EXERCISE_IMPORTED","ACHIEVEMENT_IMPORTED"})
+    void compatibilityImportHttpRollsBackOnAuditFailureAndCanBeRetried(String action) throws Exception {
+        UUID course=course("it");String actor=actor();
+        var initial=request(course,"it",false);var preview=imports.preview(initial,actor);
+        imports.commit(new CurriculumImportService.Commit(initial,preview.previewToken()),actor);
+        UUID topic=jdbc.queryForObject("select topic_id from lesson_topics where course_id=?",UUID.class,course);
+        UUID lesson=jdbc.queryForObject("select lesson_id from lessons where topic_id=?",UUID.class,topic);
+        String path;Object body;String changedTable;
+        switch(action) {
+            case "CURRICULUM_IMPORTED" -> {
+                path="/api/admin/curriculum/import";changedTable="lesson_topics";
+                body=List.of(Map.of("courseId",course,"topicName","Új téma","lessons",List.of(lesson("it"))));
+            }
+            case "LESSON_IMPORTED" -> {
+                path="/api/admin/curriculum/topic/"+topic+"/lesson/import";changedTable="lessons";
+                body=List.of(lesson("it"));
+            }
+            case "EXERCISE_IMPORTED" -> {
+                path="/api/admin/curriculum/lesson/"+lesson+"/exercise/import";changedTable="exercises";
+                body=List.of(exercise("it"));
+            }
+            default -> {
+                path="/api/admin/achievements/import";changedTable="achievements";
+                body=List.of(Map.of("name","Import "+UUID.randomUUID(),"description","Atomi import próba"));
+            }
+        }
+        Map<String,Integer> before=new HashMap<>();
+        for(String table:List.of("lesson_topics","lessons","exercises","achievements","admin_logs"))before.put(table,count(table));
+        var session=sessions.createSession(users.findByEmail(actor).orElseThrow().getUserId());
+        String token="Bearer "+jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(actor).password("").roles("ADMIN").build(),session.id());
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        String payload=json.writeValueAsString(body);
+        doAnswer(invocation->{
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            invocation.callRealMethod();
+            em.flush();
+            throw new IllegalStateException("synthetic audit failure after SQL flush");
+        }).when(audit).logImportAction(eq(actor),eq(action),anyString());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization",token).contentType("application/json").content(payload))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isInternalServerError());
+        for(var entry:before.entrySet())assertEquals(entry.getValue().intValue(),count(entry.getKey()),entry.getKey()+" must roll back with audit");
+        doCallRealMethod().when(audit).logImportAction(eq(actor),eq(action),anyString());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path).header("Authorization",token).contentType("application/json").content(payload))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        assertEquals(before.get(changedTable)+1,count(changedTable));
+        assertEquals(before.get("admin_logs")+1,count("admin_logs"));
+        assertEquals(action,jdbc.queryForObject("select action_type from admin_logs where admin_id=? order by logged_at desc limit 1",String.class,users.findByEmail(actor).orElseThrow().getUserId()));
+    }
     @Test void cachedSharedMeaningIsUsableWithExternalDictionaryDisabled() {
         String language="x-"+UUID.randomUUID();UUID id=course(language);var user=account(id);dictionary.translateAll(language,List.of("mela"));
         jdbc.update("update courses set dictionary_enabled=false,row_version=row_version+1 where course_id=?",id);clearInvocations(provider);

@@ -3,7 +3,7 @@ package com.languageapp.backend.controller;
 import com.languageapp.backend.dto.request.TopicImportRequest;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.service.AdminService;
-import com.languageapp.backend.service.CurriculumService;
+import com.languageapp.backend.service.AdminImportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,7 +19,7 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
-    private final CurriculumService curriculumService;
+    private final AdminImportService imports;
     private final AdminService adminService;
     private final com.languageapp.backend.service.ListReadService lists;
 
@@ -31,8 +31,7 @@ public class AdminController {
     // --- CURRICULUM MANAGEMENT ---
     @PostMapping("/curriculum/import")
     public ResponseEntity<String> importCurriculum(@RequestBody java.util.List<TopicImportRequest> requests, Authentication auth) {
-        curriculumService.importCurriculum(requests);
-        adminService.logImportAction(auth.getName(), "CURRICULUM_IMPORTED", requests.size() + " teljes témakör importálva.");
+        imports.topics(requests,auth.getName());
         return ResponseEntity.ok("Curriculum imported successfully!");
     }
 
@@ -65,8 +64,7 @@ public class AdminController {
             @RequestBody List<com.languageapp.backend.dto.request.LessonImportRequest> requests,
             Authentication auth) {
 
-        curriculumService.importLessonsToExistingTopic(topicId, requests);
-        adminService.logImportAction(auth.getName(), "LESSON_IMPORTED", requests.size() + " új lecke importálva egy meglévő témakörhöz.");
+        imports.lessons(topicId,requests,auth.getName());
         return ResponseEntity.ok("Lessons imported successfully to topic!");
     }
 
@@ -76,8 +74,7 @@ public class AdminController {
             @RequestBody List<com.languageapp.backend.dto.request.ExerciseImportRequest> requests,
             Authentication auth) {
 
-        curriculumService.importExercisesToExistingLesson(lessonId, requests);
-        adminService.logImportAction(auth.getName(), "EXERCISE_IMPORTED", requests.size() + " új feladat importálva egy meglévő leckéhez.");
+        imports.exercises(lessonId,requests,auth.getName());
         return ResponseEntity.ok("Exercises imported successfully to lesson!");
     }
 
@@ -110,8 +107,7 @@ public class AdminController {
     // --- ACHIEVEMENT MANAGEMENT ---
     @PostMapping("/achievements/import")
     public ResponseEntity<String> importAchievements(@RequestBody java.util.List<com.languageapp.backend.entity.Achievement> achievements, Authentication auth) {
-        adminService.importAchievements(achievements);
-        adminService.logImportAction(auth.getName(), "ACHIEVEMENT_IMPORTED", achievements.size() + " új kitüntetés importálva.");
+        imports.achievements(achievements,auth.getName());
         return ResponseEntity.ok("Achievements imported successfully!");
     }
 

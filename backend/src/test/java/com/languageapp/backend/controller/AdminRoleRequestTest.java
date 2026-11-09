@@ -3,7 +3,7 @@ package com.languageapp.backend.controller;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.GlobalExceptionHandler;
 import com.languageapp.backend.service.AdminService;
-import com.languageapp.backend.service.CurriculumService;
+import com.languageapp.backend.service.AdminImportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,7 +25,7 @@ class AdminRoleRequestTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(CurriculumService.class), service, mock(com.languageapp.backend.service.ListReadService.class)))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(AdminImportService.class), service, mock(com.languageapp.backend.service.ListReadService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler(Clock.systemUTC())).build();
     }
 
