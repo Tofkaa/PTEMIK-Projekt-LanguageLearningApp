@@ -262,7 +262,7 @@ const VocabularySession = ({ courseId }) => {
 
                         {currentEx.type === 'WORD_BANK' && (
                             <div className="my-4">
-                                <WordBankExercise data={{ options: currentEx.options, answerLang: currentEx.answerLang }} currentAnswer={currentAnswer}
+                                <WordBankExercise key={currentEx.exerciseId} data={{ options: currentEx.options, answerLang: currentEx.answerLang }} currentAnswer={currentAnswer}
                                     onAnswer={setCurrentAnswer} disabled={isChecking || !!feedback} />
                             </div>
                         )}

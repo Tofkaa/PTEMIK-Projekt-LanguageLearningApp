@@ -519,7 +519,7 @@ const LessonPlayer = () => {
                     )}
 
                     {type === 'WORD_BANK' && (
-                        <WordBankExercise data={content} onAnswer={setCurrentAnswer} currentAnswer={currentAnswer} disabled={isInputDisabled} />
+                        <WordBankExercise key={currentExercise.exerciseId} data={content} onAnswer={setCurrentAnswer} currentAnswer={currentAnswer} disabled={isInputDisabled} />
                     )}
 
                     {type === 'MULTIPLE_CHOICE' && (

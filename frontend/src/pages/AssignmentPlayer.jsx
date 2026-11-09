@@ -493,7 +493,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
 
                         {/* DYNAMIC EXERCISE RENDERING */}
                         {currentExercise.type === 'IMAGE_CHOICE' && <ImageChoiceExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
-                        {currentExercise.type === 'WORD_BANK' && <WordBankExercise data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
+                        {currentExercise.type === 'WORD_BANK' && <WordBankExercise key={currentExercise.exerciseId} data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'MULTIPLE_CHOICE' && <MultipleChoiceExercise data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'TRANSLATION' && (
                             <Form.Group className="mb-5 text-start" controlId="assignment-answer">

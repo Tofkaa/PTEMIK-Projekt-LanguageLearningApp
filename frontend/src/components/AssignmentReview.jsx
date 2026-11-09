@@ -56,7 +56,7 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
                     <h3 className="h5"><LanguageText text={editing.content?.question || 'Feladat'}
                         lang={editing.content?.questionLang || 'hu'} parts={editing.content?.questionParts} /></h3>
                     <p className="small text-body-secondary">A módosítás azonnal bekerül az áttekintésbe. Az idő lejártakor a rendszer az aktuális válaszodat küldi be.</p>
-                    {editing.type === 'WORD_BANK' && <WordBankExercise data={editing.content}
+                    {editing.type === 'WORD_BANK' && <WordBankExercise key={editingId} data={editing.content}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
                     {editing.type === 'MULTIPLE_CHOICE' && <MultipleChoiceExercise data={editing.content}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
