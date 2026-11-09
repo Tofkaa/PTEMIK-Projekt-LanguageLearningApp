@@ -7,13 +7,31 @@ import org.springframework.transaction.annotation.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
-/** Persistent public translations only. Personal cards are never promoted into the shared store. */
+/**
+ * Resolves persistent shared translations without keeping a transaction open
+ * during provider I/O. Personal card meanings never enter this shared store.
+ * <p>
+ * Short store transactions claim leases and publish results. Concurrent callers
+ * reuse a completed translation or wait within a bounded interval; a provider
+ * failure does not become a usable cached meaning. Lease ownership is checked
+ * again when a result is saved, so a late response cannot replace a newer value.
+ */
 @Service @RequiredArgsConstructor
 @Transactional(propagation=Propagation.NEVER)
 public class SharedDictionaryService {
     private final TranslationClient provider;
     private final SharedDictionaryStore store;
     public Map<String,String> cachedAll(String language,List<String> words) {return store.cached(language.strip().toLowerCase(Locale.ROOT),words);}
+    /**
+     * Returns shared Hungarian meanings, using original input strings as keys.
+     * Cache identity uses the normalized vocabulary key and source language;
+     * cached values are reused before any external request is made.
+     *
+     * @param language source language tag used by the dictionary
+     * @param words source words or phrases within the vocabulary input limit
+     * @return meanings for the requested input strings
+     * @throws TranslationUnavailableException when resolution fails or times out
+     */
     public Map<String,String> translateAll(String language,List<String> words) {
         for(String word:words)com.languageapp.backend.validation.AnswerLimits.requireWord(VocabularyWordKey.of(word));
         String source=language.strip().toLowerCase(Locale.ROOT);

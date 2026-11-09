@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { assignmentApi } from '../services/assignmentApi';
 
-/** Serialize writes and reject stale tabs rather than silently overwriting answers. */
+/**
+ * Saves assignment drafts in order using the last server-accepted revision.
+ * Debounced edits and retries share one in-flight write. A 409 blocks further
+ * writes from this tab until the server snapshot is reloaded; retrying with a
+ * fresh revision would otherwise overwrite answers accepted from another tab.
+ * Call and await `flush` before final submission, and handle its `ok` result.
+ */
 export default function useAssignmentDraft({ sessionId, snapshot, revision, initialDraft, enabled, onFinished }) {
     const latest = useRef(snapshot);
     const accepted = useRef(JSON.stringify(initialDraft || snapshot));

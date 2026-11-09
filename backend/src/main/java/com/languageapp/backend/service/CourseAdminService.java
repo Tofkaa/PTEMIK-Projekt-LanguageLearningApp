@@ -10,6 +10,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import java.util.*;
 
+/**
+ * Coordinates validated course settings and optional dictionary probes.
+ * <p>
+ * Provider calls run outside database transactions. The store then performs
+ * the version-checked mutation and its audit event in one short transaction;
+ * an earlier probe never authorizes overwriting a concurrently changed course.
+ */
 @Service @RequiredArgsConstructor
 @Transactional(propagation=Propagation.NEVER)
 public class CourseAdminService {

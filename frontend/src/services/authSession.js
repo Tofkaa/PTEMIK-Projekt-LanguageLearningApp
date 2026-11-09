@@ -20,6 +20,11 @@ export const subscribeAuth = listener => { listeners.add(listener); return () =>
 const notify = type => listeners.forEach(listener => listener(type));
 const removeTokens = () => { localStorage.removeItem('token'); sessionStorage.removeItem('token'); };
 
+/**
+ * Starts a new account intent and invalidates earlier asynchronous responses.
+ * Pass the returned epoch through login/refresh work; do not write its token
+ * after another login, logout or cross-tab account change has advanced it.
+ */
 export const beginAuthentication = (rememberMe = false) => {
     epoch += 1;
     remember = rememberMe;
@@ -52,7 +57,12 @@ export const tokenSessionId = token => {
     } catch { return null; }
 };
 
-/** Cookie-changing auth requests run in user-intent order, including an in-flight older login. */
+/**
+ * Serializes requests that can change the shared refresh-token cookie.
+ * An epoch check rejects stale queued work before it starts. Already in-flight
+ * requests cannot be undone, so newer cookie operations must run after them.
+ * A rejected operation releases the queue; it must not block a later logout.
+ */
 export const queueAuthCookieOperation = (expectedEpoch, operation, allowStaleStart = false) => {
     const result = cookieQueue.then(() => {
         if (!allowStaleStart) requireCurrentAuth({ epoch: expectedEpoch });

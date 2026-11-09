@@ -5,13 +5,20 @@ A LanguageApp nyelvtanulást támogató webalkalmazás, amely az önálló gyako
 ## Fő funkciók
 
 - **Tanulás:** leckék, többféle feladattípus, dinamikus vagy rögzített nehézség, korábbi leckék ismétlése és szintenkénti mastery-csillagok.
-- **Szótár HUB:** mentett szavak, rendezés és szűrés, szókártyák, esedékességhez igazodó dinamikus gyakorlás.
+- **Szótár HUB:** mentett és kézzel felvett szavak, saját jelentések, rendezés és szűrés, szókártyák, esedékességhez igazodó dinamikus gyakorlás.
 - **Osztálytermek:** meghívásos csatlakozás, tanári feladatok és vizsgák, egyéni időbeállítások, értékelés és haladási statisztikák.
 - **Közösség és motiváció:** barátkérelmek, kihívások, ranglisták, XP, napi sorozat és kitüntetések.
 - **Fiókkezelés:** e-mailes regisztráció és megerősítés, Google- és Discord-belépés, belépési módok összekapcsolása, profil- és biztonsági beállítások.
 - **Akadálymentes használat:** billentyűzetes navigáció, képernyőolvasót támogató jelölések, világos/sötét megjelenés és nagyítható felület.
 
 A tananyag egyes képei jelenleg helykitöltők. Ezek nem minden esetben alkalmasak a képfelismerési feladatok tartalmi értékelésére.
+
+## Fejlesztői dokumentáció
+
+Az [útmutató](developer/README.md) bemutatja a rendszer felépítését és a fejlesztési
+ellenőrzéseket. Az [API-leírás](developer/api.md) a hitelesítést, hibákat és fontosabb
+folyamatokat, a [végpontjegyzék](developer/endpoints.md) a controllerdeklarációkat
+tartalmazza. Utóbbi a `python scripts/generate_api_reference.py` paranccsal frissíthető.
 
 ## Technológiák
 
@@ -433,6 +440,26 @@ A kurzust UUID azonosítja; egy nyelvhez több, külön haladást és SRS-t veze
 
 A Tananyag CMS célfüggő JSON-mintát ad. Az 1-es formátum `schemaVersion: 1`, `level` (`FULL_TOPIC`, `LESSON`, `EXERCISE`) és `items` mezőkből áll; a célkurzust/témakört/leckét az adminfelületen kell kiválasztani. A korábbi listafájlok továbbra is ellenőrizhetők. Az import hozzáad, a meglévő tananyagot nem írja felül. Előbb szerveroldali előnézet készül a célról, darabszámokról és feladatmintákról; a hibák indexelt JSON-útvonallal jelennek meg. Menteni csak a változatlan fájlhoz, célhoz és adminhoz kötött, 15 percig érvényes előnézetet lehet, egy alkalommal. Hiba esetén a teljes import visszagördül.
 
-A használható szolgáltatói fordítások nyelvpár és normalizált szó/kifejezés szerint tartósan közösek, automatikus lejárat nélkül. A már eltárolt személyes vagy közös jelentés új külső kérés nélkül használható; sikertelen válaszból nem lesz használható találat. Rövid adatbázis-lease hangolja össze a párhuzamos példányokat; HTTP-hívás közben nincs nyitott adatbázis-tranzakció. A személyes SRS-kártyák továbbra is különállók. Az új automatikus kártyák rögzítik a közös fordítás azonosítóját és verzióját; a régi vagy saját jelentéseket nem emeljük át ellenőrizetlenül közös adatként. Az admin fordítás-/SRS-javító felület külön fejlesztési tétel.
+A használható szolgáltatói fordítások nyelvpár és normalizált szó/kifejezés szerint tartósan közösek, automatikus lejárat nélkül. A már eltárolt személyes vagy közös jelentés új külső kérés nélkül használható; sikertelen válaszból nem lesz használható találat. Rövid adatbázis-lease hangolja össze a párhuzamos példányokat; HTTP-hívás közben nincs nyitott adatbázis-tranzakció. A személyes SRS-kártyák továbbra is különállók. Az új automatikus kártyák rögzítik a közös fordítás azonosítóját és verzióját; a régi vagy saját jelentéseket nem emeljük át ellenőrizetlenül közös adatként. Az admin Szótár és SRS felületén a közös jelentések javíthatók és felülvizsgálatra jelölhetők; az új szótári lekérés külön elfogadást igénylő előnézetet ad.
 
-A V3–V5 migrációkat és a jelenlegi sémaszerződést backend/frontend frissítéssel együtt kell használni. Az alkalmazásfrissítés előtt teljes privát mentés és izolált visszatöltési/migrációs próba szükséges, a korábbi adatbázis-volume megtartásával. A korábban alkalmazott V1/V2 és a rögzített seed-források változatlanok.
+A V3–V7 migrációkat és a jelenlegi sémaszerződést backend/frontend frissítéssel együtt kell használni. Az alkalmazásfrissítés előtt teljes privát mentés és izolált visszatöltési/migrációs próba szükséges, a korábbi adatbázis-volume megtartásával. A korábban alkalmazott V1/V2 és a rögzített seed-források változatlanok.
+
+A HUB-ban kurzusonként kézzel is felvehető szó és magyar jelentés, eltárolt vagy kifejezetten kért külső szótári segítséggel. Az azonos normalizált szóhoz ugyanazon felhasználó és kurzus esetén egyetlen kártya tartozik. Későbbi tananyagbeli találkozáskor a meglévő kártya és SRS-haladás használható. A jelentés szerkesztése megőrzi az SRS-t; a kézzel felvett kártya megerősítéssel törölhető. A saját jelentés nem kerül a közös fordítástárba, és azt későbbi közös javítás sem írhatja felül.
+
+A kézi eredet és a saját jelentés külön jelölés: változatlan, szerver által ellenőrzött közös jelentéssel a kézzel felvett szó is automatikus jutalmazású. Egyéb saját jelentéssel helyes dinamikus válaszonként 1 XP jár a szokásos 2 helyett. Hibátlan, saját jelentésű szót is tartalmazó sor bónusza 5 XP a szokásos 10 helyett. A saját válaszok és e sorbónuszok együttes kerete 50 XP/nap/fiók, a többi automatikus válasz jutalmától függetlenül; az SRS a keret elérése után is működik. A kiosztott kérdés besorolása rögzített; közben módosított vagy már másként gyakorolt kártyára nem jár újabb jutalom vagy SRS-frissítés.
+
+Fiókonként összesen 1000 élő kézzel felvett kártya és napi 100 új felvétel engedélyezett, valamennyi kurzust együtt számolva. Változatlan közös jelentéssel kézzel felvett kártya is fogyaszt felvételi keretet. Törlés az élő keretben felszabadít helyet, az aznapi felvételi számlálót nem csökkenti. A tartós napi felvételi és XP-keret UTC éjfélkor áll vissza; az állapot és a helyi időre átszámított visszaállás a HUB-ban látható. A saját jelentésű szavak nem számítanak bele a szókincsgyűjtő és mesteri szókincs achievementek számlálójába; saját jelentésű szót tartalmazó dinamikus sor nem ad százalékos teljesítményhez kötött achievementet. A tényleges aktivitás és a megszerzett XP továbbra is érvényes.
+
+
+Az admin közös javítása kizárólag a fordításhoz azonosítóval kapcsolt, közös jelentésű kártyákra terjed ki, minden kurzusban. Az SRS-szint és ismétlési időpont megmarad. Felülvizsgálat alatt a közös jelentés és kapcsolt kártyái nem használhatók gyakorlásra; az automatikus API-keresés nem írhatja felül az érvénytelenítést. Javítás után a kártyák újra gyakorolhatók. A szótár-felugró újranyitáskor friss szerveradatot kér a tartós fordítástárból, külső hívás nélkül, ha van használható tárolt jelentés. Az admin kifejezett újralekérése megkerüli a szolgáltatói kliens helyi cache-ét is, a meglévő hálózati és kérési limitek megtartásával; a 15 perces előnézet adminhoz, fordításhoz és verzióhoz kötött.
+
+A célzott támogatási kártyakezelés konkrét felhasználó kiválasztása után, kötelező indoklással enged javítást és megerősített törlést. A javítás megőrzi a személyes besorolást és SRS-t, a közös fordítás kapcsolatát viszont leválasztja, így a későbbi közös módosítás nem írhatja felül. Az admin közvetlenül nem állíthat SRS-szintet vagy ismétlési időpontot. A műveletek verzióellenőrzöttek és auditáltak; a tanulói kártyaműveletek naplója célfelhasználóhoz kötött, így a fióktörlés a személyes naplórészleteket is eltávolítja.
+
+
+A szóbankos feladatokban a pontozott fogantyú egérrel, érintéssel és tollal húzható: szót lehet a válasz adott helyére beszúrni, átrendezni vagy a választható szavak közé visszatenni. A válasz csak érvényes elengedéskor változik; külső területre ejtés vagy Escape megszakítja a mozgatást. Kattintásos alternatívaként a fogantyú aktiválása után a beszúrási hely gombja választható. A szavak hagyományos kattintásos/Enter/Szóköz hozzáadása és eltávolítása megmarad; a válaszban Alt+Bal/Jobb, illetve Alt+Home/End is használható. A módosítások képernyőolvasós visszajelzést és fókuszkövetést kapnak. Ellenőrzés, feladatváltás és külső válasz-visszaállítás érvényteleníti a folyamatban lévő mozgatást. Ez a közös komponens a leckékben, dolgozatokban, válaszjavításban és dinamikus gyakorlásban is működik; a szervernek átadott válasz továbbra is ugyanaz a szövegformátum, adatbázis-módosítás nélkül.
+
+### Adminisztrációs audit és adatváltozások
+
+Az `admin_logs` célzott üzleti eseményeket tárol: az admin azonosítóját, a műveletet, időpontját és a művelethez tartozó részleteket/célazonosítókat. A naplózott adminmódosítás és a hozzá tartozó esemény közös tranzakcióban történik; a négy kompatibilitási importvégpontnál (témakör, lecke, feladat, kitüntetés) is visszagördül a mentés, ha a naplózás meghiúsul. A CMS előnézetes importja emellett a felhasználási bizonylatot is ugyanebben a tranzakcióban kezeli.
+
+Ez célzott eseménynapló, nem minden adatbázissor összes korábbi értékének története vagy megváltoztathatatlan naplótár. A fióktörlés az érintett személyes naplórészleteket is redaktálja. A Flyway a séma változásait követi; az operatív kérésnapló hibakeresésre szolgál. Általános entitásverziózás/Envers nincs bevezetve.

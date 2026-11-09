@@ -17,7 +17,16 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
-/** Timing and accommodation policy; called with managed entities inside the authorized caller transaction. */
+/**
+ * Calculates assignment deadlines and individual accommodations.
+ * <p>
+ * Called with managed entities inside an already authorized caller transaction.
+ * Started sessions use allocated timing settings, which an authorized teacher
+ * may extend but not shorten. Legacy sessions have an explicit fallback.
+ * The effective deadline is the earlier applicable limit
+ * from the session duration and its availability deadline. The server clock is
+ * authoritative; the browser countdown is only a display.
+ */
 @Component
 @RequiredArgsConstructor
 class AssignmentTiming {

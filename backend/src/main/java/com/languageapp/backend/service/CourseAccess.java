@@ -7,7 +7,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 
-/** Course lifecycle is checked on new learning, never on already allocated exam submission. */
+/**
+ * Enforces course lifecycle access when allocating new learning work.
+ * <p>
+ * Published courses accept learners; archived courses require an existing
+ * enrollment. Draft and disabled courses reject new learning. Submission of an
+ * already allocated assignment is authorized separately by the assignment flow.
+ */
 @Service
 @RequiredArgsConstructor
 public class CourseAccess {
@@ -15,6 +21,16 @@ public class CourseAccess {
 
     public void requireLearning(UUID user, UUID course) { requireLearning(user, course, false); }
 
+    /**
+     * Checks access and optionally records participation in a published course.
+     * Call with enrollment recording only when actual learning starts, rather
+     * than when merely browsing a course. A caller transaction also rolls back
+     * that participation record if allocation subsequently fails.
+     *
+     * @param user learner identifier
+     * @param course course identifier, not a language code
+     * @param recordEnrollment whether to record participation before checking access
+     */
     public void requireLearning(UUID user, UUID course, boolean recordEnrollment) {
         if (course == null) throw new BadRequestException("Előbb válassz kurzust.");
         if (recordEnrollment) jdbc.update("insert into course_enrollments(user_id,course_id) select ?,course_id from courses where course_id=? and status='PUBLISHED' on conflict do nothing",user,course);

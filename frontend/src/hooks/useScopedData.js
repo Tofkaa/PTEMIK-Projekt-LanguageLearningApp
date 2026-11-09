@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import api from '../services/api';
 
-/** A replaced account/course view must never consume an earlier view's response. */
+/**
+ * Loads one account/course view and hides data from an earlier scope immediately.
+ * Include every identity that distinguishes the view in `scope`. Cleanup both
+ * aborts the request and rejects a late completion; cancellation alone cannot
+ * guarantee that an already resolved response will be ignored.
+ */
 export default function useScopedData(url, scope, enabled = true, params) {
     const [result, setResult] = useState(null);
     const paramsKey = JSON.stringify(params || null);

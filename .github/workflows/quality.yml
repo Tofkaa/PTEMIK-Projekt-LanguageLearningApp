@@ -56,6 +56,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - name: Verify the source-linked HTTP endpoint catalog
+        run: python scripts/generate_api_reference.py --check
       - name: Unit tests (no application database)
         run: python scripts/quality_gate.py unit
       - name: PostgreSQL tests and production package (no skipped tests)
