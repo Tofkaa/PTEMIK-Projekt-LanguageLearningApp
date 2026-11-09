@@ -69,10 +69,46 @@ public class PersonalVocabularyService {
     }
     @Transactional(readOnly=true)
     public VocabularyBudgets.Limits limits(String email){var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));return budgets.limits(user.getUserId());}
-    public record Context(String language,boolean enabled) { }
+    public record Context(String language, boolean enabled, String word, String storedTranslation) { }
+
+    /** Read an owned card before shared/provider lookup; never reuse another learner's private meaning. */
     @Transactional(readOnly=true)
-    public Context context(String email,UUID courseId){var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));access.requireLearning(user.getUserId(),courseId);var c=courses.findById(courseId).orElseThrow(()->new ResourceNotFoundException("Course not found"));return new Context(c.translationLanguage(),c.isDictionaryEnabled());}
+    public Context context(String email, Suggest request) {
+        String key = word(request.word());
+        var user = users.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        access.requireLearning(user.getUserId(), request.courseId());
+        var course = courses.findById(request.courseId())
+                .orElseThrow(() -> new ResourceNotFoundException("Course not found"));
+        String stored = words.findLookupWordSnapshots(user.getUserId(), request.courseId(), List.of(key))
+                .stream()
+                .map(StudentVocabularyRepository.LookupWord::translation)
+                .filter(value -> value != null && !value.isBlank()
+                        && !Set.of("Ismeretlen jelentés", "Fordítás nem érhető el").contains(value))
+                .findFirst()
+                .orElse(null);
+        return new Context(course.translationLanguage(), course.isDictionaryEnabled(), key, stored);
+    }
+
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
-    public Map<String,String> suggest(Context context,Suggest request){String key=word(request.word());var cached=dictionary.cachedAll(context.language(),List.of(key));if(cached.containsKey(key))return Map.of("translation",cached.get(key));if(!request.external())return Map.of();if(!context.enabled())throw new BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva.");return Map.of("translation",dictionary.translateAll(context.language(),List.of(key)).get(key));}
+    public Map<String,String> suggest(Context context, Suggest request) {
+        String key = word(request.word());
+        if (!key.equals(context.word())) {
+            throw new ConflictException("A keresett szó megváltozott. Próbáld újra.");
+        }
+        if (context.storedTranslation() != null) {
+            return Map.of("translation", context.storedTranslation(), "source", "OWN_CARD");
+        }
+        var cached = dictionary.cachedAll(context.language(), List.of(key));
+        if (cached.containsKey(key)) {
+            return Map.of("translation", cached.get(key), "source", "SHARED");
+        }
+        if (!request.external()) return Map.of();
+        if (!context.enabled()) {
+            throw new BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva.");
+        }
+        return Map.of("translation", dictionary.translateAll(context.language(), List.of(key)).get(key),
+                "source", "SHARED");
+    }
     private Card card(StudentVocabulary v,boolean existing){return new Card(v.getVocabularyId(),v.getWord(),v.getTranslation(),v.isManuallyAdded(),v.isPersonalMeaning(),v.getContentVersion(),existing);}
 }

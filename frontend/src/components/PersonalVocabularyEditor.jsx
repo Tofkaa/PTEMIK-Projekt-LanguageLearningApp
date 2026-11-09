@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import api from '../services/api';
 
-export default function PersonalVocabularyEditor({ courseId, card, onClose, onSaved }) {
+export default function PersonalVocabularyEditor({ courseId, card, notice = '', onClose, onSaved }) {
     const [word, setWord] = useState(card?.word || '');
     const [translation, setTranslation] = useState(card?.translation || '');
     const [busy, setBusy] = useState(false);
@@ -19,8 +19,14 @@ export default function PersonalVocabularyEditor({ courseId, card, onClose, onSa
         try {
             const { data } = await api.post('/vocabulary/suggest', { courseId, word, external });
             if (!active.current || request !== suggestion.current) return;
-            if (data.translation) { setTranslation(data.translation); setHint('Szótári javaslat betöltve. Mentés előtt ellenőrizheted és módosíthatod.'); }
-            else setHint('Nincs eltárolt közös jelentés. Megadhatod kézzel, vagy kérhetsz külső szótári segítséget.');
+            if (data.translation) {
+                setTranslation(data.translation);
+                setHint(data.source === 'OWN_CARD'
+                    ? 'A saját meglévő kártyád jelentését töltöttük be. Nem jön létre új példány.'
+                    : 'Eltárolt közös jelentés betöltve. Változatlan mentéssel teljes XP jár, a napi saját XP-kereten kívül.');
+            } else {
+                setHint('Ehhez az idegen szóhoz nincs eltárolt jelentés sem a saját kártyáidban, sem a közös fordítástárban. Megadhatod kézzel, vagy kérhetsz szótári segítséget.');
+            }
         } catch (e) { if (active.current && request === suggestion.current) setError(message(e)); }
         finally { if (active.current && request === suggestion.current) setBusy(false); }
     };
@@ -29,7 +35,14 @@ export default function PersonalVocabularyEditor({ courseId, card, onClose, onSa
         try {
             const payload = { courseId, word, translation, version: card?.version };
             const { data } = card ? await api.put(`/vocabulary/cards/${card.vocabularyId}`, payload) : await api.post('/vocabulary/cards', payload);
-            if (active.current) onSaved(data.existing ? 'Ez a szó már szerepel a kurzusod szótárában. A meglévő kártyát mutatjuk.' : 'A kártya mentése sikeres.', data.existing ? data : null);
+            if (active.current) {
+                const result = data.existing
+                    ? 'Ez a szó már szerepel a kurzusod szótárában. A meglévő kártyát nyitottuk meg, új példány és új felvételi keret felhasználása nélkül.'
+                    : data.personalMeaning === false
+                        ? 'A kártya mentése sikeres. Közös jelentésű: teljes XP-t ér, nem fogyasztja a napi saját XP-keretet.'
+                        : 'A kártya mentése sikeres.';
+                onSaved(result, data.existing ? data : null);
+            }
         } catch (e) { if (active.current) setError(message(e)); }
         finally { if (active.current) setBusy(false); }
     };
@@ -45,18 +58,28 @@ export default function PersonalVocabularyEditor({ courseId, card, onClose, onSa
         <Modal.Header closeButton={!busy}><Modal.Title>{card ? 'Jelentés szerkesztése' : 'Új szó felvétele'}</Modal.Title></Modal.Header>
         <Form onSubmit={save}>
             <Modal.Body>
+                {notice && <Alert variant="info" role="status">{notice}</Alert>}
                 {error && <Alert variant="danger" role="alert">{error}</Alert>}
                 {hint && <Alert variant="info" role="status">{hint}</Alert>}
                 <Form.Group className="mb-3" controlId="personal-word"><Form.Label>Idegen nyelvű szó</Form.Label>
                     <Form.Control required maxLength={100} value={word} disabled={busy || Boolean(card && !card.manuallyAdded)}
+                        aria-describedby="personal-word-help"
                         onChange={e => { ++suggestion.current; setWord(e.target.value); setHint(''); }} /></Form.Group>
+                <p id="personal-word-help" className="small text-body-secondary">
+                    A kurzus célnyelvén add meg a szót, ne a magyar jelentését.
+                </p>
                 <Form.Group className="mb-3" controlId="personal-translation"><Form.Label>Magyar jelentés</Form.Label>
                     <Form.Control required maxLength={200} value={translation} disabled={busy} onChange={e => setTranslation(e.target.value)} /></Form.Group>
                 <div className="d-flex gap-2 flex-wrap">
                     <Button type="button" variant="outline-info" disabled={busy || !word.trim()} onClick={() => suggest(false)}>Eltárolt jelentés</Button>
                     <Button type="button" variant="outline-info" disabled={busy || !word.trim()} onClick={() => suggest(true)}>Szótári segítség</Button>
                 </div>
-                <p className="small mt-3 mb-0">A saját jelentés csak a te kártyádat módosítja. A szerkesztés megőrzi az SRS-haladást. Változatlan közös jelentéssel a felvett szó teljes XP-t ér; saját jelentéssel fél XP-t, napi keretig.</p>
+                {card && typeof card.personalMeaning === 'boolean' && <Alert variant="secondary" className="mt-3 mb-0">
+                    {card.personalMeaning
+                        ? 'Saját jelentés: csökkentett XP, a napi saját XP-keretből.'
+                        : 'Automatikus jutalmazás: a kézzel felvett közös jelentés is teljes XP-t ér, és nem fogyasztja a napi saját XP-keretet.'}
+                </Alert>}
+                <p className="small mt-3 mb-0">A kézi felvétel és a saját jelentés különböző besorolás. A saját jelentés csak a te kártyádat módosítja. A szerkesztés megőrzi az SRS-haladást. Változatlan közös jelentéssel a felvett szó teljes XP-t ér; saját jelentéssel csökkentett XP-t, napi keretig.</p>
                 {card?.manuallyAdded && <div className="mt-3">
                     {confirmDelete ? <Alert variant="warning">A törlés a kártya SRS-haladását is eltávolítja.
                         <div className="d-flex gap-2 mt-2"><Button type="button" variant="danger" disabled={busy} onClick={remove}>Végleges törlés</Button>

@@ -21,11 +21,20 @@ it('distinguishes cache-only suggestions from explicitly requested external help
     render(<PersonalVocabularyEditor courseId="course" onSaved={vi.fn()} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'apple' } });
     fireEvent.click(screen.getByRole('button', { name: 'Eltárolt jelentés' }));
-    await screen.findByText(/Nincs eltárolt közös jelentés/);
+    await screen.findByText(/nincs eltárolt jelentés/i);
     expect(api.post).toHaveBeenNthCalledWith(1, '/vocabulary/suggest', { courseId: 'course', word: 'apple', external: false });
     fireEvent.click(screen.getByRole('button', { name: 'Szótári segítség' }));
     await waitFor(() => expect(screen.getByLabelText('Magyar jelentés')).toHaveValue('alma'));
     expect(api.post).toHaveBeenNthCalledWith(2, '/vocabulary/suggest', { courseId: 'course', word: 'apple', external: true });
+});
+it('identifies a meaning loaded from an owned legacy card instead of calling it a shared suggestion', async () => {
+    api.post.mockResolvedValue({ data: { translation: 'légy', source: 'OWN_CARD' } });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'fly' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Eltárolt jelentés' }));
+    await waitFor(() => expect(screen.getByLabelText('Magyar jelentés')).toHaveValue('légy'));
+    expect(screen.getByRole('status')).toHaveTextContent('saját meglévő kártyád');
+    expect(screen.getByLabelText('Idegen nyelvű szó')).toHaveAccessibleDescription(/célnyelvén/);
 });
 it('requires confirmation to delete the owned manual card and sends its version and course', async () => {
     const saved = vi.fn(); api.delete.mockResolvedValue({});

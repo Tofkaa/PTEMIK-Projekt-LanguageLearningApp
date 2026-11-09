@@ -70,6 +70,28 @@ async function openPractice() {
     await screen.findByRole('textbox', { name: 'Válaszod' });
 }
 
+it('shows credited personal XP and the daily budget separately from automatic rewards', async () => {
+    api.post.mockImplementation(async (url, body) => ({
+        data: url === '/vocabulary/practice/start'
+            ? { attemptId: 'personal-round', exercises: [practice[0]] }
+            : url === '/vocabulary/practice/check'
+                ? { answer: body.answer, correct: true, correctAnswer: 'alma' }
+                : {
+                    correctCount: 1, totalQuestions: 1, earnedXp: 6, newStreak: 1,
+                    rewards: { automaticXp: 0, personalXp: 6, personalXpToday: 6, dailyPersonalXpLimit: 50 },
+                },
+    }));
+    await openPractice();
+    typeAnswer('alma');
+    activate('Ellenőrzés');
+    await screen.findByRole('button', { name: 'Befejezés és mentés' });
+    activate('Befejezés és mentés');
+    await screen.findByRole('heading', { name: 'Dinamikus gyakorlás teljesítve!' });
+    expect(screen.getByText('Automatikus jutalmazásból: +0 XP.')).toBeInTheDocument();
+    expect(screen.getByText('Saját jelentésekből: +6 XP.')).toBeInTheDocument();
+    expect(screen.getByText('Napi saját XP a kör lezárásakor: 6 / 50.')).toBeInTheDocument();
+});
+
 function typeAnswer(text) {
     const input = screen.getByRole('textbox', { name: 'Válaszod' });
     input.focus();

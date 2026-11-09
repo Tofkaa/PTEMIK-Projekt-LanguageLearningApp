@@ -73,6 +73,52 @@ class DynamicPracticePersistenceTest {
     int xp(Fixture f){return users.findById(f.user).orElseThrow().getXp();}
 
     PersonalVocabularyService.Save save(Fixture f,String word,String translation,Long version){return new PersonalVocabularyService.Save(f.course,word,translation,version);}
+    @Test void fourCorrectAnswersWithThreeAutomaticAndOnePersonalEarnSevenXp() {
+        var f = fixture(5, true);
+        UUID personalWord = f.words().getFirst();
+        jdbc.update("update student_vocabulary set manually_added=true,personal_meaning=true where vocabulary_id=?", personalWord);
+        var start = service.start(f.email(), f.course());
+        var attempt = attempts.findById(start.attemptId()).orElseThrow();
+        UUID wrong = attempt.getQuestions().stream()
+                .filter(question -> !question.vocabularyId().equals(personalWord))
+                .findFirst().orElseThrow().exercise().getExerciseId();
+        var request = submit(start.attemptId(), true);
+        request.getResults().stream().filter(answer -> answer.getExerciseId().equals(wrong))
+                .findFirst().orElseThrow().setAnswer("WRONG");
+        var result = service.submit(f.email(), request);
+        assertEquals(4, result.correctCount());
+        assertEquals(7, result.earnedXp());
+        assertEquals(new com.languageapp.backend.dto.response.DynamicPracticeResult.Rewards(6, 1, 1, 50), result.rewards());
+        assertEquals(1, personal.limits(f.email()).personalXpToday());
+        assertEquals(result, service.submit(f.email(), request));
+        assertEquals(17, xp(f));
+        assertEquals(1, personal.limits(f.email()).personalXpToday());
+    }
+
+    @Test void manuallyAddedCommonMeaningStillEarnsAutomaticXpWithoutUsingPersonalBudget() {
+        var f = fixture(5, true);
+        jdbc.update("update student_vocabulary set manually_added=true where vocabulary_id=?", f.words().getFirst());
+        var start = service.start(f.email(), f.course());
+        var request = submit(start.attemptId(), true);
+        request.getResults().getLast().setAnswer("WRONG");
+        var result = service.submit(f.email(), request);
+        assertEquals(4, result.correctCount());
+        assertEquals(8, result.earnedXp());
+        assertEquals(new com.languageapp.backend.dto.response.DynamicPracticeResult.Rewards(8, 0, 0, 50), result.rewards());
+        assertEquals(0, personal.limits(f.email()).personalXpToday());
+    }
+
+    @Test void olderCompletedResultsWithoutRewardBreakdownRemainReplayable() {
+        var f = fixture(1, true);
+        var start = service.start(f.email(), f.course());
+        var request = submit(start.attemptId(), true);
+        var first = service.submit(f.email(), request);
+        jdbc.update("update dynamic_practice_attempts set result=result-'rewards' where attempt_id=?", start.attemptId());
+        var legacy = service.submit(f.email(), request);
+        assertEquals(first.earnedXp(), legacy.earnedXp());
+        assertNull(legacy.rewards());
+        assertEquals(22, xp(f));
+    }
     @Test void manualCardUsesOnlyAnExactPublicMeaningAndKeepsPrivateMeaningsOnLaterLookup(){
         var f=fixture(0,true);
         jdbc.update("insert into dictionary_translations(translation_id,source_language,target_language,word_key,translation) values (?,?,'hu','apple','alma')",UUID.randomUUID(),jdbc.queryForObject("select language_code from courses where course_id=?",String.class,f.course));

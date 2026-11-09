@@ -38,7 +38,7 @@ public class VocabularyController {
     @DeleteMapping("/cards/{id}")
     public ResponseEntity<Void> deleteCard(Principal principal,@PathVariable UUID id,@RequestParam UUID courseId,@RequestParam long version){personal.delete(principal.getName(),id,courseId,version);return ResponseEntity.noContent().build();}
     @PostMapping("/suggest")
-    public Object suggest(Principal principal,@Valid @RequestBody com.languageapp.backend.service.PersonalVocabularyService.Suggest request){return personal.suggest(personal.context(principal.getName(),request.courseId()),request);}
+    public Object suggest(Principal principal,@Valid @RequestBody com.languageapp.backend.service.PersonalVocabularyService.Suggest request){return personal.suggest(personal.context(principal.getName(),request),request);}
 
     @PostMapping("/lookup")
     @PreAuthorize("isAuthenticated()")

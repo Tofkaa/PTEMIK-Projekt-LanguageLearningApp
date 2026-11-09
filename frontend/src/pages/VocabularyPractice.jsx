@@ -185,7 +185,12 @@ const VocabularySession = ({ courseId }) => {
                             <span><span aria-hidden="true">⭐</span> Szerzett XP:</span>
                             <span className="text-warning fw-bold">+{sessionSummary.earnedXp}</span>
                         </p>
-                        <p className="small text-light opacity-75">A saját jelentésű szavakért fél XP jár, a hozzájuk kapcsolódó bónusszal együtt napi 50 XP-ig. A keret elérése után az SRS-haladásod továbbra is frissül.</p>
+                        {sessionSummary.rewards && <div className="small text-start mb-3" aria-label="XP-jutalom részletei">
+                            <p className="mb-1">Automatikus jutalmazásból: +{sessionSummary.rewards.automaticXp} XP.</p>
+                            <p className="mb-1">Saját jelentésekből: +{sessionSummary.rewards.personalXp} XP.</p>
+                            <p className="mb-0">Napi saját XP a kör lezárásakor: {sessionSummary.rewards.personalXpToday} / {sessionSummary.rewards.dailyPersonalXpLimit}.</p>
+                        </div>}
+                        <p className="small text-light opacity-75">A kézzel felvett közös jelentés is automatikus jutalmazású. A saját jelentésű szavakért csökkentett XP jár, a hozzájuk kapcsolódó bónusszal együtt napi 50 XP-ig. A keret elérése után az SRS-haladásod továbbra is frissül.</p>
                         <hr className="border-secondary" />
                         <p className="fs-5 mb-0 d-flex justify-content-between">
                             <span><span aria-hidden="true">🔥</span> Napi Streak:</span>

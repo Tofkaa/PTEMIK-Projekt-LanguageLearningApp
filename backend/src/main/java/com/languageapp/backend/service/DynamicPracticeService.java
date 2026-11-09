@@ -128,14 +128,19 @@ public class DynamicPracticeService {
 
         int total = attempt.getQuestions().size();
         if (correct == total && applied == total) {if(personalRound)personalXp+=5;else earnedXp+=10;}
-        if(personalXp>0)earnedXp+=budgets.award(user.getUserId(),personalXp);
+        int automaticXp = earnedXp;
+        int creditedPersonalXp = personalXp > 0 ? budgets.award(user.getUserId(), personalXp) : 0;
+        earnedXp += creditedPersonalXp;
         List<AchievementFeedback> awards = List.of();
         if (applied > 0) {
             user.setXp(user.getXp() + earnedXp);
             streak.updateActivity(user);
             awards = achievements.checkAndAwardAchievements(user, personalRound ? -1 : correct * 100 / total);
         }
-        var result = new DynamicPracticeResult(awards,correct,total,earnedXp,user.getStreak());
+        var limits = budgets.limits(user.getUserId());
+        var rewards = new DynamicPracticeResult.Rewards(automaticXp, creditedPersonalXp,
+                limits.personalXpToday(), limits.dailyXpLimit());
+        var result = new DynamicPracticeResult(awards, correct, total, earnedXp, user.getStreak(), rewards);
         attempt.setAcceptedAnswers(accepted);
         attempt.setCompletedAt(now);
         attempt.setResult(json.convertValue(result,new tools.jackson.core.type.TypeReference<Map<String,Object>>() { }));

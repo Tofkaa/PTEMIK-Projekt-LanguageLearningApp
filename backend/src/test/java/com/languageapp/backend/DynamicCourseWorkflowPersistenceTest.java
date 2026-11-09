@@ -59,6 +59,73 @@ class DynamicCourseWorkflowPersistenceTest {
     UUID course(String language){return tx.execute(s->{var c=new Course();c.setLanguageCode(language);c.setLanguageName("Test");em.persist(c);em.flush();return c.getCourseId();});}
     User account(UUID course){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Learner");u.setVerified(true);u.setActiveCourse(em.getReference(Course.class,course));em.persist(u);em.flush();return u;});}
     UUID shared(String language,String word){return jdbc.queryForObject("select translation_id from dictionary_translations where source_language=? and word_key=?",UUID.class,language,word);}
+    @Test void storedSuggestionReusesOwnedLegacyCardWithoutSharedCacheOrProviderCall() {
+        UUID course = course("en");
+        var user = account(course);
+        UUID card = tx.execute(status -> {
+            var value = new StudentVocabulary();
+            value.setUser(em.getReference(User.class, user.getUserId()));
+            value.setCourse(em.getReference(Course.class, course));
+            value.setWord("fly");
+            value.setTranslation("légy");
+            value.setSrsLevel(2);
+            em.persist(value);
+            em.flush();
+            return value.getVocabularyId();
+        });
+        var before = words.findById(card).orElseThrow();
+        var request = new PersonalVocabularyService.Suggest(course, " FLY ", true);
+        clearInvocations(provider);
+        var result = personalCards.suggest(personalCards.context(user.getEmail(), request), request);
+        assertEquals(Map.of("translation", "légy", "source", "OWN_CARD"), result);
+        assertEquals(before.getSrsLevel(), words.findById(card).orElseThrow().getSrsLevel());
+        assertEquals(before.getNextPracticeAt(), words.findById(card).orElseThrow().getNextPracticeAt());
+        verifyNoInteractions(provider);
+    }
+
+    @Test void storedSuggestionKeepsPersonalMeaningPrivateAndScopedToItsCourse() {
+        UUID course = course("t" + UUID.randomUUID().toString().substring(0, 7));
+        UUID otherCourse = course("t" + UUID.randomUUID().toString().substring(0, 7));
+        var owner = account(course);
+        var other = account(course);
+        personalCards.create(owner.getEmail(), new PersonalVocabularyService.Save(course, "fly", "saját légy", null));
+        var request = new PersonalVocabularyService.Suggest(course, "fly", false);
+        assertEquals("saját légy", personalCards.suggest(personalCards.context(owner.getEmail(), request), request).get("translation"));
+        assertTrue(personalCards.suggest(personalCards.context(other.getEmail(), request), request).isEmpty());
+        var switched = new PersonalVocabularyService.Suggest(otherCourse, "fly", false);
+        assertTrue(personalCards.suggest(personalCards.context(owner.getEmail(), switched), switched).isEmpty());
+        verifyNoInteractions(provider);
+    }
+
+    @Test void storedSuggestionDistinguishesSharedCacheFromOwnedPersonalMeaning() {
+        String language = "t" + UUID.randomUUID().toString().substring(0, 7);
+        UUID course = course(language);
+        var owner = account(course);
+        var other = account(course);
+        personalCards.create(owner.getEmail(), new PersonalVocabularyService.Save(course, "fly", "saját légy", null));
+        dictionary.translateAll(language, List.of("fly"));
+        clearInvocations(provider);
+        var request = new PersonalVocabularyService.Suggest(course, "fly", false);
+        assertEquals("OWN_CARD", personalCards.suggest(personalCards.context(owner.getEmail(), request), request).get("source"));
+        assertEquals(Map.of("translation", "jelentés: fly", "source", "SHARED"),
+                personalCards.suggest(personalCards.context(other.getEmail(), request), request));
+        verifyNoInteractions(provider);
+    }
+
+    @Test void storedSuggestionNeverReusesAnInvalidatedSharedCard() {
+        String language = "t" + UUID.randomUUID().toString().substring(0, 7);
+        UUID course = course(language);
+        var user = account(course);
+        vocabulary.lookupAndSaveWord(user.getEmail(), "fly", "LESSON", course);
+        String actor = actor();
+        UUID id = shared(language, "fly");
+        var state = dictionaryAdmin.get(id, actor);
+        dictionaryAdmin.invalidate(id, mutation(state.version(), null), actor);
+        clearInvocations(provider);
+        var request = new PersonalVocabularyService.Suggest(course, "fly", false);
+        assertTrue(personalCards.suggest(personalCards.context(user.getEmail(), request), request).isEmpty());
+        verifyNoInteractions(provider);
+    }
     AdminDictionaryStore.Mutation mutation(long version,String value){return new AdminDictionaryStore.Mutation(version,value,"Hibabejelentés alapján javítva");}
     @Test void sharedCorrectionUpdatesOnlyLinkedCommonCardsAcrossCoursesAndKeepsSrs(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);UUID a=course(language),b=course(language);var first=account(a);var second=account(b);var own=account(a);var legacy=account(a);String admin=actor();

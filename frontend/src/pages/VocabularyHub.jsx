@@ -29,8 +29,29 @@ const VocabularyHub = () => {
     const { notifications, refreshNotifications } = useNotifications();
     useEffect(() => {
         let active = true;
-        if (user?.userId) api.get('/vocabulary/limits').then(response => { if (active) setLimits({ scope, data: response.data }); }).catch(() => { if (active) setLimits(null); });
-        return () => { active = false; };
+        let request = 0;
+        const refreshLimits = () => {
+            if (!user?.userId) return;
+            const currentRequest = ++request;
+            api.get('/vocabulary/limits')
+                .then(response => {
+                    if (active && currentRequest === request) setLimits({ scope, data: response.data });
+                })
+                .catch(() => {
+                    if (active && currentRequest === request) setLimits(null);
+                });
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') refreshLimits();
+        };
+        refreshLimits();
+        window.addEventListener('focus', refreshLimits);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            active = false;
+            window.removeEventListener('focus', refreshLimits);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, [scope, user?.userId, limitsRevision]);
     const currentLimits = limits?.scope === scope ? limits.data : null;
 
@@ -63,8 +84,8 @@ const VocabularyHub = () => {
         <Container className="vocabulary-hub-page py-5 text-light">
             {error && <Alert variant="danger">Nem sikerült betölteni a szótárat. Próbáld újra az oldal betöltését.</Alert>}
             {notice && <Alert variant="info" role="status" dismissible onClose={() => setNotice('')}>{notice}</Alert>}
-            {editor?.scope === scope && <PersonalVocabularyEditor key={scope + (editor.card?.vocabularyId || 'new')} courseId={user?.activeCourseId} card={editor.card}
-                onClose={() => { setEditor(null); list.reload(); }} onSaved={(message, existing) => { setEditor(existing ? { scope, card: existing } : null); setNotice(message); void refreshVocabulary?.(); void refreshNotifications?.(); list.reload(); setLimitsRevision(value => value + 1); }} />}
+            {editor?.scope === scope && <PersonalVocabularyEditor key={scope + (editor.card?.vocabularyId || 'new')} courseId={user?.activeCourseId} card={editor.card} notice={editor.notice}
+                onClose={() => { setEditor(null); list.reload(); }} onSaved={(message, existing) => { setEditor(existing ? { scope, card: existing, notice: message } : null); setNotice(message); void refreshVocabulary?.(); void refreshNotifications?.(); list.reload(); setLimitsRevision(value => value + 1); }} />}
             {/* Header & Practice Triggers */}
             <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
                 <div>
@@ -94,8 +115,9 @@ const VocabularyHub = () => {
 
             {currentLimits && <Alert variant="secondary">
                 Kézzel felvett kártyák: {currentLimits.cards} / {currentLimits.cardLimit}. Mai felvételek: {currentLimits.createdToday} / {currentLimits.dailyCardLimit}.
-                {' '}Saját szavakból szerzett mai XP: {currentLimits.personalXpToday} / {currentLimits.dailyXpLimit}.
+                {' '}Saját jelentésekből szerzett mai XP: {currentLimits.personalXpToday} / {currentLimits.dailyXpLimit}.
                 {' '}Napi keretek visszaállása: {formatToLocalTimestamp(currentLimits.resetsAt)} (UTC éjfél).
+                <div className="mt-1 small">A kézzel felvett, változatlan közös jelentés teljes XP-t ér, ezt a saját XP-keretet nem fogyasztja.</div>
             </Alert>}
             {/* Filters and Search Bar */}
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4 p-3">
@@ -162,6 +184,7 @@ const VocabularyHub = () => {
                                     <td lang="hu" className="text-start text-light opacity-90">{item.translation}
                                         {item.manuallyAdded && <Badge className="ms-2" bg="secondary">Kézzel felvett</Badge>}
                                         {item.personalMeaning && <Badge className="ms-2" bg="info">Saját jelentés</Badge>}
+                                        {item.manuallyAdded && !item.personalMeaning && <Badge className="ms-2" bg="success">Automatikus jutalmazás</Badge>}
                                         {item.suspended && <Badge className="ms-2" bg="warning" text="dark">Felülvizsgálat alatt – nem gyakorolható</Badge>}
                                     </td>
                                     <td>
