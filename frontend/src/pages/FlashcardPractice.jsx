@@ -26,16 +26,17 @@ const FlashcardSession = () => {
     const { user } = useAuth();
     const id = useId();
     const actionRef = useRef(null);
+    const stageRef = useRef(null);
     const headingRef = useStageFocus(isLoading ? 'loading' : error ? 'error'
-        : words.length ? `card-${currentIndex}` : 'empty');
+        : words.length ? `card-${currentIndex}` : 'empty', stageRef);
 
     const reveal = () => {
-        actionRef.current?.focus();
+        actionRef.current?.focus({ preventScroll: true });
         setIsFlipped(true);
     };
 
     useEffect(() => {
-        if (isFlipped) actionRef.current?.focus();
+        if (isFlipped) actionRef.current?.focus({ preventScroll: true });
     }, [isFlipped]);
 
     const activateWithKeyboard = event => {
@@ -105,12 +106,12 @@ const FlashcardSession = () => {
     const progressPercentage = ((currentIndex) / words.length) * 100;
 
     return (
-        <div className="min-vh-100 pb-5 text-light d-flex align-items-center">
-            <Container className="d-flex flex-column align-items-center">
+        <div ref={stageRef} className="learning-player pb-5 text-light">
+            <Container className="learning-player-shell learning-player-shell-narrow d-flex flex-column align-items-center">
                 
                 {/* Header and Progress Bar */}
-                <div className="w-100 mb-4" style={{ maxWidth: '600px' }}>
-                    <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
+                <div className="learning-player-progress w-100 mb-4" style={{ maxWidth: '600px' }}>
+                    <div className="learning-player-progress-row d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span>{batch}. csomag · <span aria-hidden="true">{currentIndex + 1} / {words.length} kártya</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. kártya, összesen {words.length}.</span></span>
                         <span className="text-info text-uppercase" style={{ letterSpacing: '1px' }}>Szabad Mód</span>
                     </div>
@@ -124,7 +125,7 @@ const FlashcardSession = () => {
 
                 {/* Card */}
                 <Card className="flashcard-surface shadow-lg rounded-4 w-100 mb-5 text-center">
-                    <Card.Body className="d-flex flex-column justify-content-center align-items-center p-5">
+                    <Card.Body className="learning-player-body d-flex flex-column justify-content-center align-items-center p-5">
                         <span className="text-body-secondary fw-bold text-uppercase mb-4 d-block" style={{ letterSpacing: '2px', fontSize: '0.9rem' }}>
                             {isFlipped ? 'Jelentés' : 'Fedd fel a jelentést a kártyával vagy az alábbi gombbal!'}
                         </span>

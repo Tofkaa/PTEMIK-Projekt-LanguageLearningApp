@@ -38,8 +38,9 @@ const VocabularySession = ({ courseId }) => {
     const alive = useRef(false);
     const submission = useRef(null);
     const checking = useRef(false);
+    const stageRef = useRef(null);
     const headingRef = useStageFocus(isLoading ? 'loading' : error ? 'error'
-        : isCompleted ? 'result' : exercises.length ? `question-${currentIndex}` : 'empty');
+        : isCompleted ? 'result' : exercises.length ? `question-${currentIndex}` : 'empty', stageRef);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -216,12 +217,12 @@ const VocabularySession = ({ courseId }) => {
         && currentEx.questionParts.some(part => part.lang !== questionLang && part.text.trim());
 
     return (
-        <div className="min-vh-100 pb-5 text-light d-flex align-items-center">
-            <Container className="d-flex flex-column align-items-center">
+        <div ref={stageRef} className="learning-player pb-5 text-light">
+            <Container className="learning-player-shell learning-player-shell-narrow d-flex flex-column align-items-center">
                 
                 {/* Progress bar */}
-                <div className="w-100 mb-4" style={{ maxWidth: '600px' }}>
-                    <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
+                <div className="learning-player-progress w-100 mb-4" style={{ maxWidth: '600px' }}>
+                    <div className="learning-player-progress-row d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span>
                             <span aria-hidden="true">Feladat: {currentIndex + 1} / {exercises.length}</span>
                             <span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span>
@@ -239,8 +240,8 @@ const VocabularySession = ({ courseId }) => {
                 </div>
 
                 {/* Card container */}
-                <Card className="shadow-lg border-0 bg-dark text-light rounded-4 w-100 mb-4 p-4 text-center" style={{ maxWidth: '600px' }}>
-                    <Card.Body>
+                <Card className="shadow-lg border-0 bg-dark text-light rounded-4 w-100 mb-4 text-center" style={{ maxWidth: '600px' }}>
+                    <Card.Body className="learning-player-body p-4 p-md-5">
                         <h1 ref={headingRef} tabIndex={-1} lang="hu" className={mixedQuestion ? 'h6 fw-bold text-body mb-3' : 'h4 fw-bold text-body mb-4'}>
                             {mixedQuestion ? <>
                                 <span>{currentEx.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentEx.answerLang === 'hu' ? 'Fordítsd le magyarra' : 'Fordítás'}.</span>

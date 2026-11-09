@@ -60,7 +60,7 @@ const VocabularyHub = () => {
     }
 
     return (
-        <Container className="py-5 text-light">
+        <Container className="vocabulary-hub-page py-5 text-light">
             {error && <Alert variant="danger">Nem sikerült betölteni a szótárat. Próbáld újra az oldal betöltését.</Alert>}
             {notice && <Alert variant="info" role="status" dismissible onClose={() => setNotice('')}>{notice}</Alert>}
             {editor?.scope === scope && <PersonalVocabularyEditor key={scope + (editor.card?.vocabularyId || 'new')} courseId={user?.activeCourseId} card={editor.card}
@@ -71,7 +71,7 @@ const VocabularyHub = () => {
                     <h1 className="h2 fw-bold mb-1"><span aria-hidden="true">📖</span> Szótár Hub & Tudástár</h1>
                     <p className="text-light opacity-75 mb-0">Tekintsd át az összes eddig elsajátított szavad és SRS fejlődésed.</p>
                 </div>
-                <div className="d-flex flex-wrap gap-3">
+                <div className="vocabulary-hub-actions d-flex flex-wrap gap-3">
                     <Button variant="outline-light" disabled={!user?.activeCourseId} onClick={() => { setNotice(''); setEditor({ scope, card: null }); }}>Új szó felvétele</Button>
                     <Button 
                         variant="outline-info" 

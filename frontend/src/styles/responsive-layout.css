@@ -1,0 +1,115 @@
+/* Keep player headers in the same place for short and tall exercise types. */
+.learning-player {
+    min-block-size: calc(100svh - 6rem);
+    padding-block-start: 1rem;
+    scroll-margin-block-start: 1rem;
+}
+
+.learning-player-shell {
+    max-inline-size: 58rem;
+}
+
+.learning-player-shell-narrow {
+    max-inline-size: 40rem;
+}
+
+.learning-player-progress {
+    flex: 0 0 auto;
+}
+
+.learning-player-progress-row {
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.learning-player-body,
+.learning-player-body > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.learning-player-question {
+    font-size: 1.8rem;
+    line-height: 1.4;
+}
+
+.learning-player-actions {
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.learning-player-actions > .btn {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+@media (max-width: 575.98px) {
+    /* Keep normal text and inputs readable; scale oversized display text only. */
+    #main-content :is(.display-1, .display-2, .display-3, .display-4, .display-5, .display-6, .fs-1) {
+        font-size: 1.75rem !important;
+        line-height: 1.25;
+    }
+
+    #main-content .btn-lg {
+        --bs-btn-font-size: 1rem;
+        --bs-btn-padding-x: 1rem;
+        min-block-size: 2.75rem;
+    }
+
+    .learning-player {
+        padding-block-start: 0.5rem;
+    }
+
+    .learning-player-body {
+        padding: 1rem !important;
+    }
+
+    .learning-player :is(.learning-player-question, h2.fs-4, h1.h4, h2.h4) {
+        font-size: 1.125rem !important;
+        line-height: 1.45;
+    }
+
+    .learning-player-question-panel {
+        padding: 1rem !important;
+        margin-block-end: 1.5rem !important;
+    }
+
+    .learning-player .form-control {
+        font-size: 1rem !important;
+    }
+
+    .learning-player :is(.exercise-choice, .word-token) {
+        padding: 0.75rem;
+        font-size: 1rem;
+    }
+
+    .learning-player-actions {
+        margin-block-start: 1.5rem !important;
+    }
+
+    .learning-player-actions > .btn {
+        flex: 1 1 12rem;
+        padding-inline: 1rem !important;
+        min-block-size: 2.75rem;
+    }
+
+    .dashboard-page .fs-5 {
+        font-size: 1rem !important;
+    }
+
+    .vocabulary-hub-page {
+        padding-block-start: 1.5rem !important;
+    }
+
+    .vocabulary-hub-actions {
+        inline-size: 100%;
+        gap: 0.75rem !important;
+    }
+
+    .vocabulary-hub-actions > .btn {
+        flex: 1 1 12rem;
+        min-inline-size: 0;
+        padding-inline: 1rem !important;
+        min-block-size: 2.75rem;
+    }
+}

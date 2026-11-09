@@ -127,7 +127,7 @@ const Dashboard = () => {
     };
 
    return (
-        <div className="min-vh-100 pb-5 text-light">
+        <div className="dashboard-page min-vh-100 pb-5 text-light">
             <TutorialTour />
             <Container>
                 {/* --- HEADER SECTION --- */}

@@ -2,7 +2,7 @@ import { safeError } from '../utils/safeError';
 import { VocabularyCourseProvider } from '../context/VocabularyCourseContext';
 import { getAuthEpoch } from '../services/authSession';
 import EarnedAchievements from '../components/EarnedAchievements';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Container, Card, Button, ProgressBar, Spinner, Form, Row, Col } from 'react-bootstrap';
 import api from '../services/api.jsx';
@@ -61,8 +61,9 @@ const LessonPlayer = () => {
     const [isChecking, setIsChecking] = useState(false); 
     const [checkError, setCheckError] = useState(null);
     const [submissionError, setSubmissionError] = useState(null);
+    const stageRef = useRef(null);
     const headingRef = useStageFocus(lessonResult ? 'result' : submissionError ? 'submission-error' : error ? 'error'
-        : isLoading ? 'loading' : isSubmitting ? 'submitting' : `question-${currentIndex}`);
+        : isLoading ? 'loading' : isSubmitting ? 'submitting' : `question-${currentIndex}`, stageRef);
 
     const [renderedWords, setRenderedWords] = useState([]);
     const [clickedWords, setClickedWords] = useState(new Set());
@@ -474,7 +475,7 @@ const LessonPlayer = () => {
                 {/* Question 2 Text */}
                 {questionText && (
                     <div 
-                        className="mb-5 p-4 rounded-4 border border-info border-opacity-50 text-center w-100"
+                        className="learning-player-question-panel mb-5 p-4 rounded-4 border border-info border-opacity-50 text-center w-100"
                         style={{ 
                             maxWidth: '800px', 
                             backgroundColor: 'rgba(13, 202, 240, 0.05)',
@@ -482,7 +483,7 @@ const LessonPlayer = () => {
                             boxShadow: '0 0 20px rgba(13, 202, 240, 0.15)'
                         }}
                     >
-                      <h2 tabIndex={0} lang={content?.questionLang || 'hu'} className="fw-bold text-light mb-0" style={{ lineHeight: '1.4', fontSize: '1.8rem' }}>
+                      <h2 tabIndex={0} lang={content?.questionLang || 'hu'} className="learning-player-question fw-bold text-light mb-0">
 
                                 <ClickableText 
                                     key={`${currentExercise.exerciseId}:${currentIndex}`}
@@ -573,16 +574,16 @@ const LessonPlayer = () => {
 
     return (
         <VocabularyCourseProvider courseId={attempt?.courseId} courseCode={attempt?.courseCode} dictionaryEnabled={attempt?.dictionaryEnabled}>
-        <div className="min-vh-100 pb-5 text-light d-flex align-items-center">
-            <Container>
+        <div ref={stageRef} className="learning-player pb-5 text-light">
+            <Container className="learning-player-shell">
                 {/* Progress Bar Header */}
                 {attempt && <p className="small text-body-secondary">
                     {attempt.manualPractice ? 'Kézzel választott ismétlés' : 'A lecke szintje'}: {attempt.difficulty}.
                     {attempt.manualPractice && ' A dinamikus ajánlásod változatlan marad.'}
                 </p>}
                 {challengeId && <p lang="hu" className="small text-body-secondary">A kihívás a korábban is gyakorolható tananyagból készül. Az időt a szerver az első megnyitástól méri. A szünet és az offline idő is beleszámít; újranyitáskor az idő folytatódik.</p>}
-                <div className="mb-4">
-                    <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
+                <div className="learning-player-progress mb-4">
+                    <div className="learning-player-progress-row d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>
                         
                         <LiveDuration id="lesson-elapsed-time" seconds={elapsedTime} label="Eltelt idő"
@@ -597,14 +598,14 @@ const LessonPlayer = () => {
 
                 {/* Quiz Card */}
                 <Card className="shadow-lg border-0 bg-dark text-light rounded-4">
-                    <Card.Body className="p-4 p-md-5 text-center d-flex flex-column align-items-center">
+                    <Card.Body className="learning-player-body p-4 p-md-5 text-center d-flex flex-column align-items-center">
                         
                         {renderExercise()}
 
                         {/* IMMEDIATE FEEDBACK BOX */}
                         <LearningFeedback feedback={feedback} error={checkError} />
                         
-                        <div className="d-flex justify-content-between mt-5 w-100" style={{ maxWidth: '700px' }}>
+                        <div className="learning-player-actions d-flex justify-content-between mt-5 w-100" style={{ maxWidth: '700px' }}>
                             <Button variant="outline-secondary" className="rounded-pill px-4" onClick={() => navigate('/dashboard')}>
                                 Később folytatom
                             </Button>

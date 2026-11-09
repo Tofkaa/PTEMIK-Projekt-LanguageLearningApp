@@ -89,7 +89,8 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
     const [isChecking, setIsChecking] = useState(false);
     const [checkError, setCheckError] = useState(null);
     const [submissionError, setSubmissionError] = useState(null);
-    const headingRef = useStageFocus(showSummary ? 'summary' : reviewing ? 'review' : `question-${currentIndex}`);
+    const stageRef = useRef(null);
+    const headingRef = useStageFocus(showSummary ? 'summary' : reviewing ? 'review' : `question-${currentIndex}`, stageRef);
     const submissionInFlight = useRef(false);
 
     const isAutoSubmitting = useRef(false);
@@ -425,13 +426,11 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
 
     const TaskHeading = 'h1';
     return (
-        <div className="min-vh-100 pb-5 text-light d-flex align-items-center">
-            <Container>
-                {saveStatus}
+        <div ref={stageRef} className="learning-player pb-5 text-light">
+            <Container className="learning-player-shell">
                 {/* Header Section */}
-                <div aria-live="polite" aria-atomic="true">{timingNotice}</div>
-                <div className="mb-4">
-                    <div className="d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
+                <div className="learning-player-progress mb-4">
+                    <div className="learning-player-progress-row d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>
                         {deadlineMs !== null && timeLeft !== null && (
                             <LiveDuration id="assignment-time-left" seconds={timeLeft / 1000} overtime={timeLeft < 0}
@@ -445,8 +444,11 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                     </ProgressBar>
                 </div>
 
+                <div aria-live="polite" aria-atomic="true">{timingNotice}</div>
+                {saveStatus}
+
                 <Card className="shadow-lg border-0 bg-dark text-light">
-                    <Card.Body className="p-4 p-md-5 text-center">
+                    <Card.Body className="learning-player-body p-4 p-md-5 text-center">
                         <TaskHeading id="assignment-task-instruction" lang="hu" ref={headingRef} tabIndex={0} className="h4 mb-4 text-body fw-bold d-flex justify-content-center align-items-center gap-2">
                             {currentExercise.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : currentExercise.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentExercise.type === 'IMAGE_CHOICE' ? 'Válaszd ki a képhez illő szót' : 'Fordítás'}
                             <span className="visually-hidden">. {currentIndex + 1}. feladat, összesen {exercises.length}.</span>
@@ -509,7 +511,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                             {isSubmitting ? 'Beküldés folyamatban...' : 'Beadás újrapróbálása'}
                         </Button>}
                         
-                        <div className="d-flex justify-content-end mt-5">
+                        <div className="learning-player-actions d-flex justify-content-end mt-5">
                             <Button variant={buttonVariant} className="px-5 fw-bold" onClick={handleCheckOrNext} disabled={currentAnswer.trim().length === 0 && !isSubmitting}
                                 aria-disabled={isChecking || isSubmitting || !currentAnswer.trim()} aria-busy={isChecking || isSubmitting}>
                                 {(isChecking || isSubmitting) ? <><Spinner size="sm" animation="border" aria-hidden="true" /> {isSubmitting ? 'Beküldés folyamatban...' : 'Ellenőrzés folyamatban...'}</> : buttonText}
