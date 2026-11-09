@@ -145,6 +145,37 @@ describe('admin user operations preserve the working context', () => {
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['DELETED', false], ['ROLE_DELETED', false], ['DELETED', true], ['ROLE_DELETED', true],
+    ])('shows a deleted account without status actions (role=%s, active=%s)', async (role, active) => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        adminApi.getAllUsers.mockResolvedValue({ data: { items: [...structuredClone(users), {
+            userId: 'deleted', name: 'Törölt Felhasználó', email: 'deleted@example.test', role, active,
+        }] } });
+        render(<UserManagement />);
+        const row = (await screen.findByRole('rowheader', { name: /Törölt Felhasználó/ })).closest('tr');
+        expect(within(row).getByText('Törölt', { selector: '.badge' })).toBeInTheDocument();
+        expect(within(row).getByText('Véglegesen törölt fiók. Nem állítható vissza.')).toBeInTheDocument();
+        expect(within(row).queryByRole('button', { name: /Visszaállítás|Felfüggesztés/ })).not.toBeInTheDocument();
+        expect(within(row).queryByText('Felfüggesztve')).not.toBeInTheDocument();
+        const roleSelect = within(row).getByRole('combobox');
+        expect(roleSelect).toBeDisabled();expect(roleSelect).toHaveAccessibleDescription(/Nem állítható vissza/);
+        fireEvent.change(roleSelect, { target: { value: 'ADMIN' } });
+        expect(adminApi.updateUserRole).not.toHaveBeenCalled();expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('keeps ordinary suspended accounts restorable and updates their visible status in place', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        adminApi.getAllUsers.mockResolvedValue({ data: { items: structuredClone(users).map(user => user.userId === 'student' ? { ...user, active: false } : user) } });
+        render(<UserManagement />);
+        const restore = await screen.findByRole('button', { name: 'Visszaállítás: Anna (anna@example.test)' });
+        const row = restore.closest('tr');expect(within(row).getByText('Felfüggesztve')).toBeInTheDocument();
+        fireEvent.click(restore);
+        await waitFor(() => expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true));
+        await waitFor(() => expect(within(row).getByText('Aktív')).toBeInTheDocument());
+        expect(within(row).getByRole('button', { name: suspendName })).toBe(restore);
+    });
+
     it('offers an in-place keyboard retry after initial loading fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         let finish;

@@ -8,6 +8,8 @@ import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
 import LearningFeedback from '../LearningFeedback';
 
+const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
+
 const UserManagement = () => {
     const { user: currentUser } = useAuth(); 
     const [searchTerm, setSearchTerm] = useState('');
@@ -22,7 +24,9 @@ const UserManagement = () => {
 
     const handleRoleChange = async (userId, newRole) => {
         if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
-        const currentRole = users.find(user => user.userId === userId)?.role?.replace('ROLE_', '');
+        const target = users.find(user => user.userId === userId);
+        if (!target || isDeletedUser(target)) return;
+        const currentRole = target.role?.replace('ROLE_', '');
         if (!['STUDENT', 'TEACHER', 'ADMIN'].includes(newRole) || newRole === currentRole) return;
         mutationPending.current = true;
         setBusyUserId(userId);
@@ -42,6 +46,8 @@ const UserManagement = () => {
 
     const handleStatusToggle = async (userId, currentStatus) => {
         if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
+        const target = users.find(user => user.userId === userId);
+        if (!target || isDeletedUser(target)) return;
         const isActivating = !currentStatus;
         const confirmMsg = isActivating 
             ? "Biztosan VISSZAÁLLÍTOD ezt a fiókot?" 
@@ -97,10 +103,11 @@ const UserManagement = () => {
                         ) : (
                             filteredUsers.map(u => {
                                 const isSelf = u.userId === currentUser?.userId;
-                            const isDeleted = u.role.replace('ROLE_', '') === 'DELETED';
+                                const isDeleted = isDeletedUser(u);
+                                const deletedDescriptionId = `${id}-deleted-${u.userId}`;
 
                                 return (
-                                <tr key={u.userId} className={!u.active ? 'bg-danger bg-opacity-10' : ''}>
+                                <tr key={u.userId} className={!u.active || isDeleted ? 'bg-danger bg-opacity-10' : ''}>
                                     <th scope="row">
                                         <div className="fw-bold text-light">
                                             {u.name} <span className="text-secondary small">#{u.userTag}</span>
@@ -113,7 +120,7 @@ const UserManagement = () => {
                                         {formatToLocalDisplay(u.createdAt, false)}
                                     </td>
                                     <td className="text-center">
-                                        {u.active ? (
+                                        {isDeleted ? <Badge bg="secondary">Törölt</Badge> : u.active ? (
                                             <Badge bg="success">Aktív</Badge>
                                         ) : (
                                             <Badge bg="danger">Felfüggesztve</Badge>
@@ -128,7 +135,7 @@ const UserManagement = () => {
                                             onChange={(e) => handleRoleChange(u.userId, e.target.value)}
                                             style={{ width: '110px', cursor: isSelf ? 'not-allowed' : 'pointer', margin: '0 auto' }}
                                             disabled={isSelf || isDeleted}
-                                            aria-describedby={isSelf ? `${id}-self` : undefined}
+                                            aria-describedby={isDeleted ? deletedDescriptionId : isSelf ? `${id}-self` : undefined}
                                             aria-disabled={isSelf || isDeleted || busyUserId !== null || isRefreshing}
                                             aria-busy={busyUserId === u.userId}
                                             title={isSelf ? "Saját magad jogosultságát nem módosíthatod!" : ""}
@@ -140,7 +147,9 @@ const UserManagement = () => {
                                         </Form.Select>
                                     </td>
                                     <td className="text-end">
-                                        {u.active ? (
+                                        {isDeleted ? (
+                                            <span id={deletedDescriptionId} className="small text-secondary">Véglegesen törölt fiók. Nem állítható vissza.</span>
+                                        ) : u.active ? (
                                             <Button 
                                                 variant="outline-danger" 
                                                 size="sm" 
