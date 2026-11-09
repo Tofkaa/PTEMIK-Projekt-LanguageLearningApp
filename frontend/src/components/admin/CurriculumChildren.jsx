@@ -1,3 +1,4 @@
+import { topicSearchValues, lessonSearchValues, exerciseSearchValues } from '../../utils/listSearchValues';
 import { useState } from 'react';
 import { Badge, Button, Form } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
@@ -15,7 +16,7 @@ export default function CurriculumChildren({ kind, id, revision, value, selected
     const picker = topicPicker || kind === 'lesson-picker';
     const list = useCursorList((params, signal) => topicPicker ? adminApi.getAllTopics(params, signal) : !id ? Promise.resolve({ data: { items: [] } })
         : (exercises ? adminApi.getExercises : adminApi.getLessons)(id, params, signal),
-    { q: query }, [kind, id, revision]);
+    { q: query }, [kind, id, revision], topicPicker ? topicSearchValues : exercises ? exerciseSearchValues : lessonSearchValues);
     const label = topicPicker ? 'Importtémakörök' : exercises ? 'Feladatok' : 'Leckék';
     if (kind === 'lesson-picker' && !id) return <Form.Select id="curriculum-import-lesson" aria-label="Cél Lecke" disabled><option>Előbb válassz témakört</option></Form.Select>;
     const changeStatus = async (itemId, title, active) => {

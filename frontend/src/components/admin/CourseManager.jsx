@@ -1,3 +1,4 @@
+import { courseSearchValues } from '../../utils/listSearchValues';
 import { useState } from 'react';
 import { Alert, Badge, Button, Form, Modal, Row, Col } from 'react-bootstrap';
 import useCursorList from '../../hooks/useCursorList';
@@ -16,7 +17,7 @@ const formOf = course => Object.fromEntries(fields.map(field => [field, course[f
 export default function CourseManager() {
     const [query, setQuery] = useState('');
     const [state, setState] = useState('ALL');
-    const list = useCursorList(courseApi.adminList, { q: query, state });
+    const list = useCursorList(courseApi.adminList, { q: query, state }, '', courseSearchValues);
     const [editor, setEditor] = useState(null);
     const [original, setOriginal] = useState(null);
     const [action, setAction] = useState(null);

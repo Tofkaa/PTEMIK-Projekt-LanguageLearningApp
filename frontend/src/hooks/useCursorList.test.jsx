@@ -7,10 +7,10 @@ import ListToolbar from '../components/ListToolbar';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const topPager = () => within(screen.getByRole('navigation', { name: 'Tesztlista lapozása felül' }));
-function View({ fetchPage, scope = 'student-en' }) {
+function View({ fetchPage, scope = 'student-en', searchValues }) {
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('ASC');
-    const list = useCursorList(fetchPage, { q: query, direction }, scope);
+    const list = useCursorList(fetchPage, { q: query, direction }, scope, searchValues);
     return <><ListToolbar list={list} label="Tesztlista" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
         <ul>{list.items.map(item => <li key={item.id}>{item.label}</li>)}</ul><ListNavigation list={list} label="Tesztlista" /></>;
 }
@@ -101,4 +101,50 @@ it('does not steal focus if the user moves away while the next page is loading',
     const other = screen.getByRole('button', { name: 'Másik művelet' }); other.focus();
     await act(async () => finish(response('Second'))); await screen.findByText('Second');
     expect(other).toHaveFocus();
+});
+
+const labelValues = row => [row.label];
+const catalog = { data: { items: [{ id: 1, label: 'Árvíz %_!' }, { id: 2, label: 'Beta' }], nextCursor: null, hasMore: false } };
+it('searches a proven complete catalog locally, including empty matches, whitespace and literal wildcards', async () => {
+    const fetchPage = vi.fn().mockResolvedValue(catalog);
+    render(<View fetchPage={fetchPage} searchValues={labelValues} />);
+    await screen.findByText('Beta');
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: '  ÁRVÍZ  ' } });
+    expect(screen.getByText('Árvíz %_!')).toBeInTheDocument();
+    expect(screen.queryByText('Beta')).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '%_!' } });
+    expect(screen.getByText('Árvíz %_!')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByRole('list').children).toHaveLength(0);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Beta')).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 250));
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+});
+it('keeps server search for incomplete pages and legacy arrays', async () => {
+    const fetchPage = vi.fn().mockResolvedValueOnce(response('First', 'more')).mockResolvedValueOnce({ data: catalog.data.items }).mockResolvedValue(response('Remote'));
+    render(<View fetchPage={fetchPage} searchValues={labelValues} />);
+    await screen.findByText('First');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'beta' } });
+    await screen.findByText('Beta');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'remote' } });
+    await screen.findByText('Remote');
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+});
+it('invalidates local search on refresh, ordering and account changes', async () => {
+    const fetchPage = vi.fn().mockResolvedValue(catalog);
+    const view = render(<View fetchPage={fetchPage} searchValues={labelValues} />);
+    await screen.findByText('Beta');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'beta' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tesztlista frissítése' }));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'beta' }), expect.any(AbortSignal));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(3));
+    await screen.findByText('Beta');
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'DESC' } });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(4));
+    view.rerender(<View fetchPage={fetchPage} scope="other-account" searchValues={labelValues} />);
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(5));
 });

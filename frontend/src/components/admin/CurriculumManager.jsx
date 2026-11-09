@@ -1,3 +1,4 @@
+import { topicSearchValues } from '../../utils/listSearchValues';
 import CurriculumImporter from './CurriculumImporter';
 import { courseDisplayName } from '../../utils/courseDisplay';
 import useCursorList from '../../hooks/useCursorList';
@@ -22,7 +23,7 @@ const CurriculumManager = () => {
     
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('ASC');
-    const list = useCursorList(adminApi.getAllTopics, { q: query, direction });
+    const list = useCursorList(adminApi.getAllTopics, { q: query, direction }, '', topicSearchValues);
     const { items: topics, setItems: setTopics, isLoading: isLoadingTopics } = list;
     const [expandedTopic, setExpandedTopic] = useState(null);
     const [treeRevision, setTreeRevision] = useState(0);

@@ -54,6 +54,19 @@ it('loads bounded pages and retains a selected course from another page', async 
     expect(courseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: 'second', limit: 25 }), expect.any(AbortSignal));
 });
 
+it('searches a complete catalog locally by the same fields as the server', async () => {
+    courseApi.list.mockResolvedValue({ data: { items: courses, nextCursor: null, hasMore: false } });
+    render(<CoursePicker label="Kurzus" value="general" selectedLabel="Kiválasztott" onChange={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Üzleti angol (en)' });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ÜZLETI' } });
+    expect(screen.getByRole('option', { name: 'Üzleti angol (en)' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveValue('general');
+    expect(screen.queryByRole('option', { name: 'Általános angol (en)' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'en' } });
+    expect(screen.getByRole('option', { name: 'Általános angol (en)' })).toBeInTheDocument();
+    expect(courseApi.list).toHaveBeenCalledTimes(1);
+});
+
 it('preserves selection after an empty search instead of selecting a different course', async () => {
     courseApi.list.mockImplementation(async params => ({ data: { items: params.q ? [] : courses } }));
     render(<Selection />);

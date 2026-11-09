@@ -2,9 +2,14 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { getAuthEpoch } from '../services/authSession';
 const EMPTY = [];
 
-// One page in memory. Query/account changes reset navigation and invalidate in-flight responses.
-export default function useCursorList(fetchPage, params = {}, scope = '') {
+// Bounded pages; optionally reuse a complete catalog for local text searches.
+export default function useCursorList(fetchPage, params = {}, scope = '', searchValues) {
     const key = JSON.stringify([getAuthEpoch(), scope, params]);
+    const baseParams = { ...params };
+    delete baseParams.q;
+    const baseKey = JSON.stringify([getAuthEpoch(), scope, baseParams]);
+    // Reuse only a proven complete, unsearched page; never search a partial page locally.
+    const [complete, setComplete] = useState(null);
     const [position, setPosition] = useState({ key, cursors: [null] });
     if (position.key !== key) setPosition({ key, cursors: [null] });
     const cursors = position.key === key ? position.cursors : [null];
@@ -13,6 +18,8 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
     const [failure, setFailure] = useState(null);
     const [settled, setSettled] = useState(false);
     const [revision, setRevision] = useState(0);
+    const supportsLocal = Boolean(searchValues);
+    const local = supportsLocal && complete?.key === baseKey && complete.revision === revision;
     const topRef = useRef(null);
     const attachTop = useCallback(node => { topRef.current = node; }, []);
     const navigation = useRef(null);
@@ -22,13 +29,20 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
     const error = failure?.key === requestKey ? failure.message : '';
     const reload = useCallback(() => setRevision(v => v + 1), [setRevision]);
     useEffect(() => {
+        if (local) return;
         let active = true;
         const controller = new AbortController();
-        const start = () => fetchLatest({ ...JSON.parse(serialized), cursor: cursor || undefined, limit: 25 }, controller.signal)
+        const requested = { ...JSON.parse(serialized), cursor: cursor || undefined, limit: 25 };
+        const start = () => fetchLatest(requested, controller.signal)
             .then(response => {
                 if (!active) return;
                 // During a rolling update an older backend can still return the legacy array.
                 const data = Array.isArray(response.data) ? { items: response.data } : response.data;
+                if (supportsLocal && !requested.q?.trim() && !requested.cursor) {
+                    setComplete(!Array.isArray(response.data) && data.hasMore === false && !data.nextCursor
+                        && Array.isArray(data.items) && data.items.length <= 25
+                        ? { key: baseKey, revision, items: data.items } : null);
+                }
                 setResult({ key, cursor, revision, items: data.items || [], nextCursor: data.nextCursor || null });
                 setFailure(null);
                 setSettled(true);
@@ -38,9 +52,9 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
         const timer = JSON.parse(serialized).q ? setTimeout(start, 200) : undefined;
         if (timer === undefined) start();
         return () => { active = false; clearTimeout(timer); controller.abort(); };
-    }, [key, serialized, cursor, revision, requestKey]);
+    }, [key, baseKey, serialized, cursor, revision, requestKey, local, supportsLocal]);
     const current = result.key === key && result.cursor === cursor;
-    const pending = (!current || result.revision !== revision) && !error;
+    const pending = !local && (!current || result.revision !== revision) && !error;
     useEffect(() => {
         const intent = navigation.current;
         if (!intent) return;
@@ -62,12 +76,16 @@ export default function useCursorList(fetchPage, params = {}, scope = '') {
     };
     return {
         attachTop,
-        items: current ? result.items : EMPTY,
-        setItems: update => setResult(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update })),
+        items: local ? complete.items.filter(item => searchValues(item).some(value =>
+            String(value ?? '').toLowerCase().includes((params.q || '').trim().toLowerCase()))) : current ? result.items : EMPTY,
+        setItems: update => {
+            setResult(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update }));
+            if (local) setComplete(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update }));
+        },
         isLoading: !settled && !error, pending, error, reload,
-        page: cursors.length,
-        hasPrevious: cursors.length > 1,
-        hasNext: current && Boolean(result.nextCursor),
+        page: local ? 1 : cursors.length,
+        hasPrevious: !local && cursors.length > 1,
+        hasNext: !local && current && Boolean(result.nextCursor),
         next: () => { if (!pending && current && result.nextCursor) moveTo([...cursors, result.nextCursor]); },
         previous: () => { if (!pending && cursors.length > 1) moveTo(cursors.slice(0, -1)); },
         first: () => { setPosition({ key, cursors: [null] }); reload(); },

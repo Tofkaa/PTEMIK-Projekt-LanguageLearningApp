@@ -1,3 +1,4 @@
+import { courseSearchValues } from '../utils/listSearchValues';
 import { useEffect, useId, useState } from 'react';
 import { Button, Form } from 'react-bootstrap';
 import useCursorList from '../hooks/useCursorList';
@@ -11,7 +12,7 @@ export default function CoursePicker({ value, onChange, selectedLabel, disabled,
     const selectId = id || generatedId;
     const { user } = useAuth() || {};
     const [query, setQuery] = useState('');
-    const list = useCursorList(admin ? courseApi.adminList : courseApi.list, { q: query, includeEnrolled }, `${user?.userId || 'guest'}:${admin}`);
+    const list = useCursorList(admin ? courseApi.adminList : courseApi.list, { q: query, includeEnrolled }, `${user?.userId || 'guest'}:${admin}`, courseSearchValues);
     const firstId = list.items[0]?.courseId;
     useEffect(() => {
         window.addEventListener('course-catalog-updated', list.reload);
