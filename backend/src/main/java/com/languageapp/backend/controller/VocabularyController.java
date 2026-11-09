@@ -28,6 +28,18 @@ public class VocabularyController {
     private final com.languageapp.backend.service.ListReadService lists;
     private final com.languageapp.backend.service.DynamicPracticeService practice;
 
+    private final com.languageapp.backend.service.PersonalVocabularyService personal;
+    @GetMapping("/limits")
+    public Object limits(Principal principal){return personal.limits(principal.getName());}
+    @PostMapping("/cards")
+    public Object createCard(Principal principal,@Valid @RequestBody com.languageapp.backend.service.PersonalVocabularyService.Save request){return personal.create(principal.getName(),request);}
+    @PutMapping("/cards/{id}")
+    public Object updateCard(Principal principal,@PathVariable UUID id,@Valid @RequestBody com.languageapp.backend.service.PersonalVocabularyService.Save request){return personal.update(principal.getName(),id,request);}
+    @DeleteMapping("/cards/{id}")
+    public ResponseEntity<Void> deleteCard(Principal principal,@PathVariable UUID id,@RequestParam UUID courseId,@RequestParam long version){personal.delete(principal.getName(),id,courseId,version);return ResponseEntity.noContent().build();}
+    @PostMapping("/suggest")
+    public Object suggest(Principal principal,@Valid @RequestBody com.languageapp.backend.service.PersonalVocabularyService.Suggest request){return personal.suggest(personal.context(principal.getName(),request.courseId()),request);}
+
     @PostMapping("/lookup")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<VocabularyResponse> lookupWord(
@@ -84,7 +96,7 @@ public class VocabularyController {
 
     @GetMapping("/hub")
     public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.VocabularyRow>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId,@RequestParam Map<String,String> params) {
-        return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
+        return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"),params.getOrDefault("origin","ALL"),Boolean.parseBoolean(params.getOrDefault("practice","false"))));
     }
 
     public record StartRequest(@jakarta.validation.constraints.NotNull UUID courseId) { }

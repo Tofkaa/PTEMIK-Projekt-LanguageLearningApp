@@ -37,7 +37,7 @@ public class VocabularyLookupStore {
         Course course=courses.findById(selected).orElseThrow(()->new ResourceNotFoundException("Course not found"));
         String language=course.translationLanguage();
         Map<String,VocabularyResponse> existing=new HashMap<>();
-        vocabulary.findLookupWordSnapshots(context.userId(),selected,words).stream().filter(v->usableTranslation(v.translation()))
+        vocabulary.findLookupWordSnapshots(context.userId(),selected,words).stream().filter(v->v.personalMeaning() || usableTranslation(v.translation()))
                 .forEach(v->existing.put(VocabularyWordKey.of(v.word()),VocabularyResponse.builder().vocabularyId(v.id()).word(v.word())
                         .translation(v.translation()).srsLevel(v.level()).nextPracticeAt(v.nextPractice()).isNewAddition(false).build()));
         return new Snapshot(context.userId(),selected,language,Map.copyOf(existing),courseId!=null,course.isDictionaryEnabled(),course.getVersion());
@@ -48,7 +48,8 @@ public class VocabularyLookupStore {
         var existing=vocabulary.findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(user.getUserId(),snapshot.courseId(),word);
         if(existing.isPresent()) {
             var entry=existing.get();
-            if(!usableTranslation(entry.getTranslation())){entry.setTranslation(translation);link(entry,snapshot,word);}
+            if(entry.isSuspended())throw new ConflictException("A közös fordítás felülvizsgálat alatt áll. Kérj friss adatot.");
+            if(!entry.isPersonalMeaning() && !usableTranslation(entry.getTranslation())){entry.setTranslation(translation);link(entry,snapshot,word);}
             return response(entry,false);
         }
         var entry=entry(user,snapshot,word,translation,source==null?"DICTIONARY":source,false);vocabulary.saveAndFlush(entry);
@@ -63,7 +64,8 @@ public class VocabularyLookupStore {
         for(var translation:translations.entrySet()) {
             var previous=existing.get(translation.getKey());
             if(previous!=null) {
-                if(!usableTranslation(previous.getTranslation())){previous.setTranslation(translation.getValue());link(previous,snapshot,translation.getKey());changed=true;}
+                if(previous.isSuspended())continue;
+                if(!previous.isPersonalMeaning() && !usableTranslation(previous.getTranslation())){previous.setTranslation(translation.getValue());link(previous,snapshot,translation.getKey());changed=true;}
                 continue;
             }
             vocabulary.save(entry(user,snapshot,translation.getKey(),translation.getValue(),"AUTO_LEARNED",true));changed=true;
@@ -89,9 +91,12 @@ public class VocabularyLookupStore {
         link(entry,snapshot,word);return entry;
     }
     private void link(StudentVocabulary entry,Snapshot snapshot,String word) {
-        var rows=jdbc.queryForList("select translation_id,translation,translation_version from dictionary_translations where source_language=? and target_language='hu' and word_key=? and translation is not null for share",snapshot.language().toLowerCase(Locale.ROOT),word);
+        var rows=jdbc.queryForList("select translation_id,translation,translation_version,invalidated from dictionary_translations where source_language=? and target_language='hu' and word_key=? for share",snapshot.language().toLowerCase(Locale.ROOT),word);
         if(!rows.isEmpty()) {
-            var row=rows.getFirst();entry.setSharedTranslationId((UUID)row.get("translation_id"));
+            var row=rows.getFirst();
+            if(Boolean.TRUE.equals(row.get("invalidated")))throw new ConflictException("A fordítást közben érvénytelenítették. A régi jelentésből nem készült kártya.");
+            if(row.get("translation")==null)return;
+            entry.setSharedTranslationId((UUID)row.get("translation_id"));
             entry.setSharedTranslationVersion(((Number)row.get("translation_version")).longValue());entry.setTranslation((String)row.get("translation"));
         }
     }

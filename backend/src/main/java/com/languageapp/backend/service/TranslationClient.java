@@ -33,7 +33,9 @@ public class TranslationClient {
     private final Object gate=new Object();
     private Instant quotaStart;
     private int requests;
-    private record Key(String language,String word) { }
+    private record Key(String language,String word,UUID freshRequest) {
+        Key(String language,String word){this(language,word,null);}
+    }
     private record Cached(String translation,Instant expiresAt) { }
 
     public TranslationClient(Clock clock,@Value("${app.translation.url:https://api.mymemory.translated.net/get}") String endpoint,
@@ -44,13 +46,16 @@ public class TranslationClient {
         this.timeoutMillis=timeoutMillis;
     }
     /** All-or-nothing result, bounded wait and a sliding window of at most four pending words per request. */
-    public Map<String,String> translateAll(String language,List<String> words) {
+    public Map<String,String> translateAll(String language,List<String> words) {return translateAll(language,words,false);}
+    /** Explicit admin preview: bypass instance cache and older in-flight work, retain all outbound limits. */
+    public String translateFresh(String language,String word){return translateAll(language,List.of(word),true).get(word);}
+    private Map<String,String> translateAll(String language,List<String> words,boolean fresh) {
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
         Iterator<String> next=new LinkedHashSet<>(words).iterator();
         Map<String,CompletableFuture<String>> pending=new LinkedHashMap<>();
         Map<String,String> result=new LinkedHashMap<>();
         while(next.hasNext() || !pending.isEmpty()) {
-            while(next.hasNext() && pending.size()<PARALLELISM){String word=next.next();pending.put(word,start(new Key(language,word)));}
+            while(next.hasNext() && pending.size()<PARALLELISM){String word=next.next();pending.put(word,start(new Key(language,word,fresh?UUID.randomUUID():null)));}
             var first=pending.entrySet().iterator().next();
             try {
                 long remaining=deadline-System.nanoTime();if(remaining<=0)throw new TimeoutException();
@@ -80,7 +85,7 @@ public class TranslationClient {
                         budgets.check(List.of(RequestBudgetStore.budget("translation-provider","global",endpoint.getHost(),120,60)));
                         String translation=fetch(key);
                         synchronized(gate) {
-                            cache.put(key,new Cached(translation,clock.instant().plusSeconds(600)));
+                            if(key.freshRequest()==null)cache.put(key,new Cached(translation,clock.instant().plusSeconds(600)));
                             while(cache.size()>CACHE_LIMIT)cache.remove(cache.keySet().iterator().next());
                         }
                         promise.complete(translation);

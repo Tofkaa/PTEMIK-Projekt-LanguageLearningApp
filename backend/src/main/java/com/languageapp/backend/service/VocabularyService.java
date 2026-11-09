@@ -69,6 +69,7 @@ public class VocabularyService {
         if (courseId != null && !courseId.equals(voc.getCourse().getCourseId()))
             throw new com.languageapp.backend.exception.ConflictException("A szó másik kurzushoz tartozik.");
         courseAccess.requireLearning(owner.getUserId(),voc.getCourse().getCourseId());
+        if(voc.isSuspended())throw new com.languageapp.backend.exception.ConflictException("Ez a fordítás felülvizsgálat alatt áll, átmenetileg nem gyakorolható.");
         voc.setLastPracticedAt(clock.instant());
 
         if (isCorrect) {
@@ -135,7 +136,7 @@ public class VocabularyService {
                 .findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(), courseId != null ? courseId : user.getActiveCourse().getCourseId());
 
         return allVocabs.stream()
-                .filter(voc -> voc.getSrsLevel() >= 3)
+                .filter(voc -> !voc.isSuspended() && voc.getSrsLevel() >= 3)
                 .collect(Collectors.toMap(
                         voc -> VocabularyWordKey.of(voc.getWord()),
                         StudentVocabulary::getSrsLevel,

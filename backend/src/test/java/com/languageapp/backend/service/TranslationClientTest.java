@@ -46,6 +46,12 @@ class TranslationClientTest {
         verify(budgets,times(1)).check(anyList());
         client.translateAll("de",List.of("apple"));assertEquals(2,calls.get());
     }
+    @Test void explicitPreviewBypassesCacheWithoutReplacingItBeforeAdminAcceptance() {
+        assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));
+        body.set("{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"javított alma\"}}");
+        assertEquals("javított alma",client.translateFresh("en","apple"));assertEquals(2,calls.get());
+        assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));assertEquals(2,calls.get());verify(budgets,times(2)).check(anyList());
+    }
     @Test void sharedProviderQuotaRejectsBeforeHttpAndPropagatesRetryAfter() {
         doThrow(new TooManyRequestsException(7)).when(budgets).check(anyList());
         var rejected=assertThrows(TooManyRequestsException.class,()->client.translateAll("en",List.of("apple")));

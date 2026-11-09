@@ -31,7 +31,13 @@ class DynamicCourseWorkflowPersistenceTest {
     @Autowired CurriculumImportService imports;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AdminService audit;
     @Autowired SharedDictionaryService dictionary;
+    @Autowired AdminDictionaryStore dictionaryAdmin;
+    @Autowired AdminDictionaryService dictionaryAdminService;
+    @Autowired DynamicPracticeService dynamicPractice;
+    @Autowired PersonalVocabularyService personalCards;
+    @Autowired ListReadService lists;
     @Autowired SharedDictionaryStore dictionaryStore;
+    @Autowired VocabularyLookupStore lookupStore;
     @Autowired VocabularyService vocabulary;
     @Autowired UserRepository users;
     @Autowired StudentVocabularyRepository words;
@@ -52,6 +58,118 @@ class DynamicCourseWorkflowPersistenceTest {
     @BeforeEach void setup(){tx=new TransactionTemplate(manager);when(provider.translateAll(anyString(),anyList())).thenAnswer(c->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive());Map<String,String> result=new HashMap<>();for(String word:c.<List<String>>getArgument(1))result.put(word,"jelentés: "+word);return result;});}
     UUID course(String language){return tx.execute(s->{var c=new Course();c.setLanguageCode(language);c.setLanguageName("Test");em.persist(c);em.flush();return c.getCourseId();});}
     User account(UUID course){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Learner");u.setVerified(true);u.setActiveCourse(em.getReference(Course.class,course));em.persist(u);em.flush();return u;});}
+    UUID shared(String language,String word){return jdbc.queryForObject("select translation_id from dictionary_translations where source_language=? and word_key=?",UUID.class,language,word);}
+    AdminDictionaryStore.Mutation mutation(long version,String value){return new AdminDictionaryStore.Mutation(version,value,"Hibabejelentés alapján javítva");}
+    @Test void sharedCorrectionUpdatesOnlyLinkedCommonCardsAcrossCoursesAndKeepsSrs(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID a=course(language),b=course(language);var first=account(a);var second=account(b);var own=account(a);var legacy=account(a);String admin=actor();
+        var x=vocabulary.lookupAndSaveWord(first.getEmail(),"apple","LESSON",a);var y=vocabulary.lookupAndSaveWord(second.getEmail(),"apple","LESSON",b);
+        var privateCard=personalCards.create(own.getEmail(),new PersonalVocabularyService.Save(a,"apple","saját alma",null));
+        var manualCommon=personalCards.create(account(a).getEmail(),new PersonalVocabularyService.Save(a,"apple","jelentés: apple",null));assertFalse(manualCommon.personalMeaning());
+        tx.executeWithoutResult(t->{var v=words.findById(x.getVocabularyId()).orElseThrow();v.setSrsLevel(5);v.setNextPracticeAt(java.time.Instant.parse("2030-01-01T00:00:00Z"));
+            var old=new StudentVocabulary();old.setUser(em.getReference(User.class,legacy.getUserId()));old.setCourse(em.getReference(Course.class,a));old.setWord("apple");old.setTranslation("régi külön jelentés");em.persist(old);});
+        var before=words.findById(x.getVocabularyId()).orElseThrow();UUID id=shared(language,"apple");var state=dictionaryAdmin.get(id,admin);
+        dictionaryAdmin.save(id,mutation(state.version(),"javított alma"),admin);
+        var after=words.findById(x.getVocabularyId()).orElseThrow();assertEquals("javított alma",after.getTranslation());assertEquals(before.getSrsLevel(),after.getSrsLevel());assertEquals(before.getNextPracticeAt(),after.getNextPracticeAt());
+        assertEquals("javított alma",words.findById(y.getVocabularyId()).orElseThrow().getTranslation());assertEquals("saját alma",words.findById(privateCard.vocabularyId()).orElseThrow().getTranslation());
+        assertEquals("javított alma",words.findById(manualCommon.vocabularyId()).orElseThrow().getTranslation());assertTrue(words.findById(manualCommon.vocabularyId()).orElseThrow().isManuallyAdded());
+        assertEquals("régi külön jelentés",words.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(legacy.getUserId(),a).getFirst().getTranslation());
+        assertThrows(ConflictException.class,()->dictionaryAdmin.save(id,mutation(state.version(),"elavult"),admin));
+        assertEquals(1,jdbc.queryForObject("select count(*) from admin_logs where action_type='DICTIONARY_TRANSLATION_CORRECTED' and details like ?",Integer.class,"%"+id+"%"));
+    }
+    @Test void invalidationBlocksEveryPracticeAndLookupUntilRepairButKeepsPersonalCardsUsable(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var user=account(course);var own=account(course);String admin=actor();
+        var card=vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);var privateCard=personalCards.create(own.getEmail(),new PersonalVocabularyService.Save(course,"apple","saját",null));
+        var before=words.findById(card.getVocabularyId()).orElseThrow();UUID id=shared(language,"apple");var state=dictionaryAdmin.get(id,admin);dictionaryAdmin.invalidate(id,mutation(state.version(),null),admin);
+        assertTrue(words.findById(card.getVocabularyId()).orElseThrow().isSuspended());assertFalse(words.findById(privateCard.vocabularyId()).orElseThrow().isSuspended());
+        assertTrue(vocabulary.getDueVocabularyForToday(user.getEmail(),course).isEmpty());assertEquals(1,vocabulary.getDueVocabularyForToday(own.getEmail(),course).size());
+        assertTrue(lists.vocabulary(user.getEmail(),course,com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"ASC"),"ALL",true).items().isEmpty());
+        assertTrue(lists.vocabulary(user.getEmail(),course,com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"ASC")).items().getFirst().suspended());
+        assertThrows(ConflictException.class,()->vocabulary.recordPracticeResult(card.getVocabularyId(),user.getEmail(),true,course));
+        assertThrows(BadRequestException.class,()->dictionary.translateAll(language,List.of("apple")));
+        assertTrue(dictionary.cachedAll(language,List.of("apple")).isEmpty());
+        var paused=words.findById(card.getVocabularyId()).orElseThrow();assertEquals(before.getSrsLevel(),paused.getSrsLevel());assertEquals(before.getNextPracticeAt(),paused.getNextPracticeAt());
+        dictionaryAdmin.save(id,mutation(state.version()+1,"javított"),admin);assertFalse(words.findById(card.getVocabularyId()).orElseThrow().isSuspended());assertEquals(1,vocabulary.getDueVocabularyForToday(user.getEmail(),course).size());
+    }
+    @Test void explicitProviderPreviewDoesNotChangeStoredMeaningAndRequiresBoundAcceptance(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var user=account(course);String admin=actor(),otherAdmin=actor();
+        vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);UUID id=shared(language,"apple");var before=dictionaryAdmin.get(id,admin);
+        when(provider.translateFresh(language,"apple")).thenAnswer(c->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive());return "friss javaslat";});
+        var preview=dictionaryAdminService.preview(id,mutation(before.version(),null),admin);assertEquals(before,dictionaryAdmin.get(id,admin));
+        assertThrows(ConflictException.class,()->dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ellenőrizve"),otherAdmin));
+        var accepted=dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ellenőrizve"),admin);assertEquals("friss javaslat",accepted.translation());
+        assertThrows(ConflictException.class,()->dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ismétlés"),admin));
+    }
+    @Test void failedProviderPreviewNeverRemovesOrReplacesCurrentMeaning(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var user=account(course);String admin=actor();vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);
+        UUID id=shared(language,"apple");var before=dictionaryAdmin.get(id,admin);when(provider.translateFresh(language,"apple")).thenThrow(new TranslationUnavailableException());
+        assertThrows(TranslationUnavailableException.class,()->dictionaryAdminService.preview(id,mutation(before.version(),null),admin));assertEquals(before,dictionaryAdmin.get(id,admin));
+    }
+    @Test void targetedSupportPreservesPrivateClassificationSrsAndRequiresReasonOwnerAndVersion(){
+        UUID course=course("t"+UUID.randomUUID().toString().substring(0,7));var user=account(course);var other=account(course);String admin=actor();
+        var card=personalCards.create(user.getEmail(),new PersonalVocabularyService.Save(course,"private","saját",null));
+        assertThrows(BadRequestException.class,()->dictionaryAdmin.supportSave(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(card.version(),"javított"," "),admin));
+        assertThrows(ResourceNotFoundException.class,()->dictionaryAdmin.supportSave(other.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(card.version(),"javított","támogatás"),admin));
+        var before=words.findById(card.vocabularyId()).orElseThrow();var after=dictionaryAdmin.supportSave(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(card.version(),"javított saját","támogatás"),admin);
+        assertTrue(after.personalMeaning());assertTrue(after.manuallyAdded());assertEquals(before.getSrsLevel(),after.srsLevel());assertEquals(before.getNextPracticeAt(),after.nextPracticeAt());
+        assertThrows(ConflictException.class,()->dictionaryAdmin.supportDelete(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(card.version(),null,"régi verzió"),admin));
+        dictionaryAdmin.supportDelete(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(after.version(),null,"törlési kérés"),admin);assertFalse(words.existsById(card.vocabularyId()));assertEquals(1,personalCards.limits(user.getEmail()).createdToday());
+        assertEquals(2,jdbc.queryForObject("select count(*) from admin_logs where target_user_id=? and action_type like 'VOCABULARY_CARD_%'",Integer.class,user.getUserId()));
+    }
+    @Test void lateProviderLeaseCannotOverwriteAdminCorrectionOrInvalidation(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID owner=UUID.randomUUID();String admin=actor();
+        var claimed=dictionaryStore.claim(language,"word",owner);dictionaryAdmin.save(claimed.id(),mutation(claimed.version(),"admin javítás"),admin);
+        assertEquals("admin javítás",dictionaryStore.complete(language,"word",owner,"késői API").translation());
+        var state=dictionaryAdmin.get(claimed.id(),admin);dictionaryAdmin.invalidate(claimed.id(),mutation(state.version(),null),admin);
+        assertThrows(BadRequestException.class,()->dictionaryStore.complete(language,"word",owner,"késői API"));assertTrue(dictionaryAdmin.get(claimed.id(),admin).invalidated());
+    }
+    @Test void sharedCorrectionAndAuditRollBackTogether(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);var course=course(language);var user=account(course);String admin=actor();var card=vocabulary.lookupAndSaveWord(user.getEmail(),"word","LESSON",course);UUID id=shared(language,"word");var before=dictionaryAdmin.get(id,admin);
+        tx.executeWithoutResult(t->{dictionaryAdmin.save(id,mutation(before.version(),"visszagörgetendő"),admin);t.setRollbackOnly();});
+        assertEquals(before,dictionaryAdmin.get(id,admin));assertEquals(before.translation(),words.findById(card.getVocabularyId()).orElseThrow().getTranslation());
+        assertEquals(0,jdbc.queryForObject("select count(*) from admin_logs where action_type='DICTIONARY_TRANSLATION_CORRECTED' and details like ?",Integer.class,"%"+id+"%"));
+    }
+    @Test void invalidationRetiresOldPendingAllocationAndPreventsFeedbackOrReward(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);var course=course(language);var user=account(course);String admin=actor();
+        vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);var start=dynamicPractice.start(user.getEmail(),course);var id=shared(language,"apple");var before=dictionaryAdmin.get(id,admin);
+        dictionaryAdmin.invalidate(id,mutation(before.version(),null),admin);
+        assertThrows(ConflictException.class,()->dynamicPractice.check(user.getEmail(),new com.languageapp.backend.dto.request.DynamicPracticeCheckRequest(start.attemptId(),start.exercises().getFirst().getExerciseId(),"válasz")));
+        assertTrue(dynamicPractice.start(user.getEmail(),course).exercises().isEmpty());
+        dictionaryAdmin.save(id,mutation(before.version()+1,"javított"),admin);var fresh=dynamicPractice.start(user.getEmail(),course);assertNotEquals(start.attemptId(),fresh.attemptId());assertEquals(1,fresh.exercises().size());
+    }
+    @Test void previewTokensRejectTamperingExpiryAndWrongRecord(){
+        var now=java.time.Instant.parse("2026-11-09T10:00:00Z");var issuer=new DictionaryPreviewTokens("unit-only-secret",java.time.Clock.fixed(now,java.time.ZoneOffset.UTC),json);
+        UUID actor=UUID.randomUUID(),id=UUID.randomUUID();var token=issuer.issue(actor,id,1,"alma");assertEquals("alma",issuer.verify(token,actor,id).translation());
+        assertThrows(ConflictException.class,()->issuer.verify(token+"x",actor,id));assertThrows(ConflictException.class,()->issuer.verify(token,actor,UUID.randomUUID()));
+        var later=new DictionaryPreviewTokens("unit-only-secret",java.time.Clock.fixed(now.plusSeconds(900),java.time.ZoneOffset.UTC),json);assertThrows(ConflictException.class,()->later.verify(token,actor,id));
+    }
+    @Test void dictionaryAdminHttpRequiresAdminRoleForBothSharedAndPrivateData() throws Exception {
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/dictionary")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        var user=account(course("t"+UUID.randomUUID().toString().substring(0,7)));var session=sessions.createSession(user.getUserId());
+        String token=jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(user.getEmail()).password("unused").roles("STUDENT").build(),session.id());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/dictionary").header("Authorization","Bearer "+token)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/dictionary/users/"+user.getUserId()+"/cards").header("Authorization","Bearer "+token)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        var admin=actor();var sid=sessions.createSession(users.findByEmail(admin).orElseThrow().getUserId());String adminToken=jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(admin).password("unused").roles("ADMIN").build(),sid.id());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/dictionary").header("Authorization","Bearer "+adminToken)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+    }
+    @Test void concurrentPersonalEditAndSharedCorrectionNeverOverwriteAPersonalMeaning() throws Exception {
+        String language="t"+UUID.randomUUID().toString().substring(0,7);var course=course(language);var user=account(course);String admin=actor();var card=vocabulary.lookupAndSaveWord(user.getEmail(),"word","LESSON",course);var word=words.findById(card.getVocabularyId()).orElseThrow();UUID id=shared(language,"word");var previous=dictionaryAdmin.get(id,admin);
+        var pool=Executors.newFixedThreadPool(2);var go=new CountDownLatch(1);
+        try {
+            var shared=pool.submit(()->{go.await();dictionaryAdmin.save(id,mutation(previous.version(),"közös javítás"),admin);return true;});
+            var personal=pool.submit(()->{go.await();try{personalCards.update(user.getEmail(),card.getVocabularyId(),new PersonalVocabularyService.Save(course,"word","saját javítás",word.getContentVersion()));return true;}catch(ConflictException | org.springframework.dao.OptimisticLockingFailureException expected){return false;}});
+            go.countDown();assertTrue(shared.get(15,TimeUnit.SECONDS));boolean applied=personal.get(15,TimeUnit.SECONDS);var result=words.findById(card.getVocabularyId()).orElseThrow();
+            assertEquals(applied?"saját javítás":"közös javítás",result.getTranslation());assertEquals(applied,result.isPersonalMeaning());assertEquals(word.getSrsLevel(),result.getSrsLevel());assertEquals(word.getNextPracticeAt(),result.getNextPracticeAt());
+        } finally {go.countDown();pool.shutdownNow();}
+    }
+    @Test void invalidationBetweenCacheReadAndCardSaveCannotCreateAnUnlinkedStaleCard(){
+        String language="t"+UUID.randomUUID().toString().substring(0,7);var course=course(language);var user=account(course);String admin=actor();
+        var snapshot=lookupStore.snapshot(user.getEmail(),List.of("word"),course);var old=dictionary.translateAll(language,List.of("word")).get("word");UUID id=shared(language,"word");var current=dictionaryAdmin.get(id,admin);
+        dictionaryAdmin.invalidate(id,mutation(current.version(),null),admin);
+        assertThrows(ConflictException.class,()->lookupStore.saveLookup(user.getEmail(),snapshot,"word",old,"LESSON"));
+        assertThrows(ConflictException.class,()->lookupStore.saveKnown(user.getEmail(),snapshot,Map.of("word",old)));
+        assertTrue(words.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(),course).isEmpty());
+    }
     String actor(){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Admin");u.setVerified(true);u.setRole(com.languageapp.backend.enums.Role.ADMIN);em.persist(u);em.flush();return u.getEmail();});}
     Map<String,Object> exercise(String language){return Map.of("type","TRANSLATION","difficulty","EASY","content",Map.of("question","Fordítsd le: alma","questionLang","hu","answerLang",language),"correctAnswer",Map.of("answer","mela"));}
     Map<String,Object> lesson(String language){return Map.of("title","Alapok","language",language,"orderIndex",1,"exercises",List.of(exercise(language)));}

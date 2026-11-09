@@ -20,7 +20,7 @@ public final class ListViews {
     public record ExerciseRow(UUID exerciseId, String type, String difficulty, String question,
             String questionLang, JsonNode questionParts, boolean active) { }
     public record VocabularyRow(UUID vocabularyId, String word, String translation, Integer srsLevel,
-            String nextPracticeAt, Boolean mastered) { }
+            String nextPracticeAt, Boolean mastered,Boolean manuallyAdded,Boolean personalMeaning,Long version,Boolean suspended) { }
     public record ChallengeRow(UUID challengeId, UUID lessonId, String challengerName, String opponentName,
             String lessonTitle, String difficulty, ChallengeStatus status,
             @com.fasterxml.jackson.annotation.JsonProperty("isMyTurn") boolean isMyTurn, String expiresAt,

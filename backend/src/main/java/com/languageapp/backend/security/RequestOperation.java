@@ -4,7 +4,7 @@ package com.languageapp.backend.security;
 public enum RequestOperation {
     LOGIN(20,300), REGISTER(3,3600), RESET_REQUEST(3,3600), RESET_REDEEM(20,300),
     VERIFICATION_RESEND(5,3600), EMAIL_CHANGE_REQUEST(5,3600), OAUTH_LINK_REQUEST(5,3600), DELETION_REQUEST(5,3600), SECURITY_VERIFY(30,300), REFRESH(120,60),
-    LOOKUP(120,60), MANUAL_CODE(30,60), CHECK(600,60), UPLOAD(10,60), EXPORT(3,300),
+    ADMIN_DICTIONARY_WRITE(30,60), ADMIN_DICTIONARY_PREVIEW(10,60), VOCAB_WRITE(30,60), VOCAB_HELP(20,60), LOOKUP(120,60), MANUAL_CODE(30,60), CHECK(600,60), UPLOAD(10,60), EXPORT(3,300),
     INVITATION_PREVIEW(60,60), INVITATION_CONFIRM(20,60), INVITATION_MANAGE(10,60),
     OAUTH_EXCHANGE(30,60), VERIFY_EMAIL(30,60);
     public final int capacity;
@@ -18,6 +18,9 @@ public enum RequestOperation {
         return this==VERIFICATION_RESEND || this==EMAIL_CHANGE_REQUEST || this==OAUTH_LINK_REQUEST || this==DELETION_REQUEST;
     }
     public static RequestOperation route(String method,String path) {
+        if(path.startsWith("/api/admin/dictionary") && java.util.Set.of("POST","PUT","DELETE").contains(method)) return path.endsWith("/preview") ? ADMIN_DICTIONARY_PREVIEW : ADMIN_DICTIONARY_WRITE;
+        if(path.matches("/api/vocabulary/cards(?:/[^/]+)?") && java.util.Set.of("POST","PUT","DELETE").contains(method)) return VOCAB_WRITE;
+        if("POST".equals(method) && path.equals("/api/vocabulary/suggest")) return VOCAB_HELP;
         if("POST".equals(method)) {
             return switch(path) {
                 case "/api/auth/login" -> LOGIN;

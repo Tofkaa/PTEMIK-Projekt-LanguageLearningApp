@@ -76,13 +76,37 @@ public class ListReadService {
                 "'exerciseId',e.exercise_id,'type',e.type,'difficulty',e.difficulty,'question',e.content->>'question','questionLang',e.content->>'questionLang','questionParts',e.content->'questionParts','active',e.is_active",args,q,ExerciseRow.class);
     }
     public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q) {
+        return vocabulary(email,course,q,"ALL");
+    }
+    public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q,String origin) {return vocabulary(email,course,q,origin,false);}
+    public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q,String origin,boolean practice) {
         q.states("ALL","LEARNING","MASTERED");
+        if(!Set.of("ALL","MANUAL","PERSONAL","AUTOMATIC").contains(origin))throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen eredetszűrő.");
         var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));
         var args=args(q);args.put("owner",user.getUserId());args.put("course",course==null?user.getActiveCourse().getCourseId():course);
+        args.put("origin",origin);args.put("practice",practice);
         return read("student_vocabulary v","v.user_id=:owner and v.course_id=:course and "+search("v.word","v.translation")
-                        +" and (:state='ALL' or (:state='MASTERED' and v.srs_level>=4) or (:state='LEARNING' and v.srs_level<4))",
+                        +" and (:state='ALL' or (:state='MASTERED' and v.srs_level>=4) or (:state='LEARNING' and v.srs_level<4))"
+                        +" and (:practice=false or v.personal_meaning or not exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))"
+                        +" and (:origin='ALL' or (:origin='MANUAL' and v.manually_added) or (:origin='PERSONAL' and v.personal_meaning) or (:origin='AUTOMATIC' and not v.personal_meaning))",
                 "v.vocabulary_id","coalesce(v.next_practice_at,'epoch'::timestamptz)","timestamptz",
-                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4",args,q,VocabularyRow.class);
+                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
+    }
+    public CursorPage<AdminDictionaryStore.Translation> dictionary(ListQuery q,String language) {
+        q.states("ALL","ACTIVE","INVALID","MISSING");
+        if(language.length()>64)throw new com.languageapp.backend.exception.BadRequestException("Túl hosszú nyelvkód.");
+        var parameters=args(q);parameters.put("language",language.strip().toLowerCase(Locale.ROOT));
+        return read("dictionary_translations d",search("d.word_key","d.translation","d.source_language")
+                        +" and (:language='' or d.source_language=:language) and (:state='ALL' or (:state='ACTIVE' and not d.invalidated and d.translation is not null) or (:state='INVALID' and d.invalidated) or (:state='MISSING' and d.translation is null and not d.invalidated))",
+                "d.translation_id","d.source_language || ':' || d.word_key","text",
+                "'translationId',d.translation_id,'sourceLanguage',d.source_language,'targetLanguage',d.target_language,'word',d.word_key,'translation',d.translation,'version',d.translation_version,'origin',d.origin,'invalidated',d.invalidated,'linkedCards',(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning)",parameters,q,AdminDictionaryStore.Translation.class);
+    }
+    public CursorPage<AdminDictionaryStore.Card> supportVocabulary(UUID owner,ListQuery q) {
+        q.states("ALL");
+        users.findById(owner).filter(u->u.getRole()!=com.languageapp.backend.enums.Role.DELETED).orElseThrow(()->new ResourceNotFoundException("A felhasználó nem található vagy törölt."));
+        var parameters=args(q);parameters.put("owner",owner);
+        return read("student_vocabulary v join courses c on c.course_id=v.course_id","v.user_id=:owner and "+search("v.word","v.translation","c.title"),"v.vocabulary_id","v.word","text",
+                "'vocabularyId',v.vocabulary_id,'userId',v.user_id,'courseId',v.course_id,'courseTitle',c.title,'word',v.word,'translation',v.translation,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",parameters,q,AdminDictionaryStore.Card.class);
     }
     public CursorPage<ChallengeRow> challenges(String email,boolean history,ListQuery q) {
         q.states("ALL");

@@ -59,6 +59,17 @@ public class StudentVocabulary {
     @Column(length = 50)
     private String source;
 
+    @Column(name = "manually_added", nullable = false)
+    private boolean manuallyAdded;
+    @Column(name = "personal_meaning", nullable = false)
+    private boolean personalMeaning;
+    @Version
+    @Column(name = "content_version", nullable = false)
+    private long contentVersion;
+
+    @org.hibernate.annotations.Formula("(not personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=shared_translation_id and d.invalidated))")
+    private boolean suspended;
+
     /**
      * Current SRS mastery level (e.g., 0 = New/Failed, 5 = Mastered).
      */

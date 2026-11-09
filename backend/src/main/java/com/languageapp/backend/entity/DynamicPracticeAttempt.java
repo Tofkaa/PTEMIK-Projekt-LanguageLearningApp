@@ -20,5 +20,7 @@ public class DynamicPracticeAttempt {
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb",nullable=false) private List<Question> questions;
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb",nullable=false) private Map<UUID,String> acceptedAnswers=new LinkedHashMap<>();
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb") private Map<String,Object> result;
-    public record Question(UUID vocabularyId,DynamicExerciseDTO exercise,String expectedAnswer) { }
+    public record Question(UUID vocabularyId,DynamicExerciseDTO exercise,String expectedAnswer,Boolean personalMeaning,Long contentVersion) {
+        public Question(UUID id,DynamicExerciseDTO exercise,String answer){this(id,exercise,answer,null,null);}
+    }
 }

@@ -34,6 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DynamicPracticePersistenceTest {
     static final Instant NOW=Instant.parse("2026-10-28T10:00:00Z");
     @Autowired DynamicPracticeService service;
+    @Autowired PersonalVocabularyService personal;
+    @Autowired VocabularyBudgets budgets;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired VocabularyService vocabulary;
     @Autowired DynamicPracticeAttemptRepository attempts;
     @Autowired StudentVocabularyRepository words;
@@ -68,6 +71,82 @@ class DynamicPracticePersistenceTest {
     DynamicPracticeSubmitRequest submit(UUID id,boolean correct){var a=attempts.findById(id).orElseThrow();var request=new DynamicPracticeSubmitRequest();request.setAttemptId(id);
         request.setResults(a.getQuestions().stream().map(q->{var answer=new DynamicPracticeSubmitRequest.AnswerResult();answer.setExerciseId(q.exercise().getExerciseId());answer.setAnswer(correct?q.expectedAnswer():"WRONG");return answer;}).toList());return request;}
     int xp(Fixture f){return users.findById(f.user).orElseThrow().getXp();}
+
+    PersonalVocabularyService.Save save(Fixture f,String word,String translation,Long version){return new PersonalVocabularyService.Save(f.course,word,translation,version);}
+    @Test void manualCardUsesOnlyAnExactPublicMeaningAndKeepsPrivateMeaningsOnLaterLookup(){
+        var f=fixture(0,true);
+        jdbc.update("insert into dictionary_translations(translation_id,source_language,target_language,word_key,translation) values (?,?,'hu','apple','alma')",UUID.randomUUID(),jdbc.queryForObject("select language_code from courses where course_id=?",String.class,f.course));
+        var common=personal.create(f.email,save(f,"Apple","alma",null));assertTrue(common.manuallyAdded());assertFalse(common.personalMeaning());
+        var own=personal.create(f.email,save(f,"other","saját",null));assertTrue(own.personalMeaning());
+        assertEquals(own.vocabularyId(),vocabulary.lookupAndSaveWord(f.email,"OTHER","LESSON",f.course).getVocabularyId());
+        assertEquals("saját",vocabulary.lookupAndSaveWord(f.email,"other","LESSON",f.course).getTranslation());
+        var duplicate=personal.create(f.email,save(f," APPLE ","más",null));assertTrue(duplicate.existing());assertEquals(common.vocabularyId(),duplicate.vocabularyId());assertEquals("alma",duplicate.translation());
+        assertEquals(2,personal.limits(f.email).createdToday());
+    }
+    @Test void personalEditsKeepSrsAndProtectVersionOwnershipAndCourse(){
+        var f=fixture(1,true);var other=fixture(0,true);var id=f.words.getFirst();var before=words.findById(id).orElseThrow();
+        var updated=personal.update(f.email,id,save(f,before.getWord(),"saját jelentés",before.getContentVersion()));
+        assertTrue(updated.personalMeaning());var after=words.findById(id).orElseThrow();assertEquals(before.getSrsLevel(),after.getSrsLevel());assertEquals(before.getNextPracticeAt(),after.getNextPracticeAt());
+        assertThrows(ConflictException.class,()->personal.update(f.email,id,save(f,before.getWord(),"stale",before.getContentVersion())));
+        assertThrows(ForbiddenException.class,()->personal.update(other.email,id,save(other,before.getWord(),"private",updated.version())));
+        assertThrows(BadRequestException.class,()->personal.delete(f.email,id,f.course,updated.version()));
+        assertEquals(0,personal.limits(f.email).cards());
+    }
+    @Test void deletingManualCardFreesSpaceButDoesNotRefundDailyCreations(){
+        var f=fixture(0,true);var a=personal.create(f.email,save(f,"custom","saját",null));personal.delete(f.email,a.vocabularyId(),f.course,a.version());
+        assertEquals(0,personal.limits(f.email).cards());assertEquals(1,personal.limits(f.email).createdToday());
+        personal.create(f.email,save(f,"custom","új",null));assertEquals(2,personal.limits(f.email).createdToday());
+    }
+    @Test void budgetsSurviveServiceCallsAndResetOnlyAtUtcDayBoundary(){
+        var f=fixture(0,true);personal.create(f.email,save(f,"first","első",null));
+        jdbc.update("update vocabulary_daily_budgets set cards_created=100,personal_xp=49 where user_id=?",f.user);
+        assertThrows(BadRequestException.class,()->personal.create(f.email,save(f,"blocked","tiltott",null)));
+        assertEquals(1,tx.execute(t->budgets.award(f.user,20)).intValue());assertEquals(0,tx.execute(t->budgets.award(f.user,20)).intValue());
+        when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(1)));assertEquals(0,personal.limits(f.email).createdToday());
+        personal.create(f.email,save(f,"tomorrow","holnap",null));assertEquals(1,personal.limits(f.email).createdToday());assertEquals(0,personal.limits(f.email).personalXpToday());
+    }
+    @Test void personalPracticeEarnsHalfXpAndCappedBonusWithoutStoppingSrs(){
+        var f=fixture(0,true);var own=personal.create(f.email,save(f,"custom","saját",null));
+        jdbc.update("update vocabulary_daily_budgets set personal_xp=48 where user_id=?",f.user);
+        var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);
+        assertEquals(2,service.submit(f.email,request).earnedXp());assertEquals(2,service.submit(f.email,request).earnedXp());assertEquals(12,xp(f));
+        assertEquals(50,personal.limits(f.email).personalXpToday());assertEquals(1,words.findById(own.vocabularyId()).orElseThrow().getSrsLevel());
+        verify(achievements).checkAndAwardAchievements(any(),eq(-1));
+        personal.create(f.email,save(f,"another","másik",null));var next=service.start(f.email,f.course);assertEquals(0,service.submit(f.email,submit(next.attemptId(),true)).earnedXp());
+    }
+    @Test void mixedPracticeKeepsAutomaticXpOutsidePersonalBudget(){
+        var f=fixture(1,true);personal.create(f.email,save(f,"custom","saját",null));jdbc.update("update vocabulary_daily_budgets set personal_xp=50 where user_id=?",f.user);
+        var start=service.start(f.email,f.course);assertEquals(2,service.submit(f.email,submit(start.attemptId(),true)).earnedXp());
+    }
+    @Test void editingDuringAllocatedPracticeCannotGradeOldContentOrAwardXp(){
+        var f=fixture(0,true);var own=personal.create(f.email,save(f,"custom","saját",null));var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);
+        personal.update(f.email,own.vocabularyId(),save(f,"custom","módosított",own.version()));
+        assertEquals(0,service.submit(f.email,request).earnedXp());assertEquals(0,words.findById(own.vocabularyId()).orElseThrow().getSrsLevel());
+    }
+    @Test void concurrentDuplicateCreatesExactlyOneCardAndConsumesOneSlot() throws Exception {
+        var f=fixture(0,true);var pool=Executors.newFixedThreadPool(2);
+        try {var tasks=pool.invokeAll(List.<Callable<PersonalVocabularyService.Card>>of(()->personal.create(f.email,save(f,"duplicate","azonos",null)),()->personal.create(f.email,save(f,"DUPLICATE","azonos",null))));
+            assertEquals(tasks.get(0).get().vocabularyId(),tasks.get(1).get().vocabularyId());assertEquals(1,personal.limits(f.email).createdToday());
+        } finally {pool.shutdownNow();}
+    }
+
+    @Test void totalManualCapacityIsGlobalAndFreedByDeletion(){
+        var f=fixture(0,true);
+        jdbc.update("insert into student_vocabulary(vocabulary_id,user_id,course_id,word,translation,srs_level,first_seen_at,next_practice_at,manually_added,personal_meaning) select gen_random_uuid(),?,?,'bulk-'||n,'saját',0,now(),now(),true,true from generate_series(1,1000) n",f.user,f.course);
+        assertThrows(BadRequestException.class,()->personal.create(f.email,save(f,"blocked","tiltott",null)));
+        var row=jdbc.queryForMap("select vocabulary_id,content_version from student_vocabulary where user_id=? limit 1",f.user);
+        personal.delete(f.email,(UUID)row.get("vocabulary_id"),f.course,((Number)row.get("content_version")).longValue());
+        personal.create(f.email,save(f,"allowed","engedett",null));assertEquals(1000,personal.limits(f.email).cards());
+        assertEquals(0,words.countByUser_UserId(f.user));
+    }
+    @Test void cardEndpointsRequireAuthenticationAndCheckOwner() throws Exception {
+        var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(post("/api/vocabulary/cards").contentType("application/json").content("{}" )).andExpect(status().isUnauthorized());
+        var f=fixture(0,true);var other=fixture(0,true);var card=personal.create(f.email,save(f,"private","magán",null));
+        var session=sessions.createSession(other.user);String token=jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(other.email).password("unused").roles("STUDENT").build(),session.id());
+        mvc.perform(put("/api/vocabulary/cards/"+card.vocabularyId()).header("Authorization","Bearer "+token).contentType("application/json")
+                .content(json.writeValueAsString(save(other,"private","tiltott",card.version())))).andExpect(status().isForbidden());
+    }
 
     @Test void publicAllocationContainsLanguagesAndNoPrematureSolutionsOrTargetWord(){
         Fixture f=fixture(10,true);var started=service.start(f.email,f.course);assertEquals(10,started.exercises().size());

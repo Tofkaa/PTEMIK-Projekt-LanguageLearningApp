@@ -897,6 +897,13 @@
       "default": null
     },
     {
+      "table": "dictionary_translations",
+      "column": "invalidated",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
       "table": "dynamic_practice_attempts",
       "column": "completed_at",
       "type": "timestamp(6) with time zone",
@@ -1954,6 +1961,27 @@
       "default": null
     },
     {
+      "table": "student_vocabulary",
+      "column": "manually_added",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "personal_meaning",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "student_vocabulary",
+      "column": "content_version",
+      "type": "bigint",
+      "nullable": false,
+      "default": "0"
+    },
+    {
       "table": "user_achievements",
       "column": "feedback_enabled",
       "type": "boolean",
@@ -2197,6 +2225,34 @@
       "type": "character varying(255)",
       "nullable": false,
       "default": null
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "column": "user_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "column": "budget_day",
+      "type": "date",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "column": "cards_created",
+      "type": "integer",
+      "nullable": false,
+      "default": "0"
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "column": "personal_xp",
+      "type": "integer",
+      "nullable": false,
+      "default": "0"
     }
   ],
   "constraints": [
@@ -3039,6 +3095,34 @@
       "type": "u",
       "definition": "UNIQUE (token)",
       "valid": true
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "name": "vocabulary_daily_budgets_cards_created_check",
+      "type": "c",
+      "definition": "CHECK (((cards_created >= 0) AND (cards_created <= 100)))",
+      "valid": true
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "name": "vocabulary_daily_budgets_personal_xp_check",
+      "type": "c",
+      "definition": "CHECK (((personal_xp >= 0) AND (personal_xp <= 50)))",
+      "valid": true
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "name": "vocabulary_daily_budgets_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (user_id)",
+      "valid": true
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "name": "vocabulary_daily_budgets_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE",
+      "valid": true
     }
   ],
   "indexes": [
@@ -3626,6 +3710,12 @@
     },
     {
       "table": "student_vocabulary",
+      "name": "idx_vocabulary_manual_owner",
+      "definition": "CREATE INDEX idx_vocabulary_manual_owner ON public.student_vocabulary USING btree (user_id) WHERE manually_added",
+      "valid": true
+    },
+    {
+      "table": "student_vocabulary",
       "name": "idx_vocabulary_shared_translation",
       "definition": "CREATE INDEX idx_vocabulary_shared_translation ON public.student_vocabulary USING btree (shared_translation_id) WHERE (shared_translation_id IS NOT NULL)",
       "valid": true
@@ -3718,6 +3808,12 @@
       "table": "verification_tokens",
       "name": "verification_tokens_token_key",
       "definition": "CREATE UNIQUE INDEX verification_tokens_token_key ON public.verification_tokens USING btree (token)",
+      "valid": true
+    },
+    {
+      "table": "vocabulary_daily_budgets",
+      "name": "vocabulary_daily_budgets_pkey",
+      "definition": "CREATE UNIQUE INDEX vocabulary_daily_budgets_pkey ON public.vocabulary_daily_budgets USING btree (user_id)",
       "valid": true
     }
   ],

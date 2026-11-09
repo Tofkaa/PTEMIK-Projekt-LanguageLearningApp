@@ -26,6 +26,7 @@ public class DynamicPracticeService {
     private final StreakService streak;
     private final AchievementService achievements;
     private final Clock clock;
+    private final VocabularyBudgets budgets;
     private final tools.jackson.databind.ObjectMapper json;
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
@@ -37,7 +38,13 @@ public class DynamicPracticeService {
     public Start start(String email,UUID courseId) {
         User user=account(email);requireCourse(user,courseId);
         var pending=attempts.findFirstByUser_UserIdAndCourse_CourseIdAndCompletedAtIsNullOrderByStartedAtDesc(user.getUserId(),courseId);
-        if(pending.isPresent())return publicStart(pending.get());
+        if(pending.isPresent()) {
+            var previous=pending.get();
+            var cards=vocabularyRepository.findAllById(previous.getQuestions().stream().map(DynamicPracticeAttempt.Question::vocabularyId).toList()).stream().collect(Collectors.toMap(StudentVocabulary::getVocabularyId,v->v));
+            boolean stale=previous.getQuestions().stream().anyMatch(q->{var v=cards.get(q.vocabularyId());return v==null || v.isSuspended() || q.contentVersion()!=null && q.contentVersion()!=v.getContentVersion();});
+            if(!stale)return publicStart(previous);
+            previous.setCompletedAt(clock.instant());previous.setResult(json.convertValue(new DynamicPracticeResult(List.of(),0,previous.getQuestions().size(),0,user.getStreak()),new tools.jackson.core.type.TypeReference<Map<String,Object>>() { }));
+        }
         courseAccess.requireLearning(user.getUserId(),courseId,true);
         var dueWords=vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(
                 user.getUserId(),courseId,clock.instant(),PageRequest.of(0,MAX_QUESTIONS));
@@ -49,7 +56,7 @@ public class DynamicPracticeService {
             var word=dueWords.stream().filter(v->v.getWord().equals(exercise.getTargetWord())).findFirst().orElseThrow();
             String expected=exercise.getCorrectAnswer();
             exercise.setCorrectAnswer(null);exercise.setTargetWord(null);exercise.setHint(null);
-            allocation.add(new DynamicPracticeAttempt.Question(word.getVocabularyId(),exercise,expected));
+            allocation.add(new DynamicPracticeAttempt.Question(word.getVocabularyId(),exercise,expected,word.isPersonalMeaning(),word.getContentVersion()));
         }
         var attempt=new DynamicPracticeAttempt();attempt.setUser(user);attempt.setCourse(user.getActiveCourse());
         attempt.setStartedAt(clock.instant());attempt.setQuestions(allocation);attempts.saveAndFlush(attempt);
@@ -67,6 +74,8 @@ public class DynamicPracticeService {
             if (accepted == null) throw invalid();
             return new Checked(accepted, equal(accepted, question.expectedAnswer()), question.expectedAnswer());
         }
+        var current=vocabularyRepository.findById(question.vocabularyId()).orElseThrow(()->new ConflictException("A kártyát közben törölték. Indítsd újra a gyakorlást."));
+        if(current.isSuspended() || question.contentVersion()!=null && question.contentVersion()!=current.getContentVersion())throw new ConflictException("A fordítás megváltozott vagy felülvizsgálat alatt áll. Indítsd újra a gyakorlást.");
         var answers=new LinkedHashMap<>(attempt.getAcceptedAnswers());answers.putIfAbsent(request.exerciseId(),request.answer());attempt.setAcceptedAnswers(answers);
         String accepted=answers.get(request.exerciseId());return new Checked(accepted,equal(accepted,question.expectedAnswer()),question.expectedAnswer());
     }
@@ -87,7 +96,8 @@ public class DynamicPracticeService {
         if (attempt.getCompletedAt() != null) return json.convertValue(attempt.getResult(), DynamicPracticeResult.class);
         if (request.getResults().size() != attempt.getQuestions().size()) throw invalid();
 
-        int correct = 0, earnedXp = 0, applied = 0;
+        int correct = 0, earnedXp = 0, applied = 0, personalXp = 0;
+        boolean personalRound=attempt.getQuestions().stream().anyMatch(q->Boolean.TRUE.equals(q.personalMeaning()));
         Instant now = clock.instant();
         var accepted = new LinkedHashMap<>(attempt.getAcceptedAnswers());
         for (var answer : request.getResults()) {
@@ -100,14 +110,15 @@ public class DynamicPracticeService {
             if (right) correct++;
 
             var word = vocabularyRepository.findById(question.vocabularyId()).orElse(null);
-            if (word == null || !word.getUser().getUserId().equals(user.getUserId())
+            if (word == null || word.isSuspended() || !word.getUser().getUserId().equals(user.getUserId())
                     || !word.getCourse().getCourseId().equals(attempt.getCourse().getCourseId())
-                    || word.getNextPracticeAt() != null && word.getNextPracticeAt().isAfter(now)) continue;
+                    || word.getNextPracticeAt() != null && word.getNextPracticeAt().isAfter(now)
+                    || question.contentVersion()!=null && question.contentVersion()!=word.getContentVersion()) continue;
             // Another practice mode may have reviewed this word since allocation; only still-due words earn.
             applied++;
             word.setLastPracticedAt(now);
             word.setSrsLevel(right ? Math.min(6, word.getSrsLevel() + 1) : 0);
-            if (right) earnedXp += 2;
+            if (right) { if(Boolean.TRUE.equals(question.personalMeaning()))personalXp++;else earnedXp+=2; }
             int days = switch (word.getSrsLevel()) {
                 case 0 -> 0; case 1 -> 1; case 2 -> 3; case 3 -> 7;
                 case 4 -> 14; case 5 -> 30; default -> 90;
@@ -116,12 +127,13 @@ public class DynamicPracticeService {
         }
 
         int total = attempt.getQuestions().size();
-        if (correct == total && applied == total) earnedXp += 10;
+        if (correct == total && applied == total) {if(personalRound)personalXp+=5;else earnedXp+=10;}
+        if(personalXp>0)earnedXp+=budgets.award(user.getUserId(),personalXp);
         List<AchievementFeedback> awards = List.of();
         if (applied > 0) {
             user.setXp(user.getXp() + earnedXp);
             streak.updateActivity(user);
-            awards = achievements.checkAndAwardAchievements(user, correct * 100 / total);
+            awards = achievements.checkAndAwardAchievements(user, personalRound ? -1 : correct * 100 / total);
         }
         var result = new DynamicPracticeResult(awards,correct,total,earnedXp,user.getStreak());
         attempt.setAcceptedAnswers(accepted);
