@@ -6,6 +6,7 @@ import CurriculumManager from '../components/admin/CurriculumManager';
 import AchievementManager from '../components/admin/AchievementManager';
 import ClassroomManager from '../components/admin/ClassroomManager';
 import CourseManager from '../components/admin/CourseManager';
+import DictionaryManager from '../components/admin/DictionaryManager';
 
 const AdminDashboard = () => {
     return (
@@ -23,6 +24,7 @@ const AdminDashboard = () => {
                             <Nav.Item>
                                 <Nav.Link eventKey="users" className="fw-bold text-light"><span aria-hidden="true">👥 </span>Felhasználók</Nav.Link>
                             </Nav.Item>
+                            <Nav.Item><Nav.Link eventKey="dictionary" className="fw-bold text-light">Szótár és SRS</Nav.Link></Nav.Item>
                             <Nav.Item><Nav.Link eventKey="courses" className="fw-bold text-light">Kurzusok</Nav.Link></Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="content" className="fw-bold text-light"><span aria-hidden="true">📚 </span>Tananyag CMS</Nav.Link>
@@ -50,6 +52,9 @@ const AdminDashboard = () => {
                                 </div>
                             </Tab.Pane>
                             
+                            <Tab.Pane eventKey="dictionary"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                <h2 className="h4 text-info fw-bold mb-4">Szótár és SRS-kezelés</h2><DictionaryManager />
+                            </div></Tab.Pane>
                             <Tab.Pane eventKey="courses"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                 <h2 className="h4 text-info fw-bold mb-4">Kurzuskezelő</h2><CourseManager />
                             </div></Tab.Pane>

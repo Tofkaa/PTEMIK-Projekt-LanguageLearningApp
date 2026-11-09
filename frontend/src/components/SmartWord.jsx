@@ -36,7 +36,7 @@ const WordTranslation = ({ word, queryWord, disabled = false, source = 'LESSON',
         setShow(nextShow);
         if (!nextShow) return;
         onWordClick?.();
-        if (translationData || isLoading) return;
+        if (translationData?.isHint || isLoading) return;
         setIsLoading(true);
         setError(null);
         const controller = new AbortController();

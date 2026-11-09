@@ -1,0 +1,44 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import PersonalVocabularyEditor from '../PersonalVocabularyEditor';
+import api from '../../services/api';
+vi.mock('../../services/api', () => ({ default: { post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+afterEach(cleanup);
+beforeEach(() => vi.resetAllMocks());
+const fill = () => {
+    fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'apple' } });
+    fireEvent.change(screen.getByLabelText('Magyar jelentés'), { target: { value: 'alma' } });
+};
+it('saves a manually entered meaning without making a dictionary call', async () => {
+    const saved = vi.fn(); api.post.mockResolvedValue({ data: { existing: false } });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={saved} onClose={vi.fn()} />);
+    fill(); fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/vocabulary/cards', { courseId: 'course', word: 'apple', translation: 'alma', version: undefined });
+});
+it('distinguishes cache-only suggestions from explicitly requested external help', async () => {
+    api.post.mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ data: { translation: 'alma' } });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'apple' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Eltárolt jelentés' }));
+    await screen.findByText(/Nincs eltárolt közös jelentés/);
+    expect(api.post).toHaveBeenNthCalledWith(1, '/vocabulary/suggest', { courseId: 'course', word: 'apple', external: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Szótári segítség' }));
+    await waitFor(() => expect(screen.getByLabelText('Magyar jelentés')).toHaveValue('alma'));
+    expect(api.post).toHaveBeenNthCalledWith(2, '/vocabulary/suggest', { courseId: 'course', word: 'apple', external: true });
+});
+it('requires confirmation to delete the owned manual card and sends its version and course', async () => {
+    const saved = vi.fn(); api.delete.mockResolvedValue({});
+    render(<PersonalVocabularyEditor courseId="course" card={{ vocabularyId: 'word', word: 'apple', translation: 'alma', manuallyAdded: true, version: 3 }} onSaved={saved} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Saját kártya törlése' })); expect(api.delete).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Végleges törlés' }));
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    expect(api.delete).toHaveBeenCalledWith('/vocabulary/cards/word', { params: { courseId: 'course', version: 3 } });
+});
+it('opens the existing card when the server reports a duplicate instead of claiming a new save', async () => {
+    const saved = vi.fn(), existing = { vocabularyId: 'old', existing: true, version: 2 };
+    api.post.mockResolvedValue({ data: existing });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={saved} onClose={vi.fn()} />);
+    fill(); fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith(expect.stringContaining('már szerepel'), existing));
+});

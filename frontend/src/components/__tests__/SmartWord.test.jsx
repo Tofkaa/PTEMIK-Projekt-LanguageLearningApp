@@ -37,7 +37,7 @@ describe('accessible word translation', () => {
         expect(vocabularyApi.lookupWord).not.toHaveBeenCalled();
     });
 
-    it('keeps the lookup/SRS callback, announces loading, and caches a successful lookup', async () => {
+    it('keeps the lookup/SRS callback and refreshes the stored meaning when reopened', async () => {
         let resolveLookup;
         vocabularyApi.lookupWord.mockReturnValue(new Promise(resolve => { resolveLookup = resolve; }));
         const onWordClick = vi.fn();
@@ -51,8 +51,10 @@ describe('accessible word translation', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Új szótári bejegyzés');
         fireEvent.click(screen.getByRole('button', { name: 'Bezárás' }));
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        vocabularyApi.lookupWord.mockResolvedValueOnce({ data: { translation: 'javított alma', srsLevel: 1 } });
         fireEvent.click(trigger);
-        expect(vocabularyApi.lookupWord).toHaveBeenCalledTimes(1);
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('javított alma'));
+        expect(vocabularyApi.lookupWord).toHaveBeenCalledTimes(2);
         expect(onWordClick).toHaveBeenCalledTimes(2);
     });
 

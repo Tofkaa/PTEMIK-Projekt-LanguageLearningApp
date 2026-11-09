@@ -14,7 +14,9 @@ vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 let requests;
 beforeEach(() => {
     auth.user = { userId: 'one', activeCourseCode: 'en' }; requests = [];
-    api.get.mockImplementation((url, config) => new Promise((resolve, reject) => requests.push({ url, ...config, resolve, reject })));
+    api.get.mockImplementation((url, config) => url === '/vocabulary/limits'
+        ? Promise.resolve({ data: { cards: 0, cardLimit: 1000, createdToday: 0, dailyCardLimit: 100, personalXpToday: 0, dailyXpLimit: 50, resetsAt: '2026-11-10T00:00:00Z' } })
+        : new Promise((resolve, reject) => requests.push({ url, ...config, resolve, reject })));
 });
 afterEach(cleanup);
 

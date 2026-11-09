@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from '../components/ListNavigation';
 import api from '../services/api';
+import PersonalVocabularyEditor from '../components/PersonalVocabularyEditor';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { setScopedCounter } from '../utils/viewedStore.js';
@@ -15,12 +16,23 @@ const VocabularyHub = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterLevel, setFilterLevel] = useState('ALL');
     const [dateOrder, setDateOrder] = useState('ASC');
-    const { user } = useAuth();
+    const [origin, setOrigin] = useState('ALL');
+    const [editor, setEditor] = useState(null);
+    const [notice, setNotice] = useState('');
+    const [limits, setLimits] = useState(null);
+    const [limitsRevision, setLimitsRevision] = useState(0);
+    const { user, refreshVocabulary } = useAuth();
     const scope = JSON.stringify([user?.userId, user?.activeCourseCode, user?.activeCourseId, user?.activeCourseRevision]);
     const list = useCursorList((params, signal) => api.get('/vocabulary/hub', { params, signal }),
-        { courseId: user?.activeCourseId, q: searchTerm, state: filterLevel, direction: dateOrder }, scope);
+        { courseId: user?.activeCourseId, q: searchTerm, state: filterLevel, direction: dateOrder, origin }, scope);
     const { items: vocabulary, isLoading, error } = list;
-    const { notifications } = useNotifications();
+    const { notifications, refreshNotifications } = useNotifications();
+    useEffect(() => {
+        let active = true;
+        if (user?.userId) api.get('/vocabulary/limits').then(response => { if (active) setLimits({ scope, data: response.data }); }).catch(() => { if (active) setLimits(null); });
+        return () => { active = false; };
+    }, [scope, user?.userId, limitsRevision]);
+    const currentLimits = limits?.scope === scope ? limits.data : null;
 
     useEffect(() => {
     if (user?.userId && notifications?.dueVocabularyCount != null) {
@@ -50,6 +62,9 @@ const VocabularyHub = () => {
     return (
         <Container className="py-5 text-light">
             {error && <Alert variant="danger">Nem sikerült betölteni a szótárat. Próbáld újra az oldal betöltését.</Alert>}
+            {notice && <Alert variant="info" role="status" dismissible onClose={() => setNotice('')}>{notice}</Alert>}
+            {editor?.scope === scope && <PersonalVocabularyEditor key={scope + (editor.card?.vocabularyId || 'new')} courseId={user?.activeCourseId} card={editor.card}
+                onClose={() => { setEditor(null); list.reload(); }} onSaved={(message, existing) => { setEditor(existing ? { scope, card: existing } : null); setNotice(message); void refreshVocabulary?.(); void refreshNotifications?.(); list.reload(); setLimitsRevision(value => value + 1); }} />}
             {/* Header & Practice Triggers */}
             <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
                 <div>
@@ -57,6 +72,7 @@ const VocabularyHub = () => {
                     <p className="text-light opacity-75 mb-0">Tekintsd át az összes eddig elsajátított szavad és SRS fejlődésed.</p>
                 </div>
                 <div className="d-flex flex-wrap gap-3">
+                    <Button variant="outline-light" disabled={!user?.activeCourseId} onClick={() => { setNotice(''); setEditor({ scope, card: null }); }}>Új szó felvétele</Button>
                     <Button 
                         variant="outline-info" 
                         size="lg" 
@@ -76,8 +92,17 @@ const VocabularyHub = () => {
                 </div>
             </div>
 
+            {currentLimits && <Alert variant="secondary">
+                Kézzel felvett kártyák: {currentLimits.cards} / {currentLimits.cardLimit}. Mai felvételek: {currentLimits.createdToday} / {currentLimits.dailyCardLimit}.
+                {' '}Saját szavakból szerzett mai XP: {currentLimits.personalXpToday} / {currentLimits.dailyXpLimit}.
+                {' '}Napi keretek visszaállása: {formatToLocalTimestamp(currentLimits.resetsAt)} (UTC éjfél).
+            </Alert>}
             {/* Filters and Search Bar */}
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4 p-3">
+                <Form.Label htmlFor="vocabulary-origin">Szavak eredete és jelentése</Form.Label>
+                <Form.Select id="vocabulary-origin" className="mb-3 bg-black text-light border-secondary" value={origin} onChange={e => setOrigin(e.target.value)}>
+                    <option value="ALL">Minden eredet</option><option value="MANUAL">Kézzel felvett</option><option value="PERSONAL">Saját jelentésű</option><option value="AUTOMATIC">Automatikus jutalmazású</option>
+                </Form.Select>
                 <Row className="g-3 align-items-end">
                     <Col md={6}>
                         <Form.Label htmlFor="vocabulary-search">Keresés szó vagy jelentés alapján</Form.Label>
@@ -125,7 +150,7 @@ const VocabularyHub = () => {
                         <tr className="text-secondary text-uppercase fs-7" style={{ letterSpacing: '1px' }}>
                             <th scope="col" className="py-3 text-start ps-4">Célszó (Idegen nyelv)</th>
                             <th scope="col" className="py-3 text-start">Jelentés (Magyar)</th>
-                            <th scope="col" className="py-3">SRS Szint</th>
+                            <th scope="col" className="py-3">SRS Szint</th><th scope="col">Kártya</th>
                             <th scope="col" aria-sort={dateOrder === 'ASC' ? 'ascending' : 'descending'} className="py-3 pe-4">Következő Ismétlés</th>
                         </tr>
                     </thead>
@@ -134,12 +159,17 @@ const VocabularyHub = () => {
                             filteredVocabulary.map(item => (
                                 <tr key={item.word} className="border-secondary">
                                     <th scope="row" lang={user?.activeCourseCode || undefined} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
-                                    <td lang="hu" className="text-start text-light opacity-90">{item.translation}</td>
+                                    <td lang="hu" className="text-start text-light opacity-90">{item.translation}
+                                        {item.manuallyAdded && <Badge className="ms-2" bg="secondary">Kézzel felvett</Badge>}
+                                        {item.personalMeaning && <Badge className="ms-2" bg="info">Saját jelentés</Badge>}
+                                        {item.suspended && <Badge className="ms-2" bg="warning" text="dark">Felülvizsgálat alatt – nem gyakorolható</Badge>}
+                                    </td>
                                     <td>
                                         <Badge bg={getSrsBadgeVariant(item.srsLevel)} className="px-3 py-2 rounded-pill">
                                             Szint {item.srsLevel}
                                         </Badge>
                                     </td>
+                                    <td><Button size="sm" variant="outline-info" onClick={() => setEditor({ scope, card: item })} aria-label={`${item.word} jelentésének szerkesztése`}>Szerkesztés</Button></td>
                                     <td className="pe-4 text-secondary small">
                                         {item.nextPracticeAt ? formatToLocalTimestamp(item.nextPracticeAt) : 'Azonnal esedékes'}
                                     </td>
@@ -147,7 +177,7 @@ const VocabularyHub = () => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="4" className="py-5 text-center text-muted">
+                                <td colSpan="5" className="py-5 text-center text-muted">
                                     Nem található szó a megadott szűrési feltételekkel.
                                 </td>
                             </tr>

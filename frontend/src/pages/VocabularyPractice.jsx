@@ -91,7 +91,7 @@ const VocabularySession = ({ courseId }) => {
                 { exerciseId: currentEx.exerciseId, answer: checked.answer }]);
         } catch (err) {
             if (!alive.current || controller.signal.aborted) return;
-            if (err.response?.status === 409) { setError('A kurzus megváltozott. Nyisd meg újra a gyakorlást.'); return; }
+            if (err.response?.status === 409) { setError(err.response?.data?.message || 'A kurzus megváltozott. Nyisd meg újra a gyakorlást.'); return; }
             console.error('Hiba a válasz ellenőrzésekor:', safeError(err));
             setSaveError('Nem sikerült ellenőrizni a választ. A válaszod megmaradt, próbáld újra az ellenőrzést.');
         } finally {
@@ -123,7 +123,7 @@ const VocabularySession = ({ courseId }) => {
             refreshNotifications?.();
         } catch (err) {
             if (!alive.current || controller.signal.aborted) return;
-            if (err.response?.status === 409) { setError('A kurzus megváltozott. Nyisd meg újra a gyakorlást.'); return; }
+            if (err.response?.status === 409) { setError(err.response?.data?.message || 'A kurzus megváltozott. Nyisd meg újra a gyakorlást.'); return; }
             console.error('Hiba az eredmények mentésekor:', safeError(err));
             setSaveError('Nem sikerült menteni az eredményeket. A válaszaid megmaradtak, próbáld újra a mentést.');
         } finally {
@@ -184,6 +184,7 @@ const VocabularySession = ({ courseId }) => {
                             <span><span aria-hidden="true">⭐</span> Szerzett XP:</span>
                             <span className="text-warning fw-bold">+{sessionSummary.earnedXp}</span>
                         </p>
+                        <p className="small text-light opacity-75">A saját jelentésű szavakért fél XP jár, a hozzájuk kapcsolódó bónusszal együtt napi 50 XP-ig. A keret elérése után az SRS-haladásod továbbra is frissül.</p>
                         <hr className="border-secondary" />
                         <p className="fs-5 mb-0 d-flex justify-content-between">
                             <span><span aria-hidden="true">🔥</span> Napi Streak:</span>

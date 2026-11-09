@@ -235,7 +235,7 @@ export const AuthProvider = ({ children }) => {
     </main>;
 
     return <AuthContext.Provider value={{ user, setUser: updateCurrentUser, login, authenticate, completeOAuthLogin,
-        logout, vocabularyMap, changeLanguage, updateProfile, syncXp, syncCourseSelection }}>{children}</AuthContext.Provider>;
+        logout, vocabularyMap, refreshVocabulary: () => fetchVocabularyMap(authSnapshot()), changeLanguage, updateProfile, syncXp, syncCourseSelection }}>{children}</AuthContext.Provider>;
 };
 
 // eslint-disable-next-line react-refresh/only-export-components

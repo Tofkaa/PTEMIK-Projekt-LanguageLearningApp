@@ -230,7 +230,7 @@ describe('lesson focus and feedback', () => {
         } }] } });
         await openLesson();
         const instruction = screen.getByRole('heading', { level: 1 });
-        expect(instruction).toHaveFocus();
+        await waitFor(() => expect(instruction).toHaveFocus());
         const question = screen.getByRole('heading', { level: 2, name: 'Fordítsd le: alma' });
         expect(question).toHaveAttribute('tabindex', '0');
         expect(instruction).toHaveAccessibleName(/^Fordítás.*1\. feladat, összesen 1\./);
@@ -454,7 +454,7 @@ describe('self-paced vocabulary practice', () => {
         }] } });
         await openPractice();
         const instruction = screen.getByRole('heading', { level: 1 });
-        expect(instruction).toHaveFocus();
+        await waitFor(() => expect(instruction).toHaveFocus());
         expect(instruction).toHaveAttribute('lang', 'hu');
         expect(instruction).toHaveAccessibleName(/^Fordítsd le magyarra\./);
         expect(instruction).not.toHaveTextContent('say');

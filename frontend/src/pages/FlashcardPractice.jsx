@@ -51,7 +51,7 @@ const FlashcardSession = () => {
         let active = true;
         const fetchAllWords = async () => {
             try {
-                const response = await api.get('/vocabulary/hub', { signal: controller.signal, params: { courseId: user?.activeCourseId, cursor: cursor || undefined, limit: 25 } });
+                const response = await api.get('/vocabulary/hub', { signal: controller.signal, params: { courseId: user?.activeCourseId, cursor: cursor || undefined, limit: 25, practice: true } });
                 if (!active) return;
 
                 const data = Array.isArray(response.data) ? { items: response.data } : response.data;
