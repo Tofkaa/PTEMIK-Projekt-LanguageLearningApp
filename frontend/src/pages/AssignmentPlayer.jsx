@@ -13,6 +13,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Container, Card, Button, ProgressBar, Spinner, Form } from 'react-bootstrap';
 import api from '../services/api';
 import { assignmentApi } from '../services/assignmentApi';
+import ExerciseAudio from '../components/ExerciseAudio.jsx';
 import WordBankExercise from '../components/exercises/WordBankExercise.jsx';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
@@ -214,10 +215,10 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                 answer: currentAnswer.trim()
             });
 
-            const { correct, almostCorrect, feedbackMessage } = response.data;
+            const { correct, almostCorrect, feedbackMessage, audioTranscript } = response.data;
 
             if (correct) {
-                if (hasFeedback) setFeedback({ type: 'success', msg: feedbackMessage || "Helyes válasz!" });
+                if (hasFeedback) setFeedback({ type: 'success', msg: feedbackMessage || "Helyes válasz!", audioTranscript });
             } else if (almostCorrect) {
                 if (hasFeedback) {
                     setFeedback({ type: 'warning', msg: feedbackMessage || "Majdnem jó, próbáld újra!" });
@@ -230,7 +231,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                     }
                 }
             } else {
-                if (hasFeedback) setFeedback({ type: 'danger', msg: feedbackMessage || "Helytelen válasz." });
+                if (hasFeedback) setFeedback({ type: 'danger', msg: feedbackMessage || "Helytelen válasz.", audioTranscript });
                 
                 if (allowRetries && !currentExercise.isRetry) {
                     setExercises(prev => [...prev, { ...currentExercise, isRetry: true }]);
@@ -454,6 +455,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                             <span className="visually-hidden">. {currentIndex + 1}. feladat, összesen {exercises.length}.</span>
                         </TaskHeading>
 
+                        <ExerciseAudio key={`${currentExercise.exerciseId}:${currentIndex}`} exercise={currentExercise} transcript={hasFeedback ? feedback?.audioTranscript : null} />
                         {currentExercise.content?.question && (
                             (() => {
                                 const question = currentExercise.content.question;

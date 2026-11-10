@@ -1,5 +1,6 @@
 import React from 'react';
 import { Badge } from 'react-bootstrap';
+import ExerciseAudio from './ExerciseAudio';
 import ExerciseImage from './ExerciseImage';
 import LanguageText from './LanguageText';
 import TranslationHint from './TranslationHint';
@@ -16,6 +17,8 @@ const ExercisePreviewCard = ({ exercise, serverCorrectAnswer }) => {
             <div className="mb-2 border-bottom border-secondary pb-2">
                 <Badge bg="secondary" className="mb-3">{exerciseTypeLabel(exercise.type)}</Badge>
                 
+                <ExerciseAudio exercise={exercise} transcript={content.audioTranscript} />
+                {exercise.audioUrl && <p className="small text-info">Szöveges alternatíva dolgozat közben: {content.audioAlternativeInAssignments === true ? 'engedélyezett' : 'nem elérhető'}.</p>}
                 <ExerciseImage exercise={exercise} maxHeight={180} />
                 
                 {content.question && <div className="fw-bold fs-6 text-light mb-1">Kérdés: <span className="fw-normal"><LanguageText text={content.question} lang={content.questionLang || 'hu'} parts={content.questionParts} /></span></div>}

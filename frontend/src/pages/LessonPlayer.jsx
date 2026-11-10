@@ -7,6 +7,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Container, Card, Button, ProgressBar, Spinner, Form, Row, Col } from 'react-bootstrap';
 import api from '../services/api.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import ExerciseAudio from '../components/ExerciseAudio.jsx';
 import WordBankExercise from '../components/exercises/WordBankExercise.jsx';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
@@ -136,22 +137,22 @@ const LessonPlayer = () => {
             setIsChecking(true);
             
             // EXERCISE TYPE?
-            if (challengeId || currentExercise.type === 'TRANSLATION' || !currentExercise.answerHash) {
+            if (challengeId || currentExercise.audioUrl || currentExercise.type === 'TRANSLATION' || !currentExercise.answerHash) {
                 // Challenge feedback and translation use the allocated server snapshot.
                 try {
                     const response = await api.post(`/lessons/${lessonId}/attempts/${attempt.attemptId}/exercises/${currentExercise.exerciseId}/check`, {
                         answer: currentAnswer.trim()
                     });
 
-                    const { correct, almostCorrect, feedbackMessage } = response.data;
+                    const { correct, almostCorrect, feedbackMessage, audioTranscript } = response.data;
 
                     if (correct) {
-                        setFeedback({ type: 'success', msg: feedbackMessage });
+                        setFeedback({ type: 'success', msg: feedbackMessage, audioTranscript });
                        handleAutoAddWords();
                     } else if (almostCorrect) {
                         setFeedback({ type: 'warning', msg: feedbackMessage });
                     } else {
-                        setFeedback({ type: 'danger', msg: feedbackMessage });
+                        setFeedback({ type: 'danger', msg: feedbackMessage, audioTranscript });
                         
                         if (!currentExercise.isRetry) {
                             setExercises(prev => [...prev, { ...currentExercise, isRetry: true }]);
@@ -381,6 +382,7 @@ const LessonPlayer = () => {
                                     const mistakeContent = exercises.find(exercise => exercise.exerciseId === mistake.exerciseId)?.content || {};
                                     return (
                                         <div key={idx} className="bg-black bg-opacity-50 p-3 rounded-3 mb-3 border border-secondary">
+                                            <ExerciseAudio exercise={mistake.exercise} transcript={mistake.exercise?.content?.audioTranscript} />
                                             <p className="mb-2 text-light fw-bold"><LanguageText text={mistake.question}
                                                 lang={mistakeContent.questionLang} parts={mistakeContent.questionParts} /></p>
                                             <p className="mb-1 text-danger small fw-bold">
@@ -473,6 +475,7 @@ const LessonPlayer = () => {
                 </Instruction>
                 
                 {/* Question 2 Text */}
+                <ExerciseAudio key={`${currentExercise.exerciseId}:${currentIndex}`} exercise={currentExercise} transcript={feedback?.audioTranscript} />
                 {questionText && (
                     <div 
                         className="learning-player-question-panel mb-5 p-4 rounded-4 border border-info border-opacity-50 text-center w-100"

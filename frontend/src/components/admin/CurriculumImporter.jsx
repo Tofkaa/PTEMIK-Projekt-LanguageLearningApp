@@ -3,6 +3,7 @@ import { Alert, Button, Card, Form, Row, Col } from 'react-bootstrap';
 import CoursePicker from '../CoursePicker';
 import CurriculumChildren from './CurriculumChildren';
 import LanguageText from '../LanguageText';
+import ExerciseAudio from '../ExerciseAudio';
 import ExerciseImage from '../ExerciseImage';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
 import LearningFeedback from '../LearningFeedback';
@@ -59,12 +60,25 @@ export default function CurriculumImporter({ onImported }) {
         } catch (err) { failed(err); setPreview(null); previewButton.current?.focus(); }
         finally { setBusy(false); }
     };
-    const download = async () => {
+    const download = async (audio = false) => {
         if (busy || !ready) return; setBusy(true); setError('');
         try {
             const { data } = await adminApi.importTemplate(target());
+            if (audio) {
+                const addAudio = item => {
+                    if (item.type) {
+                        item.audioUrl = 'https://res.cloudinary.com/SAJAT_FIOK/video/upload/HANGFAJL.mp3';
+                        Object.assign(item.content, { question: 'Hallgasd meg a hangot, és írd le a hallott mondatot!',
+                            audioLang: item.content.answerLang, audioTranscript: 'A hang pontos célnyelvi leirata – írd át',
+                            audioAlternative: 'Egyenértékű kérdés, amely nem árulja el a választ – írd át',
+                            audioAlternativeLang: 'hu', audioAlternativeInAssignments: false });
+                    }
+                    (item.lessons || item.exercises || []).forEach(addAudio);
+                };
+                data.items.forEach(addAudio);
+            }
             const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-            const link = document.createElement('a'); link.href = url; link.download = 'tananyag-v1.json'; link.click(); URL.revokeObjectURL(url);
+            const link = document.createElement('a'); link.href = url; link.download = audio ? 'hangos-tananyag-v1.json' : 'tananyag-v1.json'; link.click(); URL.revokeObjectURL(url);
         } catch (err) { failed(err); } finally { setBusy(false); }
     };
     return <Card className="bg-dark border-secondary mb-4"><Card.Body>
@@ -84,7 +98,9 @@ export default function CurriculumImporter({ onImported }) {
             {level === 'EXERCISE' && <Col md={4}><Form.Label htmlFor="curriculum-import-lesson">Cél Lecke</Form.Label>
                 <CurriculumChildren kind="lesson-picker" id={topicId} value={lessonId} disabled={busy} onSelect={id => { setLessonId(id); clearPreview(); }} /></Col>}
         </Row>
-        <Button variant="outline-info" disabled={busy || !ready} onClick={download} className="mb-3">Verziózott JSON-minta letöltése</Button>
+        <Button variant="outline-info" disabled={busy || !ready} onClick={() => download()} className="mb-3">Verziózott JSON-minta letöltése</Button>
+        <Button variant="outline-info" disabled={busy || !ready} onClick={() => download(true)} className="mb-3 ms-2">Hangos JSON-minta letöltése</Button>
+        <p className="small">Hangos feladathoz saját Cloudinary-hangfájl HTTPS-címét add meg (MP3, WAV, OGG vagy M4A). A hangot előbb a Cloudinary felületén töltsd fel. A szöveges alternatíva önálló kérdés legyen; dolgozatbeli engedélyezését a mintában külön állíthatod. A leirat csak ellenőrzés után látható a tanulónak.</p>
         <Form.Group controlId="json-upload-input" className="mb-3"><Form.Label>Tananyag JSON-fájlja</Form.Label>
             <Form.Control ref={input} type="file" accept=".json,application/json" disabled={busy} onChange={selectFile} aria-describedby="curriculum-import-help" />
             <Form.Text id="curriculum-import-help">1-es verziójú JSON vagy korábbi listaformátum, legfeljebb 2 MB. A mintában szereplő szövegeket és megoldásokat írd át valódi tananyagra. Minden szöveg nyelvjelölése legyen pontos.</Form.Text>
@@ -99,6 +115,7 @@ export default function CurriculumImporter({ onImported }) {
                 {preview.data.sampleExercises.map((exercise, index) => <article key={index} className="border rounded p-3 my-2">
                     <h5 className="h6">{index + 1}. {exerciseTypeLabel(exercise.type)}</h5>
                     <p><LanguageText text={exercise.content.question} lang={exercise.content.questionLang} parts={exercise.content.questionParts} /></p>
+                    <ExerciseAudio exercise={exercise} transcript={exercise.content.audioTranscript} />
                     <ExerciseImage exercise={exercise} />
                     {Array.isArray(exercise.content.options) && <ul lang={exercise.content.answerLang}>{exercise.content.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
                     <p>Mintamegoldás: <span lang={exercise.content.answerLang}>{exercise.correctAnswer.answer}</span></p>
