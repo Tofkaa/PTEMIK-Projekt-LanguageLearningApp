@@ -24,6 +24,16 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EvaluationServiceTest {
     @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
+    @Test void audioTranscriptIsReleasedOnlyAfterDefinitiveFeedback() {
+        testExercise.setAudioUrl("/media/audio/test.mp3");
+        testExercise.setContent(Map.of("question","Hallgasd meg!","audioTranscript","apple"));
+        testExercise.setCorrectAnswer(Map.of("answer","apple"));
+        when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
+        assertEquals("apple",evaluationService.checkSingleExercise(testExercise.getExerciseId(),"apple").getAudioTranscript());
+        assertNull(evaluationService.checkSingleExercise(testExercise.getExerciseId(),"appl").getAudioTranscript());
+        assertEquals("apple",evaluationService.checkSingleExercise(testExercise.getExerciseId(),"completely wrong").getAudioTranscript());
+    }
+
     @Test void missingOrMalformedSolutionsCannotBeReportedAsCorrectOrGrantXp() {
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
         var submission=new ExerciseSubmission();submission.setExerciseId(testExercise.getExerciseId());submission.setAnswer("");

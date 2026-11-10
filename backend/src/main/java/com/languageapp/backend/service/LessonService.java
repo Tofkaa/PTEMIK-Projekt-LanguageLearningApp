@@ -265,7 +265,7 @@ public class LessonService {
     private ExerciseResponse mapToExerciseResponse(Exercise exercise,boolean localPracticeFeedback) {
         String hash = null;
 
-        if (localPracticeFeedback && !"TRANSLATION".equals(exercise.getType()) &&
+        if (localPracticeFeedback && exercise.getAudioUrl() == null && !"TRANSLATION".equals(exercise.getType()) &&
                 exercise.getCorrectAnswer() != null &&
                 exercise.getCorrectAnswer().containsKey("answer")) {
 
@@ -279,7 +279,7 @@ public class LessonService {
                 exercise.getLesson().getLessonId(),
                 exercise.getType(),
                 exercise.getDifficulty(),
-                exercise.getContent(),
+                StudentExerciseView.exercises(List.of(exercise),false).getFirst().getContent(),
                 exercise.getAudioUrl(),
                 exercise.getImageUrl(),
                 hash

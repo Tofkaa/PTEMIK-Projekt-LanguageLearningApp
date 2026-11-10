@@ -1,5 +1,6 @@
 {
   "columns": [
+    {"table": "assignment_sessions", "column": "allocated_audio_exercises", "type": "text", "nullable": true, "default": null},
     {
       "table": "account_deletion_tokens",
       "column": "requests_in_window",

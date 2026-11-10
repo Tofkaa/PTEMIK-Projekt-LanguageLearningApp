@@ -19,10 +19,10 @@ public class CoursePublicationRules {
     public void requireReady(Course course) {
         UUID after=null;int count=0;
         while(true) {
-            List<Map<String,Object>> rows=jdbc.queryForList("select e.exercise_id,e.type,e.difficulty,e.content::text,e.correct_answer::text,e.image_url from exercises e join lessons l on l.lesson_id=e.lesson_id join lesson_topics t on t.topic_id=l.topic_id where t.course_id=? and t.is_active and l.is_active and e.is_active and (?::uuid is null or e.exercise_id>?::uuid) order by e.exercise_id limit 100",course.getCourseId(),after,after);
+            List<Map<String,Object>> rows=jdbc.queryForList("select e.exercise_id,e.type,e.difficulty,e.content::text,e.correct_answer::text,e.image_url,e.audio_url from exercises e join lessons l on l.lesson_id=e.lesson_id join lesson_topics t on t.topic_id=l.topic_id where t.course_id=? and t.is_active and l.is_active and e.is_active and (?::uuid is null or e.exercise_id>?::uuid) order by e.exercise_id limit 100",course.getCourseId(),after,after);
             if(rows.isEmpty())break;
             for(var row:rows) {
-                var exercise=new ExerciseImportRequest();exercise.setType((String)row.get("type"));exercise.setDifficulty((String)row.get("difficulty"));exercise.setImageUrl((String)row.get("image_url"));
+                var exercise=new ExerciseImportRequest();exercise.setType((String)row.get("type"));exercise.setDifficulty((String)row.get("difficulty"));exercise.setImageUrl((String)row.get("image_url"));exercise.setAudioUrl((String)row.get("audio_url"));
                 try {
                     exercise.setContent(json.readValue((String)row.get("content"),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){}));
                     exercise.setCorrectAnswer(json.readValue((String)row.get("correct_answer"),new tools.jackson.core.type.TypeReference<Map<String,Object>>(){}));

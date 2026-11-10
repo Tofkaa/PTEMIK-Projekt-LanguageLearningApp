@@ -27,13 +27,20 @@ class AssignmentAllocation {
             if (subset && count != null && count > 0)
                 chosen = new ArrayList<>(chosen.subList(0, Math.min(count, chosen.size())));
             s.setAllocatedExerciseIds(savedJson.write(chosen.stream().map(Exercise::getExerciseId).toList()));
-            return chosen;
+            return withAudioSnapshot(s,chosen);
         }
         try {
             List<UUID> ids = savedJson.allocation(s.getAllocatedExerciseIds());
-            return ids.stream().map(id -> pool.stream().filter(e -> id.equals(e.getExerciseId())).findFirst()
-                    .orElseThrow(() -> new BadRequestException("A kiosztott feladat megváltozott. Kérj segítséget a tanártól."))).toList();
+            var audio = s.getAllocatedAudioExercises()==null ? List.<Exercise>of() : savedJson.audioAllocation(s.getAllocatedAudioExercises()).stream().map(com.languageapp.backend.entity.LessonAttempt.AllocatedExercise::asExercise).toList();
+            return withAudioSnapshot(s,ids.stream().map(id -> java.util.stream.Stream.concat(audio.stream(),pool.stream()).filter(e -> id.equals(e.getExerciseId())).findFirst()
+                    .orElseThrow(() -> new BadRequestException("A kiosztott feladat megváltozott. Kérj segítséget a tanártól."))).toList());
         } catch (tools.jackson.core.JacksonException e) { throw new IllegalStateException("Invalid exercise allocation", e); }
+    }
+
+    private List<Exercise> withAudioSnapshot(AssignmentSession session,List<Exercise> exercises) {
+        if(session.getAllocatedAudioExercises()==null) session.setAllocatedAudioExercises(savedJson.write(exercises.stream()
+                .filter(e -> e.getAudioUrl()!=null).map(com.languageapp.backend.entity.LessonAttempt.AllocatedExercise::capture).toList()));
+        return exercises;
     }
 
     void validateAnswers(List<Exercise> exercises, List<ExerciseSubmission> answers) {

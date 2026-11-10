@@ -33,6 +33,7 @@ public final class CurriculumRules {
         var content=exercise.getContent();var solution=exercise.getCorrectAnswer();
         if (content == null || solution == null) fail("A content és correctAnswer mező kötelező.");
         json(content,0,new int[]{0});json(solution,0,new int[]{0});
+        AudioRules.validate(exercise);
         text(content.get("question"),AnswerLimits.MAX_CHARACTERS,"question");
         String answer=text(solution.get("answer"),AnswerLimits.MAX_CHARACTERS,"correctAnswer.answer");
         String normalized=AnswerText.normalize(answer);

@@ -127,6 +127,7 @@ public class CurriculumService {
             exercise.setDifficulty(exerciseReq.getDifficulty());
             exercise.setContent(exerciseReq.getContent());
             exercise.setCorrectAnswer(exerciseReq.getCorrectAnswer());
+            exercise.setAudioUrl(exerciseReq.getAudioUrl());
 
             if (exerciseReq.getImageUrl() != null) {
                 exercise.setImageUrl(exerciseReq.getImageUrl());
@@ -202,12 +203,14 @@ public class CurriculumService {
         com.languageapp.backend.validation.CurriculumRules.exercise(exercise);
         validateAccessibilityMetadata(exercise);
         String target=java.util.Locale.forLanguageTag(courseCode).getLanguage();
+        if (exercise.getAudioUrl()!=null && !java.util.Locale.forLanguageTag((String)exercise.getContent().get("audioLang")).getLanguage().equals(target))
+            throw new BadRequestException("content.audioLang: a hang nyelve egyezzen a kurzus célnyelvével.");
         var content=exercise.getContent();
-        for(String field:List.of("questionLang","answerLang","imageAltLang")) if(content.get(field)!=null)
+        for(String field:List.of("questionLang","answerLang","imageAltLang","audioLang","audioAlternativeLang")) if(content.get(field)!=null)
             requireCourseLanguage(content.get(field),target);
         for(String field:List.of("questionParts","hintParts")) if(content.get(field) instanceof List<?> parts)
             for(var part:parts) if(part instanceof java.util.Map<?,?> segment) requireCourseLanguage(segment.get("lang"),target);
-        for(String field:List.of("question","hint","imageAlt")) if(content.get(field) instanceof String text)
+        for(String field:List.of("question","hint","imageAlt","audioTranscript","audioAlternative")) if(content.get(field) instanceof String text)
             com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
         if(content.get("options") instanceof List<?> options)for(var option:options)
             if(option instanceof String text)com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);

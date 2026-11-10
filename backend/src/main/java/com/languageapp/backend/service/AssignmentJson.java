@@ -39,5 +39,8 @@ class AssignmentJson {
 
     List<AnswerDetail> answers(String value) { return answers.readValue(value); }
     List<UUID> allocation(String value) { return allocation.readValue(value); }
+    List<com.languageapp.backend.entity.LessonAttempt.AllocatedExercise> audioAllocation(String value) {
+        return legacy(mapper.readerFor(new TypeReference<List<com.languageapp.backend.entity.LessonAttempt.AllocatedExercise>>() { })).readValue(value);
+    }
     AssignmentDraftRequest draft(String value) { return draft.readValue(value); }
 }

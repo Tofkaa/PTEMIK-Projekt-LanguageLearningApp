@@ -10,4 +10,5 @@ public class ExerciseImportRequest {
     private Map<String, Object> content;
     private Map<String, Object> correctAnswer;
     private String imageUrl;
+    private String audioUrl;
 }

@@ -248,6 +248,22 @@ class DynamicCourseWorkflowPersistenceTest {
         imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor);assertEquals(before+1,count("lesson_topics"));
         assertThrows(ConflictException.class,()->imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor));assertEquals(before+1,count("lesson_topics"));
     }
+    @Test void versionedAudioImportValidatesMediaPathsAndPersistsProtectedMetadata() {
+        var r=request(course("it"),"it",false);var tree=(tools.jackson.databind.node.ObjectNode)r.document().deepCopy();
+        var exercise=(tools.jackson.databind.node.ObjectNode)tree.path("items").get(0).path("lessons").get(0).path("exercises").get(0);
+        exercise.put("audioUrl","http://untrusted.test/audio.mp3");
+        var content=(tools.jackson.databind.node.ObjectNode)exercise.path("content");
+        content.put("audioLang","it");content.put("audioTranscript","Mela.");content.put("audioAlternative","Translate: alma");
+        content.put("audioAlternativeLang","hu");content.put("audioAlternativeInAssignments",false);
+        var request=new CurriculumImportService.Request(r.level(),r.courseId(),null,null,tree);String actor=actor();
+        var bad=assertThrows(BadRequestException.class,()->imports.preview(request,actor));
+        assertTrue(bad.getMessage().contains("$.items[0].lessons[0].exercises[0].audioUrl"));
+        exercise.put("audioUrl","https://res.cloudinary.com/demo/video/upload/mela.mp3");
+        var preview=imports.preview(request,actor);assertEquals("Mela.",preview.sampleExercises().getFirst().getContent().get("audioTranscript"));
+        imports.commit(new CurriculumImportService.Commit(request,preview.previewToken()),actor);
+        assertEquals(1,jdbc.queryForObject("select count(*) from exercises e join lessons l on l.lesson_id=e.lesson_id join lesson_topics t on t.topic_id=l.topic_id where t.course_id=? and e.audio_url=? and e.content->>'audioTranscript'='Mela.'",Integer.class,r.courseId(),exercise.path("audioUrl").asText()));
+    }
+
     @Test void laterInvalidExerciseHasAnExactPathAndWritesNothing(){
         var r=request(course("it"),"it",false);var tree=(tools.jackson.databind.node.ObjectNode)r.document().deepCopy();
         ((tools.jackson.databind.node.ObjectNode)tree.path("items").get(0).path("lessons").get(0).path("exercises").get(0)).put("type","UNSUPPORTED");

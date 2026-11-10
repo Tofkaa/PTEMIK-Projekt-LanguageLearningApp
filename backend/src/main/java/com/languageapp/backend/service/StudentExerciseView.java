@@ -6,7 +6,7 @@ import java.util.*;
 /** Detached prompt-only transport copies; never remove fields from managed curriculum entities. */
 public final class StudentExerciseView {
     private StudentExerciseView() { }
-    private static final Set<String> SOLUTION_KEYS=Set.of("answer","correctanswer","servercorrectanswer","answerhash","correct","iscorrect","solution","solutions","solutionhash","explanation");
+    private static final Set<String> SOLUTION_KEYS=Set.of("answer","correctanswer","servercorrectanswer","answerhash","correct","iscorrect","solution","solutions","solutionhash","explanation","audiotranscript");
     private static final Set<String> HINT_KEYS=Set.of("hint","hintparts","hintdirection");
     public static List<Exercise> exercises(List<Exercise> exercises,boolean strict) {
         return exercises.stream().map(source -> {
@@ -16,7 +16,12 @@ public final class StudentExerciseView {
         }).toList();
     }
     public static List<com.languageapp.backend.dto.response.ExerciseSnapshot> responses(List<Exercise> exercises, boolean strict) {
-        return exercises(exercises,strict).stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::from).toList();
+        return exercises(exercises,strict).stream().map(view -> {
+            if (view.getContent()!=null && !Boolean.TRUE.equals(view.getContent().get("audioAlternativeInAssignments"))) {
+                view.getContent().remove("audioAlternative"); view.getContent().remove("audioAlternativeLang");
+            }
+            return com.languageapp.backend.dto.response.ExerciseSnapshot.from(view);
+        }).toList();
     }
     private static Map<String,Object> clean(Map<String,Object> source,boolean strict) {
         if(source==null)return null;

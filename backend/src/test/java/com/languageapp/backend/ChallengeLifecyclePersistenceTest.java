@@ -181,9 +181,20 @@ class ChallengeLifecyclePersistenceTest {
         assertEquals(before,jdbc.queryForList("select * from results where challenge_id=? order by result_id",f.challenge()));assertEquals(2,count("lesson_attempts",f.challenge()));assertEquals(2,count("results",f.challenge()));
         assertThrows(ConflictException.class,() -> start(f,f.challenger()));
     }
+    @Test void audioPracticeHidesTranscriptAndUsesTheAllocatedServerFeedback() {
+        Fixture f=fixture();tx.executeWithoutResult(status -> em.createQuery("select e from Exercise e where e.lesson.lessonId=:id",Exercise.class).setParameter("id",f.lesson().getLessonId()).getResultList().forEach(e -> {
+            e.setType("MULTIPLE_CHOICE");e.setContent(Map.of("question","Listen","options",List.of("apple","pear"),"audioTranscript","apple"));
+        }));
+        var practice=lessons.startAttempt(f.lesson().getLessonId(),f.challenger().getEmail(),null,null);
+        for(var e:practice.exercises()) {assertNull(e.getAnswerHash());assertFalse(e.getContent().containsKey("audioTranscript"));}
+        var first=practice.exercises().getFirst();
+        var checked=evaluation.checkAttemptExercise(f.lesson().getLessonId(),practice.attemptId(),first.getExerciseId(),f.challenger().getEmail(),"apple");
+        assertTrue(checked.isCorrect());assertEquals("apple",checked.getAudioTranscript());
+    }
+
     @Test void publicPracticeHashIsOnlyFeedbackAndChallengeChoicesUseTheServerSnapshot() throws Exception {
         Fixture f=fixture();tx.executeWithoutResult(status -> em.createQuery("select e from Exercise e where e.lesson.lessonId=:id",Exercise.class).setParameter("id",f.lesson().getLessonId()).getResultList().forEach(e -> {
-            e.setType("MULTIPLE_CHOICE");e.setContent(Map.of("question","Choose","options",List.of("apple","pear"),"answerHash","embedded-legacy-hash"));
+            e.setAudioUrl(null);e.setType("MULTIPLE_CHOICE");e.setContent(Map.of("question","Choose","options",List.of("apple","pear"),"answerHash","embedded-legacy-hash"));
         }));
         var practice=lessons.startAttempt(f.lesson().getLessonId(),f.challenger().getEmail(),null,null);
         for(var e:practice.exercises())assertNotNull(e.getAnswerHash());

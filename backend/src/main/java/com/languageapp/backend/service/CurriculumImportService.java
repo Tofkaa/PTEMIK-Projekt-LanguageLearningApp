@@ -129,7 +129,7 @@ public class CurriculumImportService {
             for(int e=0;e<lesson.getExercises().size();e++)validateExercise(node.path("exercises").get(e),lesson.getExercises().get(e),language,here+".exercises["+e+"]");
     }
     private void validateExercise(JsonNode node,ExerciseImportRequest exercise,String language,String path) {
-        requireFields(node,Set.of("type","difficulty","content","correctAnswer","imageUrl"),path);
+        requireFields(node,Set.of("type","difficulty","content","correctAnswer","imageUrl","audioUrl"),path);
         try{curriculum.validateCourseExercise(language,exercise);}catch(BadRequestException bad){throw at(path,bad);}
     }
     private void requireFields(JsonNode node,Set<String> allowed,String path) {
@@ -137,7 +137,7 @@ public class CurriculumImportService {
         for(String field:node.propertyNames())if(!allowed.contains(field))throw new BadRequestException(path+"."+field+": ismeretlen mező.");
     }
     private <T>T convert(JsonNode node,Class<T> type,String path){try{return json.treeToValue(node,type);}catch(RuntimeException invalid){throw new BadRequestException(path+": hibás mezőtípus vagy szerkezet.");}}
-    private BadRequestException at(String path,BadRequestException bad){return new BadRequestException(path+": "+bad.getMessage());}
+    private BadRequestException at(String path,BadRequestException bad){String message=bad.getMessage();return new BadRequestException(path+(message.startsWith("audioUrl:") || message.startsWith("content.") ? "." : ": ")+message);}
     private Preview token(Preview p,String token){return new Preview(p.courseId(),p.courseTitle(),p.languageCode(),p.level(),p.legacy(),p.topics(),p.lessons(),p.exercises(),p.titles(),p.sampleExercises(),token);}
     private String hash(byte[] bytes){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));}catch(GeneralSecurityException impossible){throw new IllegalStateException(impossible);}}
     private String sign(String value){try{Mac mac=Mac.getInstance("HmacSHA256");mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8),"HmacSHA256"));return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(value.getBytes(StandardCharsets.US_ASCII)));}catch(GeneralSecurityException impossible){throw new IllegalStateException(impossible);}}

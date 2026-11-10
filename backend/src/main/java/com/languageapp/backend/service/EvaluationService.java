@@ -256,7 +256,9 @@ public class EvaluationService {
             } else {
                 String question = exercise.getContent() != null && exercise.getContent().containsKey("question")
                         ? String.valueOf(exercise.getContent().get("question")) : "Unknown question";
-                mistakes.add(new MistakeDTO(exercise.getExerciseId(),question,firstAnswer,rawExpected));
+                var mistake = new MistakeDTO(exercise.getExerciseId(),question,firstAnswer,rawExpected);
+                if(exercise.getAudioUrl()!=null) mistake.setExercise(com.languageapp.backend.dto.response.ExerciseSnapshot.from(exercise));
+                mistakes.add(mistake);
                 if (retry != null && cleanExpected.equals(normalizeText((String)retry.getAnswer()))) {
                     correctCount++;
                     potentialXp += XP_PER_CORRECT_ANSWER / 2;
@@ -358,7 +360,7 @@ public class EvaluationService {
         return checkExerciseAnswer(exercise, answer);
     }
 
-    private ExerciseCheckResponse checkExerciseAnswer(Exercise exercise, String userAnswer) {
+    ExerciseCheckResponse checkExerciseAnswer(Exercise exercise, String userAnswer) {
 
         String rawExpected = expectedAnswer(exercise);
         String normExpected = normalizeText(rawExpected);
@@ -367,7 +369,7 @@ public class EvaluationService {
         if (normExpected.equals(normUser)) {
             return ExerciseCheckResponse.builder()
                     .isCorrect(true).isAlmostCorrect(false)
-                    .feedbackMessage("Helyes válasz!").build();
+                    .feedbackMessage("Helyes válasz!").audioTranscript(audioTranscript(exercise)).build();
         }
 
         boolean isAlmostCorrect = false;
@@ -398,7 +400,12 @@ public class EvaluationService {
                 .isCorrect(false)
                 .isAlmostCorrect(isAlmostCorrect)
                 .feedbackMessage(feedbackMsg)
+                .audioTranscript(isAlmostCorrect ? null : audioTranscript(exercise))
                 .build();
+    }
+
+    private String audioTranscript(Exercise exercise) {
+        return exercise.getAudioUrl()!=null && exercise.getContent()!=null && exercise.getContent().get("audioTranscript") instanceof String text ? text : null;
     }
 
     private void requireExpectedAnswer(String answer) {

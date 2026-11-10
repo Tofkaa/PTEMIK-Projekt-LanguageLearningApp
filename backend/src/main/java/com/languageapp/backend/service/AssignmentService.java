@@ -477,9 +477,11 @@ public class AssignmentService {
         if (s.getFinishedAt() != null || (!s.getAssignment().isAllowLateSubmission()
                 && timing.deadline() != null && !clock.instant().isBefore(timing.deadline())))
             throw new com.languageapp.backend.exception.ConflictException("A próbálkozás már lezárult vagy lejárt.");
-        if (s.getAllocatedExerciseIds() == null || allocation.sessionExercises(s).stream().noneMatch(e -> e.getExerciseId().equals(exerciseId)))
+        if (s.getAllocatedExerciseIds() == null)
             throw new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban.");
-        return evaluationService.checkSingleExercise(exerciseId, answer);
+        Exercise allocated = allocation.sessionExercises(s).stream().filter(e -> e.getExerciseId().equals(exerciseId)).findFirst()
+                .orElseThrow(() -> new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban."));
+        return allocated.getAudioUrl()==null ? evaluationService.checkSingleExercise(exerciseId, answer) : evaluationService.checkExerciseAnswer(allocated, answer);
     }
 
     /**

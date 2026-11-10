@@ -68,6 +68,35 @@ class AssignmentFeedbackPersistenceTest {
         var started=service.startAssignment(f.assignment(),f.student().getEmail());var chosen=started.getExercises().getFirst().getExerciseId();
         return new Fixture(f.assignment(),f.room(),started.getSessionId(),chosen,chosen.equals(f.exercise())?f.unallocated():f.exercise(),f.student(),f.teacher(),f.outsider());
     }
+    @ParameterizedTest @CsvSource({"false","true"})
+    void audioSnapshotAndTranscriptRespectRecoveryFeedbackAndPublication(boolean feedback) throws Exception {
+        var f=fixture(true,feedback);
+        // Simulate the first allocation of a legacy session after the audio migration.
+        tx.executeWithoutResult(status -> {
+            var e=em.find(Exercise.class,f.exercise());e.setAudioUrl("/media/audio/original.mp3");
+            e.setContent(Map.of("question","Hallgasd meg!","audioTranscript","protected-transcript","audioLang","en",
+                    "audioAlternative","protected-alternative","audioAlternativeInAssignments",false));
+            em.find(AssignmentSession.class,f.session()).setAllocatedAudioExercises(null);
+        });
+        var recovered=service.recoverSession(f.session(),f.student().getEmail());
+        assertEquals("/media/audio/original.mp3",recovered.sessionData().getExercises().getFirst().getAudioUrl());
+        tx.executeWithoutResult(status -> {var e=em.find(Exercise.class,f.exercise());e.setAudioUrl("/media/audio/changed.mp3");
+            e.setContent(Map.of("question","Changed"));e.setCorrectAnswer(Map.of("answer","changed"));});
+        String body=mvc.perform(get("/api/assignments/sessions/"+f.session()).header("Authorization",auth(f.student())))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(body.contains("original.mp3"));assertFalse(body.contains("protected-transcript"));assertFalse(body.contains("protected-alternative"));
+        if(feedback) assertEquals("protected-transcript",service.checkSessionExercise(f.session(),f.exercise(),f.student().getEmail(),"definitely wrong").getAudioTranscript());
+        else assertThrows(ForbiddenException.class,()->service.checkSessionExercise(f.session(),f.exercise(),f.student().getEmail(),"definitely wrong"));
+        finish(f);
+        var response=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();
+        assertEquals(feedback,response.isResultsAvailable());
+        if(!feedback) assertTrue(response.getAnswers().isEmpty());
+        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        var published=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();
+        assertEquals("protected-transcript",published.getAnswers().getFirst().getExercise().getContent().get("audioTranscript"));
+        assertEquals("/media/audio/original.mp3",published.getAnswers().getFirst().getExercise().getAudioUrl());
+    }
+
     String auth(User u){var session=refresh.createSession(u.getUserId());return "Bearer "+jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(u.getEmail()).password("test-only").authorities("ROLE_"+u.getRole().name()).build(),session.id());}
     String check(Fixture f,UUID exercise){return "/api/assignments/sessions/"+f.session()+"/exercises/"+exercise+"/check";}
     String expected(Fixture f){return tx.execute(s->String.valueOf(em.find(Exercise.class,f.exercise()).getCorrectAnswer().get("answer")));}

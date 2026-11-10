@@ -88,13 +88,13 @@ class MigrationBootstrapPersistenceTest {
     }
 
     @Test void freshStartupUsesVersionedMigrationsAndValidatedSchema(){
-        assertEquals(7,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));
+        assertEquals(8,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));
         assertEquals(10,jdbc.queryForObject("select count(*) from pg_indexes where indexname like 'idx_r24_%'",Integer.class));
         assertEquals("validate",environment.getRequiredProperty("spring.jpa.hibernate.ddl-auto"));
     }
     @Test void twoFreshReplicaInitializersConvergeOnOneHistory() throws Exception {
         var source=copy();together(()->migrate(source),()->migrate(source));var db=new JdbcTemplate(source);
-        assertEquals(7,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
+        assertEquals(8,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
         assertEquals(1,db.queryForObject("select count(*) from pg_tables where tablename='bootstrap_seed_history'",Integer.class));
     }
     @Test void twoLegacyReplicasAdoptOnlyTheVerifiedSchemaWithoutChangingExistingData() throws Exception {
@@ -137,7 +137,7 @@ class MigrationBootstrapPersistenceTest {
         assertNull(db.queryForObject("select to_regclass('bootstrap_seed_history')",String.class));
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history",Integer.class));
         db.update("update users set auth_provider='LOCAL' where user_id=?",id);migrate(source);
-        assertEquals(7,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
+        assertEquals(8,db.queryForObject("select count(*) from flyway_schema_history where success",Integer.class));
         assertEquals(123,db.queryForObject("select xp from users where user_id=?",Integer.class,id));
     }
     @Test void migrationChecksumMismatchStopsStartupAndIsNeverRepairedAutomatically() throws Exception {

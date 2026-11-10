@@ -54,6 +54,9 @@ public class AssignmentSession {
     @Column(columnDefinition = "TEXT")
     private String allocatedExerciseIds;
     @Column(columnDefinition = "TEXT")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String allocatedAudioExercises;
+    @Column(columnDefinition = "TEXT")
     private String draftState;
     /** Input revision while open; publication revision after the attempt is finished. */
     @Column(nullable = false, columnDefinition = "bigint default 0")
