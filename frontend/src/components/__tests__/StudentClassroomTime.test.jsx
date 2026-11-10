@@ -50,6 +50,21 @@ describe('scheduled classroom assignment', () => {
         vi.clearAllMocks();
     });
 
+    it.each([
+        [true, true, 1, false, true],
+        [false, false, 1, false, true],
+        [true, false, 1, false, false],
+        [true, false, 1, true, true],
+        [true, true, 0, false, false],
+    ])('result access follows publication policy (test=%s, feedback=%s, attempts=%s, graded=%s)', async (test, hasFeedback, attemptsUsed, hasGradedSession, visible) => {
+        vi.useRealTimers();
+        assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId:'assignment', title:'Result', completed:true, test, hasFeedback, attemptsUsed, hasGradedSession }] });
+        await openClassroom();
+        fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
+        expect(screen.queryByRole('button', {name:'Eredmény megtekintése: Result'}) !== null).toBe(visible);
+        if (!visible) expect(screen.getByRole('button', {name:'Eredmény (Hamarosan)'})).toBeDisabled();
+    });
+
     it('shows a publication notice instead of null scores or a hidden answer from another attempt', async () => {
         vi.useRealTimers();
         assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true }] });

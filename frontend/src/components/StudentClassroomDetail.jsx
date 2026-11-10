@@ -311,7 +311,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                                                 </div>
                                                 
                                                <div className="mt-auto d-grid gap-2">
-                                                    {a.hasGradedSession ? (
+                                                    {(a.hasGradedSession || (a.attemptsUsed > 0 && (a.test === false || a.hasFeedback === true))) ? (
                                                         <Button 
                                                             aria-label={`Eredmény megtekintése: ${a.title}`}
                                                             variant="success" 
