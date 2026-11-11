@@ -7,6 +7,7 @@ import { adminApi } from '../../services/adminApi';
 import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
 import LearningFeedback from '../LearningFeedback';
+import TotpRecoveryDialog from './TotpRecoveryDialog';
 
 const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
 
@@ -18,6 +19,7 @@ const UserManagement = () => {
     const { items: users, setItems: setUsers, isLoading, pending: isRefreshing } = list;
     const [message, setMessage] = useState({ text: '', type: '' });
     const [busyUserId, setBusyUserId] = useState(null);
+    const [recoveryTarget, setRecoveryTarget] = useState(null);
     const mutationPending = useRef(false);
     const fetchPending = { current: isRefreshing };
     const id = useId();
@@ -179,6 +181,11 @@ const UserManagement = () => {
                                                 <span aria-hidden="true">♻️</span> Visszaállítás
                                             </Button>
                                         )}
+                                        {!isSelf && !isDeleted && u.active && u.totpEnabled && <Button type="button"
+                                            variant="outline-warning" size="sm" className="mt-2"
+                                            disabled={busyUserId !== null || isRefreshing}
+                                            aria-label={`Kétfaktoros helyreállítás: ${u.name} (${u.email})`}
+                                            onClick={() => setRecoveryTarget(u)}>Kétfaktoros helyreállítás</Button>}
                                     </td>
                                 </tr>
                             )
@@ -188,6 +195,14 @@ const UserManagement = () => {
                 </Table>
             </div>
             <ListNavigation list={list} label="Felhasználók" disabled={busyUserId !== null} />
+            {recoveryTarget && <TotpRecoveryDialog target={recoveryTarget} onCancel={() => setRecoveryTarget(null)}
+                onSuccess={() => {
+                    setUsers(previous => previous.map(user => user.userId === recoveryTarget.userId
+                        ? { ...user, totpEnabled: false } : user));
+                    setRecoveryTarget(null);
+                    setMessage({ type: 'success', text: 'A kétfaktoros hozzáférés helyreállítva.' });
+                    window.dispatchEvent(new Event('adminActionOccurred'));
+                }} />}
         </div>
     );
 };

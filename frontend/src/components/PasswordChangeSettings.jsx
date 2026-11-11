@@ -4,19 +4,21 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api.jsx';
 import LearningFeedback from './LearningFeedback';
+import AccountChangeFactorField from './AccountChangeFactorField';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 
-export default function PasswordChangeSettings() {
+export default function PasswordChangeSettings({ secondFactorRequired }) {
     const { logout } = useAuth();
     const navigate = useNavigate();
     const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    const [secondFactorCode, setSecondFactorCode] = useState('');
     const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
     const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
     // --- PASSWORD CHANGE LOGIC
     const handleSavePassword = async (e) => {
         e.preventDefault();
-        if (isUpdatingPassword) return;
+        if (isUpdatingPassword || (secondFactorRequired && !secondFactorCode.trim())) return;
         setPasswordMessage({ type: '', text: '' });
 
         if (passwords.newPassword !== passwords.confirmPassword) {
@@ -31,10 +33,12 @@ export default function PasswordChangeSettings() {
         try {
             await api.put('/users/me/password', {
                 currentPassword: passwords.currentPassword,
-                newPassword: passwords.newPassword
+                newPassword: passwords.newPassword,
+                ...(secondFactorRequired && { secondFactorCode: secondFactorCode.trim() }),
             });
 
             setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            setSecondFactorCode('');
             // Clear local authentication immediately; logout serializes cookie cleanup with refresh/login.
             void logout();
             navigate('/login', { replace: true, state: { successMessage:
@@ -103,11 +107,14 @@ export default function PasswordChangeSettings() {
                 />
             </Form.Group>
 
+            {secondFactorRequired && <AccountChangeFactorField id="settings-password-factor" value={secondFactorCode}
+                onChange={setSecondFactorCode} busy={isUpdatingPassword} />}
             <Button
                 variant="info"
                 type="submit"
                 className="fw-bold text-dark px-4"
-                aria-disabled={isUpdatingPassword || !passwords.currentPassword || !passwords.newPassword || !passwords.confirmPassword}
+                aria-disabled={isUpdatingPassword || !passwords.currentPassword || !passwords.newPassword ||
+                    !passwords.confirmPassword || (secondFactorRequired && !secondFactorCode.trim())}
                 aria-busy={isUpdatingPassword}
             >
                 {isUpdatingPassword && <Spinner size="sm" aria-hidden="true" className="me-2" />}Jelszó frissítése

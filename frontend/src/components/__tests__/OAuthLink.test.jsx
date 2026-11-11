@@ -58,6 +58,18 @@ it('missing proof never sends an API request', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('hiányzik');expect(api.post).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Összekapcsolás megerősítése' })).not.toBeInTheDocument();
 });
+it('sends a fresh factor only when confirming a protected link', async () => {
+    api.post.mockResolvedValueOnce({ data: { ...review, secondFactorRequired: true } }).mockResolvedValueOnce({});
+    render(page());
+    const factor = await screen.findByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
+    fireEvent.submit(factor.closest('form'));
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/oauth-links/preview', { proof: 'test-proof' }, { skipGlobalError: true });
+    fireEvent.change(factor, { target: { value: '123456' } });
+    fireEvent.submit(factor.closest('form'));
+    await screen.findByRole('heading', { name: 'Beállítások' });
+    expect(api.post).toHaveBeenLastCalledWith('/oauth-links/confirm',
+        { proof: 'test-proof', confirmed: true, secondFactorCode: '123456' }, { skipGlobalError: true });
+});
 it('wrong/expired approval shows a recoverable error without confirmation', async () => {
     api.post.mockRejectedValue({ response: { data: { message: 'Érvénytelen vagy lejárt.' } } });render(page());
     expect(await screen.findByRole('alert')).toHaveTextContent('lejárt');

@@ -389,6 +389,47 @@ describe('persistent settings feedback and grading', () => {
         expect(screen.getByRole('status')).toHaveTextContent('E-mail cím sikeresen frissítve! Jelentkezz be az új e-mail címeddel.');
     });
 
+    it('requires a second factor in the password and email request forms when enabled', async () => {
+        const previousUser = auth.user;
+        auth.user = { ...previousUser, verified: true };
+        sessionStorage.setItem('settingsActiveTab', 'security');
+        api.get.mockImplementation(async url => ({ data: url === '/users/me/totp'
+            ? { enabled: true, available: true, devices: [], remainingRecoveryCodes: 10 }
+            : [] }));
+        api.put.mockRejectedValueOnce({ response: { data: { message: 'Hibás jelszó.' } } });
+        try {
+            render(<MemoryRouter><Settings /></MemoryRouter>);
+            const [emailFactor, passwordFactor] = await screen.findAllByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
+            const change = (input, value) => fireEvent.change(input, { target: { value } });
+            change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), 'old-password');
+            change(screen.getByLabelText('Új jelszó', { exact: true }), 'Updated-unique-2026!');
+            change(screen.getByLabelText('Új jelszó megerősítése'), 'Updated-unique-2026!');
+            const passwordSubmit = screen.getByRole('button', { name: 'Jelszó frissítése' }).closest('form');
+            fireEvent.submit(passwordSubmit);
+            expect(api.put).not.toHaveBeenCalled();
+            change(passwordFactor, '123456');
+            fireEvent.submit(passwordSubmit);
+            expect(api.put).toHaveBeenCalledWith('/users/me/password', expect.objectContaining({ secondFactorCode: '123456' }));
+            await screen.findByText('Hibás jelszó.');
+
+            change(screen.getByLabelText('Új e-mail cím'), 'new@example.test');
+            change(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)'), 'old-password');
+            const emailSubmit = screen.getByRole('button', { name: 'Ellenőrző kód küldése' }).closest('form');
+            fireEvent.submit(emailSubmit);
+            expect(api.post).not.toHaveBeenCalled();
+            change(emailFactor, '654321');
+            fireEvent.submit(emailSubmit);
+            expect(api.post).toHaveBeenCalledWith('/users/me/email-change/request', expect.objectContaining({ secondFactorCode: '654321' }));
+            const addressCode = await screen.findByLabelText('6-jegyű ellenőrző kód (OTP)');
+            expect(emailFactor).not.toBeInTheDocument();
+            change(addressCode, '432109');
+            fireEvent.submit(addressCode.closest('form'));
+            expect(api.post).toHaveBeenLastCalledWith('/users/me/email-change/verify', { otpCode: '432109' });
+        } finally {
+            auth.user = previousUser;
+        }
+    });
+
     it('retains a failed grade for retry and restores the same row after publication', async () => {
         assignmentApi.getAssignmentSessions.mockResolvedValue({ data: [{ sessionId: 'session', studentName: 'Diák', teacherScore: null,
             finalScore: 80, answers: [], finishedAt: '2026-10-18T12:00:00Z' }] });

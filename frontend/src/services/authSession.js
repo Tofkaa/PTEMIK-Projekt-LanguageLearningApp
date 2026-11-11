@@ -3,6 +3,7 @@ import { CanceledError } from 'axios';
 let epoch = 0;
 let remember = false;
 let cookieQueue = Promise.resolve();
+let sessionRotation = null;
 const listeners = new Set();
 const validToken = value => typeof value === 'string' && value.trim() !== '' && value !== 'null' && value !== 'undefined';
 
@@ -56,6 +57,17 @@ export const tokenSessionId = token => {
         return typeof sid === 'string' ? sid : null;
     } catch { return null; }
 };
+
+export const storeRotatedAccessToken = (token, expectedEpoch) => {
+    const from = tokenSessionId(getAccessToken() || '');
+    storeAccessToken(token, expectedEpoch);
+    sessionRotation = { epoch: expectedEpoch, from, to: tokenSessionId(token) };
+};
+
+export const isExpectedSessionRotation = (snapshot, refreshedSid) =>
+    Boolean(refreshedSid && sessionRotation?.epoch === snapshot.epoch
+        && sessionRotation.from === tokenSessionId(snapshot.token || '')
+        && sessionRotation.to === refreshedSid && tokenSessionId(getAccessToken() || '') === refreshedSid);
 
 /**
  * Serializes requests that can change the shared refresh-token cookie.

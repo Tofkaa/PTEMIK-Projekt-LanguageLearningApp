@@ -4,12 +4,14 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api.jsx';
 import LearningFeedback from './LearningFeedback';
+import AccountChangeFactorField from './AccountChangeFactorField';
 
-export default function EmailChangeSettings() {
+export default function EmailChangeSettings({ secondFactorRequired }) {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [emailStep, setEmailStep] = useState('REQUEST'); // 'REQUEST' vagy 'VERIFY'
     const [emailForm, setEmailForm] = useState({ newEmail: '', currentPassword: '', otpCode: '' });
+    const [secondFactorCode, setSecondFactorCode] = useState('');
     const [isProcessingEmail, setIsProcessingEmail] = useState(false);
     const [emailMessage, setEmailMessage] = useState({ type: '', text: '' });
     const emailCodeRef = useRef(null);
@@ -23,15 +25,17 @@ export default function EmailChangeSettings() {
 
     const handleRequestEmailChange = async (e) => {
         e.preventDefault();
-        if (isProcessingEmail) return;
+        if (isProcessingEmail || (secondFactorRequired && !secondFactorCode.trim())) return;
         setEmailMessage({ type: '', text: '' });
         setIsProcessingEmail(true);
 
         try {
             await api.post('/users/me/email-change/request', {
                 newEmail: emailForm.newEmail.trim(),
-                currentPassword: emailForm.currentPassword
+                currentPassword: emailForm.currentPassword,
+                ...(secondFactorRequired && { secondFactorCode: secondFactorCode.trim() }),
             });
+            setSecondFactorCode('');
             setEmailStep('VERIFY');
             setEmailMessage({
                 type: 'info',
@@ -105,6 +109,8 @@ export default function EmailChangeSettings() {
                     />
                 </Form.Group>
 
+                {secondFactorRequired && <AccountChangeFactorField id="settings-email-factor" value={secondFactorCode}
+                    onChange={setSecondFactorCode} busy={isProcessingEmail} />}
                 <p id="settings-email-request-help" className="small text-secondary">
                     Az ellenőrző kód a kérés indításától számított 15 percig érvényes. Lejárat után új kódot kérhetsz.
                 </p>
@@ -113,7 +119,8 @@ export default function EmailChangeSettings() {
                     variant="info"
                     type="submit"
                     className="fw-bold text-dark px-4"
-                    aria-disabled={isProcessingEmail || !emailForm.newEmail || !emailForm.currentPassword}
+                    aria-disabled={isProcessingEmail || !emailForm.newEmail || !emailForm.currentPassword ||
+                        (secondFactorRequired && !secondFactorCode.trim())}
                     aria-busy={isProcessingEmail}
                 >
                     {isProcessingEmail && <Spinner size="sm" aria-hidden="true" className="me-2" />}Ellenőrző kód küldése

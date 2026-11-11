@@ -27,6 +27,10 @@ const SystemLogs = () => {
                 return <Badge bg="success" className="shadow-sm">VISSZAÁLLÍTÁS <span aria-hidden="true">♻️</span></Badge>;
             case 'ROLE_CHANGED':
                 return <Badge bg="warning" text="dark" className="shadow-sm">JOGOSULTSÁG <span aria-hidden="true">👑</span></Badge>;
+            case 'TOTP_RECOVERY':
+                return <Badge bg="warning" text="dark">Kétfaktoros helyreállítás</Badge>;
+            case 'TOTP_OPERATOR_RECOVERY':
+                return <Badge bg="warning" text="dark">Üzemeltetői kétfaktoros helyreállítás</Badge>;
             
             // Tananyag CMS - Új elemek (Import)
             case 'CURRICULUM_IMPORTED':
@@ -97,8 +101,12 @@ const SystemLogs = () => {
                                             {formatToLocalTimestamp(log.loggedAt)}
                                         </td>
                                         <td>
-                                            <div className="fw-bold text-light">{log.admin?.name || 'Ismeretlen'}</div>
-                                            <div className="text-secondary small">{log.admin?.email}</div>
+                                            {log.actionType === 'TOTP_OPERATOR_RECOVERY'
+                                                ? <div className="fw-bold text-light">Helyi üzemeltető</div>
+                                                : <>
+                                                    <div className="fw-bold text-light">{log.admin?.name || 'Ismeretlen'}</div>
+                                                    <div className="text-secondary small">{log.admin?.email}</div>
+                                                </>}
                                         </td>
                                         <td>
                                             {getActionBadge(log.actionType)}

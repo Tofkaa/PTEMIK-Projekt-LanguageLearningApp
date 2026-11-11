@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Container } from 'react-bootstrap';
+import { Button, Container, Form } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import LearningFeedback from '../components/LearningFeedback';
+import AccountChangeFactorField from '../components/AccountChangeFactorField';
 import { useAuth } from '../context/AuthContext';
 
 export default function OAuthLinkConfirmation() {
@@ -15,6 +16,7 @@ function Confirmation() {
     // Capture once before clearing the address bar; never persist this proof in browser storage.
     const [proof] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('proof'));
     const [preview, setPreview] = useState(null);
+    const [secondFactorCode, setSecondFactorCode] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const heading = useRef(null);
@@ -38,10 +40,15 @@ function Confirmation() {
     const back = message => {
         if (mounted.current) navigate('/settings', { replace: true, state: { settingsTab: 'security', oauthLinkMessage: message } });
     };
-    const confirm = async () => {
+    const confirm = async event => {
+        event.preventDefault();
+        if (busy || (preview.secondFactorRequired && !secondFactorCode.trim())) return;
         setBusy(true); setError('');
         try {
-            await api.post('/oauth-links/confirm', { proof, confirmed: true }, { skipGlobalError: true });
+            await api.post('/oauth-links/confirm', {
+                proof, confirmed: true,
+                ...(preview.secondFactorRequired && { secondFactorCode: secondFactorCode.trim() }),
+            }, { skipGlobalError: true });
             back('A belépési módot sikeresen hozzákapcsoltuk a fiókodhoz.');
         } catch (failure) { setError(failure.response?.data?.message || 'Az összekapcsolás nem sikerült.'); }
         finally { setBusy(false); }
@@ -60,8 +67,12 @@ function Confirmation() {
             <p>LanguageApp-fiók: <strong>{preview.accountEmail}</strong></p>
             <p>Hozzákapcsolandó {preview.provider === 'google' ? 'Google' : 'Discord'}-fiók: <strong>{preview.providerEmail}</strong></p>
             <p>Csak akkor erősítsd meg, ha mindkét fiók a tiéd. Az e-mail-címed és az előrehaladásod megmarad.</p>
-            <Button disabled={busy} onClick={confirm}>Összekapcsolás megerősítése</Button>{' '}
-            <Button variant="outline-secondary" disabled={busy} onClick={cancel}>Mégse</Button>
+            <Form onSubmit={confirm}>
+                {preview.secondFactorRequired && <AccountChangeFactorField id="oauth-link-factor" value={secondFactorCode}
+                    onChange={setSecondFactorCode} busy={busy} />}
+                <Button type="submit" disabled={busy}>Összekapcsolás megerősítése</Button>{' '}
+                <Button type="button" variant="outline-secondary" disabled={busy} onClick={cancel}>Mégse</Button>
+            </Form>
         </>}
         {(!proof || error) && <Button variant="link" onClick={() => back('')}>Vissza a Beállításokhoz</Button>}
     </Container>;

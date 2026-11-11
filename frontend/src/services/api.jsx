@@ -1,7 +1,7 @@
 import { rateLimitMessage } from '../utils/rateLimitMessage';
 import axios from 'axios';
 import { authSnapshot, endSession, getAccessToken, getAuthEpoch, isCurrentAuth, queueAuthCookieOperation,
-    requireCurrentAuth, staleAuthError, storeAccessToken, tokenSessionId } from './authSession';
+    requireCurrentAuth, staleAuthError, storeAccessToken, tokenSessionId, isExpectedSessionRotation } from './authSession';
 
 const api = axios.create({
     baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -39,7 +39,9 @@ export const refreshAccessToken = (snapshot, skipGlobalError) => {
         requireCurrentAuth(snapshot);
         const token = response.data?.accessToken;
         const sid = tokenSessionId(snapshot.token || '');
-        if (sid && sid !== tokenSessionId(token || '')) {
+        const refreshedSid = tokenSessionId(token || '');
+        if (sid && sid !== refreshedSid) {
+            if (isExpectedSessionRotation(snapshot, refreshedSid)) return getAccessToken();
             endSession(snapshot.epoch);
             throw staleAuthError();
         }
@@ -62,7 +64,7 @@ api.interceptors.response.use(response => {
     const request = error.config;
     if (axios.isCancel(error)) return Promise.reject(error);
     if (request?._authEpoch !== undefined && request._authEpoch !== getAuthEpoch()) return Promise.reject(staleAuthError());
-    if (!request || isAuthEndpoint(request)) return Promise.reject(error);
+    if (!request || isAuthEndpoint(request) || request._skipAuthReplay) return Promise.reject(error);
 
     if (error.response?.status === 401 && getAccessToken() && canReplayAfterAuthFailure(request, error.response)) {
         if (request._retry) {

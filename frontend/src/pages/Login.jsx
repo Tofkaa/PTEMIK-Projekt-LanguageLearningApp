@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import LearningFeedback from '../components/LearningFeedback';
+import TotpLoginForm from '../components/TotpLoginForm';
 
 const oauthErrors = new Map([
     ['email_in_use', 'Ehhez az emailcímhez már tartozik fiók. Használd a fiókod korábbi belépési módját.'],
@@ -32,6 +33,7 @@ const Login = () => {
     const [error, setError] = useState(() => typeof location.state?.error === 'string' ? location.state.error
         : oauthErrors.get(new URLSearchParams(location.search).get('oauth_error')) || '');
     const [isLoading, setIsLoading] = useState(false);
+    const [pending, setPending] = useState(null);
 
     const navigate = useNavigate();
     const { authenticate } = useAuth();
@@ -48,11 +50,16 @@ const Login = () => {
         setIsLoading(true);
         
         try {
-           await authenticate({
+            const next = await authenticate({
                 email, 
                 password,
                 rememberMe
             });
+            if (next?.challenge) {
+                setPassword('');
+                setPending({ ...next, destination });
+                return;
+            }
             
             navigate(destination, { replace: true });
 
@@ -66,6 +73,13 @@ const Login = () => {
             setIsLoading(false);
         }
     };
+
+    if (pending) return <main className="auth-page container py-5" style={{ maxWidth: '36rem' }}>
+        <h1 className="h2 mb-4">Bejelentkezés</h1>
+        <TotpLoginForm pending={pending}
+            onComplete={() => navigate(pending.destination, { replace: true })}
+            onCancel={() => setPending(null)} />
+    </main>;
 
    return (
        <Container className="auth-page mt-5">

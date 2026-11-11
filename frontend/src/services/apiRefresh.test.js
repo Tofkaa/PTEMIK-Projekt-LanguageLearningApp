@@ -314,3 +314,33 @@ it('cancels a queued mutation without replaying it while another request complet
     expect(changes).toEqual(['/active']);
     expect(api.defaults.adapter.mock.calls.filter(([config]) => config.url === '/auth/refresh')).toHaveLength(1);
 });
+
+it('keeps a new session when a concurrent read queued its refresh before factor rotation finished', async () => {
+    const token = sid => `header.${btoa(JSON.stringify({ sid }))}.signature`;
+    const old = token('old-session');
+    const updated = token('updated-session');
+    sessionStorage.setItem('token', old);
+    let completeChange;
+    let firstRead = false;
+    api.defaults.adapter = config => {
+        if (config.url === '/users/me/totp/enable') return new Promise(resolve => {
+            completeChange = () => resolve(response(config, { accessToken: updated, codes: [] }));
+        });
+        if (config.url === '/auth/refresh') return Promise.resolve(response(config, { accessToken: updated }));
+        if (!config._retry) { firstRead = true; return reject(config, 401); }
+        expect(config.headers.Authorization).toBe('Bearer ' + updated);
+        return Promise.resolve(response(config, 'profile'));
+    };
+    const { epoch } = session.authSnapshot();
+    const change = session.queueAuthCookieOperation(epoch, async () => {
+        const result = await api.post('/users/me/totp/enable', {}, { _skipAuthReplay: true });
+        session.storeRotatedAccessToken(result.data.accessToken, epoch);
+    });
+    await vi.waitFor(() => expect(completeChange).toBeTypeOf('function'));
+    const profile = api.get('/users/me');
+    await vi.waitFor(() => expect(firstRead).toBe(true));
+    completeChange();
+    await change;
+    expect((await profile).data).toBe('profile');
+    expect(session.getAccessToken()).toBe(updated);
+});

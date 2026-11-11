@@ -152,6 +152,8 @@ export const AuthProvider = ({ children }) => {
         const response = await queueAuthCookieOperation(epoch, () => api.post('/auth/login', credentials, {
             _authEpoch: epoch, timeout: 15000, skipGlobalError: true,
         }));
+        requireCurrentAuth({ epoch });
+        if (response.data.totpChallenge) return { challenge: response.data.totpChallenge, epoch };
         storeAccessToken(response.data.accessToken, epoch);
         const profile = await api.get('/users/me'); requireCurrentAuth({ epoch });
         const next = publishProfile(profile.data, { epoch });
@@ -162,12 +164,25 @@ export const AuthProvider = ({ children }) => {
         const exchange = await queueAuthCookieOperation(epoch, () => api.post('/auth/oauth/exchange', { code }, {
             _authEpoch: epoch, timeout: 15000, skipGlobalError: true,
         }));
+        requireCurrentAuth({ epoch });
+        if (exchange.data.totpChallenge) return { challenge: exchange.data.totpChallenge, epoch };
         storeAccessToken(exchange.data.accessToken, epoch);
         const profile = await api.get('/users/me'); requireCurrentAuth({ epoch });
         const next = publishProfile(profile.data, { epoch });
         // Authentication is complete; optional dictionary data must not hold the callback screen open.
         void fetchVocabularyMap({ epoch }, next); requireCurrentAuth({ epoch });
     }, [fetchVocabularyMap, publishProfile]);
+    const completeTotp = async ({ challenge, epoch }, code, rememberDevice) => {
+        requireCurrentAuth({ epoch });
+        const response = await queueAuthCookieOperation(epoch, () => api.post('/auth/totp', {
+            challenge, code, rememberDevice,
+        }, { _authEpoch: epoch, timeout: 15000, skipGlobalError: true }));
+        storeAccessToken(response.data.accessToken, epoch);
+        const profile = await api.get('/users/me');
+        requireCurrentAuth({ epoch });
+        const next = publishProfile(profile.data, { epoch });
+        void fetchVocabularyMap({ epoch }, next);
+    };
     const logout = async (skipServerCall = false) => {
         clearInvitation(); endSession(); const epoch = getAuthEpoch();
         if (skipServerCall) return;
@@ -234,7 +249,7 @@ export const AuthProvider = ({ children }) => {
         <button type="button" className="btn btn-outline-secondary" onClick={() => logout()}>Kijelentkezés</button>
     </main>;
 
-    return <AuthContext.Provider value={{ user, setUser: updateCurrentUser, login, authenticate, completeOAuthLogin,
+    return <AuthContext.Provider value={{ user, setUser: updateCurrentUser, login, authenticate, completeOAuthLogin, completeTotp,
         logout, vocabularyMap, refreshVocabulary: () => fetchVocabularyMap(authSnapshot()), changeLanguage, updateProfile, syncXp, syncCourseSelection }}>{children}</AuthContext.Provider>;
 };
 

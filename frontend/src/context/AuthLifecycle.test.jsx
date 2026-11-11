@@ -105,6 +105,37 @@ it.each(['password', 'oauth'])('preserves the invitation through %s authenticati
     expect(getAccessToken()).toBeNull();
 });
 
+it.each(['password', 'oauth'])('publishes no %s session before successful second factor', async method => {
+    await mount();
+    const calls = [];
+    const firstEndpoint = method === 'password' ? '/auth/login' : '/auth/oauth/exchange';
+    api.defaults.adapter = config => {
+        calls.push(config.url);
+        if (config.url === firstEndpoint) return Promise.resolve(response(config, { totpChallenge: 'challenge' }));
+        if (config.url === '/auth/totp') {
+            const payload = JSON.parse(config.data);
+            expect(payload.challenge).toBe('challenge');
+            if (payload.code === '000000') return fail(config, 400);
+            return Promise.resolve(response(config, { accessToken: 'completed-token' }));
+        }
+        return Promise.resolve(response(config, { userId: 'verified-account' }));
+    };
+    let pending;
+    await act(async () => {
+        pending = method === 'password' ? await auth.authenticate({ email: 'learner', password: 'fixture' })
+            : await auth.completeOAuthLogin('oauth-code');
+    });
+    expect(calls).toEqual([firstEndpoint]);
+    expect(getAccessToken()).toBeNull();
+    expect(screen.getByLabelText('Fiók')).toHaveTextContent('nincs');
+    await act(async () => { await expect(auth.completeTotp(pending, '000000', false)).rejects.toThrow(); });
+    expect(getAccessToken()).toBeNull();
+    await act(() => auth.completeTotp(pending, '123456', true));
+    expect(calls).toEqual([firstEndpoint, '/auth/totp', '/auth/totp', '/users/me']);
+    expect(getAccessToken()).toBe('completed-token');
+    expect(screen.getByLabelText('Fiók')).toHaveTextContent('verified-account');
+});
+
 it('serializes a late OAuth exchange, logout and a newer password login without restoring the OAuth account', async () => {
     await mount(); const calls = []; let finish;
     api.defaults.adapter = config => {
