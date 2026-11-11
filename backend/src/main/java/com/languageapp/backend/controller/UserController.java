@@ -104,7 +104,8 @@ public class UserController {
         userService.changePassword(
                 authentication.getName(),
                 request.getCurrentPassword(),
-                request.getNewPassword()
+                request.getNewPassword(),
+                request.getSecondFactorCode()
         );
         return ResponseEntity.ok("Jelszó sikeresen módosítva!");
     }
@@ -118,7 +119,8 @@ public class UserController {
         userService.requestEmailChange(
                 authentication.getName(),
                 request.getNewEmail(),
-                request.getCurrentPassword()
+                request.getCurrentPassword(),
+                request.getSecondFactorCode()
         );
         return ResponseEntity.ok("Ellenőrző kód elküldve az új e-mail címre!");
     }

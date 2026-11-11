@@ -2,6 +2,9 @@
   "constraints": {
     "bootstrap_seed_history.bootstrap_seed_history_outcome_check": [
       "CHECK (((outcome)::text = ANY (ARRAY[('REGISTERED'::character varying)::text, ('CREATED'::character varying)::text, ('ADOPTED'::character varying)::text])))"
+    ],
+    "mail_outbox.mail_outbox_kind_check": [
+      "CHECK (((kind)::text = ANY (ARRAY[('VERIFICATION'::character varying)::text, ('PASSWORD_RESET'::character varying)::text, ('ACCOUNT_DELETION'::character varying)::text, ('EMAIL_CHANGE_OTP'::character varying)::text, ('EMAIL_CHANGE_NOTICE'::character varying)::text, ('OAUTH_LINK_OTP'::character varying)::text, ('OAUTH_LINK_NOTICE'::character varying)::text, ('TOTP_NOTICE'::character varying)::text])))"
     ]
   }
 }

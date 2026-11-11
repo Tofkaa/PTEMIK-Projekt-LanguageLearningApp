@@ -30,6 +30,7 @@ class PasswordResetRevocationTest {
     @Mock EmailService mail;
     @Mock CourseRepository courses;
     @InjectMocks AuthenticationService service;
+    @Mock TotpService totp;
 
     @Test void unknownLoginStillUsesTheAuthenticationProvidersTimingProtection() {
         var request = new com.languageapp.backend.dto.request.LoginRequest();

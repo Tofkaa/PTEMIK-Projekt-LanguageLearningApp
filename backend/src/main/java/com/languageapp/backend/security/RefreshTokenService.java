@@ -124,11 +124,14 @@ public class RefreshTokenService {
      */
     @Transactional
     public String deleteByRawToken(String rawToken) {
-        return findByRawToken(rawToken).map(token -> {
-            String email = token.getUser().getEmail();
-            refreshTokenRepository.revokeByTokenHash(token.getTokenHash());
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256)
+            return "Unknown user (deleted/expired token)";
+        String hash = hashToken(rawToken);
+        // Use the same lock order as factor changes, which also remove session-bound enrollments.
+        return refreshTokenRepository.findOwnerByTokenHash(hash).flatMap(userRepository::findForSessionUpdate).map(user -> {
+            refreshTokenRepository.revokeByTokenHash(hash);
             log.debug("auth.session.deleted");
-            return email;
+            return user.getEmail();
         }).orElse("Unknown user (deleted/expired token)");
     }
 

@@ -29,6 +29,8 @@ public class PersonalDataLifecycle {
         Map.entry("assignment_sessions","user_id=?"),Map.entry("assignment_accommodations","user_id=?"),
         Map.entry("admin_logs","admin_id=? or target_user_id=?"),
         Map.entry("refresh_tokens","user_id=?"),Map.entry("verification_tokens","user_id=?"),
+        Map.entry("totp_factors","user_id=?"),Map.entry("totp_trusted_devices","user_id=?"),Map.entry("totp_enrollments","user_id=?"),
+        Map.entry("totp_recovery_codes","user_id=?"),Map.entry("totp_login_challenges","user_id=?"),
         Map.entry("password_reset_tokens","user_id=?"),Map.entry("email_change_tokens","user_id=?"),
         Map.entry("account_deletion_tokens","user_id=?"),Map.entry("oauth_link_intents","user_id=?"),
         Map.entry("classroom_assignments","classroom_id in (select classroom_id from classrooms where teacher_id=?)"));
@@ -95,7 +97,9 @@ public class PersonalDataLifecycle {
             "resetRequests",rows("token_id,expiry_date","password_reset_tokens","user_id=?","token_id",id),
             "deletionRequests",rows("expires_at,last_requested_at,requests_in_window","account_deletion_tokens","user_id=?","user_id",id),
             "oauthLinkRequests",rows("provider,expires_at,confirmed_at,last_requested_at","oauth_link_intents","user_id=?","user_id",id),
-            "emailChangeRequests",rows("id,new_email,expiry_date,failed_attempts","email_change_tokens","user_id=?","id",id)));
+            "emailChangeRequests",rows("id,new_email,expiry_date,failed_attempts","email_change_tokens","user_id=?","id",id),
+            "totp",rows("true as enabled","totp_factors","user_id=?","user_id",id),
+            "totpDevices",rows("device_id,created_at,expires_at,device_label","totp_trusted_devices","user_id=?","device_id",id)));
         if(json.writeValueAsBytes(data).length>10*1024*1024)throw new ExportTooLargeException();
     }
 
@@ -103,7 +107,7 @@ public class PersonalDataLifecycle {
         // AccountDeletionService may already have queued removal of the approval entity.
         entities.flush();
         UUID id=user.getUserId();
-        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","vocabulary_daily_budgets","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
+        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
             jdbc.update("delete from "+table+" where user_id=?",id);
         jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
         jdbc.update("update admin_logs set details='[Személyes adatok eltávolítva]' where admin_id=? or target_user_id=? or position(lower(?) in lower(coalesce(details,'')))>0",id,id,user.getEmail());

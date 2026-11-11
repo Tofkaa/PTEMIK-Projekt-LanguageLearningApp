@@ -44,6 +44,7 @@ import static org.mockito.Mockito.*;
 class UserServiceTest {
     @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock private PersonalDataLifecycle personalData;
+    @Mock private com.languageapp.backend.security.TotpService totp;
     @Mock private ProfileMediaCleanup mediaCleanup;
     @Mock private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;
     @Mock private SseService courseNotifications;
@@ -279,7 +280,7 @@ class UserServiceTest {
         when(passwordEncoder.encode("Uj-egyedi-jelszo-2026!")).thenReturn("hashed_new_password");
 
         // 2. Act
-        userService.changePassword(testEmail, "jelenlegiJelszo", "Uj-egyedi-jelszo-2026!");
+        userService.changePassword(testEmail, "jelenlegiJelszo", "Uj-egyedi-jelszo-2026!", null);
 
         // 3. Assert
         assertEquals("hashed_new_password", mockUser.getPasswordHash());
@@ -299,7 +300,7 @@ class UserServiceTest {
 
         // 2. & 3. Act & Assert
         assertThrows(BadRequestException.class, () ->
-                userService.changePassword(testEmail, "hibasJelszo", "Uj-egyedi-jelszo-2026!")
+                userService.changePassword(testEmail, "hibasJelszo", "Uj-egyedi-jelszo-2026!", null)
         );
         verify(userRepository, never()).save(any());
         verifyNoInteractions(refreshTokenRepository);
@@ -318,7 +319,7 @@ class UserServiceTest {
         when(userRepository.existsByEmail(newEmail)).thenReturn(false);
 
         // 2. Act
-        userService.requestEmailChange(currentEmail, "  UJ.DIAK@gmail.com ", "helyesJelszo");
+        userService.requestEmailChange(currentEmail, "  UJ.DIAK@gmail.com ", "helyesJelszo", null);
 
         // 3. Assert
         ArgumentCaptor<EmailChangeToken> tokenCaptor = ArgumentCaptor.forClass(EmailChangeToken.class);
@@ -463,14 +464,14 @@ class UserServiceTest {
     @Test void incorrectEmailChangePasswordCannotReplaceAPendingChallengeOrSendMail() {
         User user = createTestUserWithCourse("wrong-password@example.test"); user.setPasswordHash("hash");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        assertThrows(BadRequestException.class, () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "incorrect"));
+        assertThrows(BadRequestException.class, () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "incorrect", null));
         verifyNoInteractions(emailChangeTokenRepository, emailService);
     }
     @Test void emailChangeRejectsInactiveAccountsBeforeLoadingOrSendingCodes() {
         User user = createTestUserWithCourse("inactive@example.test"); user.setActive(false);
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
         assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
-                () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "password"));
+                () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "password", null));
         assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
                 () -> userService.verifyEmailChange(user.getEmail(), "123456"));
         verifyNoInteractions(emailChangeTokenRepository, emailService, passwordEncoder);
@@ -479,7 +480,7 @@ class UserServiceTest {
         User user=createTestUserWithCourse("notice@example.test");user.setPasswordHash("hash");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));when(passwordEncoder.matches("password","hash")).thenReturn(true);
         doThrow(new org.springframework.dao.DataAccessResourceFailureException("test-only outbox storage unavailable")).when(emailService).sendEmailChangeOtp(any(),anyString(),anyString());
-        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->userService.requestEmailChange(user.getEmail(),"target@example.test","password"));
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->userService.requestEmailChange(user.getEmail(),"target@example.test","password", null));
         verify(emailService,never()).sendEmailChangeSecurityAlert(anyString(),anyString());
     }
 
@@ -525,7 +526,7 @@ class UserServiceTest {
         User user=createTestUserWithCourse("new-budget@example.test");user.setPasswordHash("hash");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password","hash")).thenReturn(true);
-        userService.requestEmailChange(user.getEmail(),"target@example.test","password");
+        userService.requestEmailChange(user.getEmail(),"target@example.test","password", null);
         ArgumentCaptor<EmailChangeToken> created=ArgumentCaptor.forClass(EmailChangeToken.class);
         verify(emailChangeTokenRepository).save(created.capture());assertEquals(0,created.getValue().getFailedAttempts());
     }

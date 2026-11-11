@@ -1,5 +1,27 @@
 {
   "columns": [
+    {"table": "totp_enrollments", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_enrollments", "column": "encrypted_secret", "type": "bytea", "nullable": false, "default": null},
+    {"table": "totp_enrollments", "column": "session_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_enrollments", "column": "expires_at", "type": "timestamp with time zone", "nullable": false, "default": null},
+    {"table": "totp_factors", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_factors", "column": "encrypted_secret", "type": "bytea", "nullable": false, "default": null},
+    {"table": "totp_factors", "column": "last_counter", "type": "bigint", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "token_hash", "type": "character varying(64)", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "expires_at", "type": "timestamp with time zone", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "attempts_left", "type": "integer", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "remember_session", "type": "boolean", "nullable": false, "default": null},
+    {"table": "totp_login_challenges", "column": "provider", "type": "character varying(16)", "nullable": true, "default": null},
+    {"table": "totp_login_challenges", "column": "provider_subject", "type": "character varying(255)", "nullable": true, "default": null},
+    {"table": "totp_recovery_codes", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_recovery_codes", "column": "code_hash", "type": "character varying(64)", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "device_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "token_hash", "type": "character varying(64)", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "created_at", "type": "timestamp with time zone", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "expires_at", "type": "timestamp with time zone", "nullable": false, "default": null},
+    {"table": "totp_trusted_devices", "column": "device_label", "type": "character varying(64)", "nullable": true, "default": null},
     {"table": "assignment_sessions", "column": "allocated_audio_exercises", "type": "text", "nullable": true, "default": null},
     {
       "table": "account_deletion_tokens",
@@ -2257,6 +2279,20 @@
     }
   ],
   "constraints": [
+    {"table": "totp_enrollments", "name": "totp_enrollments_pkey", "type": "p", "definition": "PRIMARY KEY (user_id)", "valid": true},
+    {"table": "totp_enrollments", "name": "totp_enrollments_session_id_fkey", "type": "f", "definition": "FOREIGN KEY (session_id) REFERENCES refresh_tokens(refresh_token_id) ON DELETE CASCADE", "valid": true},
+    {"table": "totp_enrollments", "name": "totp_enrollments_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE", "valid": true},
+    {"table": "totp_factors", "name": "totp_factors_pkey", "type": "p", "definition": "PRIMARY KEY (user_id)", "valid": true},
+    {"table": "totp_factors", "name": "totp_factors_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE", "valid": true},
+    {"table": "totp_login_challenges", "name": "totp_login_challenges_attempts_left_check", "type": "c", "definition": "CHECK (((attempts_left >= 0) AND (attempts_left <= 5)))", "valid": true},
+    {"table": "totp_login_challenges", "name": "totp_login_challenges_pkey", "type": "p", "definition": "PRIMARY KEY (token_hash)", "valid": true},
+    {"table": "totp_login_challenges", "name": "totp_login_challenges_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES totp_factors(user_id) ON DELETE CASCADE", "valid": true},
+    {"table": "totp_login_challenges", "name": "totp_provider_binding", "type": "c", "definition": "CHECK (((provider IS NULL) = (provider_subject IS NULL)))", "valid": true},
+    {"table": "totp_recovery_codes", "name": "totp_recovery_codes_pkey", "type": "p", "definition": "PRIMARY KEY (user_id, code_hash)", "valid": true},
+    {"table": "totp_recovery_codes", "name": "totp_recovery_codes_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES totp_factors(user_id) ON DELETE CASCADE", "valid": true},
+    {"table": "totp_trusted_devices", "name": "totp_trusted_devices_pkey", "type": "p", "definition": "PRIMARY KEY (device_id)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "totp_trusted_devices_token_hash_key", "type": "u", "definition": "UNIQUE (token_hash)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "totp_trusted_devices_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES totp_factors(user_id) ON DELETE CASCADE", "valid": true},
     {
       "table": "account_deletion_tokens",
       "name": "account_deletion_tokens_pkey",
@@ -2779,7 +2815,7 @@
       "table": "mail_outbox",
       "name": "mail_outbox_kind_check",
       "type": "c",
-      "definition": "CHECK (((kind)::text = ANY (ARRAY[('VERIFICATION'::character varying)::text, ('PASSWORD_RESET'::character varying)::text, ('ACCOUNT_DELETION'::character varying)::text, ('EMAIL_CHANGE_OTP'::character varying)::text, ('EMAIL_CHANGE_NOTICE'::character varying)::text, ('OAUTH_LINK_OTP'::character varying)::text, ('OAUTH_LINK_NOTICE'::character varying)::text])))",
+      "definition": "CHECK (((kind)::text = ANY ((ARRAY['VERIFICATION'::character varying, 'PASSWORD_RESET'::character varying, 'ACCOUNT_DELETION'::character varying, 'EMAIL_CHANGE_OTP'::character varying, 'EMAIL_CHANGE_NOTICE'::character varying, 'OAUTH_LINK_OTP'::character varying, 'OAUTH_LINK_NOTICE'::character varying, 'TOTP_NOTICE'::character varying])::text[])))",
       "valid": true
     },
     {
@@ -3127,6 +3163,18 @@
     }
   ],
   "indexes": [
+    {"table": "totp_enrollments", "name": "idx_totp_enrollment_expiry", "definition": "CREATE INDEX idx_totp_enrollment_expiry ON public.totp_enrollments USING btree (expires_at, user_id)", "valid": true},
+    {"table": "totp_enrollments", "name": "idx_totp_enrollment_session", "definition": "CREATE INDEX idx_totp_enrollment_session ON public.totp_enrollments USING btree (session_id)", "valid": true},
+    {"table": "totp_enrollments", "name": "totp_enrollments_pkey", "definition": "CREATE UNIQUE INDEX totp_enrollments_pkey ON public.totp_enrollments USING btree (user_id)", "valid": true},
+    {"table": "totp_factors", "name": "totp_factors_pkey", "definition": "CREATE UNIQUE INDEX totp_factors_pkey ON public.totp_factors USING btree (user_id)", "valid": true},
+    {"table": "totp_login_challenges", "name": "idx_totp_challenge_expiry", "definition": "CREATE INDEX idx_totp_challenge_expiry ON public.totp_login_challenges USING btree (expires_at, token_hash)", "valid": true},
+    {"table": "totp_login_challenges", "name": "idx_totp_challenge_owner", "definition": "CREATE INDEX idx_totp_challenge_owner ON public.totp_login_challenges USING btree (user_id)", "valid": true},
+    {"table": "totp_login_challenges", "name": "totp_login_challenges_pkey", "definition": "CREATE UNIQUE INDEX totp_login_challenges_pkey ON public.totp_login_challenges USING btree (token_hash)", "valid": true},
+    {"table": "totp_recovery_codes", "name": "totp_recovery_codes_pkey", "definition": "CREATE UNIQUE INDEX totp_recovery_codes_pkey ON public.totp_recovery_codes USING btree (user_id, code_hash)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "idx_totp_device_expiry", "definition": "CREATE INDEX idx_totp_device_expiry ON public.totp_trusted_devices USING btree (expires_at, device_id)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "idx_totp_device_owner", "definition": "CREATE INDEX idx_totp_device_owner ON public.totp_trusted_devices USING btree (user_id, created_at)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "totp_trusted_devices_pkey", "definition": "CREATE UNIQUE INDEX totp_trusted_devices_pkey ON public.totp_trusted_devices USING btree (device_id)", "valid": true},
+    {"table": "totp_trusted_devices", "name": "totp_trusted_devices_token_hash_key", "definition": "CREATE UNIQUE INDEX totp_trusted_devices_token_hash_key ON public.totp_trusted_devices USING btree (token_hash)", "valid": true},
     {
       "table": "account_deletion_tokens",
       "name": "account_deletion_tokens_pkey",

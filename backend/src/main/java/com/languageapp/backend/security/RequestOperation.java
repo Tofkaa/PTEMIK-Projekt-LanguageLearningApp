@@ -6,13 +6,13 @@ public enum RequestOperation {
     VERIFICATION_RESEND(5,3600), EMAIL_CHANGE_REQUEST(5,3600), OAUTH_LINK_REQUEST(5,3600), DELETION_REQUEST(5,3600), SECURITY_VERIFY(30,300), REFRESH(120,60),
     ADMIN_DICTIONARY_WRITE(30,60), ADMIN_DICTIONARY_PREVIEW(10,60), VOCAB_WRITE(30,60), VOCAB_HELP(20,60), LOOKUP(120,60), MANUAL_CODE(30,60), CHECK(600,60), UPLOAD(10,60), EXPORT(3,300),
     INVITATION_PREVIEW(60,60), INVITATION_CONFIRM(20,60), INVITATION_MANAGE(10,60),
-    OAUTH_EXCHANGE(30,60), VERIFY_EMAIL(30,60);
+    OAUTH_EXCHANGE(30,60), VERIFY_EMAIL(30,60), TOTP_VERIFY(10,300), TOTP_SETUP(8,300);
     public final int capacity;
     public final int seconds;
     RequestOperation(int capacity,int seconds){this.capacity=capacity;this.seconds=seconds;}
     public boolean publicEndpoint() {
         return this==LOGIN || this==REGISTER || this==RESET_REQUEST || this==RESET_REDEEM
-                || this==REFRESH || this==OAUTH_EXCHANGE || this==VERIFY_EMAIL;
+                || this==REFRESH || this==OAUTH_EXCHANGE || this==VERIFY_EMAIL || this==TOTP_VERIFY;
     }
     public boolean mailIssue() {
         return this==VERIFICATION_RESEND || this==EMAIL_CHANGE_REQUEST || this==OAUTH_LINK_REQUEST || this==DELETION_REQUEST;
@@ -29,6 +29,8 @@ public enum RequestOperation {
                 case "/api/auth/reset-password" -> RESET_REDEEM;
                 case "/api/auth/refresh" -> REFRESH;
                 case "/api/auth/oauth/exchange" -> OAUTH_EXCHANGE;
+                case "/api/auth/totp" -> TOTP_VERIFY;
+                case "/api/users/me/totp/enrollment" -> TOTP_SETUP;
                 case "/api/users/me/verification-email" -> VERIFICATION_RESEND;
                 case "/api/users/me/email-change/request" -> EMAIL_CHANGE_REQUEST;
                 case "/api/users/me/deletion/request" -> DELETION_REQUEST;

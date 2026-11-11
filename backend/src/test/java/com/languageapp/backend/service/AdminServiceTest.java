@@ -34,6 +34,7 @@ class AdminServiceTest {
     @Mock private LessonTopicRepository topicRepository;
     // A többi repository mockolása is lehetséges, de ehhez a teszthez most a fenti 3 a legfontosabb
 
+    @Mock private com.languageapp.backend.security.TotpService totp;
     @InjectMocks
     private AdminService adminService;
 

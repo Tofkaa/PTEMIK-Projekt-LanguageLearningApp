@@ -21,7 +21,9 @@ public final class BrowserOriginFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         boolean cookieApi = path.equals("/api/auth") || path.startsWith("/api/auth/")
-                || path.equals("/api/oauth-links") || path.startsWith("/api/oauth-links/");
+                || path.equals("/api/oauth-links") || path.startsWith("/api/oauth-links/")
+                || path.equals("/api/users/me/totp") || path.startsWith("/api/users/me/totp/")
+                || path.matches("/api/admin/users/[^/]+/totp-recovery");
         return !cookieApi || SAFE_METHODS.contains(request.getMethod());
     }
 

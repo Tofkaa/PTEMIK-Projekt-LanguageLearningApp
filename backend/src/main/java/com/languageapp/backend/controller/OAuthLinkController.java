@@ -21,9 +21,11 @@ public class OAuthLinkController {
             @CookieValue(value="refreshToken",required=false)String cookie,@RequestBody Map<String,String> body){return links.verify(auth.getName(),sid(access),cookie,body.get("code"));}
     @PostMapping("/preview") public OAuthLinkService.Preview preview(Authentication auth,@RequestHeader("Authorization") String access,
             @CookieValue(value="refreshToken",required=false)String cookie,@RequestBody Map<String,String> body){return links.preview(auth.getName(),sid(access),cookie,body.get("proof"));}
-    public record Confirmation(String proof,boolean confirmed) { }
+    public record Confirmation(String proof,boolean confirmed,String secondFactorCode) {
+        @Override public String toString() { return "Confirmation[redacted]"; }
+    }
     @PostMapping("/confirm") public OAuthLinkService.Preview confirm(Authentication auth,@RequestHeader("Authorization") String access,
-            @CookieValue(value="refreshToken",required=false)String cookie,@RequestBody Confirmation body){return links.confirm(auth.getName(),sid(access),cookie,body.proof(),body.confirmed());}
+            @CookieValue(value="refreshToken",required=false)String cookie,@RequestBody Confirmation body){return links.confirm(auth.getName(),sid(access),cookie,body.proof(),body.confirmed(),body.secondFactorCode());}
     @PostMapping("/cancel") public void cancel(Authentication auth,@RequestHeader("Authorization") String access,
             @CookieValue(value="refreshToken",required=false)String cookie){links.cancel(auth.getName(),sid(access),cookie);}
     private UUID sid(String access){return access!=null && access.startsWith("Bearer ")?jwt.extractSessionId(access.substring(7)):null;}

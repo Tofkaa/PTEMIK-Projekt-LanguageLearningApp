@@ -132,7 +132,7 @@ class OAuthLinkPersistenceTest {
         assertNull(result.getHeader("Set-Cookie"));assertTrue(result.getRedirectedUrl().contains("/oauth-link/confirm#proof="),result.getRedirectedUrl());
         return result.getRedirectedUrl().split("#proof=")[1];
     }
-    OAuthLinkService.Preview confirm(Account a,String proof){return links.confirm(a.user.getEmail(),a.session.id(),a.session.rawToken(),proof,true);}
+    OAuthLinkService.Preview confirm(Account a,String proof){return links.confirm(a.user.getEmail(),a.session.id(),a.session.rawToken(),proof,true, null);}
     @ParameterizedTest @ValueSource(strings={"google","discord"})
     void fullFilterExchangeRequiresFinalOriginalSessionConfirmationAndKeepsProfile(String provider)throws Exception {
         Account a=account();String subject=subject();long count=users.count();String proof=proof(a,provider,subject);
@@ -185,9 +185,9 @@ class OAuthLinkPersistenceTest {
     @Test void finalProofCannotBeUsedByOtherAccountOrAnotherSessionOrWithoutCookie()throws Exception {
         Account a=account(),other=account();String proof=proof(a,"google",subject());var second=sessions.createSession(a.user.getUserId());
         assertThrows(RuntimeException.class,()->confirm(other,proof));
-        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),second.id(),second.rawToken(),proof,true));
-        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),a.session.id(),null,proof,true));
-        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),a.session.id(),a.session.rawToken(),proof,false));
+        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),second.id(),second.rawToken(),proof,true, null));
+        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),a.session.id(),null,proof,true, null));
+        assertThrows(RuntimeException.class,()->links.confirm(a.user.getEmail(),a.session.id(),a.session.rawToken(),proof,false, null));
         assertTrue(identities.findByUserUserId(a.user.getUserId()).isEmpty());assertTrue(confirm(a,proof).linked());
     }
     @Test void revokedSessionInvalidatesAlreadyVerifiedProvider()throws Exception {

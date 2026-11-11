@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,8 +44,14 @@ public class AuthenticationService {
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
     private final CourseRepository courseRepository;
+    private final TotpService totp;
 
-    public record AuthResult(AuthResponse responseDto, String refreshToken) {}
+    public record AuthResult(AuthResponse responseDto, String refreshToken) {
+        @Override public String toString() { return "AuthResult[redacted]"; }
+    }
+    public record TotpLogin(AuthResult result, boolean rememberSession, String deviceToken) {
+        @Override public String toString() { return "TotpLogin[redacted]"; }
+    }
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
@@ -229,17 +234,23 @@ public class AuthenticationService {
 
         // Security step: log out all sessions
         refreshTokenService.revokeAllForUser(user.getUserId());
+        totp.clearLoginState(user.getUserId());
         log.info("auth.reset.completed");
     }
 
     @Transactional
     public AuthResult authenticate(LoginRequest request) {
+        return authenticate(request, null);
+    }
+
+    @Transactional
+    public AuthResult authenticate(LoginRequest request, String trustedDevice) {
         request.setEmail(IdentityKeys.email(request.getEmail()));
         log.info("auth.login.requested");
 
         User user = userRepository.findByEmailForAuthentication(request.getEmail()).orElse(null);
 
-        Authentication authentication = authenticationManager.authenticate(
+        authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
                         request.getPassword()
@@ -249,10 +260,25 @@ public class AuthenticationService {
         // Unknown accounts still go through the DAO provider's password-timing protection.
         if (user == null) throw new org.springframework.security.authentication.BadCredentialsException("Invalid login credentials.");
 
+        String challenge = totp.challenge(user, request.isRememberMe(), trustedDevice, null, null);
+        if (challenge != null) return new AuthResult(AuthResponse.secondFactor(challenge), null);
+        return issueSession(user);
+    }
+
+    @Transactional
+    public TotpLogin completeTotp(String challenge, String code, boolean rememberDevice, String priorDevice, String userAgent) {
+        var completion = totp.complete(challenge, code, rememberDevice, priorDevice, userAgent);
+        if (completion == null) return null;
+        return new TotpLogin(issueSession(completion.user()), completion.rememberSession(), completion.deviceToken());
+    }
+
+    private AuthResult issueSession(User user) {
         user.setLastLogin(clock.instant());
         userRepository.save(user);
 
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        UserDetails userDetails = org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
+                .password(user.getPasswordHash() == null ? "" : user.getPasswordHash())
+                .authorities("ROLE_" + user.getRole().name()).build();
 
         var session = refreshTokenService.createSession(user.getUserId());
         String jwtToken = jwtService.generateSessionToken(userDetails, session.id());
@@ -278,6 +304,12 @@ public class AuthenticationService {
     @Transactional
     public String logout(String rawRefreshToken) {
         return refreshTokenService.deleteByRawToken(rawRefreshToken);
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken, String deviceToken) {
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) logout(rawRefreshToken);
+        totp.forgetDevice(deviceToken);
     }
 
     @Transactional(readOnly = true)

@@ -10,7 +10,8 @@ import tools.jackson.databind.JsonNode;
  */
 public final class ListViews {
     private ListViews() { }
-    public record UserRow(UUID userId, String name, String userTag, String email, String createdAt, boolean active, Role role) { }
+    public record UserRow(UUID userId, String name, String userTag, String email, String createdAt,
+                          boolean active, Role role, boolean totpEnabled) { }
     public record Actor(String name, String email) { }
     public record LogRow(UUID logId, String actionType, String details, String loggedAt, Actor admin) { }
     public record ClassroomRow(UUID classroomId, String name, String description, String inviteCode,

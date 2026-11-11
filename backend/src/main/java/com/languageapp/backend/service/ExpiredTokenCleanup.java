@@ -30,7 +30,10 @@ public class ExpiredTokenCleanup {
                 "and t.last_requested_at < :cutoff and t.rate_window_start < :cutoff"),
         OAUTH_LINK("oauth_link_intents", "user_id", "expires_at",
                 "and (t.last_requested_at is null or t.last_requested_at < :cutoff) "
-                        + "and (t.rate_window_start is null or t.rate_window_start < :cutoff)");
+                        + "and (t.rate_window_start is null or t.rate_window_start < :cutoff)"),
+        TOTP_ENROLLMENT("totp_enrollments", "user_id", "expires_at", ""),
+        TOTP_CHALLENGE("totp_login_challenges", "token_hash", "expires_at", ""),
+        TOTP_DEVICE("totp_trusted_devices", "device_id", "expires_at", "");
 
         private final String sql;
         Kind(String table, String id, String expiry, String retainedMetadata) {

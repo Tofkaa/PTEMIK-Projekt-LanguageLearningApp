@@ -20,7 +20,10 @@ public class FederatedIdentityService {
     private final JwtService jwt;
     private final Clock clock;
     public record Binding(UUID userId,AuthProvider provider,String subject) implements java.io.Serializable { }
-    public record Login(String accessToken,String refreshToken) { }
+    private final TotpService totp;
+    public record Login(String accessToken, String refreshToken, String totpChallenge) {
+        @Override public String toString() { return "Login[redacted]"; }
+    }
 
     /** Provider IO finishes before entering this short transaction. No email-based account linking. */
     @Transactional
@@ -69,14 +72,21 @@ public class FederatedIdentityService {
     }
     @Transactional
     public Login issueSession(Binding principal) {
+        return issueSession(principal, null);
+    }
+
+    @Transactional
+    public Login issueSession(Binding principal, String trustedDevice) {
         User user=active(principal.userId());
         UUID linked=identities.findUserId(principal.provider(),principal.subject())
                 .orElseThrow(() -> OAuthClaims.failure("identity_unavailable"));
         if (!user.getUserId().equals(linked)) throw OAuthClaims.failure("identity_unavailable");
+        String challenge = totp.challenge(user, true, trustedDevice, principal.provider(), principal.subject());
+        if (challenge != null) return new Login(null, null, challenge);
         user.setLastLogin(clock.instant());
         var session=sessions.createSession(user.getUserId());
         var details=org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
                 .password(user.getPasswordHash()!=null?user.getPasswordHash():"").authorities("ROLE_"+user.getRole().name()).build();
-        return new Login(jwt.generateSessionToken(details,session.id()),session.rawToken());
+        return new Login(jwt.generateSessionToken(details,session.id()),session.rawToken(),null);
     }
 }

@@ -127,7 +127,7 @@ class MailOutboxPersistenceTest {
         rows.deleteAllInBatch();enqueue(f);id=row().getId();jdbc.update("update mail_outbox set expires_at=CURRENT_TIMESTAMP-interval '1 second' where id=?",id);store.cleanup();assertEquals(MailState.EXPIRED,state(id));assertNull(rows.findById(id).orElseThrow().getEncryptedPayload());dispatcher.tick();assertEquals(0,smtp.accepted.size());
     }
     @Test void consumedOtpIsCancelledButItsIndependentSecurityNoticeStillArrives()throws Exception{
-        Fixture f=fixture(true);String destination="new-"+UUID.randomUUID()+"@example.test";profiles.requestEmailChange(f.email(),destination,PASSWORD);String code=changes.findByUser_UserId(f.id()).orElseThrow().getOtpCode();assertEquals(2,rows.count());
+        Fixture f=fixture(true);String destination="new-"+UUID.randomUUID()+"@example.test";profiles.requestEmailChange(f.email(),destination,PASSWORD, null);String code=changes.findByUser_UserId(f.id()).orElseThrow().getOtpCode();assertEquals(2,rows.count());
         profiles.verifyEmailChange(f.email(),code);deliverUntil(()->rows.findAll().stream().allMatch(r->r.getState()==MailState.CANCELLED || r.getState()==MailState.ACCEPTED));
         assertEquals(1,smtp.accepted.size());assertEquals(1,rows.findAll().stream().filter(r->r.getState()==MailState.CANCELLED).count());
     }

@@ -53,6 +53,7 @@ public class UserService {
     private final MailOutboxRepository mailOutboxRepository;
     private final PersonalDataLifecycle personalData;
     private final ProfileMediaCleanup mediaCleanup;
+    private final com.languageapp.backend.security.TotpService totp;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -222,7 +223,7 @@ public class UserService {
      * Changes the authenticated user's password after verifying the current password.
      */
     @Transactional
-    public void changePassword(String email, String currentPassword, String newPassword) {
+    public void changePassword(String email, String currentPassword, String newPassword, String secondFactorCode) {
         // Login, reset and password change serialize credential checks on the same account row.
         User user = userRepository.findByEmailForAuthentication(email)
                 .filter(User::isActive)
@@ -239,10 +240,12 @@ public class UserService {
             throw new BadRequestException("Az új jelszó nem lehet azonos a jelenlegi jelszavaddal!");
         }
 
+        totp.verifyForAccountChange(user.getUserId(), secondFactorCode);
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         // Atomic with the credential write: every prior access-token SID and refresh token is revoked.
         refreshTokenRepository.deleteByUserUserId(user.getUserId());
+        totp.clearLoginState(user.getUserId());
         log.info("profile.password.updated");
     }
 
@@ -250,7 +253,7 @@ public class UserService {
      * Step 1: Validates password and target email, then generates a 6-digit OTP.
      */
     @Transactional
-    public void requestEmailChange(String currentEmail, String newEmail, String currentPassword) {
+    public void requestEmailChange(String currentEmail, String newEmail, String currentPassword, String secondFactorCode) {
         User user = getAccountForEmailChange(currentEmail);
 
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
@@ -271,6 +274,7 @@ public class UserService {
             throw new BadRequestException("Ez az e-mail cím már használatban van!");
         }
 
+        totp.verifyForAccountChange(user.getUserId(), secondFactorCode);
         emailChangeTokenRepository.deleteByUser_UserId(user.getUserId());
         emailChangeTokenRepository.flush();
 
@@ -328,6 +332,7 @@ public class UserService {
         userRepository.save(user);
 
         emailChangeTokenRepository.delete(token);
+        totp.clearLoginState(user.getUserId());
         log.info("profile.email.updated");
     }
 

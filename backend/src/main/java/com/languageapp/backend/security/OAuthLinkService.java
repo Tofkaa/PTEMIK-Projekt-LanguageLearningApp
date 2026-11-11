@@ -36,12 +36,13 @@ public class OAuthLinkService {
     private final RefreshTokenService sessions;
     private final EmailService mail;
     private final Clock clock;
+    private final TotpService totp;
     @Value("${app.oauth.authorization-base-url:http://localhost:8080}") private String authorizationBase;
     public record LinkContext(UUID userId,UUID requestId,String stateHash) implements Serializable { }
     public record Status(String provider,boolean linked) { }
     public record RequestInfo(String provider,String email,Instant expiresAt) { }
     public record Authorization(String authorizationUrl) { }
-    public record Preview(String provider,String accountEmail,String providerEmail,Instant expiresAt,boolean linked) { }
+    public record Preview(String provider,String accountEmail,String providerEmail,Instant expiresAt,boolean linked,boolean secondFactorRequired) { }
     public record ProviderProof(String token,AuthProvider provider) { }
 
     @Transactional(readOnly=true)
@@ -110,7 +111,7 @@ public class OAuthLinkService {
         return preview(user,confirmation(user,session(user,sid,cookie),proof));
     }
     @Transactional
-    public Preview confirm(String email,UUID sid,String cookie,String proof,boolean confirmed) {
+    public Preview confirm(String email,UUID sid,String cookie,String proof,boolean confirmed,String secondFactorCode) {
         if(!confirmed)throw new BadRequestException("Az összekapcsolást külön meg kell erősítened.");
         OAuthLinkIntentRepository.Hint hint=intents.confirmationHint(hashToken(proof)).orElseThrow(this::invalid);
         // Enrollment uses this same lock order: provider-subject first, account second.
@@ -122,7 +123,9 @@ public class OAuthLinkService {
         rejectLegacyOwner(user,intent.getProvider(),intent.getProviderSubject());
         if(intent.getConfirmedAt()!=null)return preview(user,intent);
         if(alreadyLinked(user,intent.getProvider()))throw new BadRequestException("Ez a belépési mód már hozzá van kapcsolva a fiókodhoz.");
+        totp.verifyForAccountChange(user.getUserId(), secondFactorCode);
         OAuthIdentity identity=new OAuthIdentity();identity.setUser(user);identity.setProvider(intent.getProvider());identity.setSubject(intent.getProviderSubject());identities.saveAndFlush(identity);
+        totp.clearLoginState(user.getUserId());
         intent.setConfirmedAt(clock.instant());String recipient=user.getEmail(), providerLabel=label(intent.getProvider());
         mail.sendOAuthLinkSecurityAlert(recipient,providerLabel);
         return preview(user,intent);
@@ -138,7 +141,11 @@ public class OAuthLinkService {
         OAuthLinkIntent i=current(user,session);
         if(i.getProviderSubject()==null || !equal(i.getConfirmationHash(),hashToken(proof)))throw invalid();return i;
     }
-    private Preview preview(User user,OAuthLinkIntent i){return new Preview(i.getProvider().name().toLowerCase(Locale.ROOT),user.getEmail(),i.getProviderEmail(),i.getExpiresAt(),i.getConfirmedAt()!=null);}
+    private Preview preview(User user,OAuthLinkIntent intent) {
+        boolean linked = intent.getConfirmedAt() != null;
+        return new Preview(intent.getProvider().name().toLowerCase(Locale.ROOT), user.getEmail(),
+                intent.getProviderEmail(), intent.getExpiresAt(), linked, !linked && totp.isEnabled(user.getUserId()));
+    }
     private OAuthLinkIntent current(User user,RefreshToken s){
         OAuthLinkIntent i=intents.findById(user.getUserId()).orElseThrow(this::invalid);validate(user,i);
         if(!i.getSessionId().equals(s.getRefreshTokenId()) || !equal(i.getSessionHash(),s.getTokenHash()))throw invalid();return i;

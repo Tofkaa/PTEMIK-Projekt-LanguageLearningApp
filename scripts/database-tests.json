@@ -63,6 +63,10 @@
     "environment": "SECURITY_FOUNDATIONS_TEST_DATABASE_URL",
     "prefix": "languageapp_security_fix_check_"
   },
+  "TotpPersistenceTest": {
+    "environment": "TOTP_TEST_DATABASE_URL",
+    "prefix": "languageapp_totp_check_"
+  },
   "DomainUniquenessPersistenceTest": {
     "environment": "DOMAIN_UNIQUENESS_TEST_DATABASE_URL",
     "prefix": "languageapp_uniqueness_check_"

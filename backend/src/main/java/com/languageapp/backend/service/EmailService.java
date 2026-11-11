@@ -72,4 +72,10 @@ public class EmailService {
                 "<h1>Új belépési mód</h1><p>A fiókodhoz sikeresen hozzákapcsoltál egy "+escape(provider)+"-fiókot.</p>"
                 +"<p>Az eredeti e-mail-címed, jelszavad és tanulási adataid változatlanok.</p><p>Ha nem te végezted a módosítást, ellenőrizd a fiókod biztonságát.</p>","");
     }
+    public void sendTotpSecurityAlert(String recipient, String action) {
+        queue(owner(recipient), MailKind.TOTP_NOTICE, recipient, "Kétfaktoros hitelesítés – LanguageApp",
+                "<h1>Biztonsági értesítés</h1><p>A fiókod kétfaktoros beállításait módosították: "
+                        + escape(action) + ".</p><p>Ha nem te kezdeményezted, lépj kapcsolatba az adminisztrátorral.</p>",
+                UUID.randomUUID().toString());
+    }
 }

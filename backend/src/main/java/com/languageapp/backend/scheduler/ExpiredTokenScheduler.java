@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** At most 600 removals/tick; independent replicas may safely skip each other's claimed rows. */
+/** Bounded removals per credential type; replicas skip each other's claimed rows. */
 @Component
 @RequiredArgsConstructor
 @Slf4j

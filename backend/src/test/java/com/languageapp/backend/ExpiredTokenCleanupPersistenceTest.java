@@ -45,10 +45,12 @@ class ExpiredTokenCleanupPersistenceTest {
     @MockitoBean ChallengeScheduler challenges;
     TransactionTemplate tx;
     record Row(Kind kind,UUID id,UUID userId) { }
+    private static final String LEGACY_KINDS = "TOTP_.*";
     @BeforeEach void setup() {
         when(clock.instant()).thenReturn(NOW);when(clock.getZone()).thenReturn(ZoneOffset.UTC);
         tx=new TransactionTemplate(manager);
-        for(var kind:Kind.values())jdbc.update("delete from "+table(kind));
+        for(var kind:Kind.values())
+            if (!kind.name().matches(LEGACY_KINDS)) jdbc.update("delete from "+table(kind));
     }
     User user() {
         return tx.execute(s->{
@@ -59,9 +61,11 @@ class ExpiredTokenCleanupPersistenceTest {
     }
     String table(Kind kind) { return switch(kind) {
         case REFRESH->"refresh_tokens";case PASSWORD_RESET->"password_reset_tokens";case VERIFICATION->"verification_tokens";
-        case EMAIL_CHANGE->"email_change_tokens";case ACCOUNT_DELETION->"account_deletion_tokens";case OAUTH_LINK->"oauth_link_intents";}; }
+        case EMAIL_CHANGE->"email_change_tokens";case ACCOUNT_DELETION->"account_deletion_tokens";case OAUTH_LINK->"oauth_link_intents";
+        default->throw new IllegalArgumentException("Use the TOTP fixture for TOTP cleanup.");}; }
     String idColumn(Kind kind) { return switch(kind) {
-        case REFRESH->"refresh_token_id";case PASSWORD_RESET,VERIFICATION->"token_id";case EMAIL_CHANGE->"id";case ACCOUNT_DELETION,OAUTH_LINK->"user_id";}; }
+        case REFRESH->"refresh_token_id";case PASSWORD_RESET,VERIFICATION->"token_id";case EMAIL_CHANGE->"id";case ACCOUNT_DELETION,OAUTH_LINK->"user_id";
+        default->throw new IllegalArgumentException("Use the TOTP fixture for TOTP cleanup.");}; }
     Row insert(Kind kind,Instant expires,Instant metadata) { return insert(kind,expires,metadata,user()); }
     Row insert(Kind kind,Instant expires,Instant metadata,User user) {
         UUID id=UUID.randomUUID();UUID uid=user.getUserId();String secret=UUID.randomUUID().toString();
@@ -77,7 +81,7 @@ class ExpiredTokenCleanupPersistenceTest {
     }
     boolean exists(Row row) {return jdbc.queryForObject("select count(*) from "+table(row.kind)+" where "+idColumn(row.kind)+"=?",Integer.class,row.id)==1;}
 
-    @ParameterizedTest @EnumSource(Kind.class)
+    @ParameterizedTest @EnumSource(value=Kind.class, names=LEGACY_KINDS, mode=EnumSource.Mode.MATCH_NONE)
     void deletesOnlyAgedExpiredRecordsAndPreservesBoundaryLiveAndRecentState(Kind kind) {
         Row old=insert(kind,CUTOFF.minusSeconds(1),OLD),boundary=insert(kind,CUTOFF,OLD);
         Row recent=insert(kind,NOW.minusSeconds(60),OLD),live=insert(kind,NOW.plusSeconds(60),OLD);
@@ -110,7 +114,7 @@ class ExpiredTokenCleanupPersistenceTest {
         } finally {release.countDown();pool.shutdownNow();}
     }
 
-    @ParameterizedTest @EnumSource(Kind.class)
+    @ParameterizedTest @EnumSource(value=Kind.class, names=LEGACY_KINDS, mode=EnumSource.Mode.MATCH_NONE)
     void inFlightUserOperationOwnsItsExpiredTokenEvenBeforeTouchingTheTokenRow(Kind kind) throws Exception {
         Row row=insert(kind,OLD,OLD);var locked=new CountDownLatch(1);var release=new CountDownLatch(1);
         var pool=Executors.newFixedThreadPool(2);

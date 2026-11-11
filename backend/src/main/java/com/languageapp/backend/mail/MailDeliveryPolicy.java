@@ -42,6 +42,7 @@ public class MailDeliveryPolicy {
                     && equal(t.getFingerprint(),hash(user.getEmail()+"\n"+user.getPasswordHash()+"\n"+user.getAuthProvider()+"\n"+user.getProviderId()))
                     && sessions.findById(t.getSessionId()).filter(s->s.getUser().getUserId().equals(owner) && equal(s.getTokenHash(),t.getSessionHash()) && now.isBefore(s.getExpiryDate())).isPresent()).map(t->new Validity(t.getExpiresAt(),t.getRequestId().toString()));
             case OAUTH_LINK_NOTICE -> links.findById(owner).filter(t->t.getConfirmedAt()!=null).map(t->new Validity(now.plusSeconds(604800),t.getRequestId().toString()));
+            case TOTP_NOTICE -> Optional.of(new Validity(now.plusSeconds(86400), secret));
         };
         return valid.filter(value->now.isBefore(value.expires()));
     }

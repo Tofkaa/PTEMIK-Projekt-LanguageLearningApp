@@ -33,7 +33,9 @@ public class ListReadService {
     }
     public CursorPage<UserRow> users(ListQuery q) {
         return read("users u",search("u.name","u.email")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
-                "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role",args(q),q,UserRow.class);
+                "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role,"
+                        + "'totpEnabled',exists(select 1 from totp_factors f where f.user_id=u.user_id)",
+                args(q),q,UserRow.class);
     }
     public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail) {
         q.states("ALL");

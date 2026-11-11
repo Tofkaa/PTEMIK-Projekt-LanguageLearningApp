@@ -14,6 +14,8 @@ import java.util.UUID;
 @Repository
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
     Optional<RefreshToken> findByTokenHash(String tokenHash);
+    @Query("select t.user.userId from RefreshToken t where t.tokenHash = :hash")
+    Optional<UUID> findOwnerByTokenHash(@Param("hash") String hash);
     @Modifying(flushAutomatically = true)
     @Query("delete from RefreshToken t where t.user.userId = :userId")
     void deleteByUserUserId(@Param("userId") UUID userId);

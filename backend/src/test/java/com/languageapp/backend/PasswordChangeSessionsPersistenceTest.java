@@ -87,15 +87,15 @@ class PasswordChangeSessionsPersistenceTest {
     }
     @Test void rejectedCurrentOrNewPasswordLeavesCredentialsAndSessionsIntact(){
         Fixture f=fixture();var one=refresh.createSession(f.id());var two=refresh.createSession(f.id());
-        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),"wrong",NEW));
-        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,"short"));
-        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,OLD));
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),"wrong",NEW, null));
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,"short", null));
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,OLD, null));
         assertTrue(encoder.matches(OLD,users.findById(f.id()).orElseThrow().getPasswordHash()));assertEquals(2,count(f));
         assertTrue(refresh.isSessionActive(one.id(),f.email()));assertTrue(refresh.isSessionActive(two.id(),f.email()));
     }
     @Test void outerRollbackRestoresPasswordAndRevokedSessionsTogether(){
         Fixture f=fixture();refresh.createSession(f.id());
-        assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(status -> {service.changePassword(f.email(),OLD,NEW);assertEquals(0,count(f));throw new IllegalStateException("rollback fixture");}));
+        assertThrows(IllegalStateException.class,()->tx.executeWithoutResult(status -> {service.changePassword(f.email(),OLD,NEW, null);assertEquals(0,count(f));throw new IllegalStateException("rollback fixture");}));
         assertEquals(1,count(f));assertTrue(encoder.matches(OLD,users.findById(f.id()).orElseThrow().getPasswordHash()));
     }
     @Test void parallelChangesMustRecheckTheCurrentPasswordAfterObtainingTheAccountLock() throws Exception {
@@ -103,7 +103,7 @@ class PasswordChangeSessionsPersistenceTest {
         try {
             tx.executeWithoutResult(status -> {
                 users.findByEmailForAuthentication(f.email()).orElseThrow();
-                for(int i=0;i<2;i++)attempts.add(workers.submit(()->{try{service.changePassword(f.email(),OLD,NEW);return true;}catch(BadRequestException expected){return false;}}));
+                for(int i=0;i<2;i++)attempts.add(workers.submit(()->{try{service.changePassword(f.email(),OLD,NEW, null);return true;}catch(BadRequestException expected){return false;}}));
                 awaitBlocked(2);
             });
             assertNotEquals(attempts.get(0).get(15,TimeUnit.SECONDS),attempts.get(1).get(15,TimeUnit.SECONDS));assertEquals(0,count(f));
@@ -114,7 +114,7 @@ class PasswordChangeSessionsPersistenceTest {
         Fixture f=fixture();var worker=Executors.newSingleThreadExecutor();List<Future<Boolean>> attempt=new ArrayList<>();
         try {
             tx.executeWithoutResult(status -> {
-                service.changePassword(f.email(),OLD,NEW);
+                service.changePassword(f.email(),OLD,NEW, null);
                 attempt.add(worker.submit(()->{try{authentication.authenticate(login(f,OLD));return true;}catch(BadCredentialsException expected){return false;}}));
                 awaitBlocked(1);
             });
@@ -124,7 +124,7 @@ class PasswordChangeSessionsPersistenceTest {
     @Test void passwordlessOAuthAccountCannotUseTheLocalPasswordChangeToSetACredential(){
         Fixture f=fixture();var session=refresh.createSession(f.id());
         tx.executeWithoutResult(status -> {User u=users.findById(f.id()).orElseThrow();u.setPasswordHash(null);u.setAuthProvider(AuthProvider.GOOGLE);u.setProviderId("synthetic-subject");});
-        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,NEW));
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),OLD,NEW, null));
         assertNull(users.findById(f.id()).orElseThrow().getPasswordHash());assertTrue(refresh.isSessionActive(session.id(),f.email()));
     }
     @Test void allHttpEntryPointsRejectWeakPasswordsWithoutConsumingTokensOrSessions() throws Exception {
@@ -143,7 +143,7 @@ class PasswordChangeSessionsPersistenceTest {
     @Test void existingWeakPasswordCanAuthenticateAndBeReplaced() {
         Fixture f=fixture();tx.executeWithoutResult(status->em.find(User.class,f.id()).setPasswordHash(encoder.encode("jelszo")));
         assertNotNull(authentication.authenticate(login(f,"jelszo")).responseDto().getAccessToken());
-        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),"jelszo","jelszo"));service.changePassword(f.email(),"jelszo",NEW);assertEquals(0,count(f));
+        assertThrows(BadRequestException.class,()->service.changePassword(f.email(),"jelszo","jelszo", null));service.changePassword(f.email(),"jelszo",NEW, null);assertEquals(0,count(f));
     }
 
 }

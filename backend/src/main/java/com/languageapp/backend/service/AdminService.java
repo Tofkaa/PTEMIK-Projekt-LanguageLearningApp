@@ -27,6 +27,7 @@ public class AdminService {
     private final LessonRepository lessonRepository;
     private final ExerciseRepository exerciseRepository;
     private final ClassroomRepository classroomRepository;
+    private final com.languageapp.backend.security.TotpService totp;
 
     public record UserAdminDTO(UUID userId, String name, String userTag, String email, Instant createdAt, boolean active, Role role) {}
 
@@ -82,6 +83,7 @@ public class AdminService {
         String oldRole = targetUser.getRole().name();
         targetUser.setRole(newRole);
         userRepository.save(targetUser);
+        if (!oldRole.equals(newRole.name())) totp.clearLoginState(targetUserId);
 
         logAdminAction(admin, "ROLE_CHANGED", targetUserId,
                 "Jogosultság módosítva: " + oldRole + " -> " + newRole.name() + " (" + targetUser.getEmail() + ") [ID: " + targetUserId + "]");
@@ -98,6 +100,7 @@ public class AdminService {
         protectLastAdmin(targetUser, !isActive);
         targetUser.setActive(isActive);
         userRepository.save(targetUser);
+        if (!isActive) totp.clearLoginState(targetUserId);
 
         String action = isActive ? "USER_UNBANNED" : "USER_BANNED";
         logAdminAction(admin, action, targetUserId,

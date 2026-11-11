@@ -57,11 +57,12 @@ public class SecurityConfiguration {
      * Configures the main security filter chain.
      *
      * @param http the {@link HttpSecurity} object to configure
+     * @param authenticationProvider the configured password authentication provider
      * @return the built {@link SecurityFilterChain}
      * @throws Exception if an error occurs during configuration
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationProvider authenticationProvider) throws Exception {
         log.info("Initializing Security Filter Chain...");
 
         OAuthLinkAuthorization linking = new OAuthLinkAuthorization(registrations, oauthLinks, oauthAuthorizationBase);
@@ -108,7 +109,7 @@ public class SecurityConfiguration {
                 )
 
                 // Register our custom authentication provider
-                .authenticationProvider(authenticationProvider())
+                .authenticationProvider(authenticationProvider)
 
                 // Insert the JWT filter before the standard Spring UsernamePassword filter
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
@@ -156,12 +157,13 @@ public class SecurityConfiguration {
      * Configures the Data Access Object (DAO) authentication provider.
      * Links the custom UserDetailsService and the BCrypt password encoder.
      *
+     * @param passwordEncoder the shared password encoder
      * @return the configured {@link AuthenticationProvider}
      */
     @Bean
-    public AuthenticationProvider authenticationProvider() {
+    public AuthenticationProvider authenticationProvider(PasswordEncoder passwordEncoder) {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider(userDetailsService);
-        authProvider.setPasswordEncoder(passwordEncoder());
+        authProvider.setPasswordEncoder(passwordEncoder);
         return authProvider;
     }
 
@@ -185,7 +187,7 @@ public class SecurityConfiguration {
      * @return the {@link PasswordEncoder}
      */
     @Bean
-    public PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 }

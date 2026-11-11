@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-23 controller, 143 explicit HTTP-végpont.
+24 controller, 152 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -37,6 +37,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [OAuthLinkController](#oauthlinkcontroller)
 - [OAuthLoginController](#oauthlogincontroller)
 - [ResultController](#resultcontroller)
+- [TotpController](#totpcontroller)
 - [UserController](#usercontroller)
 - [VerificationEmailController](#verificationemailcontroller)
 - [VocabularyController](#vocabularycontroller)
@@ -671,7 +672,8 @@ public ResponseEntity<String> verifyEmail(
 ```java
 @PostMapping("/login")
 public ResponseEntity<AuthResponse> login(
-        @Valid @RequestBody LoginRequest request
+        @Valid @RequestBody LoginRequest request,
+        @CookieValue(name = TotpService.DEVICE_COOKIE, required = false) String deviceToken
 );
 ```
 
@@ -684,12 +686,24 @@ public ResponseEntity<AuthResponse> refresh(
 );
 ```
 
+### POST `/api/auth/totp`
+
+```java
+@PostMapping(value = "/totp", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+public ResponseEntity<AuthResponse> completeTotp(
+        @RequestBody SecondFactor request,
+        @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent,
+        @CookieValue(name = TotpService.DEVICE_COOKIE, required = false) String deviceToken
+);
+```
+
 ### POST `/api/auth/logout`
 
 ```java
 @PostMapping("/logout")
 public ResponseEntity<Void> logout(
-        @CookieValue(name = "refreshToken", required = false) String refreshToken
+        @CookieValue(name = "refreshToken", required = false) String refreshToken,
+        @CookieValue(name = TotpService.DEVICE_COOKIE, required = false) String deviceToken
 );
 ```
 
@@ -1333,6 +1347,104 @@ public ResponseEntity<Access> exchange(
 @GetMapping("/recent")
 public ResponseEntity<List<RecentResultResponse>> getRecentResults(
         Authentication authentication
+);
+```
+
+
+## TotpController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/TotpController.java)
+
+### GET `/api/users/me/totp`
+
+```java
+@GetMapping("/api/users/me/totp")
+public TotpService.Status status(
+        Authentication auth
+);
+```
+
+### POST `/api/users/me/totp/enrollment`
+
+```java
+@PostMapping("/api/users/me/totp/enrollment")
+public TotpService.Enrollment enrollment(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @RequestBody EnrollmentRequest request
+);
+```
+
+### POST `/api/users/me/totp/enable`
+
+```java
+@PostMapping("/api/users/me/totp/enable")
+public ResponseEntity<Changed> enable(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @RequestBody Credentials request
+);
+```
+
+### DELETE `/api/users/me/totp/enrollment`
+
+```java
+@DeleteMapping("/api/users/me/totp/enrollment")
+public void cancelEnrollment(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie
+);
+```
+
+### POST `/api/users/me/totp/recovery-codes`
+
+```java
+@PostMapping("/api/users/me/totp/recovery-codes")
+public ResponseEntity<Changed> regenerate(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @RequestBody Credentials request
+);
+```
+
+### POST `/api/users/me/totp/disable`
+
+```java
+@PostMapping("/api/users/me/totp/disable")
+public ResponseEntity<Changed> disable(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @RequestBody Credentials request
+);
+```
+
+### DELETE `/api/users/me/totp/devices/{id}`
+
+```java
+@DeleteMapping("/api/users/me/totp/devices/{id}")
+public void revoke(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @PathVariable UUID id
+);
+```
+
+### POST `/api/admin/users/{id}/totp-recovery`
+
+```java
+@PostMapping("/api/admin/users/{id}/totp-recovery")
+public void recover(
+        Authentication auth,
+        @RequestHeader("Authorization") String access,
+        @PathVariable UUID id,
+        @CookieValue(name = "refreshToken", required = false) String cookie,
+        @RequestBody Recovery request
 );
 ```
 
