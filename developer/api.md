@@ -53,12 +53,15 @@ Forrás: [SecurityConfiguration](../backend/src/main/java/com/languageapp/backen
 ### Jelszavas munkamenet
 
 1. `POST /api/auth/login`: `LoginRequest`, például az alábbi törzzsel.
-2. A JSON-válasz `accessToken` mezőjét használd a védett API-hívásokhoz.
+2. Ha a válaszban `totpChallenge` érkezik, küldd a `POST /api/auth/totp` végpontra a
+   `challenge`, `code` és `rememberDevice` mezőkkel. Az OAuth kódcseréje
+   ugyanilyen választ ad, ha második faktor szükséges. Sikeres hitelesítés
+   után a JSON-válasz `accessToken` mezőjét használd a védett API-hívásokhoz.
 3. A refresh token HttpOnly, Secure, SameSite=Lax cookie-ban érkezik; nincs a
    JSON-válaszban. A kliens cookie-küldése legyen engedélyezve.
 4. `POST /api/auth/refresh` a cookie alapján új access tokent ad.
 5. `POST /api/auth/logout` visszavonja a cookie-val azonosított munkamenetet és
-   törlő cookie-t küld; a kliens a saját access tokenjét is eltávolítja.
+   megjegyzett eszközt. A kliens a saját access tokenjét is eltávolítja.
 
 ```json
 {
@@ -68,7 +71,7 @@ Forrás: [SecurityConfiguration](../backend/src/main/java/com/languageapp/backen
 }
 ```
 
-A cookie-t kiadó/fogyasztó `/api/auth` és `/api/oauth-links` nem biztonságos
+A cookie-t kiadó vagy ellenőrző `/api/auth`, `/api/oauth-links` és TOTP-műveletek módosító
 metódusai egyetlen, a konfigurált frontenddel egyező `Origin` fejlécet igényelnek.
 A `Sec-Fetch-Site`, ha jelen van, csak `same-origin` vagy `same-site` lehet.
 Ez parancssoros kliensre is vonatkozik. A hiányzó/hibás eredet 403-at okoz;

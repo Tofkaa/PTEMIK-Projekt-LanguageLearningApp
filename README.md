@@ -80,6 +80,7 @@ Nyisd meg a létrehozott `.env` fájlt egy szövegszerkesztőben, és töltsd ki
 | `APP_DB_USER`, `APP_DB_PASSWORD` | Külön alkalmazásszerepkör (alapérték: `languageapp_runtime`), önálló, legalább 32 karakteres véletlen jelszóval. Ne használd újra a `DB_PASSWORD` értékét. Meglévő telepítésnél is töltsd ki. |
 | `APP_DB_CONNECTION_LIMIT`, `APP_DB_POOL_MAX` | Kezdetben `16`, illetve `12`; a pool + egy LISTEN-kapcsolat + két tartalék férjen a szerepkör keretébe. |
 | `MAIL_OUTBOX_KEY`, `MAIL_OUTBOX_PREVIOUS_KEY` | A tartós levélsor önálló titkosítókulcsa és opcionális korábbi kulcsa; beállításuk lentebb. |
+| `APP_TOTP_KEY` | Független, Base64 kódolású 32 bájtos kulcs a kétfaktoros titkokhoz. A bekapcsoláshoz szükséges. Részletek a [TOTP üzemeltetési útmutatóban](developer/totp.md). |
 | `JWT_SECRET` | Saját gépen generált, Base64-kódolt aláírókulcs; generálása lentebb. |
 | `FRONTEND_URL` | A mellékelt Dockeres telepítésnél `https://localhost`. Ez az e-mailes linkek és az engedélyezett böngészős eredet alapja. |
 | `OAUTH_AUTHORIZATION_BASE_URL` | Alaptelepítésnél `https://localhost`, a Google/Discord hitelesítés nyilvános eredete. A frontend buildje és a backend callbackje ugyanazt kapja. |
