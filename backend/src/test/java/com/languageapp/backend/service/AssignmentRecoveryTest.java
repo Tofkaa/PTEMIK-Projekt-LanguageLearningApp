@@ -28,6 +28,7 @@ class AssignmentRecoveryTest {
     @Mock StreakService streakService;
     @Mock SseService sseService;
     @Mock Clock clock;
+    @org.mockito.Mock AuditTrail auditTrail;
     @InjectMocks AssignmentService service;
     final Instant now = Instant.parse("2026-10-24T16:00:00Z");
     User student; ClassroomAssignment assignment; AssignmentSession session; ClassroomMember member;

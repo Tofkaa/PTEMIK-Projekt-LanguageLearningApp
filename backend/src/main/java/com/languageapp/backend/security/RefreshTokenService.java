@@ -6,6 +6,7 @@ import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.RefreshTokenRepository;
 import com.languageapp.backend.repository.UserRepository;
+import com.languageapp.backend.service.AuditTrail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +18,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.temporal.ChronoUnit;
 import java.time.Clock;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,6 +36,7 @@ public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
+    private final AuditTrail auditTrail;
 
     @Value("${jwt.refresh.expiration}")
     private Long refreshTokenDurationMs;
@@ -129,7 +132,9 @@ public class RefreshTokenService {
         String hash = hashToken(rawToken);
         // Use the same lock order as factor changes, which also remove session-bound enrollments.
         return refreshTokenRepository.findOwnerByTokenHash(hash).flatMap(userRepository::findForSessionUpdate).map(user -> {
-            refreshTokenRepository.revokeByTokenHash(hash);
+            if (refreshTokenRepository.revokeByTokenHash(hash) > 0) {
+                auditTrail.success(user.getUserId(), "LOGOUT", "ACCOUNT", user.getUserId(), Map.of(), Map.of(), null);
+            }
             log.debug("auth.session.deleted");
             return user.getEmail();
         }).orElse("Unknown user (deleted/expired token)");

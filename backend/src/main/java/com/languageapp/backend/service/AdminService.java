@@ -3,6 +3,7 @@ package com.languageapp.backend.service;
 import com.languageapp.backend.entity.Achievement;
 import com.languageapp.backend.entity.AdminLog;
 import com.languageapp.backend.entity.User;
+import com.languageapp.backend.enums.AccountChangeReason;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.*;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -28,6 +30,7 @@ public class AdminService {
     private final ExerciseRepository exerciseRepository;
     private final ClassroomRepository classroomRepository;
     private final com.languageapp.backend.security.TotpService totp;
+    private final AuditTrail auditTrail;
 
     public record UserAdminDTO(UUID userId, String name, String userTag, String email, Instant createdAt, boolean active, Role role) {}
 
@@ -69,7 +72,7 @@ public class AdminService {
     }
 
     @Transactional
-    public void updateUserRole(UUID targetUserId, Role newRole, String adminEmail) {
+    public void updateUserRole(UUID targetUserId, Role newRole, String adminEmail, AccountChangeReason reason) {
         if (newRole == null || newRole == Role.DELETED)
             throw new com.languageapp.backend.exception.BadRequestException("Törölt állapot nem adható jogosultságként.");
         User admin = adminMutationActor(adminEmail);
@@ -79,32 +82,47 @@ public class AdminService {
         if (targetUser.getRole() == Role.DELETED) throw new com.languageapp.backend.exception.ConflictException("Törölt fiók jogosultsága nem módosítható.");
         if (targetUser.getUserId().equals(admin.getUserId()) && newRole != Role.ADMIN)
             throw new com.languageapp.backend.exception.ForbiddenException("Saját adminjogosultságodat nem szüntetheted meg. Kérj meg egy másik adminisztrátort.");
+        if (targetUser.getRole() == newRole) return;
         protectLastAdmin(targetUser, newRole != Role.ADMIN);
+        requireAccountChangeReason(reason);
         String oldRole = targetUser.getRole().name();
         targetUser.setRole(newRole);
         userRepository.save(targetUser);
-        if (!oldRole.equals(newRole.name())) totp.clearLoginState(targetUserId);
+        totp.clearLoginState(targetUserId);
+        auditTrail.success(admin.getUserId(), "ROLE_CHANGED", "ACCOUNT", targetUserId,
+                Map.of("role", oldRole), Map.of("role", newRole.name()), reason.name());
 
         logAdminAction(admin, "ROLE_CHANGED", targetUserId,
                 "Jogosultság módosítva: " + oldRole + " -> " + newRole.name() + " (" + targetUser.getEmail() + ") [ID: " + targetUserId + "]");
     }
 
     @Transactional
-    public void toggleUserStatus(UUID targetUserId, boolean isActive, String adminEmail) {
+    public void toggleUserStatus(UUID targetUserId, boolean isActive, String adminEmail, AccountChangeReason reason) {
         User admin = adminMutationActor(adminEmail);
         User targetUser = userRepository.findForSessionUpdate(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
         if (targetUser.getRole() == Role.DELETED) throw new com.languageapp.backend.exception.ConflictException("A törölt fiók nem állítható vissza.");
         if (targetUser.getUserId().equals(admin.getUserId()) && !isActive)
             throw new com.languageapp.backend.exception.ForbiddenException("Saját adminfiókodat nem függesztheted fel. Kérj meg egy másik adminisztrátort.");
+        boolean wasActive = targetUser.isActive();
+        if (wasActive == isActive) return;
         protectLastAdmin(targetUser, !isActive);
+        requireAccountChangeReason(reason);
         targetUser.setActive(isActive);
         userRepository.save(targetUser);
         if (!isActive) totp.clearLoginState(targetUserId);
 
         String action = isActive ? "USER_UNBANNED" : "USER_BANNED";
+        auditTrail.success(admin.getUserId(), action, "ACCOUNT", targetUserId,
+                Map.of("active", wasActive), Map.of("active", isActive), reason.name());
         logAdminAction(admin, action, targetUserId,
                 "Fiók " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + targetUser.getEmail() + " [ID: " + targetUserId + "]");
+    }
+
+    private static void requireAccountChangeReason(AccountChangeReason reason) {
+        if (reason == null) {
+            throw new com.languageapp.backend.exception.BadRequestException("Válassz indoklást a fiók módosításához.");
+        }
     }
 
     /** Recheck the actor after the shared DB guard: a concurrent demotion must revoke this mutation too. */
@@ -151,12 +169,15 @@ public class AdminService {
         var topic = topicRepository.findById(topicId)
                 .orElseThrow(() -> new ResourceNotFoundException("Topic not found"));
 
+        boolean previous = topic.isActive();
         topic.setActive(isActive);
         topicRepository.save(topic);
 
         String action = isActive ? "TOPIC_RESTORED" : "TOPIC_SUSPENDED";
         logAdminAction(admin, action, null,
                 "Témakör " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + topic.getName() + " [ID: " + topicId + "]");
+        auditTrail.success(admin.getUserId(), action, "TOPIC", topicId,
+                Map.of("active", previous), Map.of("active", isActive), null);
     }
 
     @Transactional
@@ -166,12 +187,15 @@ public class AdminService {
         var lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
 
+        boolean previous = lesson.isActive();
         lesson.setActive(isActive);
         lessonRepository.save(lesson);
 
         String action = isActive ? "LESSON_RESTORED" : "LESSON_SUSPENDED";
         logAdminAction(admin, action, null,
                 "Lecke " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + lesson.getTitle() + " [ID: " + lessonId + "]");
+        auditTrail.success(admin.getUserId(), action, "LESSON", lessonId,
+                Map.of("active", previous), Map.of("active", isActive), null);
     }
 
     @Transactional
@@ -181,26 +205,33 @@ public class AdminService {
         var exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
 
+        boolean previous = exercise.isActive();
         exercise.setActive(isActive);
         exerciseRepository.save(exercise);
 
         String action = isActive ? "EXERCISE_RESTORED" : "EXERCISE_SUSPENDED";
         logAdminAction(admin, action, null,
                 "Feladat (" + exercise.getType() + " - " + exercise.getDifficulty() + ") " + (isActive ? "visszaállítva" : "felfüggesztve") + " [ID: " + exerciseId + "]");
+        auditTrail.success(admin.getUserId(), action, "EXERCISE", exerciseId,
+                Map.of("active", previous), Map.of("active", isActive), null);
     }
 
     @Transactional
     public void toggleAchievementStatus(UUID achievementId, boolean isActive, String adminEmail) {
+        achievementRepository.lockBootstrapImports();
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();
         var achievement = achievementRepository.findById(achievementId)
                 .orElseThrow(() -> new ResourceNotFoundException("Achievement not found"));
 
+        boolean previous = achievement.isActive();
         achievement.setActive(isActive);
         achievementRepository.save(achievement);
 
         String action = isActive ? "ACHIEVEMENT_RESTORED" : "ACHIEVEMENT_SUSPENDED";
         logAdminAction(admin, action, null,
                 "Kitüntetés " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + achievement.getName() + " [ID: " + achievementId + "]");
+        auditTrail.success(admin.getUserId(), action, "ACHIEVEMENT", achievementId,
+                Map.of("active", previous), Map.of("active", isActive), null);
     }
 
     @Transactional(readOnly = true)

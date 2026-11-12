@@ -18,6 +18,7 @@ class ClassroomReportingTest {
     @Mock ClassroomRepository classrooms;
     @Mock ClassroomMemberRepository members;
     @Mock AssignmentSessionRepository sessions;
+    @org.mockito.Mock AuditTrail auditTrail;
     @InjectMocks AssignmentService service;
     UUID roomId=UUID.randomUUID(),studentId=UUID.randomUUID(),assignmentId=UUID.randomUUID();
     @BeforeEach void setup() {

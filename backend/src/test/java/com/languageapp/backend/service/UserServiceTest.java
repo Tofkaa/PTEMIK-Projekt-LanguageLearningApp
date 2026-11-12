@@ -82,6 +82,9 @@ class UserServiceTest {
     @Mock private FriendshipRepository friendshipRepository;
     @Mock private RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    private AuditTrail auditTrail;
+
     @InjectMocks
     private UserService userService;
 

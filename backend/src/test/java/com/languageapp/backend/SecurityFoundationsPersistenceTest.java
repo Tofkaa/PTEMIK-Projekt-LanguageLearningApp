@@ -326,9 +326,10 @@ class SecurityFoundationsPersistenceTest {
             session.setFinalScore(75);em.persist(session);em.flush();return session.getSessionId();
         });
     }
-    String gradeBody(int score,long revision) { return "{\"teacherScore\":"+score+",\"teacherComment\":\"Feedback\",\"revision\":"+revision+"}"; }
+    String gradeBody(int score,long revision) { return "{\"teacherScore\":"+score+",\"scoreChangeReason\":\"MANUAL_REVIEW\",\"teacherComment\":\"Feedback\",\"revision\":"+revision+"}"; }
     com.languageapp.backend.dto.request.TeacherGradeRequest gradeRequest(int score,long revision) {
-        var request=new com.languageapp.backend.dto.request.TeacherGradeRequest();request.setTeacherScore(score);request.setRevision(revision);return request;
+        var request=new com.languageapp.backend.dto.request.TeacherGradeRequest();request.setTeacherScore(score);request.setRevision(revision);
+        request.setScoreChangeReason(com.languageapp.backend.dto.request.TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);return request;
     }
 
     UUID notificationExercise(Fixture f) {

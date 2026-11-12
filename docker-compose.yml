@@ -76,6 +76,7 @@ services:
       - MAIL_OUTBOX_KEY=${MAIL_OUTBOX_KEY:?Set MAIL_OUTBOX_KEY to an independent Base64-encoded random key of exactly 32 bytes}
       - MAIL_OUTBOX_PREVIOUS_KEY=${MAIL_OUTBOX_PREVIOUS_KEY:-}
       - APP_TOTP_KEY=${APP_TOTP_KEY:-}
+      - APP_AUDIT_EXPORT_USER_IDS=${APP_AUDIT_EXPORT_USER_IDS:-}
       - SMTP_HOST=${SMTP_HOST}
       - SMTP_PORT=${SMTP_PORT}
       - SMTP_USERNAME=${SMTP_USERNAME}

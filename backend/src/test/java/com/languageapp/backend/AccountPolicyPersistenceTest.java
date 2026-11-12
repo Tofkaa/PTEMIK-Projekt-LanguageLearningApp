@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.*;
 import java.util.concurrent.*;
+import static com.languageapp.backend.enums.AccountChangeReason.ACCESS_REVIEW;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -114,8 +115,8 @@ class AccountPolicyPersistenceTest {
     }
     @Test void adminSelfDemotionSuspensionAndBothDeletionRoutesAreRejected(){
         var u=user(Role.ADMIN,true);
-        assertThrows(ForbiddenException.class,()->admins.updateUserRole(u.getUserId(),Role.STUDENT,u.getEmail()));
-        assertThrows(ForbiddenException.class,()->admins.toggleUserStatus(u.getUserId(),false,u.getEmail()));
+        assertThrows(ForbiddenException.class,()->admins.updateUserRole(u.getUserId(),Role.STUDENT,u.getEmail(),ACCESS_REVIEW));
+        assertThrows(ForbiddenException.class,()->admins.toggleUserStatus(u.getUserId(),false,u.getEmail(),ACCESS_REVIEW));
         assertThrows(ForbiddenException.class,()->profiles.deleteAndAnonymizeMyAccount(u.getEmail(),"Policy-test-password-2026!",true));
         tx.executeWithoutResult(s->em.find(User.class,u.getUserId()).setAuthProvider(AuthProvider.GOOGLE));
         assertThrows(ForbiddenException.class,()->deletion.request(u.getEmail(),null));
@@ -124,25 +125,25 @@ class AccountPolicyPersistenceTest {
     }
     @Test void adminCannotGrantDeletedRoleOrReactivateAnAnonymizedAccount(){
         var a=user(Role.ADMIN,true);var target=user(Role.DELETED,true);
-        assertThrows(BadRequestException.class,()->admins.updateUserRole(target.getUserId(),Role.DELETED,a.getEmail()));
-        assertThrows(ConflictException.class,()->admins.updateUserRole(target.getUserId(),Role.STUDENT,a.getEmail()));
-        assertThrows(ConflictException.class,()->admins.toggleUserStatus(target.getUserId(),true,a.getEmail()));
+        assertThrows(BadRequestException.class,()->admins.updateUserRole(target.getUserId(),Role.DELETED,a.getEmail(),ACCESS_REVIEW));
+        assertThrows(ConflictException.class,()->admins.updateUserRole(target.getUserId(),Role.STUDENT,a.getEmail(),ACCESS_REVIEW));
+        assertThrows(ConflictException.class,()->admins.toggleUserStatus(target.getUserId(),true,a.getEmail(),ACCESS_REVIEW));
     }
     @Test void ordinaryRoleChangesAndBannedAccountRestorationStillWork(){
         var a=user(Role.ADMIN,true);var target=user(Role.STUDENT,true);
-        admins.updateUserRole(target.getUserId(),Role.TEACHER,a.getEmail());admins.toggleUserStatus(target.getUserId(),false,a.getEmail());admins.toggleUserStatus(target.getUserId(),true,a.getEmail());
+        admins.updateUserRole(target.getUserId(),Role.TEACHER,a.getEmail(),ACCESS_REVIEW);admins.toggleUserStatus(target.getUserId(),false,a.getEmail(),ACCESS_REVIEW);admins.toggleUserStatus(target.getUserId(),true,a.getEmail(),ACCESS_REVIEW);
         var stored=tx.execute(s->em.find(User.class,target.getUserId()));assertEquals(Role.TEACHER,stored.getRole());assertTrue(stored.isActive());
     }
     @Test void aDemotedAdminCannotUseAnAlreadyIssuedJwtToMutatePrivileges() throws Exception {
         var a=user(Role.ADMIN,true);var b=user(Role.ADMIN,true);String old=auth(b);
-        admins.updateUserRole(b.getUserId(),Role.STUDENT,a.getEmail());
+        admins.updateUserRole(b.getUserId(),Role.STUDENT,a.getEmail(),ACCESS_REVIEW);
         mvc.perform(put("/api/admin/users/"+a.getUserId()+"/role").param("newRole","STUDENT").header("Authorization",old)).andExpect(status().isForbidden());
     }
     @ParameterizedTest @ValueSource(booleans={false,true})
     void concurrentAdminsCannotDemoteOrSuspendEachOtherAndLeaveNoUsableAdmin(boolean suspend) throws Exception {
         var a=user(Role.ADMIN,true);var b=user(Role.ADMIN,true);var pool=Executors.newFixedThreadPool(2);var ready=new CountDownLatch(2);var go=new CountDownLatch(1);
         java.util.function.BiFunction<User,User,Boolean> change=(actor,target)->{
-            ready.countDown();try{assertTrue(go.await(10,TimeUnit.SECONDS));if(suspend)admins.toggleUserStatus(target.getUserId(),false,actor.getEmail());else admins.updateUserRole(target.getUserId(),Role.STUDENT,actor.getEmail());return true;}
+            ready.countDown();try{assertTrue(go.await(10,TimeUnit.SECONDS));if(suspend)admins.toggleUserStatus(target.getUserId(),false,actor.getEmail(),ACCESS_REVIEW);else admins.updateUserRole(target.getUserId(),Role.STUDENT,actor.getEmail(),ACCESS_REVIEW);return true;}
             catch(ForbiddenException denied){return false;}catch(InterruptedException interrupted){throw new IllegalStateException(interrupted);}
         };
         try{var one=pool.submit(()->change.apply(a,b));var two=pool.submit(()->change.apply(b,a));assertTrue(ready.await(10,TimeUnit.SECONDS));go.countDown();assertNotEquals(one.get(25,TimeUnit.SECONDS),two.get(25,TimeUnit.SECONDS));}

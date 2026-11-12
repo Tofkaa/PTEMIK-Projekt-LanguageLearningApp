@@ -39,7 +39,7 @@ const AssignmentSubmissions = () => {
     // Grading modal states
     const [selectedSession, setSelectedSession] = useState(null);
     const [isGradingModalOpen, setIsGradingModalOpen] = useState(false);
-    const [gradeForm, setGradeForm] = useState({ teacherScore: '', teacherComment: '' });
+    const [gradeForm, setGradeForm] = useState({ teacherScore: '', teacherComment: '', scoreChangeReason: '' });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [expandedPreviewIndex, setExpandedPreviewIndex] = useState(null);
     const [gradeError, setGradeError] = useState('');
@@ -109,7 +109,8 @@ const AssignmentSubmissions = () => {
         setSelectedSession(session);
         setGradeForm({
             teacherScore: session.teacherScore ?? session.finalScore,
-            teacherComment: session.teacherComment || ''
+            teacherComment: session.teacherComment || '',
+            scoreChangeReason: ''
         });
         setGradeError('');
         setGradeConflict(false);
@@ -148,6 +149,9 @@ const AssignmentSubmissions = () => {
     /**
      * Submits the teacher's manual evaluation.
      */
+    const scoreChanged = selectedSession && gradeForm.teacherScore !== ''
+        && Number(gradeForm.teacherScore) !== (selectedSession.teacherScore ?? selectedSession.finalScore);
+
     const handleGradeSubmit = async (e) => {
         e.preventDefault();
         if (isSubmitting || isReloadingGrade || gradeConflict) return;
@@ -157,6 +161,7 @@ const AssignmentSubmissions = () => {
             return;
         }
         if (gradeForm.teacherComment.length > 4000) { setGradeError('A megjegyzés legfeljebb 4000 karakter lehet.'); return; }
+        if (scoreChanged && !gradeForm.scoreChangeReason) { setGradeError('A pontszám módosításához válassz indoklást.'); return; }
         setIsSubmitting(true);
         setGradeError('');
 
@@ -164,6 +169,7 @@ const AssignmentSubmissions = () => {
             const response = await assignmentApi.gradeSession(selectedSession.sessionId, {
                 teacherScore: score,
                 teacherComment: gradeForm.teacherComment,
+                ...(scoreChanged ? { scoreChangeReason: gradeForm.scoreChangeReason } : {}),
                 revision: selectedSession.gradingRevision ?? 0
             });
             setSessions(previous => previous.map(session => session.sessionId === selectedSession.sessionId
@@ -398,6 +404,19 @@ const AssignmentSubmissions = () => {
                                     <span className="text-secondary small">(Eredeti automata pont: {selectedSession?.finalScore}%)</span>
                                 </div>
                             </Form.Group>
+                            {scoreChanged && (
+                                <Form.Group className="mb-3" controlId="teacher-score-change-reason">
+                                    <Form.Label>A pontszám módosításának indoka</Form.Label>
+                                    <Form.Select required disabled={isSubmitting} value={gradeForm.scoreChangeReason}
+                                        onChange={event => setGradeForm({ ...gradeForm, scoreChangeReason: event.target.value })}>
+                                        <option value="">Válassz indokot</option>
+                                        <option value="MANUAL_REVIEW">Kézi értékelés</option>
+                                        <option value="ACCEPTED_ALTERNATIVE">Alternatív válasz elfogadása</option>
+                                        <option value="SCORING_ERROR">Pontozási hiba javítása</option>
+                                        <option value="ADMINISTRATIVE_CORRECTION">Adminisztratív javítás</option>
+                                    </Form.Select>
+                                </Form.Group>
+                            )}
                             <Form.Group controlId="teacher-comment">
                                 <Form.Label className="app-accent-text fw-bold">Tanári Megjegyzés (Opcionális)</Form.Label>
                                 <Form.Control 

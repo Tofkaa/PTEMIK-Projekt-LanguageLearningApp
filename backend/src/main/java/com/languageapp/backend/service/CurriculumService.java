@@ -13,6 +13,7 @@ import com.languageapp.backend.repository.CourseRepository;
 import com.languageapp.backend.repository.ExerciseRepository;
 import com.languageapp.backend.repository.LessonRepository;
 import com.languageapp.backend.repository.LessonTopicRepository;
+import com.languageapp.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -34,9 +35,20 @@ public class CurriculumService {
     private final LessonRepository lessonRepository;
     private final ExerciseRepository exerciseRepository;
     private final CourseRepository courseRepository;
+    private final UserRepository users;
+    private final AuditTrail auditTrail;
 
     @Transactional
     public void importCurriculum(List<TopicImportRequest> requests) {
+        importCurriculumForActor(requests, null);
+    }
+
+    @Transactional
+    public void importCurriculum(List<TopicImportRequest> requests, String email) {
+        importCurriculumForActor(requests, actor(email));
+    }
+
+    private void importCurriculumForActor(List<TopicImportRequest> requests, UUID actor) {
         com.languageapp.backend.validation.CurriculumRules.list(requests,100);
         int total=0;
         int totalLessons=0;
@@ -47,11 +59,15 @@ public class CurriculumService {
             if(request.getLessons()!=null) for(var lesson:request.getLessons()) if(lesson.getExercises()!=null) total+=lesson.getExercises().size();
         }
         if(total>IMPORT_LIMIT) throw new BadRequestException("Egy import legfeljebb 1000 feladatot tartalmazhat.");
-        for(var request:requests) importTopicAndLessons(request);
+        for(var request:requests) importTopicAndLessons(request, actor);
     }
 
     @Transactional
     public void importTopicAndLessons(TopicImportRequest request) {
+        importTopicAndLessons(request, null);
+    }
+
+    private void importTopicAndLessons(TopicImportRequest request, UUID actor) {
         validateTopic(request);
         topicRepository.lockBootstrapImports();
         log.info("curriculum.import.started");
@@ -65,16 +81,29 @@ public class CurriculumService {
         topic.setCourse(course);
 
         LessonTopic savedTopic = topicRepository.save(topic);
+        if (actor != null) {
+            auditTrail.success(actor, "TOPIC_IMPORTED", "TOPIC", savedTopic.getTopicId(),
+                    null, CurriculumAudit.topic(savedTopic), null);
+        }
         log.info("curriculum.topic.saved");
 
         if (request.getLessons() != null) {
-            importLessonsInternal(savedTopic, request.getLessons());
+            importLessonsInternal(savedTopic, request.getLessons(), actor);
         }
         log.info("Curriculum import completed successfully.");
     }
 
     @Transactional
     public void importLessonsToExistingTopic(UUID topicId, List<LessonImportRequest> lessonRequests) {
+        importLessonsToExistingTopicForActor(topicId, lessonRequests, null);
+    }
+
+    @Transactional
+    public void importLessonsToExistingTopic(UUID topicId, List<LessonImportRequest> lessonRequests, String email) {
+        importLessonsToExistingTopicForActor(topicId, lessonRequests, actor(email));
+    }
+
+    private void importLessonsToExistingTopicForActor(UUID topicId, List<LessonImportRequest> lessonRequests, UUID actor) {
         com.languageapp.backend.validation.CurriculumRules.list(lessonRequests,IMPORT_LIMIT);
         log.info("curriculum.lessons.importing");
 
@@ -85,11 +114,20 @@ public class CurriculumService {
         for(var lesson:lessonRequests) if(lesson.getExercises()!=null) for(var exercise:lesson.getExercises())
             validateCourseExercise(existingTopic.getCourse().getLanguageCode(),exercise);
 
-        importLessonsInternal(existingTopic, lessonRequests);
+        importLessonsInternal(existingTopic, lessonRequests, actor);
     }
 
     @Transactional
     public void importExercisesToExistingLesson(UUID lessonId, List<ExerciseImportRequest> exerciseRequests) {
+        importExercisesToExistingLessonForActor(lessonId, exerciseRequests, null);
+    }
+
+    @Transactional
+    public void importExercisesToExistingLesson(UUID lessonId, List<ExerciseImportRequest> exerciseRequests, String email) {
+        importExercisesToExistingLessonForActor(lessonId, exerciseRequests, actor(email));
+    }
+
+    private void importExercisesToExistingLessonForActor(UUID lessonId, List<ExerciseImportRequest> exerciseRequests, UUID actor) {
         com.languageapp.backend.validation.CurriculumRules.list(exerciseRequests,IMPORT_LIMIT);
         log.info("curriculum.exercises.importing");
 
@@ -99,10 +137,14 @@ public class CurriculumService {
         validateExercises(exerciseRequests);
         for(var exercise:exerciseRequests) validateCourseExercise(lesson.getTopic().getCourse().getLanguageCode(),exercise);
 
-        importExercisesInternal(lesson, exerciseRequests);
+        importExercisesInternal(lesson, exerciseRequests, actor);
     }
 
-    private void importLessonsInternal(LessonTopic parentTopic, List<LessonImportRequest> lessonRequests) {
+    private UUID actor(String email) {
+        return users.findByEmail(email).orElseThrow().getUserId();
+    }
+
+    private void importLessonsInternal(LessonTopic parentTopic, List<LessonImportRequest> lessonRequests, UUID actor) {
         for (LessonImportRequest lessonReq : lessonRequests) {
             Lesson lesson = new Lesson();
             lesson.setTopic(parentTopic);
@@ -112,14 +154,18 @@ public class CurriculumService {
             lesson.setLanguage(lessonReq.getLanguage());
 
             Lesson savedLesson = lessonRepository.save(lesson);
+            if (actor != null) {
+                auditTrail.success(actor, "LESSON_IMPORTED", "LESSON", savedLesson.getLessonId(),
+                        null, CurriculumAudit.lesson(savedLesson), null);
+            }
 
             if (lessonReq.getExercises() != null) {
-                importExercisesInternal(savedLesson, lessonReq.getExercises());
+                importExercisesInternal(savedLesson, lessonReq.getExercises(), actor);
             }
         }
     }
 
-    private void importExercisesInternal(Lesson parentLesson, List<ExerciseImportRequest> exerciseRequests) {
+    private void importExercisesInternal(Lesson parentLesson, List<ExerciseImportRequest> exerciseRequests, UUID actor) {
         for (ExerciseImportRequest exerciseReq : exerciseRequests) {
             Exercise exercise = new Exercise();
             exercise.setLesson(parentLesson);
@@ -133,7 +179,11 @@ public class CurriculumService {
                 exercise.setImageUrl(exerciseReq.getImageUrl());
             }
 
-            exerciseRepository.save(exercise);
+            Exercise savedExercise = exerciseRepository.save(exercise);
+            if (actor != null) {
+                auditTrail.success(actor, "EXERCISE_IMPORTED", "EXERCISE", savedExercise.getExerciseId(),
+                        null, CurriculumAudit.exercise(savedExercise), null);
+            }
         }
     }
 

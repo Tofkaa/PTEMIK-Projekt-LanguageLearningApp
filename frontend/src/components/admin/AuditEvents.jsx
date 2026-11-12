@@ -1,0 +1,194 @@
+import { useEffect, useState } from 'react';
+import { Alert, Button, Col, Form, Modal, Row, Table } from 'react-bootstrap';
+import ListNavigation from '../ListNavigation';
+import useCursorList from '../../hooks/useCursorList';
+import { adminApi } from '../../services/adminApi';
+import { formatToLocalTimestamp, formatToUtcForServer } from '../../utils/dateUtils';
+
+const fields = [
+    ['from', 'Időszak kezdete', 'datetime-local'],
+    ['until', 'Időszak vége', 'datetime-local'],
+    ['actorId', 'Végrehajtó azonosítója', 'text'],
+    ['actorSystem', 'Rendszerfolyamat', 'text'],
+    ['action', 'Műveletkód', 'text'],
+    ['objectType', 'Objektumtípus', 'text'],
+    ['objectId', 'Objektum azonosítója', 'text'],
+];
+
+const actor = event => event.actorSystem || event.actorId || 'Azonosítatlan';
+const outcome = event => event.outcome === 'SUCCEEDED' ? 'Sikeres' : 'Sikertelen';
+
+function AuditDetail({ event, close }) {
+    const [result, setResult] = useState(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        adminApi.getAuditDetail(event.eventId, controller.signal)
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setResult({ data });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setResult({ error: 'Az esemény részletei nem tölthetők be.' });
+            });
+        return () => controller.abort();
+    }, [event.eventId]);
+
+    const detail = result?.data;
+    return (
+        <Modal show onHide={close} size="lg" aria-labelledby="audit-detail-title" contentClassName="bg-dark text-light">
+            <Modal.Header closeButton closeLabel="Bezárás" closeVariant="white">
+                <Modal.Title id="audit-detail-title">{event.action}</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {result?.error && <Alert variant="danger">{result.error}</Alert>}
+                {!result && <p role="status">Az esemény betöltése…</p>}
+                {detail && <>
+                    <dl className="mb-3">
+                        <dt>Időpont</dt><dd>{formatToLocalTimestamp(detail.occurredAt)}</dd>
+                        <dt>Végrehajtó</dt><dd>{actor(detail)}</dd>
+                        <dt>Érintett objektum</dt><dd>{detail.objectType} {detail.objectId}</dd>
+                        <dt>Eredmény</dt><dd>{outcome(detail)}</dd>
+                        <dt>Eseményazonosító</dt><dd>{detail.eventId}</dd>
+                        {detail.subjectId && <><dt>Érintett fiók</dt><dd>{detail.subjectId}</dd></>}
+                        {detail.reason && <><dt>Indoklás</dt><dd className="text-break">{detail.reason}</dd></>}
+                    </dl>
+                    <Row>
+                        {[['before', 'Korábbi értékek'], ['after', 'Új értékek']].map(([key, label]) => (
+                            <Col md={6} key={key}>
+                                <h3 className="h6">{label}</h3>
+                                {detail[key] ? <pre className="bg-black p-3 rounded text-wrap text-break">{JSON.stringify(detail[key], null, 2)}</pre>
+                                    : <p className="text-secondary">Nincs rögzített érték.</p>}
+                            </Col>
+                        ))}
+                    </Row>
+                </>}
+            </Modal.Body>
+        </Modal>
+    );
+}
+
+export default function AuditEvents() {
+    const [draft, setDraft] = useState({});
+    const [applied, setApplied] = useState({ input: {}, filters: {} });
+    const [selected, setSelected] = useState(null);
+    const [canExport, setCanExport] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [feedback, setFeedback] = useState('');
+    const { filters } = applied;
+    const list = useCursorList(adminApi.getAuditEvents, filters);
+    const filtersChanged = fields.some(([name]) => (draft[name] ?? '').trim() !== (applied.input[name] ?? '').trim());
+    const completePeriod = filters.from && filters.until;
+
+    useEffect(() => {
+        const controller = new AbortController();
+        adminApi.getAuditExportAccess(controller.signal).then(({ data }) => {
+            if (!controller.signal.aborted) setCanExport(data?.allowed === true);
+        }).catch(() => {});
+        return () => controller.abort();
+    }, []);
+
+    function applyFilters(event) {
+        event.preventDefault();
+        const next = {};
+        try {
+            for (const [name, , type] of fields) {
+                const value = draft[name]?.trim();
+                if (value) next[name] = type === 'datetime-local' ? formatToUtcForServer(value) : value;
+            }
+        } catch (error) {
+            setFeedback(error.message);
+            return;
+        }
+        if (next.from && next.until && next.from >= next.until) {
+            setFeedback('Az időszak vége legyen később a kezdeténél.');
+            return;
+        }
+        setFeedback('');
+        setApplied({ input: draft, filters: next });
+        list.first();
+    }
+
+    async function download() {
+        setExporting(true);
+        setFeedback('');
+        try {
+            const { data } = await adminApi.exportAudit(filters);
+            const file = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = file;
+            link.download = 'languageapp-audit.json';
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(file), 1000);
+            list.first();
+        } catch (error) {
+            setFeedback(error.response?.data?.message || 'Az auditexport nem sikerült.');
+        } finally {
+            setExporting(false);
+        }
+    }
+
+    return (
+        <>
+            <Form onSubmit={applyFilters} className="mb-3" aria-label="Auditszűrők">
+                <Row className="g-2">
+                    {fields.map(([name, label, type]) => (
+                        <Col sm={6} xl={4} key={name}>
+                            <Form.Group controlId={`audit-filter-${name}`}>
+                                <Form.Label>{label}</Form.Label>
+                                <Form.Control type={type} value={draft[name] ?? ''} maxLength={type === 'text' ? 100 : undefined}
+                                    onChange={event => {
+                                        const value = event.target.value;
+                                        setDraft(previous => ({ ...previous, [name]: value }));
+                                    }} />
+                            </Form.Group>
+                        </Col>
+                    ))}
+                </Row>
+                <div className="d-flex flex-wrap gap-2 mt-3">
+                    <Button type="submit" variant="outline-info">Szűrés</Button>
+                    <Button type="button" variant="outline-secondary" onClick={() => {
+                        setDraft({});
+                        setApplied({ input: {}, filters: {} });
+                        setFeedback('');
+                        list.first();
+                    }}>Szűrők törlése</Button>
+                    {canExport && <Button type="button" variant="outline-light" onClick={download}
+                        disabled={exporting || filtersChanged || !completePeriod || list.pending || Boolean(list.error)}>
+                        {exporting ? 'Exportálás…' : 'Szűrt események exportálása'}
+                    </Button>}
+                </div>
+                {canExport && !completePeriod && <Form.Text>Az exporthoz add meg és alkalmazd az időszakot.</Form.Text>}
+                {canExport && completePeriod && filtersChanged && <Form.Text>Exportálás előtt alkalmazd a módosított szűrőket.</Form.Text>}
+            </Form>
+            {feedback && <Alert variant="warning">{feedback}</Alert>}
+            {!list.pending && !list.error && (
+                <div className="table-responsive" role="region" tabIndex={0} aria-label="Auditesemények táblázata">
+                    <Table variant="dark" hover className="align-middle">
+                        <caption className="visually-hidden">Auditesemények és eredményük</caption>
+                        <thead><tr>
+                            <th scope="col">Időpont</th><th scope="col">Végrehajtó</th><th scope="col">Művelet</th>
+                            <th scope="col">Érintett objektum</th><th scope="col">Eredmény</th><th scope="col">Részletek</th>
+                        </tr></thead>
+                        <tbody>
+                            {list.items.length === 0 && <tr><td colSpan={6}>Nincs a szűrésnek megfelelő auditesemény.</td></tr>}
+                            {list.items.map(event => (
+                                <tr key={event.eventId}>
+                                    <td>{formatToLocalTimestamp(event.occurredAt)}</td>
+                                    <td><span className="text-break">{actor(event)}</span></td>
+                                    <td>{event.action}</td>
+                                    <td>{event.objectType}{event.objectId && <div className="small text-break">{event.objectId}</div>}</td>
+                                    <td>{outcome(event)}</td>
+                                    <td><Button size="sm" variant="outline-info" onClick={() => setSelected(event)}>Megtekintés</Button></td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                </div>
+            )}
+            <ListNavigation list={list} label="Auditesemények" />
+            {selected && <AuditDetail key={selected.eventId} event={selected} close={() => setSelected(null)} />}
+        </>
+    );
+}

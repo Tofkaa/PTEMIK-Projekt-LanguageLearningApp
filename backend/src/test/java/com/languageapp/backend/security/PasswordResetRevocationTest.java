@@ -4,6 +4,7 @@ import com.languageapp.backend.entity.PasswordResetToken;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.service.AuditTrail;
 import com.languageapp.backend.service.EmailService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,7 @@ class PasswordResetRevocationTest {
     @Mock AuthenticationManager manager;
     @Mock EmailService mail;
     @Mock CourseRepository courses;
+    @Mock AuditTrail auditTrail;
     @InjectMocks AuthenticationService service;
     @Mock TotpService totp;
 
@@ -56,6 +58,8 @@ class PasswordResetRevocationTest {
         verify(sessions).revokeAllForUser(token.getUser().getUserId());
         verify(sessions, never()).deleteByRawToken(anyString());
         verify(resets).delete(token);
+        UUID id = token.getUser().getUserId();
+        verify(auditTrail).success(id, "PASSWORD_RESET_COMPLETED", "ACCOUNT", id, Map.of(), Map.of(), null);
     }
     @Test void anExpiredResetCannotRevokeSessionsOrChangeThePassword() {
         var token = token(0); when(resets.findByToken("reset-proof")).thenReturn(Optional.of(token));

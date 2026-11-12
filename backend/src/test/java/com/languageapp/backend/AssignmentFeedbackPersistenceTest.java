@@ -91,7 +91,7 @@ class AssignmentFeedbackPersistenceTest {
         var response=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();
         assertEquals(feedback,response.isResultsAvailable());
         if(!feedback) assertTrue(response.getAnswers().isEmpty());
-        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);service.gradeSession(f.session(),grade,f.teacher().getEmail());
         var published=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();
         assertEquals("protected-transcript",published.getAnswers().getFirst().getExercise().getContent().get("audioTranscript"));
         assertEquals("/media/audio/original.mp3",published.getAnswers().getFirst().getExercise().getAudioUrl());
@@ -116,7 +116,7 @@ class AssignmentFeedbackPersistenceTest {
     }
     @Test void teacherPublicationMakesThePreviouslyHiddenResultAvailable(){
         var f=fixture(true,false);finish(f);assertNull(service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst().getFinalScore());
-        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setTeacherComment("Published");service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);grade.setTeacherComment("Published");service.gradeSession(f.session(),grade,f.teacher().getEmail());
         var published=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();assertTrue(published.isResultsAvailable());assertEquals(75,published.getTeacherScore());assertFalse(published.getAnswers().isEmpty());
     }
     @Test void ownerReadsUnpublishedAnswersButAnotherTeacherAndStudentCannot(){
@@ -149,7 +149,7 @@ class AssignmentFeedbackPersistenceTest {
         var f=fixture(true,false);finish(f);var stats=service.getStudentClassroomStats(f.room(),f.student().getEmail());
         assertEquals(0.0,stats.myAverage());assertEquals(0.0,stats.classAverage());assertEquals(1,stats.completedCount());
         assertEquals(100.0,service.getClassroomStatistics(f.room(),f.teacher().getEmail()).getClassAverage());
-        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);service.gradeSession(f.session(),grade,f.teacher().getEmail());
         assertEquals(75.0,service.getStudentClassroomStats(f.room(),f.student().getEmail()).myAverage());
     }
     @Test void creationRejectsSecondChanceWithoutFeedback(){

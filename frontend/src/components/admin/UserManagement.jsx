@@ -2,7 +2,7 @@ import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
 import { useId, useRef, useState } from 'react';
-import { Table, Badge, Button, Form, Spinner } from 'react-bootstrap';
+import { Table, Badge, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi'; 
 import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
@@ -10,6 +10,13 @@ import LearningFeedback from '../LearningFeedback';
 import TotpRecoveryDialog from './TotpRecoveryDialog';
 
 const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
+const ROLE_LABELS = { STUDENT: 'Diák', TEACHER: 'Tanár', ADMIN: 'Admin' };
+const CHANGE_REASONS = {
+    ACCESS_REVIEW: 'Hozzáférés felülvizsgálata',
+    VERIFIED_REQUEST: 'Ellenőrzött kérés',
+    SECURITY_OR_POLICY_INCIDENT: 'Biztonsági vagy szabályzati ügy',
+    ADMINISTRATIVE_CORRECTION: 'Adminisztrációs hiba javítása',
+};
 
 const UserManagement = () => {
     const { user: currentUser } = useAuth(); 
@@ -20,56 +27,56 @@ const UserManagement = () => {
     const [message, setMessage] = useState({ text: '', type: '' });
     const [busyUserId, setBusyUserId] = useState(null);
     const [recoveryTarget, setRecoveryTarget] = useState(null);
+    const [change, setChange] = useState(null);
+    const [reason, setReason] = useState('');
     const mutationPending = useRef(false);
-    const fetchPending = { current: isRefreshing };
     const id = useId();
+    const rowActionsDisabled = isRefreshing || busyUserId !== null || change !== null || recoveryTarget !== null;
+    const isRoleChange = change?.role !== undefined;
+    const changeTitle = isRoleChange ? 'Jogosultság módosítása' : change?.active ? 'Fiók visszaállítása' : 'Fiók felfüggesztése';
 
-    const handleRoleChange = async (userId, newRole) => {
-        if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
+    const handleRoleChange = (userId, newRole) => {
+        if (mutationPending.current || rowActionsDisabled || userId === currentUser?.userId) return;
         const target = users.find(user => user.userId === userId);
         if (!target || isDeletedUser(target)) return;
         const currentRole = target.role?.replace('ROLE_', '');
-        if (!['STUDENT', 'TEACHER', 'ADMIN'].includes(newRole) || newRole === currentRole) return;
+        if (!Object.hasOwn(ROLE_LABELS, newRole) || newRole === currentRole) return;
+        setReason('');
+        setChange({ target, role: newRole });
+    };
+
+    const handleStatusToggle = userId => {
+        if (mutationPending.current || rowActionsDisabled || userId === currentUser?.userId) return;
+        const target = users.find(user => user.userId === userId);
+        if (!target || isDeletedUser(target)) return;
+        setReason('');
+        setChange({ target, active: !target.active });
+    };
+
+    const submitChange = async event => {
+        event.preventDefault();
+        if (!change || !Object.hasOwn(CHANGE_REASONS, reason) || mutationPending.current) return;
+        const { target: { userId }, role, active } = change;
         mutationPending.current = true;
+        setChange(null);
         setBusyUserId(userId);
         setMessage({ text: '', type: '' });
         try {
-            await adminApi.updateUserRole(userId, newRole);
-            setUsers(previous => previous.map(user => user.userId === userId ? { ...user, role: newRole } : user));
-            setMessage({ text: 'Jogosultság sikeresen frissítve!', type: 'success' });
+            if (isRoleChange) {
+                await adminApi.updateUserRole(userId, role, reason);
+                setMessage({ text: 'Jogosultság sikeresen frissítve!', type: 'success' });
+            } else {
+                await adminApi.toggleUserStatus(userId, active, reason);
+                setMessage({ text: `Felhasználó sikeresen ${active ? 'visszaállítva' : 'felfüggesztve'}.`, type: 'success' });
+            }
+            const updates = isRoleChange ? { role } : { active };
+            setUsers(previous => previous.map(user => user.userId === userId ? { ...user, ...updates } : user));
             window.dispatchEvent(new Event('adminActionOccurred'));
         } catch (error) {
-            setMessage({ text: 'Hiba a jogosultság módosításakor.', type: 'danger', error });
+            setMessage({ text: isRoleChange ? 'Hiba a jogosultság módosításakor.' : 'Hiba a státusz módosításakor.', type: 'danger', error });
         } finally {
             mutationPending.current = false;
             setBusyUserId(null);
-        }
-    };
-
-    const handleStatusToggle = async (userId, currentStatus) => {
-        if (mutationPending.current || fetchPending.current || userId === currentUser?.userId) return;
-        const target = users.find(user => user.userId === userId);
-        if (!target || isDeletedUser(target)) return;
-        const isActivating = !currentStatus;
-        const confirmMsg = isActivating 
-            ? "Biztosan VISSZAÁLLÍTOD ezt a fiókot?" 
-            : "Biztosan FELFÜGGESZTED (letiltod) ezt a fiókot?";
-
-        if (window.confirm(confirmMsg)) {
-            mutationPending.current = true;
-            setBusyUserId(userId);
-            setMessage({ text: '', type: '' });
-            try {
-                await adminApi.toggleUserStatus(userId, isActivating);
-                setUsers(previous => previous.map(user => user.userId === userId ? { ...user, active: isActivating } : user));
-                setMessage({ text: `Felhasználó sikeresen ${isActivating ? 'visszaállítva' : 'felfüggesztve'}.`, type: 'success' });
-                window.dispatchEvent(new Event('adminActionOccurred'));
-            } catch (error) {
-                setMessage({ text: 'Hiba a státusz módosításakor.', type: 'danger' , error});
-            } finally {
-                mutationPending.current = false;
-                setBusyUserId(null);
-            }
         }
     };
 
@@ -86,7 +93,7 @@ const UserManagement = () => {
 
             <ListToolbar list={list} label="Felhasználók" query={searchTerm} setQuery={setSearchTerm}
                 searchLabel="Felhasználók keresése név vagy e-mail alapján" placeholder="Keresés név vagy email alapján…"
-                direction={direction} setDirection={setDirection} disabled={busyUserId !== null} />
+                direction={direction} setDirection={setDirection} disabled={busyUserId !== null || change !== null} />
             <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                     <caption className="visually-hidden">Felhasználók, fiókstátuszok és jogosultságok kezelése</caption>
@@ -138,7 +145,7 @@ const UserManagement = () => {
                                             style={{ width: '110px', cursor: isSelf ? 'not-allowed' : 'pointer', margin: '0 auto' }}
                                             disabled={isSelf || isDeleted}
                                             aria-describedby={isDeleted ? deletedDescriptionId : isSelf ? `${id}-self` : undefined}
-                                            aria-disabled={isSelf || isDeleted || busyUserId !== null || isRefreshing}
+                                            aria-disabled={isSelf || isDeleted || rowActionsDisabled}
                                             aria-busy={busyUserId === u.userId}
                                             title={isSelf ? "Saját magad jogosultságát nem módosíthatod!" : ""}
                                         >
@@ -156,11 +163,11 @@ const UserManagement = () => {
                                                 variant="outline-danger" 
                                                 size="sm" 
                                                 className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto" 
-                                                onClick={() => handleStatusToggle(u.userId, u.active)}
+                                                onClick={() => handleStatusToggle(u.userId)}
                                                 aria-label={`Felfüggesztés: ${u.name} (${u.email})`}
                                                 disabled={isSelf || isDeleted}
                                                 aria-describedby={isSelf ? `${id}-self` : undefined}
-                                                aria-disabled={isSelf || isDeleted || busyUserId !== null || isRefreshing}
+                                                aria-disabled={isSelf || isDeleted || rowActionsDisabled}
                                                 aria-busy={busyUserId === u.userId}
                                                 title={isSelf ? "Saját magadat nem függesztheted fel!" : ""}
                                             >
@@ -171,11 +178,11 @@ const UserManagement = () => {
                                                 variant="outline-success" 
                                                 size="sm" 
                                                 className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto" 
-                                                onClick={() => handleStatusToggle(u.userId, u.active)}
+                                                onClick={() => handleStatusToggle(u.userId)}
                                                 aria-label={`Visszaállítás: ${u.name} (${u.email})`}
                                                 disabled={isSelf || isDeleted}
                                                 aria-describedby={isSelf ? `${id}-self` : undefined}
-                                                aria-disabled={isSelf || isDeleted || busyUserId !== null || isRefreshing}
+                                                aria-disabled={isSelf || isDeleted || rowActionsDisabled}
                                                 aria-busy={busyUserId === u.userId}
                                             >
                                                 <span aria-hidden="true">♻️</span> Visszaállítás
@@ -183,7 +190,7 @@ const UserManagement = () => {
                                         )}
                                         {!isSelf && !isDeleted && u.active && u.totpEnabled && <Button type="button"
                                             variant="outline-warning" size="sm" className="mt-2"
-                                            disabled={busyUserId !== null || isRefreshing}
+                                            disabled={rowActionsDisabled}
                                             aria-label={`Kétfaktoros helyreállítás: ${u.name} (${u.email})`}
                                             onClick={() => setRecoveryTarget(u)}>Kétfaktoros helyreállítás</Button>}
                                     </td>
@@ -194,7 +201,31 @@ const UserManagement = () => {
                     </tbody>
                 </Table>
             </div>
-            <ListNavigation list={list} label="Felhasználók" disabled={busyUserId !== null} />
+            <ListNavigation list={list} label="Felhasználók" disabled={busyUserId !== null || change !== null} />
+            {change && <Modal show centered onHide={() => setChange(null)}
+                aria-labelledby={`${id}-change-title`} contentClassName="bg-dark text-light">
+                <Form onSubmit={submitChange}>
+                    <Modal.Header closeButton closeLabel="Módosítás bezárása" closeVariant="white">
+                        <Modal.Title id={`${id}-change-title`} as="h2" className="h5">{changeTitle}</Modal.Title>
+                    </Modal.Header>
+                    <Modal.Body>
+                        <p>{change.target.name} ({change.target.email})</p>
+                        {isRoleChange && <p>Új jogosultság: <strong>{ROLE_LABELS[change.role]}</strong></p>}
+                        <Form.Group controlId={`${id}-change-reason`}>
+                            <Form.Label>Indoklás</Form.Label>
+                            <Form.Select value={reason} onChange={event => setReason(event.target.value)} required>
+                                <option value="">Válassz indoklást</option>
+                                {Object.entries(CHANGE_REASONS).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                            </Form.Select>
+                        </Form.Group>
+                    </Modal.Body>
+                    <Modal.Footer>
+                        <Button type="button" variant="secondary" onClick={() => setChange(null)}>Mégse</Button>
+                        <Button type="submit" variant={change.active === false ? 'danger' : 'primary'}
+                            disabled={!Object.hasOwn(CHANGE_REASONS, reason)}>Módosítás megerősítése</Button>
+                    </Modal.Footer>
+                </Form>
+            </Modal>}
             {recoveryTarget && <TotpRecoveryDialog target={recoveryTarget} onCancel={() => setRecoveryTarget(null)}
                 onSuccess={() => {
                     setUsers(previous => previous.map(user => user.userId === recoveryTarget.userId

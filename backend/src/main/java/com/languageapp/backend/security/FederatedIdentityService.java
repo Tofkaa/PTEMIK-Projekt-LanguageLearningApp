@@ -3,6 +3,7 @@ package com.languageapp.backend.security;
 import com.languageapp.backend.entity.*;
 import com.languageapp.backend.enums.*;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.service.AuditTrail;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ public class FederatedIdentityService {
     private final Clock clock;
     public record Binding(UUID userId,AuthProvider provider,String subject) implements java.io.Serializable { }
     private final TotpService totp;
+    private final AuditTrail auditTrail;
     public record Login(String accessToken, String refreshToken, String totpChallenge) {
         @Override public String toString() { return "Login[redacted]"; }
     }
@@ -55,6 +57,8 @@ public class FederatedIdentityService {
             user.setFriendCode(IdentityKeys.friendCode(users)); user.setUserTag(IdentityKeys.tag(users,user.getName())); user.setProfilePictureUrl(claims.picture());
             users.saveAndFlush(user);
             courseAccess.requireLearning(user.getUserId(),user.getActiveCourse().getCourseId(),true);
+            auditTrail.success(user.getUserId(), "ACCOUNT_REGISTERED", "ACCOUNT", user.getUserId(), Map.of(),
+                    Map.of("role", Role.STUDENT.name(), "verified", true, "provider", claims.provider().name()), null);
         }
         OAuthIdentity identity=new OAuthIdentity(); identity.setProvider(claims.provider()); identity.setSubject(claims.subject()); identity.setUser(user);
         identities.saveAndFlush(identity);
@@ -87,6 +91,8 @@ public class FederatedIdentityService {
         var session=sessions.createSession(user.getUserId());
         var details=org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
                 .password(user.getPasswordHash()!=null?user.getPasswordHash():"").authorities("ROLE_"+user.getRole().name()).build();
+        auditTrail.success(user.getUserId(), "LOGIN_OAUTH", "ACCOUNT", user.getUserId(), Map.of(),
+                Map.of("provider", principal.provider().name()), null);
         return new Login(jwt.generateSessionToken(details,session.id()),session.rawToken(),null);
     }
 }

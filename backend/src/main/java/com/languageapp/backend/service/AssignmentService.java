@@ -53,6 +53,7 @@ public class AssignmentService {
     private final AssignmentGrading grading;
     private final AssignmentEvents events;
     private final AssignmentReporting reporting;
+    private final AuditTrail auditTrail;
 
     /**
      * Creates a new classroom assignment.
@@ -130,6 +131,12 @@ public class AssignmentService {
         }
         assignmentRepository.save(assignment);
         if (!initialAccommodations.isEmpty()) accommodationRepository.saveAll(initialAccommodations);
+        UUID teacherId = classroom.getTeacher().getUserId();
+        auditTrail.success(teacherId, "ASSIGNMENT_CREATED", "ASSIGNMENT", assignment.getAssignmentId(),
+                null, assignmentSettings(assignment), null);
+        for (var accommodation : initialAccommodations) {
+            recordAccommodation(teacherId, accommodation, null);
+        }
 
         events.notifyAfterCommit(classroomMemberRepository.findAllByClassroom_ClassroomIdAndStatus(classroomId, MembershipStatus.ACCEPTED)
                 .stream().map(member -> member.getUser().getEmail()).toList());
@@ -324,7 +331,10 @@ public class AssignmentService {
         Instant end = timing.timingResponse(s).deadline();
         if (s.getAssignment().isAllowLateSubmission() || end == null || now.isBefore(end)) return false;
         List<ExerciseSubmission> answers = drafts.expiryAnswers(s);
+        var before = gradeState(s);
         grading.finishSession(s, answers, end);
+        auditTrail.systemSuccessForSubject("ASSIGNMENT_EXPIRY", "ASSIGNMENT_SESSION_EXPIRED", "ASSIGNMENT_SESSION",
+                s.getSessionId(), s.getUser().getUserId(), before, gradeState(s), null);
         return true;
     }
 
@@ -356,7 +366,12 @@ public class AssignmentService {
             throw new BadRequestException("Unauthorized to delete this assignment.");
         }
 
+        var before = assignmentSettings(assignment);
         assignmentRepository.delete(assignment);
+        var after = new HashMap<>(before);
+        after.put("active", false);
+        auditTrail.success(assignment.getClassroom().getTeacher().getUserId(), "ASSIGNMENT_ARCHIVED", "ASSIGNMENT",
+                assignmentId, before, after, null);
     }
 
     /**
@@ -501,7 +516,44 @@ public class AssignmentService {
             throw new com.languageapp.backend.exception.ForbiddenException("Nincs jogosultságod ezt a beadást értékelni.");
         }
 
-        return grading.publish(session, request);
+        var before = gradeState(session);
+        long revision = grading.publish(session, request);
+        auditTrail.successForSubject(session.getAssignment().getClassroom().getTeacher().getUserId(),
+                "ASSIGNMENT_GRADE_PUBLISHED", "ASSIGNMENT_SESSION", sessionId, session.getUser().getUserId(),
+                before, gradeState(session), request.getScoreChangeReason() == null ? null : request.getScoreChangeReason().name());
+        return revision;
+    }
+
+    private Map<String, Object> gradeState(AssignmentSession session) {
+        var state = new HashMap<String, Object>();
+        state.put("assignmentId", session.getAssignment().getAssignmentId());
+        state.put("finishedAt", session.getFinishedAt());
+        state.put("finalScore", session.getFinalScore());
+        state.put("teacherScore", session.getTeacherScore());
+        state.put("effectiveScore", session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore());
+        state.put("graded", session.isGraded());
+        state.put("revision", session.getDraftRevision());
+        return state;
+    }
+
+    private Map<String, Object> assignmentSettings(ClassroomAssignment assignment) {
+        var state = new HashMap<String, Object>();
+        state.put("classroomId", assignment.getClassroom().getClassroomId());
+        state.put("active", assignment.isActive());
+        state.put("test", assignment.isTest());
+        state.put("randomized", assignment.isRandomized());
+        state.put("allowRetries", assignment.isAllowRetries());
+        state.put("hasFeedback", assignment.isHasFeedback());
+        state.put("allowDictionary", assignment.isAllowDictionary());
+        state.put("allowLateSubmission", assignment.isAllowLateSubmission());
+        state.put("maxAttempts", assignment.getMaxAttempts());
+        state.put("availableFrom", assignment.getAvailableFrom());
+        state.put("availableUntil", assignment.getAvailableUntil());
+        state.put("timeLimitMinutes", assignment.getTimeLimitMinutes());
+        state.put("generationMode", assignment.getGenerationMode());
+        state.put("questionCount", assignment.getQuestionCount());
+        state.put("exerciseIds", assignment.getExercises().stream().map(Exercise::getExerciseId).toList());
+        return state;
     }
 
     /**
@@ -596,14 +648,30 @@ public class AssignmentService {
         }
         AssignmentAccommodation ac = accommodationRepository.findByAssignment_AssignmentIdAndUser_UserId(id, userId)
                 .orElseGet(AssignmentAccommodation::new);
+        var before = ac.getId() == null ? null : accommodationState(ac);
         ac.setAssignment(a);
         ac.setUser(member.getUser());
         ac.setExtraMinutes(request.getExtraMinutes());
         ac.setUnlimited(request.isUnlimited());
         ac.setAvailableUntilOverride(request.getAvailableUntilOverride());
         accommodationRepository.save(ac);
+        recordAccommodation(a.getClassroom().getTeacher().getUserId(), ac, before);
         ongoing.forEach(s -> { s.setEffectiveTimeLimitMinutes(minutes); s.setEffectiveAvailableUntil(until); });
         events.notifyAfterCommit(List.of(member.getUser().getEmail()));
+    }
+
+    private void recordAccommodation(UUID teacherId, AssignmentAccommodation accommodation, Map<String, Object> before) {
+        auditTrail.successForSubject(teacherId, "ASSIGNMENT_TIMING_CHANGED", "ASSIGNMENT_ACCOMMODATION",
+                accommodation.getId(), accommodation.getUser().getUserId(), before, accommodationState(accommodation), null);
+    }
+
+    private Map<String, Object> accommodationState(AssignmentAccommodation accommodation) {
+        var state = new HashMap<String, Object>();
+        state.put("assignmentId", accommodation.getAssignment().getAssignmentId());
+        state.put("extraMinutes", accommodation.getExtraMinutes());
+        state.put("unlimited", accommodation.isUnlimited());
+        state.put("availableUntilOverride", accommodation.getAvailableUntilOverride());
+        return state;
     }
 
     @Transactional(readOnly = true)

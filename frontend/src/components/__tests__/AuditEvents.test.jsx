@@ -1,0 +1,100 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import AuditEvents from '../admin/AuditEvents';
+import api from '../../services/api';
+
+vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
+
+afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+const event = {
+    eventId: '11eb8d06-2316-4f7e-91ea-93e30c4b3e02',
+    actorId: '852fcd22-1187-4d10-b688-5bc82ef32573',
+    occurredAt: '2026-11-11T10:30:00Z',
+    action: 'ROLE_CHANGED',
+    objectType: 'ACCOUNT',
+    objectId: 'eb1cc741-67ef-4a97-84d5-5c56ab05b841',
+    outcome: 'SUCCEEDED',
+};
+const from = '2026-11-11T08:00';
+const until = '2026-11-11T18:00';
+const filters = {
+    from: new Date(from).toISOString(),
+    until: new Date(until).toISOString(),
+    actorId: event.actorId,
+    action: event.action,
+    objectType: event.objectType,
+    objectId: event.objectId,
+};
+const change = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const exportName = 'Szűrt események exportálása';
+
+it.each([false, true])('filters and reads an audit event and respects export access (%s)', async allowed => {
+    api.get.mockImplementation(async path => {
+        if (path === '/admin/audit/events') return { data: { items: [event] } };
+        if (path === '/admin/audit/export-access') return { data: { allowed } };
+        if (path === `/admin/audit/events/${event.eventId}`) {
+            return { data: { ...event, before: { role: 'STUDENT' }, after: { role: 'TEACHER' }, reason: 'Ellenőrzött kérelem' } };
+        }
+        throw new Error('Unexpected audit request');
+    });
+    render(<AuditEvents />);
+    await screen.findByRole('row', { name: /ROLE_CHANGED/ });
+    expect(api.get).toHaveBeenCalledWith('/admin/audit/export-access', { signal: expect.any(AbortSignal) });
+    if (allowed) expect(screen.getByRole('button', { name: exportName })).toBeDisabled();
+
+    change('Időszak kezdete', from);
+    change('Időszak vége', until);
+    change('Végrehajtó azonosítója', event.actorId);
+    change('Műveletkód', event.action);
+    change('Objektumtípus', event.objectType);
+    change('Objektum azonosítója', event.objectId);
+    expect(api.get.mock.calls.filter(([path]) => path === '/admin/audit/events')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Szűrés' }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/audit/events', {
+        params: { ...filters, cursor: undefined, limit: 25 }, signal: expect.any(AbortSignal),
+    }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Megtekintés' }));
+    const detail = await screen.findByRole('dialog', { name: event.action });
+    expect(await within(detail).findByText('Ellenőrzött kérelem')).toBeInTheDocument();
+    expect(within(detail).getByText(/"role": "STUDENT"/)).toBeInTheDocument();
+    expect(within(detail).getByText(/"role": "TEACHER"/)).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith(`/admin/audit/events/${event.eventId}`, { signal: expect.any(AbortSignal) });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Bezárás' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    if (!allowed) {
+        expect(screen.queryByRole('button', { name: exportName })).not.toBeInTheDocument();
+        expect(api.post).not.toHaveBeenCalled();
+        return;
+    }
+
+    const exportButton = screen.getByRole('button', { name: exportName });
+    expect(exportButton).toBeEnabled();
+    change('Időszak kezdete', '2026-11-11T09:00');
+    expect(exportButton).toBeDisabled();
+    fireEvent.click(exportButton);
+    expect(api.post).not.toHaveBeenCalled();
+    change('Időszak kezdete', from);
+    expect(exportButton).toBeEnabled();
+
+    const create = vi.fn(() => 'blob:audit-export');
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', class extends URL {
+        static createObjectURL = create;
+        static revokeObjectURL = revoke;
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    api.post.mockResolvedValue({ data: { formatVersion: 1, filters, events: [event] } });
+    fireEvent.click(exportButton);
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/admin/audit/export', null, { params: filters });
+    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.any(Blob)));
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:audit-export'), { timeout: 2000 });
+});

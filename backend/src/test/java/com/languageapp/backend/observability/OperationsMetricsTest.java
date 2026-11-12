@@ -61,6 +61,20 @@ class OperationsMetricsTest {
             monitor.evaluate();assertEquals(0,registry.get("app.operations.signal").tag("signal","MAIL_FAILURE").gauge().value());
         }
     }
+    @Test void auditWriteFailuresRaiseTheSignalUntilTheNextQuietSample() {
+        var registry=register(new SimpleMeterRegistry());
+        var probe=mock(DatabaseWaitProbe.class);
+        when(probe.sample()).thenReturn(new DatabaseWaitProbe.Snapshot(0,0));
+        var monitor=new OperationsMonitor(registry,Clock.systemUTC(),probe);
+        var signal=registry.get("app.operations.signal").tag("signal","AUDIT_WRITE_FAILURE").gauge();
+        monitor.evaluate();
+        assertEquals(0,signal.value());
+        registry.counter("app.audit.write.failures").increment();
+        monitor.evaluate();
+        assertEquals(1,signal.value());
+        monitor.evaluate();
+        assertEquals(0,signal.value());
+    }
     @Test void staleProbeJobsAndSlowSendsRemainVisibleOnADedicatedSampler() {
         var meterClock=new MockClock();var instant=new java.util.concurrent.atomic.AtomicReference<>(Instant.parse("2026-10-29T12:00:00Z"));
         Clock clock=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId zone){return this;}public Instant instant(){return instant.get();}};

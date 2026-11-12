@@ -43,6 +43,7 @@ class AssignmentServiceTest {
     private static final Instant NOW = Instant.parse("2026-10-16T16:00:00Z");
     @Spy private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
+    @org.mockito.Mock AuditTrail auditTrail;
     @InjectMocks
     private AssignmentService assignmentService;
 

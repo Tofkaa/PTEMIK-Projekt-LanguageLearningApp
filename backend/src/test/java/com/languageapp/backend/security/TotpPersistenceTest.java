@@ -207,6 +207,11 @@ class TotpPersistenceTest {
         assertTrue(totp.status(user.getEmail()).enabled());
         assertEquals(9, totp.status(user.getEmail()).remainingRecoveryCodes());
         assertTrue(totp.status(user.getEmail()).devices().isEmpty());
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_events where actor_id=? and object_type='ACCOUNT' and object_id=?
+                    and action='TOTP_RECOVERY_CODE_USED' and outcome='SUCCEEDED'
+                    and before_state='{}'::jsonb and after_state='{}'::jsonb and reason is null
+                """, Integer.class, user.getUserId(), user.getUserId()));
     }
 
     @Test void emailChangeRequiresProofBeforeIssuanceAndStillVerifiesTheNewAddress() throws Exception {
@@ -417,6 +422,12 @@ class TotpPersistenceTest {
         assertFalse(sessions.isSessionActive(session.id(), target.getEmail()));
         assertEquals(1, jdbc.queryForObject("select count(*) from admin_logs where target_user_id=? and action_type='TOTP_RECOVERY'",
                 Integer.class, target.getUserId()));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_events where actor_id=? and object_type='ACCOUNT' and object_id=?
+                    and action='TOTP_RECOVERY' and outcome='SUCCEEDED' and reason='ADMIN_RECOVERY'
+                    and before_state='{"enabled": true}'::jsonb
+                    and after_state='{"enabled": false, "identityVerified": true}'::jsonb
+                """, Integer.class, actor.getUserId(), target.getUserId()));
         org.mockito.Mockito.verify(mail).sendTotpSecurityAlert(target.getEmail(), "adminisztrátori helyreállítással kikapcsolták");
     }
 }

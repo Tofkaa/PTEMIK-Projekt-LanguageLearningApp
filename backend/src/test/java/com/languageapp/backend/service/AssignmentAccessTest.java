@@ -30,6 +30,7 @@ class AssignmentAccessTest {
     @Mock StreakService streak;
     @Mock Clock clock;
     @Mock SseService sse;
+    @org.mockito.Mock AuditTrail auditTrail;
     @InjectMocks AssignmentService service;
     UUID classroomId, studentId;
     @BeforeEach void setup() {

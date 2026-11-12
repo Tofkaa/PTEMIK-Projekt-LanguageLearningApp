@@ -19,6 +19,7 @@ public class AdminDictionaryStore {
     private final StudentVocabularyRepository vocabulary;
     private final AdminLogRepository logs;
     private final ObjectMapper json;
+    private final AuditTrail auditTrail;
     public record Translation(UUID translationId,String sourceLanguage,String targetLanguage,String word,String translation,long version,String origin,boolean invalidated,int linkedCards) { }
     public record Mutation(long version,String translation,String reason) { }
     public record Support(long version,String translation,String reason) { }
@@ -39,27 +40,63 @@ public class AdminDictionaryStore {
         var admin=actor(email);String reason=reason(request.reason()),translation=meaning(request.translation());var previous=read(id,true);version(previous,request.version());
         jdbc.update("update dictionary_translations set translation=?,invalidated=false,origin='ADMIN',provider=null,translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where translation_id=?",translation,id);
         int affected=jdbc.update("update student_vocabulary set translation=?,shared_translation_version=?,content_version=content_version+1 where shared_translation_id=? and not personal_meaning",translation,previous.version()+1,id);
-        audit(admin,"DICTIONARY_TRANSLATION_CORRECTED",null,Map.of("translationId",id,"before",Objects.toString(previous.translation(),""),"after",translation,"reason",reason,"affectedCards",affected));return read(id,false);
+        var current = read(id, false);
+        audit(admin,"DICTIONARY_TRANSLATION_CORRECTED",null,Map.of("translationId",id,"before",Objects.toString(previous.translation(),""),"after",translation,"reason",reason,"affectedCards",affected));
+        auditTrail.success(admin.getUserId(), "DICTIONARY_TRANSLATION_CORRECTED", "DICTIONARY_TRANSLATION", id,
+                sharedState(previous), sharedState(current, affected), "ADMIN_CORRECTION");
+        return current;
     }
     @Transactional(timeout=15)
     public Translation invalidate(UUID id,Mutation request,String email){
         var admin=actor(email);String reason=reason(request.reason());var previous=read(id,true);version(previous,request.version());
         jdbc.update("update dictionary_translations set invalidated=true,translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where translation_id=?",id);
         int affected=jdbc.update("update student_vocabulary set content_version=content_version+1 where shared_translation_id=? and not personal_meaning",id);
-        audit(admin,"DICTIONARY_TRANSLATION_INVALIDATED",null,Map.of("translationId",id,"reason",reason,"affectedCards",affected));return read(id,false);
+        var current = read(id, false);
+        audit(admin,"DICTIONARY_TRANSLATION_INVALIDATED",null,Map.of("translationId",id,"reason",reason,"affectedCards",affected));
+        auditTrail.success(admin.getUserId(), "DICTIONARY_TRANSLATION_INVALIDATED", "DICTIONARY_TRANSLATION", id,
+                sharedState(previous), sharedState(current, affected), "ADMIN_INVALIDATION");
+        return current;
     }
     @Transactional
     public void previewed(UUID id,long expected,String suggestion,String reason,String email){var admin=actor(email);var current=read(id,false);version(current,expected);audit(admin,"DICTIONARY_REFRESH_PREVIEWED",null,Map.of("translationId",id,"suggestion",meaning(suggestion),"reason",reason(reason)));}
     @Transactional
     public Card supportSave(UUID owner,UUID id,Support request,String email){
         var admin=actor(email);String reason=reason(request.reason()),translation=meaning(request.translation());var word=owned(owner,id,request.version());
-        var before=word.getTranslation();word.setTranslation(translation);word.setSharedTranslationId(null);word.setSharedTranslationVersion(null);vocabulary.flush();
-        audit(admin,"VOCABULARY_CARD_CORRECTED",owner,Map.of("vocabularyId",id,"before",before,"after",translation,"reason",reason));return view(word);
+        var before = cardState(word);
+        word.setTranslation(translation);word.setSharedTranslationId(null);word.setSharedTranslationVersion(null);vocabulary.flush();
+        audit(admin,"VOCABULARY_CARD_CORRECTED",owner,Map.of("vocabularyId",id,"reason",reason));
+        auditTrail.successForSubject(admin.getUserId(), "VOCABULARY_CARD_CORRECTED", "VOCABULARY_CARD", id, owner,
+                before, cardState(word), "CARD_SUPPORT");
+        return view(word);
     }
     @Transactional
     public void supportDelete(UUID owner,UUID id,Support request,String email){
         var admin=actor(email);String reason=reason(request.reason());var word=owned(owner,id,request.version());
+        var before = cardState(word);
         audit(admin,"VOCABULARY_CARD_DELETED",owner,Map.of("vocabularyId",id,"reason",reason));vocabulary.delete(word);vocabulary.flush();
+        auditTrail.successForSubject(admin.getUserId(), "VOCABULARY_CARD_DELETED", "VOCABULARY_CARD", id, owner,
+                before, null, "CARD_SUPPORT");
+    }
+
+    private Map<String, Object> sharedState(Translation value) {
+        var state = new LinkedHashMap<String, Object>();
+        state.put("translation", value.translation());
+        state.put("version", value.version());
+        state.put("origin", value.origin());
+        state.put("invalidated", value.invalidated());
+        return state;
+    }
+
+    private Map<String, Object> sharedState(Translation value, int affectedCards) {
+        var state = sharedState(value);
+        state.put("affectedCards", affectedCards);
+        return state;
+    }
+
+    private Map<String, ?> cardState(StudentVocabulary value) {
+        return Map.of("courseId", value.getCourse().getCourseId(), "version", value.getContentVersion(),
+                "sharedTranslation", value.getSharedTranslationId() != null,
+                "personalMeaning", value.isPersonalMeaning());
     }
     private StudentVocabulary owned(UUID owner,UUID id,long version){
         var user=users.findForLearningUpdate(owner).filter(u->u.getRole()!=Role.DELETED).orElseThrow(()->new ResourceNotFoundException("A felhasználó nem található vagy törölt."));

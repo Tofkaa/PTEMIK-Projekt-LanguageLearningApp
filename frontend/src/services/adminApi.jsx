@@ -3,11 +3,15 @@ import api from './api';
 export const adminApi = {
     // --- FELHASZNÁLÓK ---
     getAllUsers: (params, signal) => api.get('/admin/users', { params, signal }),
-    updateUserRole: (userId, newRole) => api.put(`/admin/users/${userId}/role?newRole=${newRole}`),
-    toggleUserStatus: (userId, isActive) => api.put(`/admin/users/${userId}/status?isActive=${isActive}`),
+    updateUserRole: (userId, newRole, reason) => api.put(`/admin/users/${userId}/role`, null, { params: { newRole, reason } }),
+    toggleUserStatus: (userId, isActive, reason) => api.put(`/admin/users/${userId}/status`, null, { params: { isActive, reason } }),
 
     // --- RENDSZERNAPLÓ ---
     getSystemLogs: (params, signal) => api.get('/admin/logs', { params, signal }),
+    getAuditEvents: (params, signal) => api.get('/admin/audit/events', { params, signal }),
+    getAuditDetail: (id, signal) => api.get(`/admin/audit/events/${id}`, { signal }),
+    getAuditExportAccess: signal => api.get('/admin/audit/export-access', { signal }),
+    exportAudit: params => api.post('/admin/audit/export', null, { params }),
 
     // --- TANANYAG CMS ---
     previewImport: data => api.post('/admin/curriculum/import/preview', data),

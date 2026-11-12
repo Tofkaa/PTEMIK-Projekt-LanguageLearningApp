@@ -1,5 +1,18 @@
 {
   "columns": [
+    {"table": "audit_events", "column": "event_id", "type": "uuid", "nullable": false, "default": "gen_random_uuid()"},
+    {"table": "audit_events", "column": "event_number", "type": "bigint", "nullable": false, "default": null},
+    {"table": "audit_events", "column": "occurred_at", "type": "timestamp with time zone", "nullable": false, "default": "clock_timestamp()"},
+    {"table": "audit_events", "column": "actor_id", "type": "uuid", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "actor_system", "type": "character varying(80)", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "action", "type": "character varying(100)", "nullable": false, "default": null},
+    {"table": "audit_events", "column": "object_type", "type": "character varying(80)", "nullable": false, "default": null},
+    {"table": "audit_events", "column": "object_id", "type": "uuid", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "subject_id", "type": "uuid", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "outcome", "type": "character varying(16)", "nullable": false, "default": null},
+    {"table": "audit_events", "column": "before_state", "type": "jsonb", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "after_state", "type": "jsonb", "nullable": true, "default": null},
+    {"table": "audit_events", "column": "reason", "type": "character varying(1000)", "nullable": true, "default": null},
     {"table": "totp_enrollments", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
     {"table": "totp_enrollments", "column": "encrypted_secret", "type": "bytea", "nullable": false, "default": null},
     {"table": "totp_enrollments", "column": "session_id", "type": "uuid", "nullable": false, "default": null},
@@ -2279,6 +2292,10 @@
     }
   ],
   "constraints": [
+    {"table": "audit_events", "name": "audit_events_actor_check", "type": "c", "definition": "CHECK (((actor_id IS NULL) OR (actor_system IS NULL)))", "valid": true},
+    {"table": "audit_events", "name": "audit_events_event_number_key", "type": "u", "definition": "UNIQUE (event_number)", "valid": true},
+    {"table": "audit_events", "name": "audit_events_outcome_check", "type": "c", "definition": "CHECK (((outcome)::text = ANY ((ARRAY['SUCCEEDED'::character varying, 'FAILED'::character varying])::text[])))", "valid": true},
+    {"table": "audit_events", "name": "audit_events_pkey", "type": "p", "definition": "PRIMARY KEY (event_id)", "valid": true},
     {"table": "totp_enrollments", "name": "totp_enrollments_pkey", "type": "p", "definition": "PRIMARY KEY (user_id)", "valid": true},
     {"table": "totp_enrollments", "name": "totp_enrollments_session_id_fkey", "type": "f", "definition": "FOREIGN KEY (session_id) REFERENCES refresh_tokens(refresh_token_id) ON DELETE CASCADE", "valid": true},
     {"table": "totp_enrollments", "name": "totp_enrollments_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE", "valid": true},
@@ -3163,6 +3180,14 @@
     }
   ],
   "indexes": [
+    {"table": "audit_events", "name": "audit_events_event_number_key", "definition": "CREATE UNIQUE INDEX audit_events_event_number_key ON public.audit_events USING btree (event_number)", "valid": true},
+    {"table": "audit_events", "name": "audit_events_pkey", "definition": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_action", "definition": "CREATE INDEX idx_audit_events_action ON public.audit_events USING btree (action, occurred_at, event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_actor", "definition": "CREATE INDEX idx_audit_events_actor ON public.audit_events USING btree (actor_id, occurred_at, event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_object", "definition": "CREATE INDEX idx_audit_events_object ON public.audit_events USING btree (object_type, object_id, occurred_at, event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_subject", "definition": "CREATE INDEX idx_audit_events_subject ON public.audit_events USING btree (subject_id, occurred_at, event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_system", "definition": "CREATE INDEX idx_audit_events_system ON public.audit_events USING btree (actor_system, occurred_at, event_id)", "valid": true},
+    {"table": "audit_events", "name": "idx_audit_events_time", "definition": "CREATE INDEX idx_audit_events_time ON public.audit_events USING btree (occurred_at, event_id)", "valid": true},
     {"table": "totp_enrollments", "name": "idx_totp_enrollment_expiry", "definition": "CREATE INDEX idx_totp_enrollment_expiry ON public.totp_enrollments USING btree (expires_at, user_id)", "valid": true},
     {"table": "totp_enrollments", "name": "idx_totp_enrollment_session", "definition": "CREATE INDEX idx_totp_enrollment_session ON public.totp_enrollments USING btree (session_id)", "valid": true},
     {"table": "totp_enrollments", "name": "totp_enrollments_pkey", "definition": "CREATE UNIQUE INDEX totp_enrollments_pkey ON public.totp_enrollments USING btree (user_id)", "valid": true},

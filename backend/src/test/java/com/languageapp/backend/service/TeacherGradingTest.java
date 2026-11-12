@@ -21,6 +21,7 @@ class TeacherGradingTest {
     @Mock AssignmentSessionRepository sessions;
     @Mock ClassroomAssignmentRepository assignments;
     @Mock SseService sse;
+    @org.mockito.Mock AuditTrail auditTrail;
     @InjectMocks AssignmentService service;
     AssignmentSession session;
     @BeforeEach void setup() {
@@ -36,7 +37,8 @@ class TeacherGradingTest {
         lenient().when(sessions.findLockedById(session.getSessionId())).thenReturn(Optional.of(session));
     }
     TeacherGradeRequest request(int score,long revision) {
-        var request=new TeacherGradeRequest();request.setTeacherScore(score);request.setRevision(revision);request.setTeacherComment("Feedback");return request;
+        var request=new TeacherGradeRequest();request.setTeacherScore(score);request.setRevision(revision);request.setTeacherComment("Feedback");
+        request.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);return request;
     }
     @ParameterizedTest @ValueSource(ints={-1,101}) void rejectsInvalidScoreBeforeLocking(int score) {
         assertThrows(BadRequestException.class,()->service.gradeSession(session.getSessionId(),request(score,3),"teacher@example.test"));
@@ -54,6 +56,14 @@ class TeacherGradingTest {
         assertThrows(ConflictException.class,()->service.gradeSession(session.getSessionId(),request(70,3),"teacher@example.test"));
         assertThrows(ForbiddenException.class,()->service.gradeSession(session.getSessionId(),request(70,3),"outsider@example.test"));
         verify(sessions,never()).save(any());verifyNoInteractions(sse);
+    }
+    @Test void changedScoreNeedsReasonBeforeItCanBePublished() {
+        session.setFinalScore(50);
+        var request = request(70, 3);
+        request.setScoreChangeReason(null);
+        assertThrows(BadRequestException.class, () -> service.gradeSession(session.getSessionId(), request, "teacher@example.test"));
+        assertNull(session.getTeacherScore());
+        verifyNoInteractions(auditTrail);
     }
     @Test void staleGradeIsRejectedAndExplicitlyReloadedVersionCanBePublished() {
         assertEquals(4,service.gradeSession(session.getSessionId(),request(70,3),"teacher@example.test"));

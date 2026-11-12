@@ -87,12 +87,36 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).size(),count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 10;
+    private static final int CURRENT_MIGRATION_COUNT = 11;
 
     @Test void freshStartupUsesVersionedMigrationsAndValidatedSchema(){
         assertEquals(CURRENT_MIGRATION_COUNT,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));
         assertEquals(10,jdbc.queryForObject("select count(*) from pg_indexes where indexname like 'idx_r24_%'",Integer.class));
         assertEquals("validate",environment.getRequiredProperty("spring.jpa.hibernate.ddl-auto"));
+    }
+    @Test void auditMigrationPreservesLegacyEventsWithoutBackfillingThem() throws Exception {
+        var source = copy();
+        Flyway.configure().configuration(flyway(source).getConfiguration()).target("10").load().migrate();
+        var db = new JdbcTemplate(source);
+        UUID actorId = sentinel(db, "LOCAL");
+        UUID legacyId = UUID.randomUUID();
+        db.update("""
+                insert into admin_logs(log_id,admin_id,action_type,details,logged_at)
+                values (?,?,'ROLE_CHANGED','Legacy event',current_timestamp)
+                """, legacyId, actorId);
+        String legacyRow = "select md5(to_jsonb(l)::text) from admin_logs l where log_id=?";
+        String before = db.queryForObject(legacyRow, String.class, legacyId);
+
+        migrate(source);
+
+        assertEquals(before, db.queryForObject(legacyRow, String.class, legacyId));
+        assertEquals(1, db.queryForObject(
+                "select count(*) from flyway_schema_history where version='11' and success", Integer.class));
+        assertEquals(0, db.queryForObject("select count(*) from audit_events", Integer.class));
+        assertNotNull(db.queryForObject("""
+                insert into audit_events(actor_id,action,object_type,outcome)
+                values (?,'ROLE_CHANGED','ACCOUNT','SUCCEEDED') returning event_number
+                """, Long.class, actorId));
     }
     @Test void twoFreshReplicaInitializersConvergeOnOneHistory() throws Exception {
         var source=copy();together(()->migrate(source),()->migrate(source));var db=new JdbcTemplate(source);

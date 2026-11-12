@@ -1,6 +1,7 @@
 package com.languageapp.backend.controller;
 
 import com.languageapp.backend.enums.Role;
+import com.languageapp.backend.enums.AccountChangeReason;
 import com.languageapp.backend.exception.GlobalExceptionHandler;
 import com.languageapp.backend.service.AdminService;
 import com.languageapp.backend.service.AdminImportService;
@@ -50,9 +51,17 @@ class AdminRoleRequestTest {
     void validRoleReachesService() throws Exception {
         var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                 "admin@example.test", "unused");
-        mvc.perform(put("/api/admin/users/{id}/role", userId).param("newRole", "STUDENT")
+        mvc.perform(put("/api/admin/users/{id}/role", userId).param("newRole", "STUDENT").param("reason", "ACCESS_REVIEW")
                         .principal(authentication))
                 .andExpect(status().isOk());
-        verify(service).updateUserRole(userId, Role.STUDENT, "admin@example.test");
+        verify(service).updateUserRole(userId, Role.STUDENT, "admin@example.test", AccountChangeReason.ACCESS_REVIEW);
+    }
+
+    @Test
+    void arbitraryReasonIsRejected() throws Exception {
+        mvc.perform(put("/api/admin/users/{id}/role", userId)
+                        .param("newRole", "TEACHER").param("reason", "FREE_TEXT"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
     }
 }

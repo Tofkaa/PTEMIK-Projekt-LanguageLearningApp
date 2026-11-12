@@ -7,12 +7,15 @@ import com.languageapp.backend.dto.response.AuthResponse;
 import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.security.AuthenticationService;
 import com.languageapp.backend.security.TotpService;
+import com.languageapp.backend.service.AuditTrail;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -26,6 +29,7 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final com.languageapp.backend.security.ApiRequestLimiter requestLimits;
+    private final AuditTrail auditTrail;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -53,7 +57,13 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
             @CookieValue(name = TotpService.DEVICE_COOKIE, required = false) String deviceToken) {
         requestLimits.anonymousAccount(com.languageapp.backend.security.RequestOperation.LOGIN, request.getEmail());
-        AuthenticationService.AuthResult result = authenticationService.authenticate(request, deviceToken);
+        AuthenticationService.AuthResult result;
+        try {
+            result = authenticationService.authenticate(request, deviceToken);
+        } catch (BadCredentialsException | AccountStatusException rejected) {
+            auditTrail.securityOutcome(null, "LOGIN_PASSWORD", null, false);
+            throw rejected;
+        }
 
         if (result.responseDto().getTotpChallenge() != null) {
             return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -90,7 +100,10 @@ public class AuthController {
             @CookieValue(name = TotpService.DEVICE_COOKIE, required = false) String deviceToken) {
         var login = authenticationService.completeTotp(request.challenge(), request.code(),
                 request.rememberDevice(), deviceToken, userAgent);
-        if (login == null) throw TotpService.invalidCode();
+        if (login == null) {
+            auditTrail.securityOutcome(null, "LOGIN_TOTP", null, false);
+            throw TotpService.invalidCode();
+        }
         var response = ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.SET_COOKIE, createCookie(login.result().refreshToken(), login.rememberSession()).toString());
         if (login.deviceToken() != null)

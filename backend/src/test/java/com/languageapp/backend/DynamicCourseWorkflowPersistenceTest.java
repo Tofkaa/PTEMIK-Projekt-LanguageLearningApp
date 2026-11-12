@@ -43,6 +43,9 @@ class DynamicCourseWorkflowPersistenceTest {
     @Autowired StudentVocabularyRepository words;
     @Autowired EntityManager em;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate namedJdbc;
+    @Autowired CursorLists cursorLists;
+    @Autowired AuditTrail auditTrail;
     @Autowired ObjectMapper json;
     @Autowired PlatformTransactionManager manager;
     @Autowired com.zaxxer.hikari.HikariDataSource pool;
@@ -142,6 +145,14 @@ class DynamicCourseWorkflowPersistenceTest {
         assertEquals("régi külön jelentés",words.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(legacy.getUserId(),a).getFirst().getTranslation());
         assertThrows(ConflictException.class,()->dictionaryAdmin.save(id,mutation(state.version(),"elavult"),admin));
         assertEquals(1,jdbc.queryForObject("select count(*) from admin_logs where action_type='DICTIONARY_TRANSLATION_CORRECTED' and details like ?",Integer.class,"%"+id+"%"));
+        var event = jdbc.queryForMap("""
+                select before_state->>'translation' as old_translation,
+                       after_state->>'translation' as new_translation,reason
+                from audit_events where action='DICTIONARY_TRANSLATION_CORRECTED' and object_id=?
+                """, id);
+        assertEquals("jelentés: apple", event.get("old_translation"));
+        assertEquals("javított alma", event.get("new_translation"));
+        assertEquals("ADMIN_CORRECTION", event.get("reason"));
     }
     @Test void invalidationBlocksEveryPracticeAndLookupUntilRepairButKeepsPersonalCardsUsable(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var user=account(course);var own=account(course);String admin=actor();
@@ -181,6 +192,14 @@ class DynamicCourseWorkflowPersistenceTest {
         assertThrows(ConflictException.class,()->dictionaryAdmin.supportDelete(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(card.version(),null,"régi verzió"),admin));
         dictionaryAdmin.supportDelete(user.getUserId(),card.vocabularyId(),new AdminDictionaryStore.Support(after.version(),null,"törlési kérés"),admin);assertFalse(words.existsById(card.vocabularyId()));assertEquals(1,personalCards.limits(user.getEmail()).createdToday());
         assertEquals(2,jdbc.queryForObject("select count(*) from admin_logs where target_user_id=? and action_type like 'VOCABULARY_CARD_%'",Integer.class,user.getUserId()));
+        var events = jdbc.queryForList("""
+                select before_state::text || coalesce(after_state::text, '') || coalesce(reason, '')
+                from audit_events where object_id=? and subject_id=?
+                """, String.class, card.vocabularyId(), user.getUserId());
+        assertEquals(2, events.size());
+        assertTrue(events.stream().allMatch(event -> event.endsWith("CARD_SUPPORT")));
+        assertTrue(events.stream().noneMatch(event -> event.contains("private") || event.contains("saját")
+                || event.contains("támogatás") || event.contains("törlési kérés")));
     }
     @Test void lateProviderLeaseCannotOverwriteAdminCorrectionOrInvalidation(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);UUID owner=UUID.randomUUID();String admin=actor();
@@ -194,6 +213,7 @@ class DynamicCourseWorkflowPersistenceTest {
         tx.executeWithoutResult(t->{dictionaryAdmin.save(id,mutation(before.version(),"visszagörgetendő"),admin);t.setRollbackOnly();});
         assertEquals(before,dictionaryAdmin.get(id,admin));assertEquals(before.translation(),words.findById(card.getVocabularyId()).orElseThrow().getTranslation());
         assertEquals(0,jdbc.queryForObject("select count(*) from admin_logs where action_type='DICTIONARY_TRANSLATION_CORRECTED' and details like ?",Integer.class,"%"+id+"%"));
+        assertEquals(0, jdbc.queryForObject("select count(*) from audit_events where object_id=?", Integer.class, id));
     }
     @Test void invalidationRetiresOldPendingAllocationAndPreventsFeedbackOrReward(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);var course=course(language);var user=account(course);String admin=actor();
@@ -238,6 +258,55 @@ class DynamicCourseWorkflowPersistenceTest {
         assertTrue(words.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(),course).isEmpty());
     }
     String actor(){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Admin");u.setVerified(true);u.setRole(com.languageapp.backend.enums.Role.ADMIN);em.persist(u);em.flush();return u.getEmail();});}
+
+    @Test void structuredAuditIsFilterableAndExportIsSeparatelyAuthorized() throws Exception {
+        String email = actor();
+        UUID admin = users.findByEmail(email).orElseThrow().getUserId();
+        UUID object = UUID.randomUUID();
+        tx.executeWithoutResult(status -> {
+            auditTrail.success(admin, "AUDIT_TEST_CHANGE", "COURSE", object,
+                    Map.of("status", "DRAFT"), Map.of("status", "PUBLISHED"), null);
+            auditTrail.systemSuccess("TEST_PROCESS", "AUDIT_TEST_CHANGE", "COURSE", UUID.randomUUID(),
+                    null, Map.of("status", "PUBLISHED"), null);
+        });
+        UUID eventId = jdbc.queryForObject("select event_id from audit_events where object_id=?", UUID.class, object);
+        var session = sessions.createSession(admin);
+        String token = "Bearer " + jwt.generateSessionToken(org.springframework.security.core.userdetails.User
+                .withUsername(email).password("").roles("ADMIN").build(), session.id());
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
+                .apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/events")
+                        .header("Authorization", token).param("actorId", admin.toString()).param("objectId", object.toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items.length()").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].eventId").value(eventId.toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].before").doesNotExist());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/events/" + eventId)
+                        .header("Authorization", token))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.before.status").value("DRAFT"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/audit/export")
+                        .header("Authorization", token))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        var read = new AuditReadService(cursorLists, namedJdbc, json, users, auditTrail, admin.toString());
+        assertTrue(read.canExport(email));
+        var exported = tx.execute(status -> read.export(email, Map.of("from", "2000-01-01T00:00:00Z",
+                "until", "2100-01-01T00:00:00Z", "action", "AUDIT_TEST_CHANGE", "objectId", object.toString())));
+        assertEquals(1, exported.events().size());
+        assertEquals("PUBLISHED", exported.events().getFirst().path("after").path("status").asText());
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_events where actor_id=? and action='AUDIT_EXPORTED'",
+                Integer.class, admin));
+
+        UUID largeObject = UUID.randomUUID();
+        jdbc.update("""
+                insert into audit_events (action, object_type, object_id, outcome, after_state)
+                values ('AUDIT_TEST_LARGE', 'COURSE', ?, 'SUCCEEDED', jsonb_build_object('content', repeat('x', 8388608)))
+                """, largeObject);
+        assertThrows(BadRequestException.class, () -> tx.execute(status -> read.export(email,
+                Map.of("from", "2000-01-01T00:00:00Z", "until", "2100-01-01T00:00:00Z", "objectId", largeObject.toString()))));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_events where actor_id=? and action='AUDIT_EXPORTED'",
+                Integer.class, admin));
+    }
     Map<String,Object> exercise(String language){return Map.of("type","TRANSLATION","difficulty","EASY","content",Map.of("question","Fordítsd le: alma","questionLang","hu","answerLang",language),"correctAnswer",Map.of("answer","mela"));}
     Map<String,Object> lesson(String language){return Map.of("title","Alapok","language",language,"orderIndex",1,"exercises",List.of(exercise(language)));}
     CurriculumImportService.Request request(UUID course,String language,boolean legacy){Object items=List.of(Map.of("topicName","Téma","lessons",List.of(lesson(language))));return new CurriculumImportService.Request("FULL_TOPIC",course,null,null,json.valueToTree(legacy?items:Map.of("schemaVersion",1,"level","FULL_TOPIC","items",items)));}
@@ -258,10 +327,21 @@ class DynamicCourseWorkflowPersistenceTest {
         var request=new CurriculumImportService.Request(r.level(),r.courseId(),null,null,tree);String actor=actor();
         var bad=assertThrows(BadRequestException.class,()->imports.preview(request,actor));
         assertTrue(bad.getMessage().contains("$.items[0].lessons[0].exercises[0].audioUrl"));
-        exercise.put("audioUrl","https://res.cloudinary.com/demo/video/upload/mela.mp3");
+        exercise.put("audioUrl","https://res.cloudinary.com/demo/video/upload/mela.mp3?access=fixture-marker");
+        content.put("unlistedMetadata", "unlisted-fixture");
         var preview=imports.preview(request,actor);assertEquals("Mela.",preview.sampleExercises().getFirst().getContent().get("audioTranscript"));
         imports.commit(new CurriculumImportService.Commit(request,preview.previewToken()),actor);
         assertEquals(1,jdbc.queryForObject("select count(*) from exercises e join lessons l on l.lesson_id=e.lesson_id join lesson_topics t on t.topic_id=l.topic_id where t.course_id=? and e.audio_url=? and e.content->>'audioTranscript'='Mela.'",Integer.class,r.courseId(),exercise.path("audioUrl").asText()));
+        String snapshot = jdbc.queryForObject("""
+                select a.after_state::text
+                from audit_events a join exercises e on e.exercise_id=a.object_id
+                join lessons l on l.lesson_id=e.lesson_id join lesson_topics t on t.topic_id=l.topic_id
+                where t.course_id=? and a.action='EXERCISE_IMPORTED'
+                """, String.class, r.courseId());
+        assertEquals("Mela.", json.readTree(snapshot).path("content").path("audioTranscript").asText());
+        assertTrue(json.readTree(snapshot).path("audioConfigured").asBoolean());
+        assertFalse(snapshot.contains("fixture-marker"));
+        assertFalse(snapshot.contains("unlisted-fixture"));
     }
 
     @Test void laterInvalidExerciseHasAnExactPathAndWritesNothing(){
@@ -330,10 +410,11 @@ class DynamicCourseWorkflowPersistenceTest {
         clearInvocations(provider);assertEquals("javított",dictionary.translateAll(language,List.of("mela")).get("mela"));verifyNoInteractions(provider);
     }
     @Test void failedFinalAuditRollsBackTheWholeImportAndItsReceipt() {
-        var id=course("it");var actor=actor();var r=request(id,"it",false);var preview=imports.preview(r,actor);int before=count("lesson_topics"),receipts=count("curriculum_import_receipts");
+        var id=course("it");var actor=actor();var r=request(id,"it",false);var preview=imports.preview(r,actor);int before=count("lesson_topics"),receipts=count("curriculum_import_receipts"),events=count("audit_events");
         doThrow(new IllegalStateException("synthetic audit failure")).when(audit).logImportAction(eq(actor),eq("CURRICULUM_IMPORTED"),anyString());
         assertThrows(IllegalStateException.class,()->imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor));
         assertEquals(before,count("lesson_topics"));assertEquals(receipts,count("curriculum_import_receipts"));
+        assertEquals(events, count("audit_events"));
         doCallRealMethod().when(audit).logImportAction(eq(actor),eq("CURRICULUM_IMPORTED"),anyString());
         imports.commit(new CurriculumImportService.Commit(r,preview.previewToken()),actor);assertEquals(before+1,count("lesson_topics"));
     }
@@ -365,7 +446,7 @@ class DynamicCourseWorkflowPersistenceTest {
             }
         }
         Map<String,Integer> before=new HashMap<>();
-        for(String table:List.of("lesson_topics","lessons","exercises","achievements","admin_logs"))before.put(table,count(table));
+        for(String table:List.of("lesson_topics","lessons","exercises","achievements","admin_logs","audit_events"))before.put(table,count(table));
         var session=sessions.createSession(users.findByEmail(actor).orElseThrow().getUserId());
         String token="Bearer "+jwt.generateSessionToken(org.springframework.security.core.userdetails.User.withUsername(actor).password("").roles("ADMIN").build(),session.id());
         var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();

@@ -6,6 +6,7 @@ import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.repository.OAuthIdentityRepository;
 import com.languageapp.backend.repository.UserRepository;
+import com.languageapp.backend.service.AuditTrail;
 import com.languageapp.backend.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -40,6 +42,7 @@ public class TotpService {
     private final PasswordEncoder passwords;
     private final ApiRequestLimiter limiter;
     private final EmailService mail;
+    private final AuditTrail auditTrail;
 
     public record Device(UUID id, Instant createdAt, Instant expiresAt, String label) {}
     public record Status(boolean available, boolean enabled, boolean passwordRequired,
@@ -47,7 +50,7 @@ public class TotpService {
     public record Enrollment(String secret, String uri) {
         @Override public String toString() { return "Enrollment[redacted]"; }
     }
-    public record Completion(User user, boolean rememberSession, String deviceToken) {
+    public record Completion(User user, boolean rememberSession, String deviceToken, String provider, String factor) {
         @Override public String toString() { return "Completion[redacted]"; }
     }
     public record FactorChange(List<String> codes, String accessToken, String refreshToken) {
@@ -67,7 +70,10 @@ public class TotpService {
         if (isDeviceToken(trustedDevice) && Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(select 1 from totp_trusted_devices
                     where user_id=? and token_hash=? and expires_at>?)
-                """, Boolean.class, id, TotpCrypto.hash(trustedDevice), now()))) return null;
+                """, Boolean.class, id, TotpCrypto.hash(trustedDevice), now()))) {
+            auditTrail.success(id, "TOTP_TRUSTED_DEVICE_ACCEPTED", "ACCOUNT", id, Map.of(), Map.of(), null);
+            return null;
+        }
 
         // Keep simultaneous tabs usable, while bounding outstanding challenges per account.
         jdbc.update("""
@@ -118,7 +124,9 @@ public class TotpService {
         }
         jdbc.update("delete from totp_login_challenges where token_hash=?", hash);
         return new Completion(user, challenge.rememberSession(),
-                rememberDevice && !recovery ? rememberDevice(owner, priorDevice, TrustedDeviceLabel.fromUserAgent(userAgent)) : null);
+                rememberDevice && !recovery ? rememberDevice(owner, priorDevice, TrustedDeviceLabel.fromUserAgent(userAgent)) : null,
+                challenge.provider() == null ? AuthProvider.LOCAL.name() : challenge.provider(),
+                recovery ? "RECOVERY_CODE" : "AUTHENTICATOR");
     }
 
     @Transactional(readOnly = true)
@@ -185,6 +193,8 @@ public class TotpService {
         jdbc.update("delete from email_change_tokens where user_id=?", id);
         List<String> codes = recoveryCodes(id);
         mail.sendTotpSecurityAlert(user.getEmail(), replacing ? "a hitelesítő alkalmazást lecserélték" : "bekapcsolták");
+        auditTrail.success(id, replacing ? "TOTP_REPLACED" : "TOTP_ENABLED", "ACCOUNT", id,
+                Map.of("enabled", replacing), Map.of("enabled", true), null);
         return rotateSession(user, codes);
     }
 
@@ -195,6 +205,7 @@ public class TotpService {
         List<String> codes = recoveryCodes(id);
         clearLoginState(id);
         mail.sendTotpSecurityAlert(user.getEmail(), "új mentőkódokat készítettek");
+        auditTrail.success(id, "TOTP_RECOVERY_CODES_REGENERATED", "ACCOUNT", id, Map.of(), Map.of(), null);
         return rotateSession(user, codes);
     }
 
@@ -203,6 +214,8 @@ public class TotpService {
         User user = authorizeChange(email, sessionId, sessionCookie, password, code);
         deleteFactor(user.getUserId());
         mail.sendTotpSecurityAlert(user.getEmail(), "kikapcsolták");
+        auditTrail.success(user.getUserId(), "TOTP_DISABLED", "ACCOUNT", user.getUserId(),
+                Map.of("enabled", true), Map.of("enabled", false), null);
         return rotateSession(user, List.of());
     }
 
@@ -247,13 +260,18 @@ public class TotpService {
                 insert into admin_logs(log_id,admin_id,target_user_id,action_type,details,logged_at)
                 values (?,?,?,'TOTP_RECOVERY',?,?)
                 """, UUID.randomUUID(), actor.getUserId(), targetId, reason.strip(), now());
+        auditTrail.success(actor.getUserId(), "TOTP_RECOVERY", "ACCOUNT", targetId, Map.of("enabled", true),
+                Map.of("enabled", false, "identityVerified", true), "ADMIN_RECOVERY");
         mail.sendTotpSecurityAlert(target.getEmail(), "adminisztrátori helyreállítással kikapcsolták");
     }
 
     @Transactional
     public void revokeDevice(String email, UUID sessionId, String sessionCookie, UUID deviceId) {
         UUID id = current(email, sessionId, sessionCookie).getUserId();
-        jdbc.update("delete from totp_trusted_devices where user_id=? and device_id=?", id, deviceId);
+        if (jdbc.update("delete from totp_trusted_devices where user_id=? and device_id=?", id, deviceId) > 0) {
+            auditTrail.success(id, "TOTP_TRUSTED_DEVICE_REVOKED", "TRUSTED_DEVICE", deviceId,
+                    Map.of("trusted", true), Map.of("trusted", false), null);
+        }
     }
 
     @Transactional
@@ -348,8 +366,12 @@ public class TotpService {
     }
 
     private boolean consumeRecoveryCode(UUID id, String code) {
-        return jdbc.update("delete from totp_recovery_codes where user_id=? and code_hash=?",
+        boolean consumed = jdbc.update("delete from totp_recovery_codes where user_id=? and code_hash=?",
                 id, TotpCrypto.hash(code.toUpperCase(java.util.Locale.ROOT))) == 1;
+        if (consumed) {
+            auditTrail.success(id, "TOTP_RECOVERY_CODE_USED", "ACCOUNT", id, Map.of(), Map.of(), null);
+        }
+        return consumed;
     }
 
     private List<String> recoveryCodes(UUID id) {
@@ -372,8 +394,11 @@ public class TotpService {
                     order by created_at desc, device_id offset ?)
                 """, id, id, MAX_DEVICES - 1);
         String token = crypto.randomToken();
+        UUID deviceId = UUID.randomUUID();
         jdbc.update("insert into totp_trusted_devices(device_id,user_id,token_hash,created_at,expires_at,device_label) values (?,?,?,?,?,?)",
-                UUID.randomUUID(), id, TotpCrypto.hash(token), now(), Timestamp.from(clock.instant().plus(DEVICE_LIFETIME)), label);
+                deviceId, id, TotpCrypto.hash(token), now(), Timestamp.from(clock.instant().plus(DEVICE_LIFETIME)), label);
+        auditTrail.success(id, "TOTP_TRUSTED_DEVICE_ADDED", "TRUSTED_DEVICE", deviceId,
+                Map.of("trusted", false), Map.of("trusted", true), null);
         return token;
     }
 

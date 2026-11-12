@@ -14,6 +14,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications }) }));
 vi.mock('../../services/adminApi', () => ({ adminApi: {
     getAllUsers: vi.fn(), updateUserRole: vi.fn(), toggleUserStatus: vi.fn(), getSystemLogs: vi.fn(),
+    getAuditEvents: vi.fn(), getAuditExportAccess: vi.fn(),
     getAllTopics: vi.fn(), getAllAchievements: vi.fn(), getAllClassrooms: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
@@ -34,6 +35,8 @@ beforeEach(() => {
     adminApi.updateUserRole.mockResolvedValue({});
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
+    adminApi.getAuditEvents.mockResolvedValue({ data: { items: [] } });
+    adminApi.getAuditExportAccess.mockResolvedValue({ data: { allowed: false } });
     adminApi.getAllTopics.mockResolvedValue({ data: [] });
     adminApi.getAllAchievements.mockResolvedValue({ data: [] });
     adminApi.getAllClassrooms.mockResolvedValue({ data: [] });
@@ -43,6 +46,14 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const roleName = 'Jogosultság: Anna (anna@example.test)';
 const suspendName = 'Felfüggesztés: Anna (anna@example.test)';
+
+function confirmAccountChange(reason = 'ACCESS_REVIEW') {
+    const dialog = screen.getByRole('dialog');
+    const submit = within(dialog).getByRole('button', { name: 'Módosítás megerősítése' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Indoklás' }), { target: { value: reason } });
+    fireEvent.click(submit);
+}
 
 describe('admin user operations preserve the working context', () => {
     it('ignores empty, unsupported and unchanged role selections without sending a request', async () => {
@@ -64,15 +75,16 @@ describe('admin user operations preserve the working context', () => {
         render(<UserManagement />);
         const select = await screen.findByRole('combobox', { name: roleName });
         const table = screen.getByRole('table');
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         select.focus();
         fireEvent.change(select, { target: { value: 'TEACHER' } });
+        expect(screen.getByRole('dialog', { name: 'Jogosultság módosítása' })).toBeInTheDocument();
+        expect(adminApi.updateUserRole).not.toHaveBeenCalled();
+        confirmAccountChange();
         fireEvent.change(select, { target: { value: 'ADMIN' } });
         fireEvent.click(screen.getByRole('button', { name: suspendName }));
         fireEvent.click(screen.getByRole('button', { name: 'Felhasználók frissítése' }));
-        expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'TEACHER');
+        expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'TEACHER', 'ACCESS_REVIEW');
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
-        expect(confirm).not.toHaveBeenCalled();
         expect(select).toHaveFocus();
         expect(select).toHaveAttribute('aria-busy', 'true');
         expect(table).toBeInTheDocument();
@@ -91,10 +103,12 @@ describe('admin user operations preserve the working context', () => {
         const select = await screen.findByRole('combobox', { name: roleName });
         select.focus();
         fireEvent.change(select, { target: { value: 'TEACHER' } });
+        confirmAccountChange();
         expect(await screen.findByRole('alert')).toHaveTextContent('Hiba a jogosultság módosításakor.');
         expect(select).toHaveValue('STUDENT');
         expect(select).toHaveFocus();
         fireEvent.change(select, { target: { value: 'TEACHER' } });
+        confirmAccountChange();
         await screen.findByText('Jogosultság sikeresen frissítve!');
         expect(select).toHaveValue('TEACHER');
         expect(select).toHaveFocus();
@@ -102,15 +116,16 @@ describe('admin user operations preserve the working context', () => {
     });
 
     it('updates account status in place and retains the same action button and success message', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
         let finish;
         adminApi.toggleUserStatus.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
         render(<UserManagement />);
         const action = await screen.findByRole('button', { name: suspendName });
         action.focus();
         fireEvent.click(action);
+        expect(screen.getByRole('dialog', { name: 'Fiók felfüggesztése' })).toBeInTheDocument();
+        confirmAccountChange('SECURITY_OR_POLICY_INCIDENT');
         fireEvent.click(action);
-        expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', false);
+        expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', false, 'SECURITY_OR_POLICY_INCIDENT');
         expect(action).toHaveFocus();
         await act(async () => finish({}));
         const restoredAction = screen.getByRole('button', { name: 'Visszaállítás: Anna (anna@example.test)' });
@@ -121,12 +136,12 @@ describe('admin user operations preserve the working context', () => {
     });
 
     it('keeps a failed status action available without changing the account', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
         adminApi.toggleUserStatus.mockRejectedValueOnce(new Error('offline'));
         render(<UserManagement />);
         const action = await screen.findByRole('button', { name: suspendName });
         action.focus();
         fireEvent.click(action);
+        confirmAccountChange();
         expect(await screen.findByRole('alert')).toHaveTextContent('Hiba a státusz módosításakor.');
         expect(action).toHaveAccessibleName(suspendName);
         expect(action).toHaveFocus();
@@ -134,21 +149,23 @@ describe('admin user operations preserve the working context', () => {
     });
 
     it('does not modify self or cancelled accounts and explains the self restriction', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(false);
         render(<UserManagement />);
         const ownRole = await screen.findByRole('combobox', { name: 'Jogosultság: Admin (admin@example.test)' });
         expect(ownRole).toBeDisabled();
         expect(ownRole).toHaveAccessibleDescription(/Saját fiókod/);
         fireEvent.change(ownRole, { target: { value: 'STUDENT' } });
-        fireEvent.click(screen.getByRole('button', { name: suspendName }));
+        const action = screen.getByRole('button', { name: suspendName });
+        action.focus();
+        fireEvent.click(action);
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mégse' }));
         expect(adminApi.updateUserRole).not.toHaveBeenCalled();
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
+        expect(action).toHaveFocus();
     });
 
     it.each([
         ['DELETED', false], ['ROLE_DELETED', false], ['DELETED', true], ['ROLE_DELETED', true],
     ])('shows a deleted account without status actions (role=%s, active=%s)', async (role, active) => {
-        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         adminApi.getAllUsers.mockResolvedValue({ data: { items: [...structuredClone(users), {
             userId: 'deleted', name: 'Törölt Felhasználó', email: 'deleted@example.test', role, active,
         }] } });
@@ -161,17 +178,18 @@ describe('admin user operations preserve the working context', () => {
         const roleSelect = within(row).getByRole('combobox');
         expect(roleSelect).toBeDisabled();expect(roleSelect).toHaveAccessibleDescription(/Nem állítható vissza/);
         fireEvent.change(roleSelect, { target: { value: 'ADMIN' } });
-        expect(adminApi.updateUserRole).not.toHaveBeenCalled();expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();expect(confirm).not.toHaveBeenCalled();
+        expect(adminApi.updateUserRole).not.toHaveBeenCalled();expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('keeps ordinary suspended accounts restorable and updates their visible status in place', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
         adminApi.getAllUsers.mockResolvedValue({ data: { items: structuredClone(users).map(user => user.userId === 'student' ? { ...user, active: false } : user) } });
         render(<UserManagement />);
         const restore = await screen.findByRole('button', { name: 'Visszaállítás: Anna (anna@example.test)' });
         const row = restore.closest('tr');expect(within(row).getByText('Felfüggesztve')).toBeInTheDocument();
         fireEvent.click(restore);
-        await waitFor(() => expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true));
+        confirmAccountChange('VERIFIED_REQUEST');
+        await waitFor(() => expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true, 'VERIFIED_REQUEST'));
         await waitFor(() => expect(within(row).getByText('Aktív')).toBeInTheDocument());
         expect(within(row).getByRole('button', { name: suspendName })).toBe(restore);
     });
@@ -223,7 +241,7 @@ describe('community background updates and log semantics', () => {
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Szótár és SRS', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló'];
+        const names = ['Felhasználók', 'Szótár és SRS', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {

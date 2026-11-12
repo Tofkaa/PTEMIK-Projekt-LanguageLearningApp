@@ -5,6 +5,7 @@ import com.languageapp.backend.entity.VerificationToken;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.service.AuditTrail;
 import com.languageapp.backend.service.EmailService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,7 @@ class VerificationConsumptionTest {
     @Mock AuthenticationManager manager;
     @Mock EmailService mail;
     @Mock CourseRepository courses;
+    @Mock AuditTrail auditTrail;
     @InjectMocks AuthenticationService service;
 
     User account() {
@@ -49,9 +51,13 @@ class VerificationConsumptionTest {
         if (seconds > 0) {
             service.verifyEmail("proof");
             assertTrue(user.isVerified()); verify(verification).delete(token);
+            UUID id = user.getUserId();
+            verify(auditTrail).success(id, "ACCOUNT_EMAIL_VERIFIED", "ACCOUNT", id,
+                    Map.of("verified", false), Map.of("verified", true), null);
         } else {
             assertThrows(BadRequestException.class, () -> service.verifyEmail("proof"));
             assertFalse(user.isVerified()); verify(users, never()).save(any()); verify(verification, never()).delete(any());
+            verifyNoInteractions(auditTrail);
         }
         InOrder order = inOrder(verification, users);
         order.verify(verification).findUserIdByToken("proof");

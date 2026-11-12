@@ -2,6 +2,8 @@ package com.languageapp.backend.controller;
 
 import com.languageapp.backend.security.*;
 import com.languageapp.backend.exception.ForbiddenException;
+import com.languageapp.backend.exception.BadRequestException;
+import com.languageapp.backend.service.AuditTrail;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
@@ -12,6 +14,7 @@ public class OAuthLoginController {
     private final OAuthLoginHandoff handoff;
     private final FederatedIdentityService identities;
     private final BrowserOriginPolicy browserOriginPolicy;
+    private final AuditTrail auditTrail;
     public record Exchange(String code) { }
     public record Access(String accessToken,
             @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
@@ -21,12 +24,19 @@ public class OAuthLoginController {
     @PostMapping(value="/exchange",consumes=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Access> exchange(@RequestBody Exchange body,@RequestHeader(value="Origin",required=false)String origin,HttpServletRequest request) {
         if(!browserOriginPolicy.allows(origin))throw new ForbiddenException("A belépési jóváhagyás csak az alkalmazás oldaláról váltható be.");
-        var identity=handoff.consume(request,body.code());
         FederatedIdentityService.Login login;
         var trusted = org.springframework.web.util.WebUtils.getCookie(request, TotpService.DEVICE_COOKIE);
-        try { login=identities.issueSession(identity, trusted == null ? null : trusted.getValue()); }
+        try {
+            var identity=handoff.consume(request,body.code());
+            login=identities.issueSession(identity, trusted == null ? null : trusted.getValue());
+        }
+        catch(BadRequestException rejected) {
+            auditTrail.securityOutcome(null, "LOGIN_OAUTH", null, false);
+            throw rejected;
+        }
         catch(org.springframework.security.oauth2.core.OAuth2AuthenticationException rejected) {
-            throw new com.languageapp.backend.exception.BadRequestException("A közösségi belépés már nem hagyható jóvá. Indíts új belépést.");
+            auditTrail.securityOutcome(null, "LOGIN_OAUTH", null, false);
+            throw new BadRequestException("A közösségi belépés már nem hagyható jóvá. Indíts új belépést.");
         }
         var cookie=ResponseCookie.from("refreshToken",login.refreshToken() == null ? "" : login.refreshToken())
                 .httpOnly(true).secure(true).path("/").maxAge(login.refreshToken() == null ? 0 : 7*24*60*60).sameSite("Lax").build();

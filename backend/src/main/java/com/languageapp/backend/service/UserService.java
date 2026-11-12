@@ -54,6 +54,7 @@ public class UserService {
     private final PersonalDataLifecycle personalData;
     private final ProfileMediaCleanup mediaCleanup;
     private final com.languageapp.backend.security.TotpService totp;
+    private final AuditTrail auditTrail;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -246,6 +247,8 @@ public class UserService {
         // Atomic with the credential write: every prior access-token SID and refresh token is revoked.
         refreshTokenRepository.deleteByUserUserId(user.getUserId());
         totp.clearLoginState(user.getUserId());
+        auditTrail.success(user.getUserId(), "PASSWORD_CHANGED", "ACCOUNT", user.getUserId(),
+                Map.of(), Map.of(), null);
         log.info("profile.password.updated");
     }
 
@@ -293,6 +296,8 @@ public class UserService {
         // Both encrypted intents commit atomically with the replacement challenge.
         emailService.sendEmailChangeOtp(user.getUserId(), normalizedNewEmail, otpCode);
         emailService.sendEmailChangeSecurityAlert(recipient, normalizedNewEmail);
+        auditTrail.success(user.getUserId(), "EMAIL_CHANGE_REQUESTED", "ACCOUNT", user.getUserId(),
+                Map.of(), Map.of(), null);
         log.info("profile.email.otp_created");
     }
 
@@ -327,12 +332,13 @@ public class UserService {
             throw new BadRequestException("Ez az e-mail cím időközben foglalt lett!");
         }
 
-        String oldEmail = user.getEmail();
         user.setEmail(token.getNewEmail());
         userRepository.save(user);
 
         emailChangeTokenRepository.delete(token);
         totp.clearLoginState(user.getUserId());
+        auditTrail.success(user.getUserId(), "ACCOUNT_EMAIL_CHANGED", "ACCOUNT", user.getUserId(),
+                Map.of(), Map.of(), null);
         log.info("profile.email.updated");
     }
 
@@ -469,6 +475,7 @@ public class UserService {
     void anonymizeAccount(User user) {
         if (user.getRole() == Role.ADMIN) throw new com.languageapp.backend.exception.ForbiddenException(
                 "Adminisztrátori fiók törléséhez előbb egy másik admin módosítsa a jogosultságodat.");
+        var previous = Map.of("role", user.getRole().name(), "active", user.isActive(), "verified", user.isVerified());
         mediaCleanup.enqueue(user.getProfilePictureUrl());
         personalData.erasePrivateData(user);
         mailOutboxRepository.purgeOwned(user.getUserId());
@@ -498,6 +505,8 @@ public class UserService {
         user.setActive(false);
 
         userRepository.save(user);
+        auditTrail.success(user.getUserId(), "ACCOUNT_DELETED", "ACCOUNT", user.getUserId(), previous,
+                Map.of("role", Role.DELETED.name(), "active", false, "verified", false), null);
 
         log.info("profile.anonymized");
     }

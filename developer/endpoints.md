@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-24 controller, 152 explicit HTTP-végpont.
+25 controller, 156 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -19,6 +19,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 
 - [AccountDeletionController](#accountdeletioncontroller)
 - [AchievementController](#achievementcontroller)
+- [AdminAuditController](#adminauditcontroller)
 - [AdminController](#admincontroller)
 - [AdminDictionaryController](#admindictionarycontroller)
 - [AssignmentController](#assignmentcontroller)
@@ -108,6 +109,48 @@ public List<AchievementFeedback> pending(
 public ResponseEntity<Void> acknowledge(
         Authentication authentication,
         @RequestBody FeedbackAcknowledgement request
+);
+```
+
+
+## AdminAuditController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/AdminAuditController.java)
+
+### GET `/api/admin/audit/events`
+
+```java
+@GetMapping("/events")
+public CursorPage<JsonNode> events(
+        @RequestParam Map<String, String> params
+);
+```
+
+### GET `/api/admin/audit/events/{id}`
+
+```java
+@GetMapping("/events/{id}")
+public ResponseEntity<JsonNode> detail(
+        @PathVariable UUID id
+);
+```
+
+### GET `/api/admin/audit/export-access`
+
+```java
+@GetMapping("/export-access")
+public Map<String, Boolean> exportAccess(
+        Principal principal
+);
+```
+
+### POST `/api/admin/audit/export`
+
+```java
+@PostMapping("/export")
+public ResponseEntity<AuditReadService.Export> export(
+        Principal principal,
+        @RequestParam Map<String, String> params
 );
 ```
 
@@ -215,6 +258,7 @@ public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.langua
 public ResponseEntity<String> updateUserRole(
         @PathVariable UUID userId,
         @RequestParam Role newRole,
+        @RequestParam(required = false) AccountChangeReason reason,
         Authentication authentication
 );
 ```
@@ -226,6 +270,7 @@ public ResponseEntity<String> updateUserRole(
 public ResponseEntity<String> toggleUserStatus(
         @PathVariable UUID userId,
         @RequestParam boolean isActive,
+        @RequestParam(required = false) AccountChangeReason reason,
         Authentication authentication
 );
 ```

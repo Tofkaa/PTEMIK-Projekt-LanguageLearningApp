@@ -17,6 +17,8 @@ public class PersonalDataLifecycle {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entities;
+    private static final String AUDIT_SUBJECT = "actor_id=? or subject_id=? or (object_type='ACCOUNT' and object_id=?)";
+    private static final String AUDIT_EXPORT_COLUMNS = "event_id,action,object_type,outcome,occurred_at";
     // Fixed code-owned identifiers only. These are also the export inventory/size boundary.
     private static final Map<String,String> OWNED = Map.ofEntries(
         Map.entry("vocabulary_daily_budgets","user_id=?"), Map.entry("users","user_id=?"), Map.entry("course_enrollments","user_id=?"), Map.entry("student_vocabulary","user_id=?"),
@@ -27,7 +29,7 @@ public class PersonalDataLifecycle {
         Map.entry("friendships","user_id=? or friend_id=?"),Map.entry("challenges","challenger_id=? or opponent_id=?"),
         Map.entry("classroom_members","user_id=?"),Map.entry("classrooms","teacher_id=?"),
         Map.entry("assignment_sessions","user_id=?"),Map.entry("assignment_accommodations","user_id=?"),
-        Map.entry("admin_logs","admin_id=? or target_user_id=?"),
+        Map.entry("admin_logs","admin_id=? or target_user_id=?"), Map.entry("audit_events", AUDIT_SUBJECT),
         Map.entry("refresh_tokens","user_id=?"),Map.entry("verification_tokens","user_id=?"),
         Map.entry("totp_factors","user_id=?"),Map.entry("totp_trusted_devices","user_id=?"),Map.entry("totp_enrollments","user_id=?"),
         Map.entry("totp_recovery_codes","user_id=?"),Map.entry("totp_login_challenges","user_id=?"),
@@ -39,12 +41,16 @@ public class PersonalDataLifecycle {
         long records=0,bytes=0;
         for(var source:OWNED.entrySet()) {
             Object[] args=arguments(source.getValue(),id);
-            var size=jdbc.queryForMap("select count(*) as records, coalesce(sum(octet_length(to_jsonb(t)::text)),0) as bytes from "+source.getKey()+" t where "+source.getValue(),args);
+            String columns = source.getKey().equals("audit_events") ? AUDIT_EXPORT_COLUMNS : "*";
+            var size=jdbc.queryForMap("select count(*) as records, coalesce(sum(octet_length(to_jsonb(t)::text)),0) as bytes from (select "
+                    + columns + " from " + source.getKey() + " where " + source.getValue() + ") t",args);
             records+=((Number)size.get("records")).longValue();bytes+=((Number)size.get("bytes")).longValue();
             if(records>10000 || bytes>10*1024*1024)throw new ExportTooLargeException();
         }
     }
-    private Object[] arguments(String predicate,UUID id) {return predicate.chars().filter(c->c=='?').count()==2?new Object[]{id,id}:new Object[]{id};}
+    private Object[] arguments(String predicate,UUID id) {
+        return predicate.chars().filter(character -> character == '?').mapToObj(character -> id).toArray();
+    }
     private List<Map<String,Object>> rows(String columns,String table,String predicate,String order,UUID id) {
         return jdbc.queryForList("select "+columns+" from "+table+" where "+predicate+" order by "+order,arguments(predicate,id));
     }
@@ -91,6 +97,8 @@ public class PersonalDataLifecycle {
         }
         data.put("assignmentSessions",sessions);
         data.put("administrativeEvents",rows("log_id,action_type,target_user_id,target_classroom_id,target_lesson_id,logged_at","admin_logs","admin_id=? or target_user_id=?","log_id",id));
+        // Include the existence of each associated event without exposing other accounts or unpublished grades.
+        data.put("auditEventMetadata",rows(AUDIT_EXPORT_COLUMNS,"audit_events",AUDIT_SUBJECT,"event_number",id));
         data.put("securityMetadata",Map.of(
             "sessions",rows("refresh_token_id,created_at,expiry_date","refresh_tokens","user_id=?","refresh_token_id",id),
             "verificationRequests",rows("token_id,created_at,expiry_date","verification_tokens","user_id=?","token_id",id),

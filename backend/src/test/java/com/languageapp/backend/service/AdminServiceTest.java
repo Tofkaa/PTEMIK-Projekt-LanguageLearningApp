@@ -15,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.time.Clock;
@@ -22,6 +23,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static com.languageapp.backend.enums.AccountChangeReason.ACCESS_REVIEW;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -35,6 +37,7 @@ class AdminServiceTest {
     // A többi repository mockolása is lehetséges, de ehhez a teszthez most a fenti 3 a legfontosabb
 
     @Mock private com.languageapp.backend.security.TotpService totp;
+    @Mock private AuditTrail auditTrail;
     @InjectMocks
     private AdminService adminService;
 
@@ -88,7 +91,7 @@ class AdminServiceTest {
         when(userRepository.findForSessionUpdate(targetUser.getUserId())).thenReturn(Optional.of(targetUser));
 
         // Act
-        adminService.updateUserRole(targetUser.getUserId(), Role.TEACHER, adminUser.getEmail());
+        adminService.updateUserRole(targetUser.getUserId(), Role.TEACHER, adminUser.getEmail(), ACCESS_REVIEW);
 
         // Assert
         assertEquals(Role.TEACHER, targetUser.getRole(), "A felhasználó jogosultságának frissülnie kell TEACHER-re");
@@ -103,6 +106,8 @@ class AdminServiceTest {
         assertEquals(adminUser, savedLog.getAdmin());
         assertEquals(targetUser.getUserId(), savedLog.getTargetUserId());
         assertTrue(savedLog.getDetails().contains("TEACHER"));
+        verify(auditTrail).success(adminUser.getUserId(), "ROLE_CHANGED", "ACCOUNT", targetUser.getUserId(),
+                Map.of("role", "STUDENT"), Map.of("role", "TEACHER"), "ACCESS_REVIEW");
     }
 
     // --- 3. TESZT: Jogosultság módosítása (Nem létező felhasználó) ---
@@ -114,11 +119,27 @@ class AdminServiceTest {
 
         // Act & Assert
         assertThrows(ResourceNotFoundException.class, () ->
-                adminService.updateUserRole(targetUser.getUserId(), Role.TEACHER, adminUser.getEmail())
+                adminService.updateUserRole(targetUser.getUserId(), Role.TEACHER, adminUser.getEmail(), ACCESS_REVIEW)
         );
 
         verify(userRepository, never()).save(any(User.class));
         verify(adminLogRepository, never()).save(any(AdminLog.class));
+        verifyNoInteractions(auditTrail);
+    }
+
+    @Test
+    void actualRoleAndStatusChangesRequireAnAuditReason() {
+        when(userRepository.findByEmail(adminUser.getEmail())).thenReturn(Optional.of(adminUser));
+        when(userRepository.findForSessionUpdate(targetUser.getUserId())).thenReturn(Optional.of(targetUser));
+
+        assertThrows(com.languageapp.backend.exception.BadRequestException.class,
+                () -> adminService.updateUserRole(targetUser.getUserId(), Role.TEACHER, adminUser.getEmail(), null));
+        assertThrows(com.languageapp.backend.exception.BadRequestException.class,
+                () -> adminService.toggleUserStatus(targetUser.getUserId(), false, adminUser.getEmail(), null));
+        assertEquals(Role.STUDENT, targetUser.getRole());
+        assertTrue(targetUser.isActive());
+        verify(userRepository, never()).save(any(User.class));
+        verifyNoInteractions(adminLogRepository, auditTrail, totp);
     }
 
     // --- 4. TESZT: Témakör felfüggesztése (Sikeres) ---

@@ -141,6 +141,11 @@ class AssignmentGrading {
         if (session.getDraftRevision() != request.getRevision()) throw new com.languageapp.backend.exception.ConflictException(
                 "Az értékelés közben megváltozott. Töltsd be a legfrissebb értékelést, és vesd össze a saját módosításaiddal.");
 
+        Integer previous = session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore();
+        if (!java.util.Objects.equals(previous, request.getTeacherScore()) && request.getScoreChangeReason() == null) {
+            throw new BadRequestException("A pontszám módosításához válassz indoklást.");
+        }
+
         session.setTeacherScore(request.getTeacherScore());
         session.setTeacherComment(request.getTeacherComment());
         session.setGraded(true);

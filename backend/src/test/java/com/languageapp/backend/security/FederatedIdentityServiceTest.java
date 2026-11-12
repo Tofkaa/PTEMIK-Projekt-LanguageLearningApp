@@ -25,6 +25,7 @@ class FederatedIdentityServiceTest {
     @Mock Clock clock;
     @InjectMocks FederatedIdentityService service;
     @Mock TotpService totp;
+    @Mock com.languageapp.backend.service.AuditTrail auditTrail;
     OAuthClaims claims() { return new OAuthClaims(AuthProvider.GOOGLE,"stable-subject","provider@example.test","Provider name",null); }
     User user() {
         User user=new User();user.setUserId(UUID.randomUUID());user.setEmail("stored@example.test");user.setVerified(true);

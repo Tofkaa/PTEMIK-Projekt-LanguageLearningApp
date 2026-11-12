@@ -6,6 +6,7 @@ import com.languageapp.backend.entity.*;
 import com.languageapp.backend.enums.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.service.AuditTrail;
 import com.languageapp.backend.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +38,7 @@ public class OAuthLinkService {
     private final EmailService mail;
     private final Clock clock;
     private final TotpService totp;
+    private final AuditTrail auditTrail;
     @Value("${app.oauth.authorization-base-url:http://localhost:8080}") private String authorizationBase;
     public record LinkContext(UUID userId,UUID requestId,String stateHash) implements Serializable { }
     public record Status(String provider,boolean linked) { }
@@ -128,6 +130,8 @@ public class OAuthLinkService {
         totp.clearLoginState(user.getUserId());
         intent.setConfirmedAt(clock.instant());String recipient=user.getEmail(), providerLabel=label(intent.getProvider());
         mail.sendOAuthLinkSecurityAlert(recipient,providerLabel);
+        auditTrail.success(user.getUserId(), "OAUTH_IDENTITY_LINKED", "ACCOUNT", user.getUserId(),
+                Map.of("linked", false), Map.of("linked", true, "provider", intent.getProvider().name()), null);
         return preview(user,intent);
     }
     @Transactional

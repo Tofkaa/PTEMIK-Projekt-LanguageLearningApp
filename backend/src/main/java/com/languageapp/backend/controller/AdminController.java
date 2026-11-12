@@ -1,6 +1,7 @@
 package com.languageapp.backend.controller;
 
 import com.languageapp.backend.dto.request.TopicImportRequest;
+import com.languageapp.backend.enums.AccountChangeReason;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.service.AdminService;
 import com.languageapp.backend.service.AdminImportService;
@@ -88,9 +89,10 @@ public class AdminController {
     public ResponseEntity<String> updateUserRole(
             @PathVariable UUID userId,
             @RequestParam Role newRole,
+            @RequestParam(required = false) AccountChangeReason reason,
             Authentication authentication) {
 
-        adminService.updateUserRole(userId, newRole, authentication.getName());
+        adminService.updateUserRole(userId, newRole, authentication.getName(), reason);
         return ResponseEntity.ok("User role updated successfully.");
     }
 
@@ -98,9 +100,10 @@ public class AdminController {
     public ResponseEntity<String> toggleUserStatus(
             @PathVariable UUID userId,
             @RequestParam boolean isActive,
+            @RequestParam(required = false) AccountChangeReason reason,
             Authentication authentication) {
 
-        adminService.toggleUserStatus(userId, isActive, authentication.getName());
+        adminService.toggleUserStatus(userId, isActive, authentication.getName(), reason);
         return ResponseEntity.ok("User status updated successfully.");
     }
 

@@ -29,6 +29,7 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import static com.languageapp.backend.enums.AccountChangeReason.ACCESS_REVIEW;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -159,7 +160,7 @@ class UserWritesPersistenceTest {
         Fixture f=fixture();
         assertThrows(ObjectOptimisticLockingFailureException.class,() -> tx.executeWithoutResult(status -> {
             User stale=users.findById(f.user().getUserId()).orElseThrow();
-            inOtherTransaction(() -> admins.updateUserRole(f.user().getUserId(),Role.TEACHER,f.admin().getEmail()));
+            inOtherTransaction(() -> admins.updateUserRole(f.user().getUserId(),Role.TEACHER,f.admin().getEmail(),ACCESS_REVIEW));
             stale.setXp(1000);users.saveAndFlush(stale);
         }));
         User fresh=users.findById(f.user().getUserId()).orElseThrow();assertEquals(Role.TEACHER,fresh.getRole());assertEquals(10,fresh.getXp());
@@ -177,7 +178,7 @@ class UserWritesPersistenceTest {
                     catch(ObjectOptimisticLockingFailureException conflict) {if(attempt==7)throw conflict;}
                 }},
                 () -> auth.authenticate(login),
-                () -> admins.updateUserRole(f.user().getUserId(),Role.TEACHER,f.admin().getEmail()),
+                () -> admins.updateUserRole(f.user().getUserId(),Role.TEACHER,f.admin().getEmail(),ACCESS_REVIEW),
                 () -> streaks.resetExpiredStreaks());
         var ready=new CountDownLatch(jobs.size());var go=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(jobs.size());
         try {

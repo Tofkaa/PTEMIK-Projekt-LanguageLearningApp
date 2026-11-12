@@ -2,6 +2,7 @@ import React from 'react';
 import { Container, Row, Col, Nav, Tab } from 'react-bootstrap';
 import UserManagement from '../components/admin/UserManagement';
 import SystemLogs from '../components/admin/SystemLogs';
+import AuditEvents from '../components/admin/AuditEvents';
 import CurriculumManager from '../components/admin/CurriculumManager';
 import AchievementManager from '../components/admin/AchievementManager';
 import ClassroomManager from '../components/admin/ClassroomManager';
@@ -37,6 +38,9 @@ const AdminDashboard = () => {
                             </Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="logs" className="fw-bold text-light"><span aria-hidden="true">📝 </span>Rendszernapló</Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="audit" className="fw-bold text-light">Auditesemények</Nav.Link>
                             </Nav.Item>
                         </Nav>
                     </Col>
@@ -81,8 +85,14 @@ const AdminDashboard = () => {
 
                             <Tab.Pane eventKey="logs">
                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
-                                    <h2 className="h4 text-danger fw-bold mb-4">Rendszernaplók (Audit Trail)</h2>
+                                    <h2 className="h4 text-danger fw-bold mb-4">Rendszernapló</h2>
                                     <SystemLogs /> 
+                                </div>
+                            </Tab.Pane>
+                            <Tab.Pane eventKey="audit">
+                                <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                    <h2 className="h4 text-info fw-bold mb-4">Auditesemények</h2>
+                                    <AuditEvents />
                                 </div>
                             </Tab.Pane>
 

@@ -24,6 +24,7 @@ public class CurriculumImportService {
     private final CourseRepository courses;
     private final CurriculumService curriculum;
     private final AdminService audit;
+    private final AuditTrail auditTrail;
     private final ObjectMapper json;
     private final Clock clock;
     @Value("${jwt.secret}") private String secret;
@@ -51,14 +52,19 @@ public class CurriculumImportService {
         } catch(RuntimeException invalid){throw new ConflictException("Az előnézet lejárt vagy az import/kurzus megváltozott. Kérj új előnézetet.");}
         int inserted=jdbc.update("insert into curriculum_import_receipts(token_hash,course_id) values(?,?) on conflict do nothing",hash(commit.previewToken().getBytes(StandardCharsets.UTF_8)),plan.preview().courseId());
         if(inserted==0)throw new ConflictException("Ezt az előnézetet már importáltad. Frissítsd a tananyaglistát.");
-        switch(commit.request().level()) {
-            case "FULL_TOPIC" -> curriculum.importCurriculum(plan.topics());
-            case "LESSON" -> curriculum.importLessonsToExistingTopic(commit.request().topicId(),plan.lessons());
-            case "EXERCISE" -> curriculum.importExercisesToExistingLesson(commit.request().lessonId(),plan.exercises());
+        Request request = commit.request();
+        switch(request.level()) {
+            case "FULL_TOPIC" -> curriculum.importCurriculum(plan.topics(), actor);
+            case "LESSON" -> curriculum.importLessonsToExistingTopic(request.topicId(), plan.lessons(), actor);
+            case "EXERCISE" -> curriculum.importExercisesToExistingLesson(request.lessonId(), plan.exercises(), actor);
             default -> throw new BadRequestException("Ismeretlen importszint.");
         }
-        audit.logImportAction(actor,"CURRICULUM_IMPORTED","Kurzus: "+plan.preview().courseId()+", feladatok: "+plan.preview().exercises());
-        return token(plan.preview(),null);
+        Preview result = plan.preview();
+        audit.logImportAction(actor,"CURRICULUM_IMPORTED","Kurzus: "+result.courseId()+", feladatok: "+result.exercises());
+        auditTrail.successForEmail(actor, "CURRICULUM_IMPORTED", "COURSE", result.courseId(), null,
+                Map.of("level", request.level(), "topics", result.topics(), "lessons", result.lessons(),
+                        "exercises", result.exercises()), null);
+        return token(result,null);
     }
     private void lock(){jdbc.queryForObject("select pg_advisory_xact_lock(72426002)::text",String.class);}
     private Plan plan(Request r) {

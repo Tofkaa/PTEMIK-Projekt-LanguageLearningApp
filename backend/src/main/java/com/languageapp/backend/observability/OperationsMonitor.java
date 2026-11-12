@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.*;
 /** Dedicated sampler stays independent of business jobs. Signals are advisory thresholds, not a capacity claim. */
 @Component @Slf4j
 public class OperationsMonitor {
-    public enum Signal { DATABASE_WAIT, SLOW_QUERY, MAIL_QUEUE, MAIL_FAILURE, HTTP_5XX, JOB_STALE, SSE_STALL, PROBE_STALE }
+    public enum Signal { DATABASE_WAIT, SLOW_QUERY, MAIL_QUEUE, MAIL_FAILURE, AUDIT_WRITE_FAILURE, HTTP_5XX, JOB_STALE, SSE_STALL, PROBE_STALE }
     private final MeterRegistry registry;
     private final Clock clock;
     private final DatabaseWaitProbe probe;
@@ -26,6 +26,7 @@ public class OperationsMonitor {
     private final AtomicReference<Double> oldest=new AtomicReference<>(0d);
     private final AtomicReference<Instant> probeAt;
     private double previousRequests,previousErrors,previousMailFailures;
+    private double previousAuditWriteFailures;
     private ScheduledExecutorService sampler;
     @Value("${app.observability.monitor.enabled:true}") private boolean enabled=true;
     public OperationsMonitor(MeterRegistry registry,Clock clock,DatabaseWaitProbe probe){
@@ -63,17 +64,20 @@ public class OperationsMonitor {
             registry.counter("app.observability.probe.successes").increment();
         }catch(RuntimeException failure){registry.counter("app.observability.probe.failures").increment();SafeDiagnostics.failure(log,"operations.database_probe.failed",failure);}
         double all=counter("app.http.completed"),errors=counter("app.http.completed","outcome","server_error"),mail=failedMail();
+        double auditWriteFailures=counter("app.audit.write.failures");
         double requests=Math.max(0,all-previousRequests),failures=Math.max(0,errors-previousErrors);
         set(Signal.DATABASE_WAIT,poolWait>0 || waiters.get()>0);
         set(Signal.SLOW_QUERY,oldestQuery.get()>5);
         set(Signal.MAIL_QUEUE,gauges("app.mail.queue")+gauges("app.mail.outbox.pending")>=80);
         set(Signal.MAIL_FAILURE,mail>previousMailFailures);
+        set(Signal.AUDIT_WRITE_FAILURE,auditWriteFailures>previousAuditWriteFailures);
         set(Signal.HTTP_5XX,requests>=100 && failures/requests>=0.01);
         set(Signal.JOB_STALE,staleJobs());
         var sends=registry.find("app.operation.active").tag("operation","SSE_SEND").longTaskTimer();
         set(Signal.SSE_STALL,sends!=null && sends.max(TimeUnit.SECONDS)>5);
         set(Signal.PROBE_STALE,age(probeAt.get())>180);
         previousRequests=all;previousErrors=errors;previousMailFailures=mail;
+        previousAuditWriteFailures=auditWriteFailures;
     }
     private void set(Signal signal,boolean active){int next=active?1:0;
         if(signals.get(signal).getAndSet(next)!=next){

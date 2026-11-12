@@ -13,6 +13,7 @@ import com.languageapp.backend.repository.PasswordResetTokenRepository;
 import com.languageapp.backend.repository.UserRepository;
 import com.languageapp.backend.repository.VerificationTokenRepository;
 import com.languageapp.backend.service.EmailService;
+import com.languageapp.backend.service.AuditTrail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -21,6 +22,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Map;
 import java.util.UUID;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -45,6 +47,7 @@ public class AuthenticationService {
     private final EmailService emailService;
     private final CourseRepository courseRepository;
     private final TotpService totp;
+    private final AuditTrail auditTrail;
 
     public record AuthResult(AuthResponse responseDto, String refreshToken) {
         @Override public String toString() { return "AuthResult[redacted]"; }
@@ -123,6 +126,8 @@ public class AuthenticationService {
 
         user.setLastLogin(clock.instant());
         userRepository.save(user);
+        auditTrail.success(user.getUserId(), "ACCOUNT_REGISTERED", "ACCOUNT", user.getUserId(),
+                Map.of(), Map.of("role", user.getRole().name(), "verified", false, "provider", "LOCAL"), null);
 
         var session = refreshTokenService.createSession(user.getUserId());
         String jwtToken = jwtService.generateSessionToken(userDetails, session.id());
@@ -164,10 +169,15 @@ public class AuthenticationService {
             throw new BadRequestException("A megerősítő link lejárt. Kérlek, igényelj újat a profilodban.");
         }
 
+        boolean wasVerified = user.isVerified();
         user.setVerified(true);
         userRepository.save(user);
 
         verificationTokenRepository.delete(verificationToken);
+        if (!wasVerified) {
+            auditTrail.success(userId, "ACCOUNT_EMAIL_VERIFIED", "ACCOUNT", userId,
+                    Map.of("verified", false), Map.of("verified", true), null);
+        }
         log.info("auth.email.verified");
     }
 
@@ -235,6 +245,7 @@ public class AuthenticationService {
         // Security step: log out all sessions
         refreshTokenService.revokeAllForUser(user.getUserId());
         totp.clearLoginState(user.getUserId());
+        auditTrail.success(userId, "PASSWORD_RESET_COMPLETED", "ACCOUNT", userId, Map.of(), Map.of(), null);
         log.info("auth.reset.completed");
     }
 
@@ -262,17 +273,19 @@ public class AuthenticationService {
 
         String challenge = totp.challenge(user, request.isRememberMe(), trustedDevice, null, null);
         if (challenge != null) return new AuthResult(AuthResponse.secondFactor(challenge), null);
-        return issueSession(user);
+        return issueSession(user, "LOGIN_PASSWORD", Map.of("provider", "LOCAL"));
     }
 
     @Transactional
     public TotpLogin completeTotp(String challenge, String code, boolean rememberDevice, String priorDevice, String userAgent) {
         var completion = totp.complete(challenge, code, rememberDevice, priorDevice, userAgent);
         if (completion == null) return null;
-        return new TotpLogin(issueSession(completion.user()), completion.rememberSession(), completion.deviceToken());
+        return new TotpLogin(issueSession(completion.user(), "LOGIN_TOTP",
+                Map.of("provider", completion.provider(), "factor", completion.factor())),
+                completion.rememberSession(), completion.deviceToken());
     }
 
-    private AuthResult issueSession(User user) {
+    private AuthResult issueSession(User user, String action, Map<String, String> method) {
         user.setLastLogin(clock.instant());
         userRepository.save(user);
 
@@ -283,6 +296,7 @@ public class AuthenticationService {
         var session = refreshTokenService.createSession(user.getUserId());
         String jwtToken = jwtService.generateSessionToken(userDetails, session.id());
         String refreshToken = session.rawToken();
+        auditTrail.success(user.getUserId(), action, "ACCOUNT", user.getUserId(), Map.of(), method, null);
 
         AuthResponse response = new AuthResponse(
                 jwtToken,
