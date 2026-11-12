@@ -92,7 +92,16 @@ class AssignmentGrading {
             }
 
             String serverCorrectAnswer = null;
-            if (ex.getCorrectAnswer() != null) {
+            if (com.languageapp.backend.validation.WordMatching.TYPE.equals(ex.getType())) {
+                var board = ex.getContent().get("matching");
+                if (studentSub != null) {
+                    var description = com.languageapp.backend.validation.WordMatching.describe(board, studentAnswerText);
+                    studentAnswerText = description.isEmpty() ? "Nincs válasz" : description;
+                }
+                var key = com.languageapp.backend.validation.WordMatching.key(ex.getCorrectAnswer());
+                serverCorrectAnswer = com.languageapp.backend.validation.WordMatching.describe(board,
+                        com.languageapp.backend.validation.WordMatching.encode(key));
+            } else if (ex.getCorrectAnswer() != null) {
                 java.util.Map<String, Object> ca = ex.getCorrectAnswer();
                 if (ca.containsKey("answer")) {
                     serverCorrectAnswer = ca.get("answer").toString();

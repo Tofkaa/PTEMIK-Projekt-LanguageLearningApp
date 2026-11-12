@@ -38,3 +38,16 @@ it('rejects malformed JSON before requesting a preview', async () => {
     render(<CurriculumImporter onImported={vi.fn()} />); fireEvent.change(screen.getByLabelText('Kurzus'), { target: { value: 'it' } }); upload('{broken'); fireEvent.click(screen.getByRole('button', { name: 'Import ellenőrzése és előnézet' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('nem érvényes JSON'); expect(adminApi.previewImport).not.toHaveBeenCalled();
 });
+
+it('shows the matching type and readable solution pairs in the import preview', async () => {
+    adminApi.previewImport.mockResolvedValue({ data: { ...preview, sampleExercises: [{
+        type: 'WORD_MATCHING', content: { question: 'Párosítsd a szavakat!' },
+        correctAnswer: { pairs: [{ word: 'mela', meaning: 'alma' }] },
+    }] } });
+    render(<CurriculumImporter onImported={vi.fn()} />);
+    await check();
+    expect(screen.getByRole('heading', { name: '1. Szópárosítás' })).toBeInTheDocument();
+    const solution = screen.getByRole('region', { name: 'Helyes párok' });
+    expect(solution).toHaveTextContent('mela – alma');
+    expect(screen.getByText('mela')).toHaveAttribute('lang', 'it');
+});

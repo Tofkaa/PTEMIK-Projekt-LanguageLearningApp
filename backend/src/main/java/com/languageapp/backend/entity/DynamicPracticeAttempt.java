@@ -1,6 +1,7 @@
 package com.languageapp.backend.entity;
 
 import com.languageapp.backend.dto.response.DynamicExerciseDTO;
+import com.languageapp.backend.validation.WordMatching;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -20,7 +21,22 @@ public class DynamicPracticeAttempt {
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb",nullable=false) private List<Question> questions;
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb",nullable=false) private Map<UUID,String> acceptedAnswers=new LinkedHashMap<>();
     @JdbcTypeCode(SqlTypes.JSON) @Column(columnDefinition="jsonb") private Map<String,Object> result;
-    public record Question(UUID vocabularyId,DynamicExerciseDTO exercise,String expectedAnswer,Boolean personalMeaning,Long contentVersion) {
+    public record MatchingCard(String wordId, UUID vocabularyId, boolean personalMeaning, Long contentVersion) { }
+
+    public record Question(UUID vocabularyId, DynamicExerciseDTO exercise, String expectedAnswer,
+                           Boolean personalMeaning, Long contentVersion, List<MatchingCard> matchingCards,
+                           WordMatching.Progress matchingProgress) {
+        public Question(UUID id, DynamicExerciseDTO exercise, String answer, Boolean personalMeaning, Long contentVersion) {
+            this(id, exercise, answer, personalMeaning, contentVersion, null, null);
+        }
         public Question(UUID id,DynamicExerciseDTO exercise,String answer){this(id,exercise,answer,null,null);}
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        public boolean isMatching() { return matchingCards != null; }
+        public List<MatchingCard> cards() {
+            return isMatching() ? matchingCards : List.of(new MatchingCard(null, vocabularyId, Boolean.TRUE.equals(personalMeaning), contentVersion));
+        }
+        public Question withMatchingProgress(WordMatching.Progress progress) {
+            return new Question(vocabularyId, exercise, expectedAnswer, personalMeaning, contentVersion, matchingCards, progress);
+        }
     }
 }

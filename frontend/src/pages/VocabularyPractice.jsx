@@ -7,6 +7,8 @@ import api from '../services/api.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise';
 import WordBankExercise from '../components/exercises/WordBankExercise';
+import WordMatchingExercise from '../components/exercises/WordMatchingExercise';
+import { encodeMatching } from '../utils/wordMatching';
 import LearningFeedback from '../components/LearningFeedback';
 import useStageFocus from '../hooks/useStageFocus';
 import LanguageText from '../components/LanguageText';
@@ -27,6 +29,7 @@ const VocabularySession = ({ courseId }) => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [currentAnswer, setCurrentAnswer] = useState('');
+    const [matchingByExercise, setMatchingByExercise] = useState({});
     const [isChecking, setIsChecking] = useState(false);
     const [feedback, setFeedback] = useState(null);
     const [error, setError] = useState(null);
@@ -41,6 +44,10 @@ const VocabularySession = ({ courseId }) => {
     const stageRef = useRef(null);
     const headingRef = useStageFocus(isLoading ? 'loading' : error ? 'error'
         : isCompleted ? 'result' : exercises.length ? `question-${currentIndex}` : 'empty', stageRef);
+    const currentEx = exercises[currentIndex];
+    const isMatching = currentEx?.type === 'WORD_MATCHING';
+    const matching = matchingByExercise[currentEx?.exerciseId];
+    const checked = isMatching ? matching?.finished : !!feedback;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -51,6 +58,7 @@ const VocabularySession = ({ courseId }) => {
                 const response = await api.post('/vocabulary/practice/start', { courseId }, { signal: controller.signal, skipGlobalError: true });
                 if (!active) return;
                 setAttemptId(response.data.attemptId);
+                setMatchingByExercise(response.data.matching || {});
                 if (response.data.exercises.length === 0) {
                     setExercises([]);
                 } else {
@@ -101,9 +109,40 @@ const VocabularySession = ({ courseId }) => {
         }
     };
 
+    const matchPair = async (wordId, meaningId) => {
+        if (checking.current || matching?.finished) return;
+        checking.current = true;
+        const controller = new AbortController();
+        submission.current = controller;
+        setIsChecking(true);
+        setSaveError(null);
+        try {
+            const response = await api.post(`/vocabulary/practice/${attemptId}/exercises/${currentEx.exerciseId}/match`, {
+                wordId, meaningId, revision: matching?.progress.revision ?? 0,
+            }, { signal: controller.signal, skipGlobalError: true });
+            if (alive.current && !controller.signal.aborted) {
+                setMatchingByExercise(previous => ({ ...previous, [currentEx.exerciseId]: response.data }));
+            }
+        } catch (err) {
+            if (!alive.current || controller.signal.aborted) return;
+            if (err.response?.status === 409) {
+                setError(err.response?.data?.message || 'A szókártyák megváltoztak. Nyisd meg újra a gyakorlást.');
+            } else {
+                setSaveError('A párosítást nem sikerült ellenőrizni. Próbáld újra.');
+            }
+        } finally {
+            checking.current = false;
+            if (alive.current && !controller.signal.aborted) setIsChecking(false);
+        }
+    };
+
     const handleNext = async () => {
-        if (!feedback || isChecking) return;
+        if (!checked || isChecking) return;
+        const finalResults = isMatching ? [...results.filter(item => item.exerciseId !== currentEx.exerciseId), {
+            exerciseId: currentEx.exerciseId, answer: encodeMatching(matching.progress.pairs),
+        }] : results;
         if (currentIndex < exercises.length - 1) {
+            if (isMatching) setResults(finalResults);
             setCurrentIndex(prev => prev + 1);
             setCurrentAnswer('');
             setFeedback(null);
@@ -116,7 +155,7 @@ const VocabularySession = ({ courseId }) => {
         try {
             const response = await api.post('/vocabulary/practice/submit', {
                 attemptId,
-                results
+                results: finalResults,
             }, { signal: controller.signal, skipGlobalError: true });
             if (!alive.current || controller.signal.aborted) return;
             setSessionSummary(response.data);
@@ -211,7 +250,6 @@ const VocabularySession = ({ courseId }) => {
         );
     }
 
-    const currentEx = exercises[currentIndex];
     const progressPercentage = (currentIndex / exercises.length) * 100;
     const questionLang = currentEx.questionLang || 'hu';
     // Focus announcements may flatten mixed-language descendants into one voice.
@@ -252,7 +290,7 @@ const VocabularySession = ({ courseId }) => {
                                 <span>{currentEx.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentEx.answerLang === 'hu' ? 'Fordítsd le magyarra' : 'Fordítás'}.</span>
                                 <span lang="hu" className="visually-hidden"> {currentIndex + 1}. feladat, összesen {exercises.length}. Az idegen nyelvű szöveg Tab billentyűvel is elérhető.</span>
                             </> : <>
-                                <span lang="hu" className="visually-hidden">{currentEx.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentEx.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : 'Fordítás'}. {currentIndex + 1}. feladat, összesen {exercises.length}. </span>
+                                <span lang="hu" className="visually-hidden">{exerciseTypeLabel(currentEx.type)}. {currentIndex + 1}. feladat, összesen {exercises.length}. </span>
                                 <LanguageText text={currentEx.question} lang={questionLang} parts={currentEx.questionParts} />
                             </>}
                         </h1>
@@ -272,6 +310,8 @@ const VocabularySession = ({ courseId }) => {
                                     onAnswer={setCurrentAnswer} disabled={isChecking || !!feedback} />
                             </div>
                         )}
+                        {isMatching && <WordMatchingExercise key={currentEx.exerciseId} board={currentEx.matching}
+                            status={matching} onMatch={matchPair} disabled={isChecking} />}
 
                         {currentEx.type === 'TRANSLATION' && (
                             <Form.Group className="my-4" controlId="vocabulary-answer">
@@ -304,12 +344,12 @@ const VocabularySession = ({ courseId }) => {
                             variant="info" 
                             size="lg" 
                             className="rounded-pill fw-bold py-3 text-dark shadow-sm"
-                            onClick={feedback ? handleNext : handleCheckAnswer}
-                            disabled={!feedback && !currentAnswer.trim()}
-                            aria-disabled={isChecking || (!feedback && !currentAnswer.trim())} aria-busy={isChecking}
+                            onClick={checked ? handleNext : handleCheckAnswer}
+                            disabled={!checked && (isMatching || !currentAnswer.trim())}
+                            aria-disabled={isChecking || (!checked && (isMatching || !currentAnswer.trim()))} aria-busy={isChecking}
                         >
-                            {isChecking ? <><Spinner size="sm" animation="border" aria-hidden="true" /> {feedback ? 'Mentés folyamatban...' : 'Ellenőrzés folyamatban...'}</>
-                                : !feedback ? 'Ellenőrzés' : saveError ? 'Mentés újrapróbálása'
+                            {isChecking ? <><Spinner size="sm" animation="border" aria-hidden="true" /> {checked ? 'Mentés folyamatban...' : 'Ellenőrzés folyamatban...'}</>
+                                : !checked && !isMatching ? 'Ellenőrzés' : saveError && checked ? 'Mentés újrapróbálása'
                                 : currentIndex < exercises.length - 1 ? 'Következő feladat' : 'Befejezés és mentés'}
                         </Button>
                     <Button 

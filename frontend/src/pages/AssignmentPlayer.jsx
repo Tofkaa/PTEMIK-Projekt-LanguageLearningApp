@@ -15,6 +15,8 @@ import api from '../services/api';
 import { assignmentApi } from '../services/assignmentApi';
 import ExerciseAudio from '../components/ExerciseAudio.jsx';
 import WordBankExercise from '../components/exercises/WordBankExercise.jsx';
+import WordMatchingExercise from '../components/exercises/WordMatchingExercise';
+import { matchingComplete } from '../utils/wordMatching';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
 import ClickableText from '../components/ClickableText.jsx';
@@ -191,7 +193,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
      * @function handleCheckOrNext
      */
     const handleCheckOrNext = async () => {
-        if (isChecking || isSubmitting || saving.conflict || (!allowLate && timeLeft !== null && timeLeft <= 0) || !currentAnswer.trim()) return;
+        if (isChecking || isSubmitting || saving.conflict || (!allowLate && timeLeft !== null && timeLeft <= 0) || !answerReady) return;
         setCheckError(null);
         
         // 1. Strict test mode (no feedback, no retries) -> Immediate progression
@@ -345,6 +347,8 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
     </Container>;
 
     const currentExercise = exercises[currentIndex];
+    const isMatching = currentExercise?.type === 'WORD_MATCHING';
+    const answerReady = isMatching ? matchingComplete(currentExercise.content.matching, currentAnswer) : !!currentAnswer.trim();
     const progressPercentage = (currentIndex / exercises.length) * 100;
     
     // Disable inputs while verifying or if a definitive feedback is shown
@@ -403,7 +407,12 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
     }
 
     if (reviewing) {
-        const hasEmptyAnswer = exercises.some(exercise => !collectedAnswers.find(answer => answer.exerciseId === exercise.exerciseId)?.answer.trim());
+        const hasEmptyAnswer = exercises.some(exercise => {
+            const answer = collectedAnswers.find(item => item.exerciseId === exercise.exerciseId)?.answer || '';
+            return exercise.type === 'WORD_MATCHING'
+                ? !matchingComplete(exercise.content.matching, answer)
+                : !answer.trim();
+        });
         return <Container className="py-4 text-light">
             <h1 ref={headingRef} tabIndex={-1} className="h2">Válaszok áttekintése</h1>
             {saveStatus}
@@ -419,7 +428,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                     if (!isSubmitting && !saving.conflict && !expired) setCollectedAnswers(previous => previous.map(item => item.exerciseId === exerciseId ? { ...item, answer } : item));
                 }} />
             <LearningFeedback error={isSubmitting ? null : submissionError || timingError} />
-            {hasEmptyAnswer && <p>Beadás előtt töltsd ki az üresen hagyott válaszokat.</p>}
+            {hasEmptyAnswer && <p>Beadás előtt fejezd be a hiányos válaszokat.</p>}
             <Button variant="success" aria-disabled={isSubmitting || hasEmptyAnswer || saving.conflict} aria-busy={isSubmitting}
                 onClick={() => { if (!isSubmitting && !hasEmptyAnswer && !saving.conflict) submitAssignment(collectedAnswers); }}>
                 {isSubmitting ? 'Beküldés folyamatban...' : submissionError ? 'Beadás újrapróbálása' : 'Végleges beadás'}
@@ -453,7 +462,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                 <Card className="shadow-lg border-0 bg-dark text-light">
                     <Card.Body className="learning-player-body p-4 p-md-5 text-center">
                         <TaskHeading id="assignment-task-instruction" lang="hu" ref={headingRef} tabIndex={0} className="h4 mb-4 text-body fw-bold d-flex justify-content-center align-items-center gap-2">
-                            {currentExercise.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : currentExercise.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentExercise.type === 'IMAGE_CHOICE' ? 'Válaszd ki a képhez illő szót' : 'Fordítás'}
+                            {isMatching ? 'Párosítsd a szavakat' : currentExercise.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : currentExercise.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentExercise.type === 'IMAGE_CHOICE' ? 'Válaszd ki a képhez illő szót' : 'Fordítás'}
                             <span className="visually-hidden">. {currentIndex + 1}. feladat, összesen {exercises.length}.</span>
                         </TaskHeading>
 
@@ -500,6 +509,8 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                         {/* DYNAMIC EXERCISE RENDERING */}
                         {currentExercise.type === 'IMAGE_CHOICE' && <ImageChoiceExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'WORD_BANK' && <WordBankExercise key={currentExercise.exerciseId} data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
+                        {isMatching && <WordMatchingExercise key={currentExercise.exerciseId} board={currentExercise.content.matching}
+                            currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'MULTIPLE_CHOICE' && <MultipleChoiceExercise data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'TRANSLATION' && (
                             <Form.Group className="mb-5 text-start" controlId="assignment-answer">
@@ -516,8 +527,8 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                         </Button>}
                         
                         <div className="learning-player-actions d-flex justify-content-end mt-5">
-                            <Button variant={buttonVariant} className="px-5 fw-bold" onClick={handleCheckOrNext} disabled={currentAnswer.trim().length === 0 && !isSubmitting}
-                                aria-disabled={isChecking || isSubmitting || !currentAnswer.trim()} aria-busy={isChecking || isSubmitting}>
+                            <Button variant={buttonVariant} className="px-5 fw-bold" onClick={handleCheckOrNext} disabled={!answerReady && !isSubmitting}
+                                aria-disabled={isChecking || isSubmitting || !answerReady} aria-busy={isChecking || isSubmitting}>
                                 {(isChecking || isSubmitting) ? <><Spinner size="sm" animation="border" aria-hidden="true" /> {isSubmitting ? 'Beküldés folyamatban...' : 'Ellenőrzés folyamatban...'}</> : buttonText}
                             </Button>
                         </div>

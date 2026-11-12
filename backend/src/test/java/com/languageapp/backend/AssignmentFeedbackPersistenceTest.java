@@ -8,6 +8,7 @@ import com.languageapp.backend.exception.*;
 import com.languageapp.backend.scheduler.*;
 import com.languageapp.backend.security.*;
 import com.languageapp.backend.service.*;
+import com.languageapp.backend.validation.WordMatching;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class AssignmentFeedbackPersistenceTest {
     @Autowired AssignmentService service;
+    @Autowired tools.jackson.databind.ObjectMapper json;
     @Autowired EntityManager em;
     @Autowired PlatformTransactionManager manager;
     @Autowired WebApplicationContext context;
@@ -101,6 +103,41 @@ class AssignmentFeedbackPersistenceTest {
     String check(Fixture f,UUID exercise){return "/api/assignments/sessions/"+f.session()+"/exercises/"+exercise+"/check";}
     String expected(Fixture f){return tx.execute(s->String.valueOf(em.find(Exercise.class,f.exercise()).getCorrectAnswer().get("answer")));}
     void finish(Fixture f){var answer=new ExerciseSubmission();answer.setExerciseId(f.exercise());answer.setAnswer(expected(f));var r=new AssignmentSubmitRequest();r.setRevision(0L);r.setAnswers(List.of(answer));service.submitAssignment(f.session(),r,f.student().getEmail());}
+    @Test void strictMatchingUsesItsFrozenBoardAndGradesOnlyTheWholeAnswer() {
+        var f = fixture(true, false);
+        var labels = List.of(Map.of("word", "apple", "meaning", "alma"), Map.of("word", "pear", "meaning", "körte"),
+                Map.of("word", "peach", "meaning", "barack"), Map.of("word", "plum", "meaning", "szilva"));
+        tx.executeWithoutResult(transaction -> {
+            var exercise = em.find(Exercise.class, f.exercise());
+            exercise.setType(WordMatching.TYPE);
+            exercise.setCorrectAnswer(Map.of("pairs", labels));
+            em.find(AssignmentSession.class, f.session()).setAllocatedAudioExercises(null);
+        });
+        var recovered = service.recoverSession(f.session(), f.student().getEmail()).sessionData().getExercises().getFirst();
+        assertEquals(WordMatching.TYPE, recovered.getType());
+        assertEquals(json.valueToTree(recovered.getContent()), json.valueToTree(service.recoverSession(f.session(), f.student().getEmail())
+                .sessionData().getExercises().getFirst().getContent()));
+        var board = json.convertValue(recovered.getContent().get("matching"), WordMatching.Board.class);
+        var answer = new ExerciseSubmission();
+        answer.setExerciseId(f.exercise());
+        var key = new HashMap<String, String>();
+        for (var label : labels) {
+            var word = board.words().stream().filter(card -> card.text().equals(label.get("word"))).findFirst().orElseThrow();
+            var meaning = board.meanings().stream().filter(card -> card.text().equals(label.get("meaning"))).findFirst().orElseThrow();
+            key.put(word.id(), meaning.id());
+        }
+        answer.setAnswer(WordMatching.encode(key));
+        assertThrows(ForbiddenException.class,
+                () -> service.checkSessionExercise(f.session(), f.exercise(), f.student().getEmail(), (String) answer.getAnswer()));
+        var request = new AssignmentSubmitRequest();
+        request.setRevision(0L);
+        request.setAnswers(List.of(answer));
+        service.submitAssignment(f.session(), request, f.student().getEmail());
+        assertFalse(service.getMySessionsForAssignment(f.assignment(), f.student().getEmail()).getFirst().isResultsAvailable());
+        var teacherView = service.getSessionsForAssignment(f.assignment(), f.teacher().getEmail()).getFirst();
+        assertEquals(100, teacherView.getFinalScore());
+        assertTrue(teacherView.getAnswers().getFirst().getStudentAnswer().contains("apple – alma"));
+    }
     @ParameterizedTest @CsvSource({"true,false,false,false","true,false,true,true","true,true,false,true","false,false,false,true","false,true,false,true"})
     void studentResultVisibilityFollowsPublicationMatrix(boolean test,boolean feedback,boolean graded,boolean visible) throws Exception {
         var f=fixture(test,feedback);finish(f);

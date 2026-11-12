@@ -173,6 +173,17 @@ public class CurriculumService {
             exercise.setDifficulty(exerciseReq.getDifficulty());
             exercise.setContent(exerciseReq.getContent());
             exercise.setCorrectAnswer(exerciseReq.getCorrectAnswer());
+            if (com.languageapp.backend.validation.WordMatching.TYPE.equals(exercise.getType())) {
+                var matching = com.languageapp.backend.validation.WordMatching.create(
+                        com.languageapp.backend.validation.WordMatching.authored(exerciseReq.getCorrectAnswer().get("pairs")),
+                        parentLesson.getTopic().getCourse().getLanguageCode());
+                var content = new java.util.LinkedHashMap<>(exercise.getContent());
+                content.put("matching", matching.board());
+                exercise.setContent(content);
+                var solution = new java.util.LinkedHashMap<>(exercise.getCorrectAnswer());
+                solution.put("key", matching.key());
+                exercise.setCorrectAnswer(solution);
+            }
             exercise.setAudioUrl(exerciseReq.getAudioUrl());
 
             if (exerciseReq.getImageUrl() != null) {

@@ -4,10 +4,10 @@ import com.languageapp.backend.dto.request.*;
 import com.languageapp.backend.exception.BadRequestException;
 import java.util.*;
 
-/** Schema checks for the four exercise types implemented by the learning UI. */
+/** Schema checks for the exercise types implemented by the learning UI. */
 public final class CurriculumRules {
     public static final int MAX_ITEMS = 1000;
-    private static final Set<String> TYPES = Set.of("TRANSLATION", "MULTIPLE_CHOICE", "WORD_BANK", "IMAGE_CHOICE");
+    private static final Set<String> TYPES = Set.of("TRANSLATION", "MULTIPLE_CHOICE", "WORD_BANK", "IMAGE_CHOICE", WordMatching.TYPE);
     private static final Set<String> LEVELS = Set.of("EASY", "MEDIUM", "HARD");
     private CurriculumRules() { }
     public static void list(List<?> items, int maximum) {
@@ -35,10 +35,14 @@ public final class CurriculumRules {
         json(content,0,new int[]{0});json(solution,0,new int[]{0});
         AudioRules.validate(exercise);
         text(content.get("question"),AnswerLimits.MAX_CHARACTERS,"question");
+        optional(exercise.getImageUrl(),4096,"imageUrl");
+        if (WordMatching.TYPE.equals(exercise.getType())) {
+            WordMatching.authored(solution.get("pairs"));
+            return;
+        }
         String answer=text(solution.get("answer"),AnswerLimits.MAX_CHARACTERS,"correctAnswer.answer");
         String normalized=AnswerText.normalize(answer);
         if (normalized.isEmpty()) fail("A mintamegoldás nem állhat csak írásjelekből vagy szóközökből.");
-        optional(exercise.getImageUrl(),4096,"imageUrl");
         if (!"TRANSLATION".equals(exercise.getType())) {
             if (!(content.get("options") instanceof List<?> options)) { fail("A feladathoz options lista szükséges."); return; }
             int minimum="WORD_BANK".equals(exercise.getType())?1:2;

@@ -1,5 +1,6 @@
 package com.languageapp.backend.dto.response;
 
+import com.languageapp.backend.validation.WordMatching;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,7 +14,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DynamicExerciseDTO {
     private UUID exerciseId;
-    private String type; // MULTIPLE_CHOICE, WORD_BANK, TRANSLATION
+    private String type;
     private String question;
     private String targetWord;
     private String correctAnswer;
@@ -22,6 +23,7 @@ public class DynamicExerciseDTO {
     private String questionLang;
     private String answerLang;
     private List<LanguagePart> questionParts;
+    private WordMatching.Board matching;
 
     public record LanguagePart(String text, String lang) {}
 }

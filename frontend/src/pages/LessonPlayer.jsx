@@ -9,6 +9,8 @@ import api from '../services/api.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import ExerciseAudio from '../components/ExerciseAudio.jsx';
 import WordBankExercise from '../components/exercises/WordBankExercise.jsx';
+import WordMatchingExercise from '../components/exercises/WordMatchingExercise';
+import { encodeMatching, matchingComplete } from '../utils/wordMatching';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
@@ -54,6 +56,7 @@ const LessonPlayer = () => {
 
     const [currentIndex, setCurrentIndex] = useState(0);
     const [currentAnswer, setCurrentAnswer] = useState('');
+    const [matchingByExercise, setMatchingByExercise] = useState({});
     const [collectedAnswers, setCollectedAnswers] = useState([]);
     const [startTime, setStartTime] = useState(null);
     const [elapsedTime, setElapsedTime] = useState(0);
@@ -63,6 +66,7 @@ const LessonPlayer = () => {
     const [checkError, setCheckError] = useState(null);
     const [submissionError, setSubmissionError] = useState(null);
     const stageRef = useRef(null);
+    const actionRef = useRef(null);
     const headingRef = useStageFocus(lessonResult ? 'result' : submissionError ? 'submission-error' : error ? 'error'
         : isLoading ? 'loading' : isSubmitting ? 'submitting' : `question-${currentIndex}`, stageRef);
 
@@ -85,6 +89,7 @@ const LessonPlayer = () => {
                     setError('Ehhez a leckéhez nem található feladat.');
                 } else {
                     setAttempt(response.data);
+                    setMatchingByExercise(response.data.matching || {});
                     setExercises(response.data.exercises);
                     const serverElapsed = challengeId && response.data.startedAt && response.data.serverNow
                         ? Math.max(0, (Date.parse(response.data.serverNow) - Date.parse(response.data.startedAt)) / 1000) : 0;
@@ -117,6 +122,20 @@ const LessonPlayer = () => {
 
     const progressPercentage = exercises.length > 0 ? (currentIndex / exercises.length) * 100 : 0;
     const currentExercise = exercises[currentIndex];
+    const isMatching = currentExercise?.type === 'WORD_MATCHING';
+    const matching = matchingByExercise[currentExercise?.exerciseId];
+    const matchingFinished = !!matching?.finished;
+    const exerciseFeedback = matchingFinished
+        ? (matching.correct ? { type: 'success', msg: 'Minden pár helyes!' }
+            : { type: 'danger', msg: <>Helytelen! Semmi baj, menjünk tovább. <span aria-hidden="true">❌</span></> })
+        : feedback;
+
+    useEffect(() => {
+        if (matchingFinished) actionRef.current?.focus();
+    }, [matchingFinished]);
+    const canAdvance = isMatching
+        ? (challengeId ? matchingComplete(currentExercise.content.matching, currentAnswer) : !!matching?.finished)
+        : !!currentAnswer.trim();
     
     const isInputDisabled = isChecking || isSubmitting || !!(feedback && feedback.type !== 'warning');
 
@@ -130,9 +149,30 @@ const LessonPlayer = () => {
     };
 
    // --- PHASE 2: IMMEDIATE FEEDBACK & NEXT QUESTION ---
-    const handleCheckOrNext = async () => {
-        if (isChecking || isSubmitting || !currentAnswer.trim()) return;
+    const matchPair = async (wordId, meaningId) => {
+        if (isChecking || matching?.finished) return;
+        setIsChecking(true);
         setCheckError(null);
+        try {
+            const response = await api.post(`/lessons/${lessonId}/attempts/${attempt.attemptId}/exercises/${currentExercise.exerciseId}/match`, {
+                wordId, meaningId, revision: matching?.progress.revision ?? 0,
+            });
+            setMatchingByExercise(previous => ({ ...previous, [currentExercise.exerciseId]: response.data }));
+        } catch (err) {
+            console.error('Hiba a szópárosítás ellenőrzésekor:', safeError(err));
+            setCheckError('A párosítást nem sikerült ellenőrizni. Próbáld újra.');
+        } finally {
+            setIsChecking(false);
+        }
+    };
+
+    const handleCheckOrNext = async () => {
+        if (isChecking || isSubmitting || !canAdvance) return;
+        setCheckError(null);
+        if (isMatching) {
+            finalizeAnswerAndMove();
+            return;
+        }
         if (!feedback || feedback.type === 'warning') {
             setIsChecking(true);
             
@@ -198,7 +238,7 @@ const LessonPlayer = () => {
             ...collectedAnswers, 
             {
                 exerciseId: currentExercise.exerciseId,
-                answer: currentAnswer.trim(),
+                answer: isMatching && !challengeId ? encodeMatching(matching.progress.pairs) : currentAnswer.trim(),
                 isRetry: !!currentExercise.isRetry
             }
         ];
@@ -457,6 +497,7 @@ const LessonPlayer = () => {
             switch (type) {
                 case 'MULTIPLE_CHOICE': return 'Válaszd ki a helyes opciót';
                 case 'WORD_BANK': return 'Rakd sorba a szavakat';
+                case 'WORD_MATCHING': return 'Párosítsd a szavakat';
                 case 'IMAGE_CHOICE': return 'Válaszd ki a képhez illő szót';
                 default: return 'Feladat';
             }
@@ -525,6 +566,9 @@ const LessonPlayer = () => {
                     {type === 'WORD_BANK' && (
                         <WordBankExercise key={currentExercise.exerciseId} data={content} onAnswer={setCurrentAnswer} currentAnswer={currentAnswer} disabled={isInputDisabled} />
                     )}
+                    {isMatching && <WordMatchingExercise key={currentExercise.exerciseId} board={content.matching}
+                        status={matching} onMatch={challengeId ? undefined : matchPair} currentAnswer={currentAnswer}
+                        onAnswer={setCurrentAnswer} disabled={isInputDisabled} showOutcome={false} />}
 
                     {type === 'MULTIPLE_CHOICE' && (
                         <MultipleChoiceExercise data={content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />
@@ -555,14 +599,14 @@ const LessonPlayer = () => {
         );
     };
 
-    let buttonText = 'Ellenőrzés';
+    let buttonText = isMatching ? 'Tovább' : 'Ellenőrzés';
     let buttonVariant = 'info';
 
-    if (feedback) {
-        if (feedback.type === 'warning') {
+    if (exerciseFeedback) {
+        if (exerciseFeedback.type === 'warning') {
             buttonText = 'Újraellenőrzés';
             buttonVariant = 'warning';
-        } else if (feedback.type === 'success') {
+        } else if (exerciseFeedback.type === 'success') {
             buttonText = 'Tovább';
             buttonVariant = 'success';
         } else {
@@ -571,7 +615,7 @@ const LessonPlayer = () => {
         }
     }
 
-    if (currentIndex === exercises.length - 1 && feedback && feedback.type !== 'warning') {
+    if (currentIndex === exercises.length - 1 && (isMatching || (exerciseFeedback && exerciseFeedback.type !== 'warning'))) {
         buttonText = 'Befejezés és Értékelés';
     }
 
@@ -606,7 +650,7 @@ const LessonPlayer = () => {
                         {renderExercise()}
 
                         {/* IMMEDIATE FEEDBACK BOX */}
-                        <LearningFeedback feedback={feedback} error={checkError} />
+                        <LearningFeedback feedback={exerciseFeedback} error={checkError} />
                         
                         <div className="learning-player-actions d-flex justify-content-between mt-5 w-100" style={{ maxWidth: '700px' }}>
                             <Button variant="outline-secondary" className="rounded-pill px-4" onClick={() => navigate('/dashboard')}>
@@ -614,12 +658,13 @@ const LessonPlayer = () => {
                             </Button>
                             
                             <Button 
+                                ref={actionRef}
                                 variant={buttonVariant} 
                                 size="lg"
                                 className="px-5 fw-bold rounded-pill shadow-sm"
                                 onClick={handleCheckOrNext} 
-                                disabled={currentAnswer.trim().length === 0}
-                                aria-disabled={isChecking || isSubmitting || !currentAnswer.trim()}
+                                disabled={!canAdvance}
+                                aria-disabled={isChecking || isSubmitting || !canAdvance}
                                 aria-busy={isChecking || isSubmitting}
                             >
                                 {isChecking ? <><Spinner size="sm" animation="border" aria-hidden="true" /> Ellenőrzés folyamatban...</> : buttonText}

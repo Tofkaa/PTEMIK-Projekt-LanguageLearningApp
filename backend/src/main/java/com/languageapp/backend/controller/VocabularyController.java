@@ -112,4 +112,11 @@ public class VocabularyController {
     public ResponseEntity<com.languageapp.backend.dto.response.DynamicPracticeResult> submitDynamicPractice(Principal principal,@Valid @RequestBody DynamicPracticeSubmitRequest request){
         return ResponseEntity.ok(practice.submit(principal.getName(),request));
     }
+
+    @PostMapping("/practice/{attemptId}/exercises/{exerciseId}/match")
+    public com.languageapp.backend.validation.WordMatching.Status matchPair(
+            Principal principal, @PathVariable UUID attemptId, @PathVariable UUID exerciseId,
+            @RequestBody com.languageapp.backend.validation.WordMatching.Move move) {
+        return practice.match(principal.getName(), attemptId, exerciseId, move);
+    }
 }

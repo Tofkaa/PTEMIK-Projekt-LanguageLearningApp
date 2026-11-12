@@ -30,6 +30,21 @@ beforeEach(() => {
     lessonApi.getLessonExercises.mockResolvedValue({ data: [{ exerciseId: 'question', difficulty: 'MEDIUM', content: { question: 'Banán?' } }] });
 });
 
+it('shows both sets of matching options in the teacher preview', async () => {
+    lessonApi.getLessonExercises.mockResolvedValue({ data: [{ exerciseId: 'pairs', type: 'WORD_MATCHING', difficulty: 'EASY',
+        content: { question: 'Párosítsd a gyümölcsöket!', matching: {
+            wordLang: 'en', words: [{ id: 'a', text: 'apple' }], meanings: [{ id: 'A', text: 'alma' }],
+        } } }] });
+    render(<MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id"
+        element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: '+ Új Feladat / Teszt Kiírása' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Válogatás Forrásból' }), { target: { value: 'lesson' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Feladat előnézete: Párosítsd a gyümölcsöket!' }));
+    expect(screen.getByText('Szópárosítás', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Idegen szavak' })).toHaveTextContent('apple');
+    expect(screen.getByRole('region', { name: 'Magyar jelentések' })).toHaveTextContent('alma');
+});
+
 it('refreshes accepted members when a summary snapshot changes without new notification IDs', async () => {
     const tree = <MemoryRouter initialEntries={['/classrooms/room']}><Routes><Route path="/classrooms/:id" element={<TeacherClassroomDetail classroom={{ courseId: 'course-en' }} />} /></Routes></MemoryRouter>;
     const view = render(tree);

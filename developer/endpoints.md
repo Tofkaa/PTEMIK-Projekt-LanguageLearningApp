@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-25 controller, 156 explicit HTTP-végpont.
+25 controller, 158 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -1256,6 +1256,19 @@ public ResponseEntity<ExerciseCheckResponse> checkAttemptExercise(
 );
 ```
 
+### POST `/api/lessons/{id}/attempts/{attemptId}/exercises/{exerciseId}/match`
+
+```java
+@PostMapping("/{id}/attempts/{attemptId}/exercises/{exerciseId}/match")
+public WordMatching.Status matchPair(
+        @PathVariable UUID id,
+        @PathVariable UUID attemptId,
+        @PathVariable UUID exerciseId,
+        @RequestBody WordMatching.Move move,
+        Authentication authentication
+);
+```
+
 ### GET `/api/lessons/all-for-challenge`
 
 ```java
@@ -1768,5 +1781,17 @@ public ResponseEntity<com.languageapp.backend.service.DynamicPracticeService.Che
 public ResponseEntity<com.languageapp.backend.dto.response.DynamicPracticeResult> submitDynamicPractice(
         Principal principal,
         @Valid @RequestBody DynamicPracticeSubmitRequest request
+);
+```
+
+### POST `/api/vocabulary/practice/{attemptId}/exercises/{exerciseId}/match`
+
+```java
+@PostMapping("/practice/{attemptId}/exercises/{exerciseId}/match")
+public com.languageapp.backend.validation.WordMatching.Status matchPair(
+        Principal principal,
+        @PathVariable UUID attemptId,
+        @PathVariable UUID exerciseId,
+        @RequestBody com.languageapp.backend.validation.WordMatching.Move move
 );
 ```

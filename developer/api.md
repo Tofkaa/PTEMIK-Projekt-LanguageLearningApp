@@ -233,8 +233,42 @@ Teljes témakör importjának előnézeti kérése:
 A célkurzusnak ebben a példában olasz célnyelvűnek kell lennie. `LESSON`
 szinthez `topicId`, `EXERCISE` szinthez `lessonId` szükséges; a fájl szintje
 egyezzen a kéréssel. A támogatott feladattípusok: `TRANSLATION`,
-`MULTIPLE_CHOICE`, `WORD_BANK`, `IMAGE_CHOICE`. Az utóbbiakhoz a validáció szerinti
-válaszlehetőségek/képi metaadatok is szükségesek; a template a kiindulópont.
+`MULTIPLE_CHOICE`, `WORD_BANK`, `IMAGE_CHOICE`, `WORD_MATCHING`.
+A `WORD_MATCHING` feladatnál a `correctAnswer.pairs` lista 4–20
+`{"word":"apple","meaning":"alma"}` alakú elemet tartalmaz. A két oszlop
+feliratainak az adott oszlopon belül egyedinek kell lenniük. A `content` mezőbe
+kerül a kérdés és annak nyelvjelölése, például
+`{"question":"Párosítsd a szavakat!","questionLang":"hu","answerLang":"hu"}`.
+A célnyelv a kurzusból jön. A szerver osztja ki a kártyaazonosítókat és
+összekeveri az oszlopokat.
+
+Az alábbi `EXERCISE` szintű csomag egy angol leckébe importálható.
+
+```json
+{
+  "schemaVersion": 1,
+  "level": "EXERCISE",
+  "items": [
+    {
+      "type": "WORD_MATCHING",
+      "difficulty": "EASY",
+      "content": {
+        "question": "Párosítsd az angol szavakat a magyar jelentésükkel!",
+        "questionLang": "hu",
+        "answerLang": "hu"
+      },
+      "correctAnswer": {
+        "pairs": [
+          { "word": "apple", "meaning": "alma" },
+          { "word": "pear", "meaning": "körte" },
+          { "word": "peach", "meaning": "barack" },
+          { "word": "plum", "meaning": "szilva" }
+        ]
+      }
+    }
+  ]
+}
+```
 
 A commit törzse `{"request": <az-eredeti-keres>, "previewToken": "<token>"}`.
 A token 15 perces, adminhoz, célhoz és tartalomhoz kötött; egyszer használható.
@@ -250,6 +284,13 @@ Feladatonként a próbához tartozó `/attempts/{attemptId}/exercises/{exerciseI
 útvonalat használd; a teljes beadás `/api/lessons/{id}/submit`.
 A `LessonSubmitRequest` mezői `attemptId`, `timeTakenSeconds`, `answers`.
 A nyers válaszokat a szerver értékeli, nem kliens által küldött pontszámot.
+
+Normál lecke szópárosításánál az ellenőrzés útvonala
+`/api/lessons/{id}/attempts/{attemptId}/exercises/{exerciseId}/match`.
+A kérés mezői `revision`, `wordId`, `meaningId`. A szerver a következő
+revíziót, a rögzített párokat, az aktív szó hibakeretét és a lezárás állapotát
+adja vissza. Elavult revíziónál a már rögzített állapotot adja vissza.
+Kihívásban a szópárosítás egyben, a lecke beadásakor kerül kiértékelésre.
 
 Dolgozatnál a folyamat: kiírás → `/{id}/start` → session helyreállítása/mentése
 → sessionhöz kötött ellenőrzés, ha engedélyezett → `sessions/{sessionId}/submit`.
@@ -306,7 +347,11 @@ kurzusra közösek. Törlés nem téríti vissza a napi felvételi keretet.
 
 Dinamikus kör indítása: `POST /api/vocabulary/practice/start`, `{"courseId":"<uuid>"}`.
 A válasz `attemptId` és `exercises`; üres készletnél nincs kiosztott próbálkozás.
-A kör legfeljebb tíz feladatos. Ellenőrzés: `/practice/check`, `attemptId`,
+A kör legfeljebb tíz esedékes kártyát használ. Négy egyértelműen párosítható
+kártyából egy szópárosító feladat készül. Ennek ellenőrzési útvonala
+`/api/vocabulary/practice/{attemptId}/exercises/{exerciseId}/match`,
+a kérés és a válasz alakja a leckében használt páronkénti ellenőrzéssel egyezik.
+A többi feladat ellenőrzése: `/practice/check`, `attemptId`,
 `exerciseId`, `answer`. Beadás: `/practice/submit`, `attemptId`, `results`
 (`exerciseId`, `answer` elemek) és `timeTakenSeconds`. Utóbbi tájékoztató adat,
 nem pontozási bemenet. A szerver a mentett próbából számolja a jutalmat, a

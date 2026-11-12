@@ -12,6 +12,7 @@ import LanguageText from '../LanguageText';
 import ExerciseImage from '../ExerciseImage';
 import LearningFeedback from '../LearningFeedback';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
+import WordMatchingPreview from '../exercises/WordMatchingPreview';
 import './CurriculumManager.css';
 
 
@@ -132,7 +133,10 @@ const CurriculumManager = () => {
                                 </div>
                             )}
 
-                            {previewModal.exercise.correctAnswer && (
+                            {previewModal.exercise.type === 'WORD_MATCHING'
+                                ? <WordMatchingPreview board={previewModal.exercise.content?.matching}
+                                    pairs={previewModal.exercise.correctAnswer?.pairs} />
+                                : previewModal.exercise.correctAnswer && (
                                 <div className="mt-4 p-3 border border-success rounded-4 bg-success bg-opacity-10 shadow-sm">
                                     <strong className="text-success text-uppercase small d-block mb-1">Helyes válasz:</strong>
                                     <span lang={previewModal.exercise.content?.answerLang} className="fs-5 fw-bold text-light">

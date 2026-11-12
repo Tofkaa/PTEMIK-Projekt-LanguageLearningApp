@@ -4,7 +4,8 @@ import { assignmentApi } from '../services/assignmentApi';
 import { lessonApi } from '../services/lessonApi';
 import { formatToUtcForServer } from '../utils/dateUtils';
 import { safeError } from '../utils/safeError';
-import ExercisePreviewCard from './ExercisePreviewCard';
+import WordMatchingPreview from './exercises/WordMatchingPreview';
+import { exerciseTypeLabel } from '../utils/exerciseTypeLabel';
 import AssignmentInitialTiming from './AssignmentInitialTiming';
 import LearningFeedback from './LearningFeedback';
 
@@ -340,7 +341,8 @@ export default function AssignmentBuilder({ classroomId, classroomCourseId, acce
                                                     </div>
                                                     {previewExerciseId === ex.exerciseId && (
                                                         <div className="mt-1 p-2 bg-secondary bg-opacity-10 rounded border border-info small">
-                                                            <strong>Típus:</strong> {ex.type}<br/>
+                                                            <strong>Típus:</strong> {exerciseTypeLabel(ex.type)}<br/>
+                                                            {ex.type === 'WORD_MATCHING' && <WordMatchingPreview board={ex.content?.matching} />}
                                                             {ex.content?.options && <div><strong>Opciók:</strong> {ex.content.options.join(", ")}</div>}
                                                         </div>
                                                     )}

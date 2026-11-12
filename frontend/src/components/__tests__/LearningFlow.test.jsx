@@ -159,6 +159,33 @@ describe('lesson focus and feedback', () => {
             activate('Visszatérés');expect(await screen.findByRole('heading', { name: 'Barátok' })).toBeInTheDocument();
         } else expect(screen.getByRole('button', { name: 'Újrapróbálom' })).toBeInTheDocument();
     });
+    it('automatically grades a failed matching exercise and offers the standard red continuation', async () => {
+        const board = { wordLang: 'en',
+            words: [{ id: 'a', text: 'apple' }, { id: 'b', text: 'pear' }, { id: 'c', text: 'plum' }, { id: 'd', text: 'grape' }],
+            meanings: [{ id: 'A', text: 'alma' }, { id: 'B', text: 'körte' }, { id: 'C', text: 'szilva' }, { id: 'D', text: 'szőlő' }] };
+        const exercise = { exerciseId: 'pairs', type: 'WORD_MATCHING', content: { question: 'Párosítsd a szavakat!', matching: board } };
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'pair-attempt', exercises: [exercise, questions[0]], matching: {
+            pairs: { progress: { revision: 2, pairs: { a: 'A', b: 'B' }, rejected: [] }, finished: false, errorsAllowed: 0 },
+        } } });
+        render(<MemoryRouter initialEntries={['/lesson/example']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('button', { name: 'plum' }));
+        api.post.mockResolvedValueOnce({ data: {
+            progress: { revision: 3, pairs: { a: 'A', b: 'B' }, activeWord: 'c', rejected: ['D'], misses: 1 },
+            finished: true, correct: false, errorsAllowed: 0,
+        } });
+        fireEvent.click(screen.getByRole('button', { name: 'szőlő' }));
+        expect(await screen.findByText(/Helytelen! Semmi baj, menjünk tovább/)).toBeInTheDocument();
+        expect(screen.queryByText(/Elfogyott a hibakeret/)).not.toBeInTheDocument();
+        const next = screen.getByRole('button', { name: 'Tovább' });
+        expect(next).toBeEnabled();
+        expect(next).toHaveClass('btn-danger');
+        fireEvent.click(next);
+        expect(await screen.findByRole('textbox', { name: 'Válaszod' })).toBeInTheDocument();
+        expect(api.post.mock.calls.map(([url]) => url)).toEqual([
+            '/lessons/example/attempts', '/lessons/example/attempts/pair-attempt/exercises/pairs/match',
+        ]);
+    });
+
     it('keeps non-translation practice feedback local without a check request', async () => {
         const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
         api.post.mockResolvedValueOnce({ data: { attemptId: 'practice-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',

@@ -7,6 +7,7 @@ import com.languageapp.backend.dto.response.AchievementFeedback;
 import com.languageapp.backend.entity.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -31,7 +32,11 @@ public class DynamicPracticeService {
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
 
-    public record Start(UUID attemptId, List<DynamicExerciseDTO> exercises) { }
+    public record Start(UUID attemptId, List<DynamicExerciseDTO> exercises,
+                        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+                        Map<UUID, WordMatching.Status> matching) {
+        public Start(UUID attemptId, List<DynamicExerciseDTO> exercises) { this(attemptId, exercises, Map.of()); }
+    }
     public record Checked(String answer,boolean correct,String correctAnswer) { }
 
     @Transactional
@@ -40,8 +45,10 @@ public class DynamicPracticeService {
         var pending=attempts.findFirstByUser_UserIdAndCourse_CourseIdAndCompletedAtIsNullOrderByStartedAtDesc(user.getUserId(),courseId);
         if(pending.isPresent()) {
             var previous=pending.get();
-            var cards=vocabularyRepository.findAllById(previous.getQuestions().stream().map(DynamicPracticeAttempt.Question::vocabularyId).toList()).stream().collect(Collectors.toMap(StudentVocabulary::getVocabularyId,v->v));
-            boolean stale=previous.getQuestions().stream().anyMatch(q->{var v=cards.get(q.vocabularyId());return v==null || v.isSuspended() || q.contentVersion()!=null && q.contentVersion()!=v.getContentVersion();});
+            var allocated = previous.getQuestions().stream().flatMap(question -> question.cards().stream()).toList();
+            var cards = vocabularyRepository.findAllById(allocated.stream().map(DynamicPracticeAttempt.MatchingCard::vocabularyId).toList())
+                    .stream().collect(Collectors.toMap(StudentVocabulary::getVocabularyId, card -> card));
+            boolean stale = allocated.stream().anyMatch(card -> changed(card, cards.get(card.vocabularyId())));
             if(!stale)return publicStart(previous);
             previous.setCompletedAt(clock.instant());previous.setResult(json.convertValue(new DynamicPracticeResult(List.of(),0,previous.getQuestions().size(),0,user.getStreak()),new tools.jackson.core.type.TypeReference<Map<String,Object>>() { }));
         }
@@ -50,8 +57,10 @@ public class DynamicPracticeService {
                 user.getUserId(),courseId,clock.instant(),PageRequest.of(0,MAX_QUESTIONS));
         if(dueWords.isEmpty())return new Start(null,List.of());
         var allCourseWords=vocabularyRepository.findAllByUserAndCourse(user,user.getActiveCourse(),PageRequest.of(0,DISTRACTOR_POOL_SIZE));
-        var generated=generate(user,dueWords,allCourseWords);
         var allocation=new ArrayList<DynamicPracticeAttempt.Question>();
+        var matching = selectMatchingCards(dueWords);
+        if (!matching.isEmpty()) allocation.add(matchingQuestion(user, matching));
+        var generated = generate(user, dueWords.stream().filter(word -> !matching.contains(word)).toList(), allCourseWords);
         for(var exercise:generated){
             var word=dueWords.stream().filter(v->v.getWord().equals(exercise.getTargetWord())).findFirst().orElseThrow();
             String expected=exercise.getCorrectAnswer();
@@ -68,6 +77,7 @@ public class DynamicPracticeService {
         requireAnswer(request.answer());if(request.attemptId()==null || request.exerciseId()==null)throw invalid();
         User user=account(email);var attempt=owned(user,request.attemptId());
         var question=question(attempt,request.exerciseId());
+        if (question.isMatching()) throw invalid();
         if (attempt.getCompletedAt() != null) {
             // A second browser tab may still be stepping through a completed attempt: replay only its frozen feedback.
             String accepted = attempt.getAcceptedAnswers().get(request.exerciseId());
@@ -78,6 +88,23 @@ public class DynamicPracticeService {
         if(current.isSuspended() || question.contentVersion()!=null && question.contentVersion()!=current.getContentVersion())throw new ConflictException("A fordítás megváltozott vagy felülvizsgálat alatt áll. Indítsd újra a gyakorlást.");
         var answers=new LinkedHashMap<>(attempt.getAcceptedAnswers());answers.putIfAbsent(request.exerciseId(),request.answer());attempt.setAcceptedAnswers(answers);
         String accepted=answers.get(request.exerciseId());return new Checked(accepted,equal(accepted,question.expectedAnswer()),question.expectedAnswer());
+    }
+
+    @Transactional
+    public WordMatching.Status match(String email, UUID attemptId, UUID exerciseId, WordMatching.Move move) {
+        var attempt = owned(account(email), attemptId);
+        var question = question(attempt, exerciseId);
+        if (!question.isMatching() || attempt.getCompletedAt() != null) throw invalid();
+        var cards = vocabularyRepository.findAllById(question.cards().stream().map(DynamicPracticeAttempt.MatchingCard::vocabularyId).toList())
+                .stream().collect(Collectors.toMap(StudentVocabulary::getVocabularyId, card -> card));
+        if (question.cards().stream().anyMatch(card -> changed(card, cards.get(card.vocabularyId()))))
+            throw new ConflictException("A szókártyák közben megváltoztak. Indítsd újra a gyakorlást.");
+        var status = WordMatching.move(WordMatching.decode(question.expectedAnswer()), question.matchingProgress(), move);
+        if (!status.progress().equals(question.matchingProgress())) {
+            attempt.setQuestions(attempt.getQuestions().stream()
+                    .map(item -> item == question ? question.withMatchingProgress(status.progress()) : item).toList());
+        }
+        return status;
     }
 
     /** Shared account lock serializes allocation, first-answer checks, SRS changes and one final reward. */
@@ -97,37 +124,42 @@ public class DynamicPracticeService {
         if (request.getResults().size() != attempt.getQuestions().size()) throw invalid();
 
         int correct = 0, earnedXp = 0, applied = 0, personalXp = 0;
-        boolean personalRound=attempt.getQuestions().stream().anyMatch(q->Boolean.TRUE.equals(q.personalMeaning()));
+        var allocatedCards = attempt.getQuestions().stream().flatMap(question -> question.cards().stream()).toList();
+        boolean personalRound = allocatedCards.stream().anyMatch(DynamicPracticeAttempt.MatchingCard::personalMeaning);
         Instant now = clock.instant();
         var accepted = new LinkedHashMap<>(attempt.getAcceptedAnswers());
         for (var answer : request.getResults()) {
             var question = question(attempt, answer.getExerciseId());
+            WordMatching.Progress progress = null;
+            boolean right;
+            if (question.isMatching()) {
+                var status = matchingStatus(question);
+                progress = status.progress();
+                if (!status.finished() || !WordMatching.encode(progress.pairs()).equals(answer.getAnswer())) throw invalid();
+                right = status.correct();
+            } else {
+                right = equal(answer.getAnswer(), question.expectedAnswer());
+            }
             // A revealed first answer is final. Final submission cannot replace it with the exposed solution.
             if (accepted.containsKey(answer.getExerciseId())
                     && !accepted.get(answer.getExerciseId()).equals(answer.getAnswer())) throw invalid();
             accepted.put(answer.getExerciseId(), answer.getAnswer());
-            boolean right = equal(answer.getAnswer(), question.expectedAnswer());
             if (right) correct++;
 
-            var word = vocabularyRepository.findById(question.vocabularyId()).orElse(null);
-            if (word == null || word.isSuspended() || !word.getUser().getUserId().equals(user.getUserId())
-                    || !word.getCourse().getCourseId().equals(attempt.getCourse().getCourseId())
-                    || word.getNextPracticeAt() != null && word.getNextPracticeAt().isAfter(now)
-                    || question.contentVersion()!=null && question.contentVersion()!=word.getContentVersion()) continue;
-            // Another practice mode may have reviewed this word since allocation; only still-due words earn.
-            applied++;
-            word.setLastPracticedAt(now);
-            word.setSrsLevel(right ? Math.min(6, word.getSrsLevel() + 1) : 0);
-            if (right) { if(Boolean.TRUE.equals(question.personalMeaning()))personalXp++;else earnedXp+=2; }
-            int days = switch (word.getSrsLevel()) {
-                case 0 -> 0; case 1 -> 1; case 2 -> 3; case 3 -> 7;
-                case 4 -> 14; case 5 -> 30; default -> 90;
-            };
-            word.setNextPracticeAt(now.plus(days, ChronoUnit.DAYS));
+            for (var card : question.cards()) {
+                boolean cardRight = progress == null ? right : progress.pairs().containsKey(card.wordId());
+                if (progress != null && !cardRight && !Objects.equals(progress.activeWord(), card.wordId())) continue;
+                if (!applyReview(user, attempt, card, cardRight, now)) continue;
+                applied++;
+                if (cardRight) {
+                    if (card.personalMeaning()) personalXp++;
+                    else earnedXp += 2;
+                }
+            }
         }
 
         int total = attempt.getQuestions().size();
-        if (correct == total && applied == total) {if(personalRound)personalXp+=5;else earnedXp+=10;}
+        if (correct == total && applied == allocatedCards.size()) {if(personalRound)personalXp+=5;else earnedXp+=10;}
         int automaticXp = earnedXp;
         int creditedPersonalXp = personalXp > 0 ? budgets.award(user.getUserId(), personalXp) : 0;
         earnedXp += creditedPersonalXp;
@@ -172,8 +204,71 @@ public class DynamicPracticeService {
     }
 
     private Start publicStart(DynamicPracticeAttempt attempt) {
+        var matching = new LinkedHashMap<UUID, WordMatching.Status>();
+        for (var question : attempt.getQuestions()) {
+            if (question.isMatching()) matching.put(question.exercise().getExerciseId(), matchingStatus(question));
+        }
         return new Start(attempt.getAttemptId(), attempt.getQuestions().stream()
-                .map(DynamicPracticeAttempt.Question::exercise).toList());
+                .map(DynamicPracticeAttempt.Question::exercise).toList(), matching);
+    }
+
+    private WordMatching.Status matchingStatus(DynamicPracticeAttempt.Question question) {
+        return WordMatching.status(WordMatching.decode(question.expectedAnswer()), question.matchingProgress());
+    }
+
+    private boolean changed(DynamicPracticeAttempt.MatchingCard card, StudentVocabulary word) {
+        return word == null || word.isSuspended()
+                || card.contentVersion() != null && card.contentVersion() != word.getContentVersion();
+    }
+
+    private boolean applyReview(User user, DynamicPracticeAttempt attempt, DynamicPracticeAttempt.MatchingCard card,
+                                boolean right, Instant now) {
+        var word = vocabularyRepository.findById(card.vocabularyId()).orElse(null);
+        if (changed(card, word) || !word.getUser().getUserId().equals(user.getUserId())
+                || !word.getCourse().getCourseId().equals(attempt.getCourse().getCourseId())
+                || word.getNextPracticeAt() != null && word.getNextPracticeAt().isAfter(now)) return false;
+        word.setLastPracticedAt(now);
+        word.setSrsLevel(right ? Math.min(6, word.getSrsLevel() + 1) : 0);
+        int days = switch (word.getSrsLevel()) {
+            case 0 -> 0;
+            case 1 -> 1;
+            case 2 -> 3;
+            case 3 -> 7;
+            case 4 -> 14;
+            case 5 -> 30;
+            default -> 90;
+        };
+        word.setNextPracticeAt(now.plus(days, ChronoUnit.DAYS));
+        return true;
+    }
+
+    private List<StudentVocabulary> selectMatchingCards(List<StudentVocabulary> dueWords) {
+        var selected = new ArrayList<StudentVocabulary>();
+        var words = new HashSet<String>();
+        var meanings = new HashSet<String>();
+        for (var card : dueWords) {
+            String word = WordMatching.normalizeLabel(card.getWord());
+            String meaning = WordMatching.normalizeLabel(card.getTranslation());
+            if (word.isEmpty() || meaning.isEmpty() || words.contains(word) || meanings.contains(meaning)) continue;
+            words.add(word);
+            meanings.add(meaning);
+            selected.add(card);
+            if (selected.size() == WordMatching.MIN_PAIRS) return selected;
+        }
+        return List.of();
+    }
+
+    private DynamicPracticeAttempt.Question matchingQuestion(User user, List<StudentVocabulary> words) {
+        var definition = WordMatching.create(words.stream().map(card -> new WordMatching.Labels(card.getWord(), card.getTranslation())).toList(),
+                user.getActiveCourse().getLanguageCode());
+        var byWord = words.stream().collect(Collectors.toMap(StudentVocabulary::getWord, card -> card));
+        var cards = definition.board().words().stream().map(tile -> {
+            var card = byWord.get(tile.text());
+            return new DynamicPracticeAttempt.MatchingCard(tile.id(), card.getVocabularyId(), card.isPersonalMeaning(), card.getContentVersion());
+        }).toList();
+        var exercise = DynamicExerciseDTO.builder().exerciseId(UUID.randomUUID()).type(WordMatching.TYPE)
+                .question(WordMatching.QUESTION).questionLang("hu").answerLang("hu").matching(definition.board()).build();
+        return new DynamicPracticeAttempt.Question(null, exercise, WordMatching.encode(definition.key()), null, null, cards, null);
     }
 
     private boolean equal(String answer, String expected) {

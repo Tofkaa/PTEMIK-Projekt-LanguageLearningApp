@@ -1,6 +1,7 @@
 package com.languageapp.backend.entity;
 
 import com.languageapp.backend.dto.response.LessonSubmitResponse;
+import com.languageapp.backend.validation.WordMatching;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -40,10 +41,22 @@ public class LessonAttempt {
     private LessonSubmitResponse submissionResult;
 
     public record AllocatedExercise(UUID exerciseId, String type, String difficulty,
-                                    Map<String, Object> content, Map<String, Object> correctAnswer, String audioUrl, String imageUrl) {
+                                    Map<String, Object> content, Map<String, Object> correctAnswer, String audioUrl,
+                                    String imageUrl, WordMatching.Progress matchingProgress) {
+        public AllocatedExercise withMatchingProgress(WordMatching.Progress progress) {
+            return new AllocatedExercise(exerciseId, type, difficulty, content, correctAnswer, audioUrl, imageUrl, progress);
+        }
         public static AllocatedExercise capture(Exercise exercise) {
             return new AllocatedExercise(exercise.getExerciseId(), exercise.getType(), exercise.getDifficulty(),
-                    exercise.getContent(), exercise.getCorrectAnswer(),exercise.getAudioUrl(),exercise.getImageUrl());
+                    exercise.getContent(), exercise.getCorrectAnswer(),exercise.getAudioUrl(),exercise.getImageUrl(), null);
+        }
+        public static AllocatedExercise capture(Exercise exercise, String courseLanguage) {
+            if (!WordMatching.TYPE.equals(exercise.getType())) return capture(exercise);
+            var matching = WordMatching.create(WordMatching.authored(exercise.getCorrectAnswer().get("pairs")), courseLanguage);
+            var content = new java.util.LinkedHashMap<>(exercise.getContent());
+            content.put("matching", matching.board());
+            return new AllocatedExercise(exercise.getExerciseId(), exercise.getType(), exercise.getDifficulty(),
+                    content, Map.of("key", matching.key()), exercise.getAudioUrl(), exercise.getImageUrl(), null);
         }
         public Exercise asExercise() {
             Exercise exercise = new Exercise(); exercise.setExerciseId(exerciseId);

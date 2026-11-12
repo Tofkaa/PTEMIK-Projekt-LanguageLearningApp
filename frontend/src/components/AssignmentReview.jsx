@@ -4,6 +4,8 @@ import LanguageText from './LanguageText';
 import LiveDuration from './LiveDuration';
 import ExerciseAudio from './ExerciseAudio';
 import WordBankExercise from './exercises/WordBankExercise';
+import WordMatchingExercise from './exercises/WordMatchingExercise';
+import { matchingDescription } from '../utils/wordMatching';
 import MultipleChoiceExercise from './exercises/MultipleChoiceExercise';
 import ImageChoiceExercise from './exercises/ImageChoiceExercise';
 import LearningFeedback from './LearningFeedback';
@@ -22,13 +24,15 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
         <ol className="list-unstyled">
             {uniqueExercises.map((exercise, index) => {
                 const answer = answerFor(exercise.exerciseId);
+                const matching = exercise.type === 'WORD_MATCHING';
+                const displayAnswer = matching ? matchingDescription(exercise.content.matching, answer) : answer;
                 return <li key={exercise.exerciseId} className="card bg-dark text-light p-3 mb-3">
                     <h2 className="h5">{index + 1}. feladat</h2>
                     <p><LanguageText text={exercise.content?.question || 'Feladat'}
                         lang={exercise.content?.questionLang || 'hu'} parts={exercise.content?.questionParts} /></p>
                     <dl>
                         <dt>Válaszod</dt>
-                        <dd lang={answer ? exercise.content?.answerLang || 'hu' : 'hu'}>{answer || 'Nincs válasz'}</dd>
+                        <dd lang={displayAnswer ? exercise.content?.answerLang || 'hu' : 'hu'}>{displayAnswer || 'Nincs válasz'}</dd>
                     </dl>
                     {onAnswerChange && <Button variant="outline-info" className="align-self-start" aria-disabled={submitting}
                         aria-label={`Válasz javítása: ${index + 1}. feladat`}
@@ -59,6 +63,8 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
                     <p className="small text-body-secondary">A módosítás azonnal bekerül az áttekintésbe. Az idő lejártakor a rendszer az aktuális válaszodat küldi be.</p>
                     <ExerciseAudio key={editingId} exercise={editing} />
                     {editing.type === 'WORD_BANK' && <WordBankExercise key={editingId} data={editing.content}
+                        currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
+                    {editing.type === 'WORD_MATCHING' && <WordMatchingExercise key={editingId} board={editing.content.matching}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
                     {editing.type === 'MULTIPLE_CHOICE' && <MultipleChoiceExercise data={editing.content}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}

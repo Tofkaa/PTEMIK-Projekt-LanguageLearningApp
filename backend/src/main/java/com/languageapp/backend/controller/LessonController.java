@@ -9,6 +9,7 @@ import com.languageapp.backend.dto.response.LessonSubmitResponse;
 import com.languageapp.backend.service.EvaluationService;
 import com.languageapp.backend.service.LessonService;
 import com.languageapp.backend.service.UserService;
+import com.languageapp.backend.validation.WordMatching;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -105,6 +106,13 @@ public class LessonController {
             @Valid @RequestBody ExerciseCheckRequest request, Authentication authentication) {
         return ResponseEntity.ok(evaluationService.checkAttemptExercise(id, attemptId, exerciseId,
                 authentication.getName(), request.getAnswer()));
+    }
+
+    @PostMapping("/{id}/attempts/{attemptId}/exercises/{exerciseId}/match")
+    public WordMatching.Status matchPair(@PathVariable UUID id, @PathVariable UUID attemptId,
+                                         @PathVariable UUID exerciseId, @RequestBody WordMatching.Move move,
+                                         Authentication authentication) {
+        return evaluationService.moveLessonPair(id, attemptId, exerciseId, authentication.getName(), move);
     }
 
     /**

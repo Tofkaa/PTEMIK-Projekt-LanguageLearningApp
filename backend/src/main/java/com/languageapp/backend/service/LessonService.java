@@ -1,5 +1,7 @@
 package com.languageapp.backend.service;
 
+import com.languageapp.backend.validation.WordMatching;
+
 import com.languageapp.backend.dto.response.ExerciseResponse;
 import com.languageapp.backend.dto.response.LessonResponse;
 import com.languageapp.backend.dto.response.LessonStartResponse;
@@ -178,7 +180,8 @@ public class LessonService {
                         .sorted(Comparator.comparing(Exercise::getExerciseId)).toList();
                 if(selected.isEmpty())throw new ConflictException("Nincs elérhető feladat a kihívás szintjén.");
                 allocation.setExerciseIds(selected.stream().map(Exercise::getExerciseId).toList());
-                allocation.setExerciseSnapshot(selected.stream().map(LessonAttempt.AllocatedExercise::capture).toList());
+                allocation.setExerciseSnapshot(selected.stream().map(exercise ->
+                        LessonAttempt.AllocatedExercise.capture(exercise, lesson.getTopic().getCourse().getLanguageCode())).toList());
             } else {
                 var template=ChallengeRules.allocation(attemptRepository,challengeId,challenge.getChallenger().getUserId())
                         .orElseThrow(() -> new ConflictException("A kihívó rögzített feladatsora hiányzik. Hozzatok létre új kihívást."));
@@ -202,6 +205,16 @@ public class LessonService {
                     .filter(e -> level.equalsIgnoreCase(e.getDifficulty())).map(this::mapToExerciseResponse).toList();
         }
         if (exercises.isEmpty()) throw new ConflictException("Nincs elérhető feladat.");
+        boolean hasMatching = exercises.stream().anyMatch(exercise -> WordMatching.TYPE.equals(exercise.getType()));
+        if (hasMatching) {
+            userRepository.findForLearningUpdate(user.getUserId()).orElseThrow();
+            var pending = attemptRepository
+                    .findFirstByUserUserIdAndLessonLessonIdAndDifficultyAndManualPracticeAndChallengeIdIsNullAndSubmissionResultIsNullOrderByStartedAtDesc(
+                            user.getUserId(), lessonId, difficulty, manual);
+            if (pending.isPresent() && pending.get().getExerciseSnapshot().stream()
+                    .anyMatch(exercise -> WordMatching.TYPE.equals(exercise.type())))
+                return matchingStartResponse(pending.get(), lesson);
+        }
         LessonAttempt attempt = new LessonAttempt();
         attempt.setUser(user);
         attempt.setLesson(lesson);
@@ -212,9 +225,24 @@ public class LessonService {
         attempt.setExerciseIds(exercises.stream().map(ExerciseResponse::getExerciseId).toList());
         attempt.setExerciseSnapshot(lesson.getExercises().stream()
                 .filter(e -> attempt.getExerciseIds().contains(e.getExerciseId()))
-                .map(LessonAttempt.AllocatedExercise::capture).toList());
+                .map(exercise -> LessonAttempt.AllocatedExercise.capture(exercise, lesson.getTopic().getCourse().getLanguageCode())).toList());
         attemptRepository.save(attempt);
+        if (hasMatching) return matchingStartResponse(attempt, lesson);
         return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant(),lesson.getTopic().getCourse().isDictionaryEnabled());
+    }
+
+    private LessonStartResponse matchingStartResponse(LessonAttempt attempt, Lesson lesson) {
+        var matching = new java.util.LinkedHashMap<UUID, WordMatching.Status>();
+        var exercises = attempt.getExerciseSnapshot().stream().map(snapshot -> {
+            if (WordMatching.TYPE.equals(snapshot.type()))
+                matching.put(snapshot.exerciseId(), WordMatching.status(WordMatching.key(snapshot.correctAnswer()), snapshot.matchingProgress()));
+            Exercise exercise = snapshot.asExercise();
+            exercise.setLesson(lesson);
+            return mapToExerciseResponse(exercise);
+        }).toList();
+        var course = lesson.getTopic().getCourse();
+        return new LessonStartResponse(attempt.getAttemptId(), attempt.getDifficulty(), attempt.isManualPractice(), exercises,
+                course.getCourseId(), course.getLanguageCode(), attempt.getStartedAt(), clock.instant(), course.isDictionaryEnabled(), matching);
     }
 
     private LessonStartResponse challengeStartResponse(LessonAttempt attempt,Lesson lesson) {
@@ -266,6 +294,7 @@ public class LessonService {
         String hash = null;
 
         if (localPracticeFeedback && exercise.getAudioUrl() == null && !"TRANSLATION".equals(exercise.getType()) &&
+                !WordMatching.TYPE.equals(exercise.getType()) &&
                 exercise.getCorrectAnswer() != null &&
                 exercise.getCorrectAnswer().containsKey("answer")) {
 

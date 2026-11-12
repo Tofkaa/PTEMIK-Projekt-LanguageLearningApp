@@ -8,6 +8,7 @@ import com.languageapp.backend.repository.*;
 import com.languageapp.backend.scheduler.*;
 import com.languageapp.backend.security.*;
 import com.languageapp.backend.service.*;
+import com.languageapp.backend.validation.WordMatching;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -34,6 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DynamicPracticePersistenceTest {
     static final Instant NOW=Instant.parse("2026-10-28T10:00:00Z");
     @Autowired DynamicPracticeService service;
+    @Autowired CurriculumService curriculum;
+    @Autowired LessonService lessons;
+    @Autowired EvaluationService evaluation;
+    @Autowired LessonAttemptRepository lessonAttempts;
     @Autowired PersonalVocabularyService personal;
     @Autowired VocabularyBudgets budgets;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -72,21 +77,27 @@ class DynamicPracticePersistenceTest {
         request.setResults(a.getQuestions().stream().map(q->{var answer=new DynamicPracticeSubmitRequest.AnswerResult();answer.setExerciseId(q.exercise().getExerciseId());answer.setAnswer(correct?q.expectedAnswer():"WRONG");return answer;}).toList());return request;}
     int xp(Fixture f){return users.findById(f.user).orElseThrow().getXp();}
 
+    void finishMatching(Fixture fixture, DynamicPracticeService.Start start) {
+        var question = attempts.findById(start.attemptId()).orElseThrow().getQuestions().getFirst();
+        long revision = 0;
+        for (var pair : WordMatching.decode(question.expectedAnswer()).entrySet())
+            service.match(fixture.email(), start.attemptId(), question.exercise().getExerciseId(),
+                    new WordMatching.Move(revision++, pair.getKey(), pair.getValue()));
+    }
+
     PersonalVocabularyService.Save save(Fixture f,String word,String translation,Long version){return new PersonalVocabularyService.Save(f.course,word,translation,version);}
     @Test void fourCorrectAnswersWithThreeAutomaticAndOnePersonalEarnSevenXp() {
         var f = fixture(5, true);
         UUID personalWord = f.words().getFirst();
-        jdbc.update("update student_vocabulary set manually_added=true,personal_meaning=true where vocabulary_id=?", personalWord);
+        jdbc.update("update student_vocabulary set manually_added=true,personal_meaning=true,next_practice_at=? where vocabulary_id=?",
+                java.sql.Timestamp.from(NOW.minusSeconds(20)), personalWord);
         var start = service.start(f.email(), f.course());
-        var attempt = attempts.findById(start.attemptId()).orElseThrow();
-        UUID wrong = attempt.getQuestions().stream()
-                .filter(question -> !question.vocabularyId().equals(personalWord))
-                .findFirst().orElseThrow().exercise().getExerciseId();
+        finishMatching(f, start);
         var request = submit(start.attemptId(), true);
-        request.getResults().stream().filter(answer -> answer.getExerciseId().equals(wrong))
-                .findFirst().orElseThrow().setAnswer("WRONG");
+        request.getResults().getLast().setAnswer("WRONG");
         var result = service.submit(f.email(), request);
-        assertEquals(4, result.correctCount());
+        assertEquals(1, result.correctCount());
+        assertEquals(2, result.totalQuestions());
         assertEquals(7, result.earnedXp());
         assertEquals(new com.languageapp.backend.dto.response.DynamicPracticeResult.Rewards(6, 1, 1, 50), result.rewards());
         assertEquals(1, personal.limits(f.email()).personalXpToday());
@@ -99,10 +110,11 @@ class DynamicPracticePersistenceTest {
         var f = fixture(5, true);
         jdbc.update("update student_vocabulary set manually_added=true where vocabulary_id=?", f.words().getFirst());
         var start = service.start(f.email(), f.course());
+        finishMatching(f, start);
         var request = submit(start.attemptId(), true);
         request.getResults().getLast().setAnswer("WRONG");
         var result = service.submit(f.email(), request);
-        assertEquals(4, result.correctCount());
+        assertEquals(1, result.correctCount());
         assertEquals(8, result.earnedXp());
         assertEquals(new com.languageapp.backend.dto.response.DynamicPracticeResult.Rewards(8, 0, 0, 50), result.rewards());
         assertEquals(0, personal.limits(f.email()).personalXpToday());
@@ -195,15 +207,101 @@ class DynamicPracticePersistenceTest {
     }
 
     @Test void publicAllocationContainsLanguagesAndNoPrematureSolutionsOrTargetWord(){
-        Fixture f=fixture(10,true);var started=service.start(f.email,f.course);assertEquals(10,started.exercises().size());
+        Fixture f=fixture(10,true);var started=service.start(f.email,f.course);assertEquals(7,started.exercises().size());
         String payload=json.writeValueAsString(started);assertFalse(payload.contains("\"correctAnswer\""));assertFalse(payload.contains("\"targetWord\""));assertFalse(payload.contains("\"hint\""));
         for(var e:started.exercises()){assertNotNull(e.getAnswerLang());assertEquals("hu",e.getQuestionLang());if(e.getQuestionParts()!=null)assertEquals(e.getQuestion(),e.getQuestionParts().stream().map(p->p.text()).collect(java.util.stream.Collectors.joining()));}
         assertEquals(started.attemptId(),service.start(f.email,f.course).attemptId());
     }
     @Test void startIsBoundToActiveCourseAndOnlyAllocatesDueOwnedWords(){
-        Fixture f=fixture(15,true),other=fixture(2,true);var start=service.start(f.email,f.course);assertEquals(10,start.exercises().size());
+        Fixture f=fixture(15,true),other=fixture(2,true);var start=service.start(f.email,f.course);assertEquals(7,start.exercises().size());
         assertThrows(ConflictException.class,()->service.start(f.email,other.course));
-        assertTrue(attempts.findById(start.attemptId()).orElseThrow().getQuestions().stream().allMatch(q->f.words.contains(q.vocabularyId())));
+        var allocated = attempts.findById(start.attemptId()).orElseThrow().getQuestions().stream()
+                .flatMap(question -> question.cards().stream()).map(DynamicPracticeAttempt.MatchingCard::vocabularyId).toList();
+        assertEquals(10, new HashSet<>(allocated).size());
+        assertTrue(f.words.containsAll(allocated));
+    }
+
+    @Test void aFailedMatchingExercisePreservesPartialSrsAndRejectsForgedFullCredit() {
+        var f = fixture(4, true);
+        var start = service.start(f.email(), f.course());
+        var question = attempts.findById(start.attemptId()).orElseThrow().getQuestions().getFirst();
+        UUID exercise = question.exercise().getExerciseId();
+        assertEquals(WordMatching.TYPE, start.exercises().getFirst().getType());
+        assertEquals(2, start.matching().get(exercise).errorsAllowed());
+        assertThrows(BadRequestException.class, () -> service.submit(f.email(), submit(start.attemptId(), true)));
+        var pairs = new ArrayList<>(WordMatching.decode(question.expectedAnswer()).entrySet());
+        var first = pairs.get(0);
+        var second = pairs.get(1);
+        var move = new WordMatching.Move(0, first.getKey(), second.getValue());
+        var rejected = service.match(f.email(), start.attemptId(), exercise, move);
+        assertEquals(1, rejected.progress().misses());
+        assertEquals(rejected, service.match(f.email(), start.attemptId(), exercise, move));
+        assertEquals(rejected, service.start(f.email(), f.course()).matching().get(exercise));
+        var matched = service.match(f.email(), start.attemptId(), exercise, new WordMatching.Move(1, first.getKey(), first.getValue()));
+        assertEquals(1, matched.errorsAllowed());
+        assertEquals(0, matched.progress().misses());
+        var secondMiss = service.match(f.email(), start.attemptId(), exercise,
+                new WordMatching.Move(2, second.getKey(), pairs.get(2).getValue()));
+        assertFalse(secondMiss.finished());
+        var failed = service.match(f.email(), start.attemptId(), exercise,
+                new WordMatching.Move(3, second.getKey(), pairs.get(3).getValue()));
+        assertTrue(failed.finished());
+        assertFalse(failed.correct());
+        var request = submit(start.attemptId(), true);
+        request.getResults().getFirst().setAnswer(WordMatching.encode(failed.progress().pairs()));
+        var result = service.submit(f.email(), request);
+        assertEquals(0, result.correctCount());
+        assertEquals(2, result.earnedXp());
+        for (var card : question.cards()) {
+            var word = words.findById(card.vocabularyId()).orElseThrow();
+            assertEquals(card.wordId().equals(first.getKey()) ? 2 : card.wordId().equals(second.getKey()) ? 0 : 1,
+                    word.getSrsLevel());
+        }
+        assertEquals(result, service.submit(f.email(), request));
+    }
+
+    @Test void anImportedLessonPersistsMatchingProgressAndGradesOnlyTheRecordedPairs() {
+        var f = fixture(0, false);
+        UUID lessonId = tx.execute(transaction -> {
+            var topic = new LessonTopic();
+            topic.setName("Szópárosítás");
+            topic.setCourse(em.getReference(Course.class, f.course()));
+            em.persist(topic);
+            var lesson = new Lesson();
+            lesson.setTitle("Szavak");
+            lesson.setTopic(topic);
+            em.persist(lesson);
+            return lesson.getLessonId();
+        });
+        var exercise = new ExerciseImportRequest();
+        exercise.setDifficulty("EASY");
+        exercise.setType(WordMatching.TYPE);
+        exercise.setContent(Map.of("question", WordMatching.QUESTION, "questionLang", "hu", "answerLang", "hu"));
+        exercise.setCorrectAnswer(Map.of("pairs", List.of(Map.of("word", "apple", "meaning", "alma"),
+                Map.of("word", "pear", "meaning", "körte"), Map.of("word", "peach", "meaning", "barack"),
+                Map.of("word", "plum", "meaning", "szilva"))));
+        curriculum.importExercisesToExistingLesson(lessonId, List.of(exercise));
+        var started = lessons.startAttempt(lessonId, f.email(), null, null);
+        var allocated = lessonAttempts.findById(started.attemptId()).orElseThrow().getExerciseSnapshot().getFirst();
+        var key = WordMatching.key(allocated.correctAnswer());
+        assertNull(started.exercises().getFirst().getAnswerHash());
+        assertFalse(json.writeValueAsString(started).contains("\"key\""));
+        var answer = new ExerciseSubmission();
+        answer.setExerciseId(allocated.exerciseId());
+        answer.setAnswer(WordMatching.encode(key));
+        var request = new LessonSubmitRequest();
+        request.setAttemptId(started.attemptId());
+        request.setAnswers(List.of(answer));
+        assertThrows(BadRequestException.class, () -> evaluation.evaluateLesson(f.user(), lessonId, null, request));
+        assertThrows(ForbiddenException.class, () -> evaluation.checkSingleExercise(allocated.exerciseId(), (String) answer.getAnswer()));
+        long revision = 0;
+        for (var pair : key.entrySet())
+            evaluation.moveLessonPair(lessonId, started.attemptId(), allocated.exerciseId(), f.email(),
+                    new WordMatching.Move(revision++, pair.getKey(), pair.getValue()));
+        var resumed = lessons.startAttempt(lessonId, f.email(), null, null);
+        assertEquals(started.attemptId(), resumed.attemptId());
+        assertTrue(resumed.matching().get(allocated.exerciseId()).correct());
+        assertEquals(1, evaluation.evaluateLesson(f.user(), lessonId, null, request).getCorrectAnswersCount());
     }
     @Test void noDueWordsCreateNoAttemptAndNoReward(){Fixture f=fixture(1,false);var start=service.start(f.email,f.course);assertNull(start.attemptId());assertTrue(start.exercises().isEmpty());assertTrue(attempts.findByUserUserId(f.user).isEmpty());assertEquals(10,xp(f));verifyNoInteractions(streak,achievements);}
     @Test void rawCorrectAnswersAreEvaluatedAndRewardedExactlyOnceAcrossRetries(){

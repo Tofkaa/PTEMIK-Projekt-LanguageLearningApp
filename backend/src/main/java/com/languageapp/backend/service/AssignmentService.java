@@ -496,7 +496,9 @@ public class AssignmentService {
             throw new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban.");
         Exercise allocated = allocation.sessionExercises(s).stream().filter(e -> e.getExerciseId().equals(exerciseId)).findFirst()
                 .orElseThrow(() -> new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban."));
-        return allocated.getAudioUrl()==null ? evaluationService.checkSingleExercise(exerciseId, answer) : evaluationService.checkExerciseAnswer(allocated, answer);
+        return allocated.getAudioUrl() == null && !com.languageapp.backend.validation.WordMatching.TYPE.equals(allocated.getType())
+                ? evaluationService.checkSingleExercise(exerciseId, answer)
+                : evaluationService.checkExerciseAnswer(allocated, answer);
     }
 
     /**

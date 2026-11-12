@@ -6,6 +6,7 @@ import LanguageText from '../LanguageText';
 import ExerciseAudio from '../ExerciseAudio';
 import ExerciseImage from '../ExerciseImage';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
+import WordMatchingPreview from '../exercises/WordMatchingPreview';
 import LearningFeedback from '../LearningFeedback';
 import { adminApi } from '../../services/adminApi';
 
@@ -110,7 +111,8 @@ export default function CurriculumImporter({ onImported }) {
             <h4 className="h6">Cél: {preview.data.courseTitle} ({preview.data.languageCode})</h4>
             {preview.data.legacy && <Alert variant="info">Korábbi listaformátum. Az új tananyagokhoz a verziózott mintát használd. A tartalmat változatlan szöveggel ellenőrizzük.</Alert>}
             <p>{preview.data.topics} témakör, {preview.data.lessons} lecke, {preview.data.exercises} feladat kerül hozzáadásra.</p>
-            <ul>{preview.data.titles.map((title, index) => <li key={index}>{title}</li>)}</ul>
+            <ul>{preview.data.titles.map((title, index) => <li key={index}>{preview.request.level === 'EXERCISE'
+                ? exerciseTypeLabel(title) : title}</li>)}</ul>
             {(preview.data.sampleExercises || []).length > 0 && <details className="mb-3"><summary>Feladatminták megtekintése (az első legfeljebb 5 feladat)</summary>
                 {preview.data.sampleExercises.map((exercise, index) => <article key={index} className="border rounded p-3 my-2">
                     <h5 className="h6">{index + 1}. {exerciseTypeLabel(exercise.type)}</h5>
@@ -118,7 +120,9 @@ export default function CurriculumImporter({ onImported }) {
                     <ExerciseAudio exercise={exercise} transcript={exercise.content.audioTranscript} />
                     <ExerciseImage exercise={exercise} />
                     {Array.isArray(exercise.content.options) && <ul lang={exercise.content.answerLang}>{exercise.content.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
-                    <p>Mintamegoldás: <span lang={exercise.content.answerLang}>{exercise.correctAnswer.answer}</span></p>
+                    {exercise.type === 'WORD_MATCHING'
+                        ? <WordMatchingPreview pairs={exercise.correctAnswer?.pairs} wordLang={preview.data.languageCode} />
+                        : <p>Mintamegoldás: <span lang={exercise.content.answerLang}>{exercise.correctAnswer?.answer}</span></p>}
                     {exercise.content.hint && <p>Tipp: <LanguageText text={exercise.content.hint} lang="hu" parts={exercise.content.hintParts} /></p>}
                 </article>)}
             </details>}

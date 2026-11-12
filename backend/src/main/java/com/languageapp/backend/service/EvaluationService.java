@@ -10,6 +10,7 @@ import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.*;
 import com.languageapp.backend.validation.AnswerLimits;
+import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -124,6 +125,18 @@ public class EvaluationService {
                 throw new ForbiddenException("Duplicate retry answer");
         }
         if (submittedIds.size() != activeExercises.size()) throw new ForbiddenException("Missing allocated answers");
+        Map<UUID, ExerciseSubmission> initialAnswers = request.getAnswers().stream()
+                .filter(answer -> !answer.isRetry())
+                .collect(Collectors.toMap(ExerciseSubmission::getExerciseId, answer -> answer));
+        for (var exercise : attempt.getExerciseSnapshot()) {
+            if (!WordMatching.TYPE.equals(exercise.type())) continue;
+            if (retriedIds.contains(exercise.exerciseId())) throw WordMatching.invalid();
+            if (challengeId == null) {
+                var status = WordMatching.status(WordMatching.key(exercise.correctAnswer()), exercise.matchingProgress());
+                if (!status.finished() || !WordMatching.encode(status.progress().pairs())
+                        .equals(initialAnswers.get(exercise.exerciseId()).getAnswer())) throw WordMatching.invalid();
+            }
+        }
 
         int totalQuestions = activeExercises.size();
         List<MistakeDTO> mistakes = new ArrayList<>();
@@ -244,6 +257,20 @@ public class EvaluationService {
                 .collect(Collectors.groupingBy(ExerciseSubmission::getExerciseId));
 
         for (Exercise exercise : exercises) {
+            if (WordMatching.TYPE.equals(exercise.getType())) {
+                var key = WordMatching.key(exercise.getCorrectAnswer());
+                var submissions = subsByExercise.getOrDefault(exercise.getExerciseId(), List.of());
+                String answer = submissions.isEmpty() ? "" : (String) submissions.getFirst().getAnswer();
+                if (WordMatching.correct(answer, key)) {
+                    correctCount++;
+                    potentialXp += XP_PER_CORRECT_ANSWER;
+                } else {
+                    mistakes.add(new MistakeDTO(exercise.getExerciseId(), WordMatching.QUESTION,
+                            WordMatching.describe(exercise.getContent().get("matching"), answer),
+                            WordMatching.describe(exercise.getContent().get("matching"), WordMatching.encode(key))));
+                }
+                continue;
+            }
             String rawExpected = expectedAnswer(exercise);
             String cleanExpected = normalizeText(rawExpected);
             List<ExerciseSubmission> subs = subsByExercise.getOrDefault(exercise.getExerciseId(), List.of());
@@ -339,6 +366,7 @@ public class EvaluationService {
         AnswerLimits.requireText(userAnswer);
         Exercise exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        if (WordMatching.TYPE.equals(exercise.getType())) throw new ForbiddenException("Ehhez a feladathoz ez az ellenőrzés nem érhető el.");
         return checkExerciseAnswer(exercise, userAnswer);
     }
 
@@ -357,10 +385,38 @@ public class EvaluationService {
         }
         Exercise exercise = attempt.getExerciseSnapshot().stream().filter(e -> e.exerciseId().equals(exerciseId))
                 .findFirst().orElseThrow(() -> new ForbiddenException("Exercise outside the allocated lesson")).asExercise();
+        if (WordMatching.TYPE.equals(exercise.getType())) throw new ForbiddenException("Ehhez a feladathoz ez az ellenőrzés nem érhető el.");
         return checkExerciseAnswer(exercise, answer);
     }
 
+    @Transactional
+    public WordMatching.Status moveLessonPair(UUID lessonId, UUID attemptId, UUID exerciseId, String email,
+                                              WordMatching.Move move) {
+        var attempt = attemptRepository.findForSubmission(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Lesson attempt not found"));
+        if (!attempt.getUser().getEmail().equals(email) || !attempt.getLesson().getLessonId().equals(lessonId)
+                || attempt.getChallengeId() != null || attempt.getSubmissionResult() != null)
+            throw new ForbiddenException("A páronkénti visszajelzés nem érhető el ehhez a próbálkozáshoz.");
+        var snapshot = new ArrayList<>(attempt.getExerciseSnapshot());
+        for (int index = 0; index < snapshot.size(); index++) {
+            var exercise = snapshot.get(index);
+            if (!exercise.exerciseId().equals(exerciseId) || !WordMatching.TYPE.equals(exercise.type())) continue;
+            var status = WordMatching.move(WordMatching.key(exercise.correctAnswer()), exercise.matchingProgress(), move);
+            if (!status.progress().equals(exercise.matchingProgress())) {
+                snapshot.set(index, exercise.withMatchingProgress(status.progress()));
+                attempt.setExerciseSnapshot(snapshot);
+            }
+            return status;
+        }
+        throw WordMatching.invalid();
+    }
+
     ExerciseCheckResponse checkExerciseAnswer(Exercise exercise, String userAnswer) {
+        if (WordMatching.TYPE.equals(exercise.getType())) {
+            boolean correct = WordMatching.correct(userAnswer, WordMatching.key(exercise.getCorrectAnswer()));
+            return ExerciseCheckResponse.builder().isCorrect(correct)
+                    .feedbackMessage(correct ? "Minden pár helyes!" : "A párosítás hibás.").build();
+        }
 
         String rawExpected = expectedAnswer(exercise);
         String normExpected = normalizeText(rawExpected);
