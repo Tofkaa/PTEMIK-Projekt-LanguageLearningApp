@@ -81,6 +81,7 @@ Nyisd meg a létrehozott `.env` fájlt egy szövegszerkesztőben, és töltsd ki
 | `APP_DB_CONNECTION_LIMIT`, `APP_DB_POOL_MAX` | Kezdetben `16`, illetve `12`; a pool + egy LISTEN-kapcsolat + két tartalék férjen a szerepkör keretébe. |
 | `MAIL_OUTBOX_KEY`, `MAIL_OUTBOX_PREVIOUS_KEY` | A tartós levélsor önálló titkosítókulcsa és opcionális korábbi kulcsa; beállításuk lentebb. |
 | `APP_TOTP_KEY` | Független, Base64 kódolású 32 bájtos kulcs a kétfaktoros titkokhoz. A bekapcsoláshoz szükséges. Részletek a [TOTP üzemeltetési útmutatóban](developer/totp.md). |
+| `APP_AUDIT_EXPORT_USER_IDS` | Az exportálásra feljogosított adminisztrátorok fiókazonosítói, vesszővel elválasztva. Üres értéknél az export inaktív. Részletek az [audit útmutatóban](developer/audit.md). |
 | `JWT_SECRET` | Saját gépen generált, Base64-kódolt aláírókulcs; generálása lentebb. |
 | `FRONTEND_URL` | A mellékelt Dockeres telepítésnél `https://localhost`. Ez az e-mailes linkek és az engedélyezett böngészős eredet alapja. |
 | `OAUTH_AUTHORIZATION_BASE_URL` | Alaptelepítésnél `https://localhost`, a Google/Discord hitelesítés nyilvános eredete. A frontend buildje és a backend callbackje ugyanazt kapja. |
@@ -282,6 +283,7 @@ A `/actuator/health` és `/actuator/metrics` végpont kizárólag aktuálisan ak
 | DB-kapcsolatok és várakozás | `hikaricp.connections.active`, `.pending`, `.acquire`; `app.database.lock.waiters`, `.oldest` (másodperc), `app.database.query.active`, `.oldest`; 5 s feletti aktív querynél `SLOW_QUERY`, várakozó kapcsolat vagy lock esetén `DATABASE_WAIT` |
 | Ütközések | `app.persistence.conflicts`, rögzített `CONSTRAINT`, `OPTIMISTIC`, `LOCK` kategóriával |
 | Levelezés | `app.mail.queue`, `.active`, `.events`, `app.operation.duration{operation=MAIL}`; 80 várakozó vagy új hiba/visszautasítás esetén `MAIL_QUEUE` / `MAIL_FAILURE` |
+| Auditírás | Az `app.audit.write.failures` számláló növekedése aktiválja az `AUDIT_WRITE_FAILURE` jelzést. |
 | SSE | `app.sse.connections`, `app.operation.active{operation=SSE_SEND}`; 5 másodpercnél hosszabb folyamatban lévő küldésnél `SSE_STALL` |
 | Háttérjobok | `app.operation.duration`, `.success.age`, `app.job.item.failures`, `.scan.saturated`, `app.job.lag` (másodperc, a legrégebbi még nyitott lejárat kora, a foglalt/újrapróbált sorokkal együtt); friss siker nélkül 45 s vizsga-/kihívás-, 900 s token- és 48 h streak-job küszöb után `JOB_STALE` |
 | A mérés frissessége | `app.observability.probe.age`, `.failures`; 180 s után `PROBE_STALE` |

@@ -10,6 +10,7 @@ környezeti változók a [projekt README-jében](../README.md) szerepelnek.
 | Hogyan lehet az API-t használni? | [Hitelesítés, adatformátumok, hibák és folyamatok](api.md) |
 | Hogyan importálható hangos feladat? | [Hangforrás, leirat és alternatíva](audio-exercises.md) |
 | Hogyan működik a kétfaktoros belépés és a helyreállítás? | [TOTP beállítása és üzemeltetése](totp.md) |
+| Mely műveletek auditálhatók, és hogyan ellenőrizhető a napló? | [Auditesemények és export](audit.md), [integritás-ellenőrzés](audit-integrity.md) |
 | Melyik végpont mit vár? | [Generált végpontjegyzék](endpoints.md) |
 | Hol található egy működés felelőse? | [Felépítés és fejlesztési szabályok](architecture.md) |
 

@@ -2,8 +2,8 @@
 
 begin;
 set local lock_timeout = '5s';
-select set_config('languageapp.totp_recovery_target', :'target_user_id', true);
-select set_config('languageapp.totp_recovery_reason', :'recovery_reason', true);
+set local languageapp.totp_recovery_target = :'target_user_id';
+set local languageapp.totp_recovery_reason = :'recovery_reason';
 select pg_advisory_xact_lock(hashtextextended('languageapp-admin-access', 0));
 
 do $recovery$
@@ -34,6 +34,12 @@ begin
     insert into admin_logs(log_id, admin_id, target_user_id, action_type, details, logged_at)
     values (gen_random_uuid(), target, target, 'TOTP_OPERATOR_RECOVERY',
             format('Helyi üzemeltetői helyreállítás (%s). %s', session_user, reason), clock_timestamp());
+    if to_regclass('public.audit_events') is not null then
+        insert into public.audit_events
+            (actor_system, action, object_type, object_id, outcome, before_state, after_state, reason)
+        values ('RECOVER_LAST_ADMIN_TOTP', 'TOTP_OPERATOR_RECOVERY', 'ACCOUNT', target, 'SUCCEEDED',
+                jsonb_build_object('enabled', true), jsonb_build_object('enabled', false), 'OPERATOR_RECOVERY');
+    end if;
 end
 $recovery$;
 
