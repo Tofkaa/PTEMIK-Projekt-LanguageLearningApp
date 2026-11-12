@@ -296,7 +296,7 @@ export default function AssignmentBuilder({ classroomId, classroomCourseId, acce
                                                 disabled={!assignmentForm.hasFeedback}
                                                 aria-describedby="assignment-retries-help"
                                                 onChange={e => setAssignmentForm({...assignmentForm, allowRetries: e.target.checked})} />
-                                            <p id="assignment-retries-help" className="text-secondary small mt-1">Második esély csak azonnali visszajelzéssel használható. Beadás előtt minden válasz áttekinthető és javítható.</p>
+                                            <p id="assignment-retries-help" className="text-secondary small mt-1">Második esély csak azonnali visszajelzéssel használható. A beadás előtti áttekintőben csak azonnali visszajelzés nélkül javíthatók a válaszok.</p>
 
                                             {assignmentForm.timeLimitMinutes > 0 && (
                                                 <Form.Check id="assignment-late" type="switch" label="Késedelmes beadás engedélyezése"

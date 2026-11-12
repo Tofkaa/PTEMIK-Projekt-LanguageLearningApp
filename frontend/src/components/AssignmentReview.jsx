@@ -8,13 +8,13 @@ import MultipleChoiceExercise from './exercises/MultipleChoiceExercise';
 import ImageChoiceExercise from './exercises/ImageChoiceExercise';
 import LearningFeedback from './LearningFeedback';
 
-/** Edits are drafts until the player submits; no answer-check API or solution is exposed here. */
+/** An answer change handler enables draft editing during review. */
 export default function AssignmentReview({ exercises, answers, onAnswerChange, submitting, timeLeft, timingNotice, error }) {
     const id = useId();
     const [editingId, setEditingId] = useState(null);
     const returnFocus = useRef(null);
     const uniqueExercises = [...new Map(exercises.map(exercise => [exercise.exerciseId, exercise])).values()];
-    const editing = uniqueExercises.find(exercise => exercise.exerciseId === editingId);
+    const editing = onAnswerChange && uniqueExercises.find(exercise => exercise.exerciseId === editingId);
     const answerFor = exerciseId => answers.find(answer => answer.exerciseId === exerciseId)?.answer || '';
     const change = value => onAnswerChange(editingId, value);
 
@@ -30,11 +30,11 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
                         <dt>Válaszod</dt>
                         <dd lang={answer ? exercise.content?.answerLang || 'hu' : 'hu'}>{answer || 'Nincs válasz'}</dd>
                     </dl>
-                    <Button variant="outline-info" className="align-self-start" aria-disabled={submitting}
+                    {onAnswerChange && <Button variant="outline-info" className="align-self-start" aria-disabled={submitting}
                         aria-label={`Válasz javítása: ${index + 1}. feladat`}
                         onClick={event => {
                             if (!submitting) { returnFocus.current = event.currentTarget; setEditingId(exercise.exerciseId); }
-                        }}>Válasz javítása</Button>
+                        }}>Válasz javítása</Button>}
                 </li>;
             })}
         </ol>

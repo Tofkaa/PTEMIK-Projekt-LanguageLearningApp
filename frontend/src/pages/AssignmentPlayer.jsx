@@ -407,13 +407,15 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
         return <Container className="py-4 text-light">
             <h1 ref={headingRef} tabIndex={-1} className="h2">Válaszok áttekintése</h1>
             {saveStatus}
-            <p>A beadás előtt ellenőrizd a válaszaidat. Bármelyik feladat válaszát javíthatod. Az esetleges időkorlát az áttekintés alatt is érvényes.</p>
+            <p>{hasFeedback
+                ? 'A beadás előtt áttekintheted a válaszaidat. Az ellenőrzött válaszok itt már nem módosíthatók.'
+                : 'A beadás előtt áttekintheted és javíthatod a válaszaidat.'} Az esetleges időkorlát az áttekintés alatt is érvényes.</p>
             {deadlineMs !== null && timeLeft !== null && <p><LiveDuration
                 seconds={timeLeft / 1000} overtime={timeLeft < 0} label={timeLeft < 0 ? 'Időtúllépés' : 'Hátralévő idő'} /></p>}
             <div role="status" aria-atomic="true">{timingNotice}</div>
             <AssignmentReview exercises={exercises} answers={collectedAnswers} submitting={isSubmitting || saving.conflict || expired}
                 timingNotice={timingNotice} error={isSubmitting ? null : submissionError || timingError}
-                timeLeft={deadlineMs !== null ? timeLeft : null} onAnswerChange={(exerciseId, answer) => {
+                timeLeft={deadlineMs !== null ? timeLeft : null} onAnswerChange={hasFeedback ? undefined : (exerciseId, answer) => {
                     if (!isSubmitting && !saving.conflict && !expired) setCollectedAnswers(previous => previous.map(item => item.exerciseId === exerciseId ? { ...item, answer } : item));
                 }} />
             <LearningFeedback error={isSubmitting ? null : submissionError || timingError} />

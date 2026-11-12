@@ -131,7 +131,33 @@ describe('review before final assignment submission', () => {
         await act(async () => finish({}));
     });
 
-    it('preserves genuine retry history when a repeated exercise is corrected in the final review', async () => {
+    it('allows a typo correction without retries and locks evaluated answers in the final review', async () => {
+        api.post.mockResolvedValueOnce({ data: { correct: false } })
+            .mockResolvedValueOnce({ data: { correct: false, almostCorrect: true } })
+            .mockResolvedValueOnce({ data: { correct: true } });
+        await openPlayer(false, { hasFeedback: true, allowRetries: false });
+        fireEvent.click(screen.getByRole('radio', { name: 'Red' }));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ellenőrzés' })));
+        fireEvent.click(screen.getByRole('button', { name: 'Tovább' }));
+        const input = screen.getByRole('textbox', { name: 'Válaszod' });
+        fireEvent.change(input, { target: { value: 'aple' } });
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ellenőrzés' })));
+        expect(screen.getByText('Majdnem jó, próbáld újra!')).toBeInTheDocument();
+        expect(input).toBeEnabled();
+        fireEvent.change(input, { target: { value: 'apple' } });
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Újraellenőrzés' })));
+        fireEvent.click(screen.getByRole('button', { name: 'Válaszok áttekintése' }));
+        expect(screen.queryByRole('button', { name: /Válasz javítása/ })).not.toBeInTheDocument();
+        expect(screen.getByText('Red')).toBeInTheDocument();
+        expect(screen.getByText('apple')).toBeInTheDocument();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Végleges beadás' })));
+        expect(assignmentApi.submitAssignment).toHaveBeenCalledExactlyOnceWith('session', [
+            { exerciseId: 'choice', answer: 'Red', isRetry: undefined, retried: false },
+            { exerciseId: 'translation', answer: 'apple', isRetry: undefined, retried: false },
+        ], expect.any(Number));
+    });
+
+    it('shows the retried answer once and submits it with its retry history', async () => {
         api.post.mockResolvedValueOnce({ data: { correct: false } })
             .mockResolvedValue({ data: { correct: true } });
         await openPlayer(false, { hasFeedback: true, allowRetries: true });
@@ -147,15 +173,12 @@ describe('review before final assignment submission', () => {
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ellenőrzés' })));
         fireEvent.click(screen.getByRole('button', { name: 'Válaszok áttekintése' }));
         await screen.findByRole('heading', { name: 'Válaszok áttekintése' });
-        // The cloned retry appears only once in the review, with its history intact.
-        expect(screen.getAllByRole('button', { name: /Válasz javítása:/ })).toHaveLength(2);
-        editFirstAnswer();
-        fireEvent.click(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Red' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Kész, vissza az áttekintéshez' }));
-        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
+        expect(screen.getByText('Yellow')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Válasz javítása/ })).not.toBeInTheDocument();
         await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Végleges beadás' })));
         expect(assignmentApi.submitAssignment.mock.calls[0][1][0]).toEqual({
-            exerciseId: 'choice', answer: 'Red', isRetry: undefined, retried: true,
+            exerciseId: 'choice', answer: 'Yellow', isRetry: undefined, retried: true,
         });
         await screen.findByRole('heading', { name: 'Sikeres Beküldés!' });
         expect(api.post).toHaveBeenCalledTimes(3);
