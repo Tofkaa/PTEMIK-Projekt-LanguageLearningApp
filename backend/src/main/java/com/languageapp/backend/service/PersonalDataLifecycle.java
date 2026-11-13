@@ -119,7 +119,7 @@ public class PersonalDataLifecycle {
         UUID id=user.getUserId();
         for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","daily_streak_credits","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
             jdbc.update("delete from "+table+" where user_id=?",id);
-        jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,streak_awarded_day=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
+        jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,draft_teacher_score=null,draft_teacher_comment=null,streak_awarded_day=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
         jdbc.update("update admin_logs set details='[Személyes adatok eltávolítva]' where admin_id=? or target_user_id=? or position(lower(?) in lower(coalesce(details,'')))>0",id,id,user.getEmail());
         jdbc.update("update classrooms set is_active=false where teacher_id=?",id);
         // Shared scores/history remain pseudonymous; do not turn deletion into a challenge reward.

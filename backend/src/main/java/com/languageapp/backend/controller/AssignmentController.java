@@ -4,6 +4,7 @@ import com.languageapp.backend.dto.request.AssignmentCreateRequest;
 import com.languageapp.backend.dto.request.AssignmentSubmitRequest;
 import com.languageapp.backend.dto.request.TeacherGradeRequest;
 import com.languageapp.backend.dto.response.*;
+import com.languageapp.backend.enums.GradePublicationMode;
 import com.languageapp.backend.service.AssignmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -138,7 +140,7 @@ public class AssignmentController {
     }
 
     /**
-     * Teacher submits the overridden score and the assessment (Publish).
+     * Teacher saves a private grade for a submission.
      */
     @PostMapping("/sessions/{sessionId}/grade")
     @PreAuthorize("hasRole('TEACHER')")
@@ -147,6 +149,13 @@ public class AssignmentController {
             @Valid @RequestBody TeacherGradeRequest request,
             Authentication auth) {
         return ResponseEntity.ok(new TeacherGradeResponse(assignmentService.gradeSession(sessionId, request, auth.getName())));
+    }
+
+    @PostMapping("/{id}/grades/publish")
+    @PreAuthorize("hasRole('TEACHER')")
+    public Map<String, Integer> publishGrades(@PathVariable UUID id, @RequestParam GradePublicationMode mode,
+                                             Authentication auth) {
+        return Map.of("published", assignmentService.publishGrades(id, mode, auth.getName()));
     }
 
     @GetMapping("/{id}/my-sessions")

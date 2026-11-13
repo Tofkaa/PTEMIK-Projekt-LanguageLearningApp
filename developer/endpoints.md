@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-25 controller, 158 explicit HTTP-végpont.
+25 controller, 159 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -589,7 +589,7 @@ public ResponseEntity<AssignmentStartResponse> startAssignment(
 
 ```java
 @PostMapping("/sessions/{sessionId}/submit")
-public ResponseEntity<Void> submitAssignment(
+public ResponseEntity<AssignmentTimingResponse> submitAssignment(
         @PathVariable UUID sessionId,
         @Valid @RequestBody AssignmentSubmitRequest request,
         Authentication auth
@@ -624,6 +624,17 @@ public ResponseEntity<CursorPage<AssignmentSessionResponse>> getAssignmentSessio
 public ResponseEntity<TeacherGradeResponse> gradeAssignmentSession(
         @PathVariable UUID sessionId,
         @Valid @RequestBody TeacherGradeRequest request,
+        Authentication auth
+);
+```
+
+### POST `/api/assignments/{id}/grades/publish`
+
+```java
+@PostMapping("/{id}/grades/publish")
+public Map<String, Integer> publishGrades(
+        @PathVariable UUID id,
+        @RequestParam GradePublicationMode mode,
         Authentication auth
 );
 ```

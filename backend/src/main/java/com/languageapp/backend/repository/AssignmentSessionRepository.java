@@ -20,7 +20,8 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     @Query("SELECT new com.languageapp.backend.dto.projection.SubmissionNotification(" +
             "s.assignment.classroom.classroomId, s.assignment.assignmentId, s.sessionId) " +
             "FROM AssignmentSession s WHERE s.assignment.classroom.teacher.userId = :teacherId " +
-            "AND s.assignment.classroom.isActive=true AND s.isGraded = false AND s.finishedAt IS NOT NULL ORDER BY s.startedAt DESC, s.sessionId")
+            "AND s.assignment.classroom.isActive=true AND s.isGraded = false AND s.finishedAt IS NOT NULL " +
+            "AND s.draftTeacherScore IS NULL AND s.finalScore IS NOT NULL ORDER BY s.startedAt DESC, s.sessionId")
     List<com.languageapp.backend.dto.projection.SubmissionNotification> findUngradedNotificationReferences(
             @Param("teacherId") UUID teacherId);
 
@@ -59,6 +60,18 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM AssignmentSession s WHERE s.sessionId = :id")
     Optional<AssignmentSession> findLockedById(@Param("id") UUID id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s from AssignmentSession s
+            where s.assignment.assignmentId = :assignmentId and s.finishedAt is not null
+              and ((:includeSaved = true and s.draftTeacherScore is not null)
+                or (:includeAutomatic = true and s.draftTeacherScore is null
+                    and s.isGraded = false and s.finalScore is not null))
+            order by s.sessionId
+            """)
+    List<AssignmentSession> findLockedGradesForPublication(@Param("assignmentId") UUID assignmentId,
+            @Param("includeSaved") boolean includeSaved, @Param("includeAutomatic") boolean includeAutomatic);
 
     /** Read current attempt counts/status only after the per-student start guard; cooperate with submissions. */
     @Query(value = "SELECT s.* FROM assignment_sessions s WHERE s.assignment_id = :assignmentId "

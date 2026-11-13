@@ -405,7 +405,7 @@ class SecurityFoundationsPersistenceTest {
                 .andExpect(status().isConflict());
         mvc.perform(get("/api/assignments/"+f.assignment+"/sessions").header("Authorization",owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].gradingRevision").value(1));
-        assertEquals(70,examSessions.findById(closed).orElseThrow().getTeacherScore());
+        assertEquals(70,examSessions.findById(closed).orElseThrow().getDraftTeacherScore());
     }
     @Test void gradingRollbackDoesNotPublishANotificationAndDeliveryFailureDoesNotUndoCommit() {
         var f=fixture();UUID id=gradingSession(f,true);
@@ -415,9 +415,9 @@ class SecurityFoundationsPersistenceTest {
             org.mockito.Mockito.verifyNoInteractions(sse);throw new IllegalStateException("synthetic rollback");
         }));
         assertEquals(0,examSessions.findById(id).orElseThrow().getDraftRevision());org.mockito.Mockito.verifyNoInteractions(sse);
-        org.mockito.Mockito.doThrow(new IllegalStateException("synthetic send failure")).when(sse).sendPing(f.student.getEmail());
+        org.mockito.Mockito.doThrow(new IllegalStateException("synthetic send failure")).when(sse).sendPing(f.teacher.getEmail());
         assertEquals(1,grading.gradeSession(id,gradeRequest(80,0),f.teacher.getEmail()));
-        assertEquals(80,examSessions.findById(id).orElseThrow().getTeacherScore());
+        assertEquals(80,examSessions.findById(id).orElseThrow().getDraftTeacherScore());
     }
     @Test void twoTeacherWindowsCannotSilentlyOverwriteTheSameVersion() throws Exception {
         var f=fixture();UUID id=gradingSession(f,true);var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
@@ -427,7 +427,7 @@ class SecurityFoundationsPersistenceTest {
             java.util.concurrent.Callable<Boolean> second=()->{start.await();try{grading.gradeSession(id,gradeRequest(90,0),f.teacher.getEmail());return true;}catch(com.languageapp.backend.exception.ConflictException stale){return false;}};
             var a=pool.submit(first);var b=pool.submit(second);start.countDown();
             assertNotEquals(a.get(15,java.util.concurrent.TimeUnit.SECONDS),b.get(15,java.util.concurrent.TimeUnit.SECONDS));
-            var saved=examSessions.findById(id).orElseThrow();assertEquals(1,saved.getDraftRevision());assertTrue(Set.of(70,90).contains(saved.getTeacherScore()));
+            var saved=examSessions.findById(id).orElseThrow();assertEquals(1,saved.getDraftRevision());assertTrue(Set.of(70,90).contains(saved.getDraftTeacherScore()));
         } finally {pool.shutdownNow();}
     }
 

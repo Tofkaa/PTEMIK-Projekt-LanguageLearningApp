@@ -94,6 +94,7 @@ class AssignmentFeedbackPersistenceTest {
         assertEquals(feedback,response.isResultsAvailable());
         if(!feedback) assertTrue(response.getAnswers().isEmpty());
         var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        service.publishGrades(f.assignment(), GradePublicationMode.SAVED, f.teacher().getEmail());
         var published=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();
         assertEquals("protected-transcript",published.getAnswers().getFirst().getExercise().getContent().get("audioTranscript"));
         assertEquals("/media/audio/original.mp3",published.getAnswers().getFirst().getExercise().getAudioUrl());
@@ -154,7 +155,78 @@ class AssignmentFeedbackPersistenceTest {
     @Test void teacherPublicationMakesThePreviouslyHiddenResultAvailable(){
         var f=fixture(true,false);finish(f);assertNull(service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst().getFinalScore());
         var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);grade.setTeacherComment("Published");service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        assertNull(service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst().getTeacherScore());
+        service.publishGrades(f.assignment(), GradePublicationMode.SAVED, f.teacher().getEmail());
         var published=service.getMySessionsForAssignment(f.assignment(),f.student().getEmail()).getFirst();assertTrue(published.isResultsAvailable());assertEquals(75,published.getTeacherScore());assertFalse(published.getAnswers().isEmpty());
+    }
+
+    @Test void publicationModesKeepDraftsPrivateAndSupportSuccessiveRounds() throws Exception {
+        var f = fixture(true, true);
+        finish(f);
+        UUID automatic = addAttempt(f, 40);
+        UUID unfinished = addAttempt(f, null);
+        String teacher = auth(f.teacher());
+        String student = auth(f.student());
+        String publish = "/api/assignments/" + f.assignment() + "/grades/publish";
+
+        service.gradeSession(f.session(), grade(0, 75, "Mentett megjegyzés"), f.teacher().getEmail());
+        var summary = service.submissionSummary(f.assignment(), f.teacher().getEmail());
+        assertEquals(1, summary.saved());
+        assertEquals(1, summary.automatic());
+        assertEquals(0, summary.published());
+        assertFalse(service.publishedSession(f.session(), f.student().getEmail()).isGradeSaved());
+        assertNull(service.publishedSession(f.session(), f.student().getEmail()).getTeacherScore());
+        assertEquals(100, service.publishedSession(f.session(), f.student().getEmail()).getFinalScore());
+        String studentList = mvc.perform(get("/api/assignments/" + f.assignment() + "/my-sessions")
+                        .header("Authorization", student))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertFalse(studentList.contains("Mentett megjegyzés"));
+        assertEquals(75, service.publishedSession(f.session(), f.teacher().getEmail()).getTeacherScore());
+        assertThrows(ForbiddenException.class,
+                () -> service.publishGrades(f.assignment(), GradePublicationMode.ALL, f.outsider().getEmail()));
+
+        mvc.perform(post(publish).param("mode", "AUTOMATIC").header("Authorization", teacher))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(1));
+        assertTrue(service.publishedSession(automatic, f.student().getEmail()).isGraded());
+        assertNull(service.publishedSession(automatic, f.student().getEmail()).getTeacherScore());
+        assertFalse(service.publishedSession(f.session(), f.student().getEmail()).isGraded());
+        assertEquals(0, service.publishGrades(f.assignment(), GradePublicationMode.AUTOMATIC, f.teacher().getEmail()));
+        assertEquals(1, service.publishGrades(f.assignment(), GradePublicationMode.SAVED, f.teacher().getEmail()));
+        assertEquals(75, service.publishedSession(f.session(), f.student().getEmail()).getTeacherScore());
+
+        UUID late = addAttempt(f, 50);
+        service.gradeSession(f.session(), grade(2, 85, null), f.teacher().getEmail());
+        var previous = service.publishedSession(f.session(), f.student().getEmail());
+        assertEquals(75, previous.getTeacherScore());
+        assertEquals("Mentett megjegyzés", previous.getTeacherComment());
+        assertEquals(2, service.publishGrades(f.assignment(), GradePublicationMode.ALL, f.teacher().getEmail()));
+        assertEquals(85, service.publishedSession(f.session(), f.student().getEmail()).getTeacherScore());
+        assertNull(service.publishedSession(f.session(), f.student().getEmail()).getTeacherComment());
+        assertTrue(service.publishedSession(late, f.student().getEmail()).isGraded());
+        assertFalse(tx.execute(status -> em.find(AssignmentSession.class, unfinished).isGraded()).booleanValue());
+        assertEquals(0, service.publishGrades(f.assignment(), GradePublicationMode.ALL, f.teacher().getEmail()));
+    }
+
+    private UUID addAttempt(Fixture f, Integer finalScore) {
+        return tx.execute(status -> {
+            var session = new AssignmentSession();
+            session.setAssignment(em.getReference(ClassroomAssignment.class, f.assignment()));
+            session.setUser(em.getReference(User.class, f.student().getUserId()));
+            session.setStartedAt(Instant.now());
+            session.setFinalScore(finalScore);
+            if (finalScore != null) session.setFinishedAt(Instant.now());
+            em.persist(session);
+            return session.getSessionId();
+        });
+    }
+
+    private TeacherGradeRequest grade(long revision, int score, String comment) {
+        var request = new TeacherGradeRequest();
+        request.setRevision(revision);
+        request.setTeacherScore(score);
+        request.setTeacherComment(comment);
+        request.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);
+        return request;
     }
     @Test void ownerReadsUnpublishedAnswersButAnotherTeacherAndStudentCannot(){
         var f=fixture(true,false);finish(f);assertTrue(service.getSessionsForAssignment(f.assignment(),f.teacher().getEmail()).getFirst().isResultsAvailable());
@@ -187,6 +259,8 @@ class AssignmentFeedbackPersistenceTest {
         assertEquals(0.0,stats.myAverage());assertEquals(0.0,stats.classAverage());assertEquals(1,stats.completedCount());
         assertEquals(100.0,service.getClassroomStatistics(f.room(),f.teacher().getEmail()).getClassAverage());
         var grade=new TeacherGradeRequest();grade.setRevision(0L);grade.setTeacherScore(75);grade.setScoreChangeReason(TeacherGradeRequest.ScoreChangeReason.MANUAL_REVIEW);service.gradeSession(f.session(),grade,f.teacher().getEmail());
+        assertEquals(0.0,service.getStudentClassroomStats(f.room(),f.student().getEmail()).myAverage());
+        service.publishGrades(f.assignment(), GradePublicationMode.SAVED, f.teacher().getEmail());
         assertEquals(75.0,service.getStudentClassroomStats(f.room(),f.student().getEmail()).myAverage());
     }
     @Test void creationRejectsSecondChanceWithoutFeedback(){

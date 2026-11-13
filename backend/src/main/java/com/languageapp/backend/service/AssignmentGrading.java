@@ -155,25 +155,32 @@ class AssignmentGrading {
             throw new BadRequestException("A pontszám 0 és 100 közötti egész szám, a megjegyzés legfeljebb 4000 karakter, és érvényes mentési verzió szükséges.");
     }
 
-    long publish(AssignmentSession session, TeacherGradeRequest request) {
+    long saveGrade(AssignmentSession session, TeacherGradeRequest request) {
         if (session.getFinishedAt() == null) throw new com.languageapp.backend.exception.ConflictException("Folyamatban lévő próbálkozás még nem értékelhető.");
         if (session.getDraftRevision() != request.getRevision()) throw new com.languageapp.backend.exception.ConflictException(
                 "Az értékelés közben megváltozott. Töltsd be a legfrissebb értékelést, és vesd össze a saját módosításaiddal.");
 
-        Integer previous = session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore();
+        Integer previous = session.getDraftTeacherScore();
+        if (previous == null) previous = session.getTeacherScore();
+        if (previous == null) previous = session.getFinalScore();
         if (!java.util.Objects.equals(previous, request.getTeacherScore()) && request.getScoreChangeReason() == null) {
             throw new BadRequestException("A pontszám módosításához válassz indoklást.");
         }
 
-        session.setTeacherScore(request.getTeacherScore());
-        session.setTeacherComment(request.getTeacherComment());
-        session.setGraded(true);
+        session.setDraftTeacherScore(request.getTeacherScore());
+        session.setDraftTeacherComment(request.getTeacherComment());
         session.setDraftRevision(session.getDraftRevision() + 1);
 
         sessionRepository.save(session);
-        events.notifyAfterCommit(List.of(session.getUser().getEmail()));
-
-        log.info("assignment.published");
         return session.getDraftRevision();
+    }
+
+    void publishGrade(AssignmentSession session) {
+        session.setTeacherScore(session.getDraftTeacherScore());
+        session.setTeacherComment(session.getDraftTeacherComment());
+        session.setDraftTeacherScore(null);
+        session.setDraftTeacherComment(null);
+        session.setGraded(true);
+        session.setDraftRevision(session.getDraftRevision() + 1);
     }
 }

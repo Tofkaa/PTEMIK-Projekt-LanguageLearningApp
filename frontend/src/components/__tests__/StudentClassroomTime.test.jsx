@@ -82,6 +82,30 @@ describe('scheduled classroom assignment', () => {
         expect(assignmentApi.getPublishedSession).toHaveBeenCalledExactlyOnceWith('published', expect.any(AbortSignal));
     });
 
+    it.each([
+        [true, null, 'Közzétett gépi pont: 100%'],
+        [false, null, 'Gép: 100%'],
+        [true, 0, 'Gép: 100%'],
+    ])('shows the available scores (published=%s, teacher score=%s)', async (graded, teacherScore, machineLabel) => {
+        vi.useRealTimers();
+        assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{
+            assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true,
+        }] });
+        const result = { resultsAvailable: true, graded, finalScore: 100, teacherScore, answers: [] };
+        assignmentApi.getMyAssignmentSessions.mockResolvedValue({ data: [{ sessionId: 'result', ...result }] });
+        assignmentApi.getPublishedSession.mockResolvedValue({ data: result });
+        await openClassroom();
+        fireEvent.click(screen.getByRole('tab', { name: /Elvégzett|Lejárt/ }));
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Eredmény megtekintése: Result' })));
+        const modal = within(screen.getByRole('dialog'));
+        expect(modal.getByText(machineLabel)).toBeInTheDocument();
+        if (teacherScore == null) {
+            expect(modal.queryByText(/^Tanár:/)).not.toBeInTheDocument();
+        } else {
+            expect(modal.getByText('Tanár: 0%')).toBeInTheDocument();
+        }
+    });
+
     it('automatically shows published answers and loads the next page without an extra answer button', async () => {
         vi.useRealTimers();
         assignmentApi.getClassroomAssignments.mockResolvedValue({ data: [{ assignmentId: 'assignment', title: 'Result', completed: true, hasGradedSession: true }] });

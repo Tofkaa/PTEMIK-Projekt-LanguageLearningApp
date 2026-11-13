@@ -18,6 +18,8 @@ export const assignmentApi = {
     getPublishedSession: (id, signal) => api.get(`/assignments/sessions/${id}/published`, { signal, skipGlobalError: true }),
     getSubmissionSummary: id => api.get(`/assignments/${id}/submission-summary`),
     gradeSession: (sessionId, data) => api.post(`/assignments/sessions/${sessionId}/grade`, data, { timeout: 15000, skipGlobalError: true }),
+    publishGrades: (assignmentId, mode) => api.post(`/assignments/${assignmentId}/grades/publish`, null,
+        { params: { mode }, timeout: 35000, skipGlobalError: true }),
     getAccommodations: (assignmentId) => api.get(`/assignments/${assignmentId}/accommodations`),
     updateAccommodation: (assignmentId, userId, data) => api.put(`/assignments/${assignmentId}/accommodations/${userId}`, data),
     getSessionTiming: (sessionId) => api.get(`/assignments/sessions/${sessionId}/timing`, { skipGlobalError: true }),

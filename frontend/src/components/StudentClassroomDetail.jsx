@@ -440,11 +440,19 @@ const StudentClassroomDetail = ({ classroom }) => {
                                     <><h5 className="fw-bold text-primary">{idx + 1}. Próbálkozás</h5>
                                     <p role="status">Az eredmény és a részletes visszajelzés a tanári közzététel után lesz elérhető.</p></>
                                 ) : <>
-                                <div className="d-flex justify-content-between align-items-center mb-3 border-bottom border-secondary pb-2">
+                                <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3 border-bottom border-secondary pb-2">
                                     <h5 className="fw-bold m-0 text-primary">{idx + 1}. Próbálkozás</h5>
-                                    <div>
-                                        <Badge bg="secondary" className="fs-6 me-2 shadow-sm">Gép: {session.finalScore}%</Badge>
-                                        <Badge bg={session.teacherScore >= 50 ? "success" : "danger"} className="fs-6 shadow-sm">Tanár: {session.teacherScore}%</Badge>
+                                    <div className="d-flex flex-wrap gap-2">
+                                        {session.finalScore != null && (
+                                            <Badge bg="secondary" className="fs-6 shadow-sm">
+                                                {session.graded && session.teacherScore == null ? 'Közzétett gépi pont' : 'Gép'}: {session.finalScore}%
+                                            </Badge>
+                                        )}
+                                        {session.teacherScore != null && (
+                                            <Badge bg={session.teacherScore >= 50 ? "success" : "danger"} className="fs-6 shadow-sm">
+                                                Tanár: {session.teacherScore}%
+                                            </Badge>
+                                        )}
                                     </div>
                                 </div>
                                 

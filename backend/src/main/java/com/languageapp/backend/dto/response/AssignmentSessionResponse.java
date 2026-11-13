@@ -20,6 +20,7 @@ public class AssignmentSessionResponse {
     private Integer teacherScore;
     private String teacherComment;
     private boolean isGraded;
+    private boolean gradeSaved;
 
     private List<AnswerDetail> answers;
     private Integer timeLimitMinutes;

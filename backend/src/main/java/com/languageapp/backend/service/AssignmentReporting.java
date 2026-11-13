@@ -146,11 +146,19 @@ class AssignmentReporting {
     }
 
     AssignmentSubmissionSummary submissionSummary(UUID id) {
-        var summary=listJdbc.queryForMap("select count(*) as total, coalesce(round(avg(coalesce(teacher_score,final_score))),0) as average, count(*) filter(where is_graded) as published from assignment_sessions where assignment_id=? and finished_at is not null",id);
+        var summary = listJdbc.queryForMap("""
+                select count(*) as total,
+                       coalesce(round(avg(coalesce(draft_teacher_score, teacher_score, final_score))), 0) as average,
+                       count(*) filter (where is_graded) as published,
+                       count(*) filter (where draft_teacher_score is not null) as saved,
+                       count(*) filter (where not is_graded and draft_teacher_score is null and final_score is not null) as automatic
+                from assignment_sessions where assignment_id = ? and finished_at is not null
+                """, id);
         var hardest=listJdbc.queryForList("select answer->>'question' as question,count(*) as count from assignment_sessions s cross join lateral jsonb_array_elements(coalesce(nullif(s.raw_answers,''),'[]')::jsonb) answer where s.assignment_id=? and s.finished_at is not null and answer->>'correct'='false' group by answer->>'question' order by count(*) desc,answer->>'question' asc limit 1",id);
         var item=hardest.isEmpty()?null:hardest.getFirst();
         return new AssignmentSubmissionSummary(((Number)summary.get("total")).longValue(),
                 (java.math.BigDecimal)summary.get("average"),((Number)summary.get("published")).longValue(),
+                ((Number)summary.get("saved")).longValue(), ((Number)summary.get("automatic")).longValue(),
                 item==null?null:new AssignmentSubmissionSummary.HardestQuestion((String)item.get("question"),((Number)item.get("count")).longValue()));
     }
 }

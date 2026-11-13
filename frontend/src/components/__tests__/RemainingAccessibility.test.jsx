@@ -443,7 +443,7 @@ describe('persistent settings feedback and grading', () => {
         origin.focus(); fireEvent.click(origin);
         const dialog = await screen.findByRole('dialog');
         fireEvent.change(within(dialog).getByLabelText('Tanári Megjegyzés (Opcionális)'), { target: { value: 'Szép munka.' } });
-        const publish = within(dialog).getByRole('button', { name: 'Eredmény Publikálása' });
+        const publish = within(dialog).getByRole('button', { name: 'Értékelés mentése' });
         publish.focus(); fireEvent.click(publish); fireEvent.click(publish);
         expect(assignmentApi.gradeSession).toHaveBeenCalledTimes(1);
         expect(publish).toHaveFocus();

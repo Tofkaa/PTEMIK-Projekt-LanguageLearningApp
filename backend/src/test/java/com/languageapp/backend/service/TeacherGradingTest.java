@@ -2,6 +2,7 @@ package com.languageapp.backend.service;
 
 import com.languageapp.backend.dto.request.TeacherGradeRequest;
 import com.languageapp.backend.entity.*;
+import com.languageapp.backend.enums.GradePublicationMode;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
 import org.junit.jupiter.api.*;
@@ -57,7 +58,7 @@ class TeacherGradingTest {
         assertThrows(ForbiddenException.class,()->service.gradeSession(session.getSessionId(),request(70,3),"outsider@example.test"));
         verify(sessions,never()).save(any());verifyNoInteractions(sse);
     }
-    @Test void changedScoreNeedsReasonBeforeItCanBePublished() {
+    @Test void changedScoreNeedsReasonBeforeItCanBeSaved() {
         session.setFinalScore(50);
         var request = request(70, 3);
         request.setScoreChangeReason(null);
@@ -65,16 +66,23 @@ class TeacherGradingTest {
         assertNull(session.getTeacherScore());
         verifyNoInteractions(auditTrail);
     }
-    @Test void staleGradeIsRejectedAndExplicitlyReloadedVersionCanBePublished() {
+    @Test void staleGradeIsRejectedAndExplicitlyReloadedVersionCanBeSaved() {
         assertEquals(4,service.gradeSession(session.getSessionId(),request(70,3),"teacher@example.test"));
         assertThrows(ConflictException.class,()->service.gradeSession(session.getSessionId(),request(80,3),"teacher@example.test"));
-        assertEquals(70,session.getTeacherScore());
+        assertEquals(70,session.getDraftTeacherScore());
         assertEquals(5,service.gradeSession(session.getSessionId(),request(80,4),"teacher@example.test"));
-        assertEquals(80,session.getTeacherScore());verify(sse,times(2)).sendPing("student@example.test");
+        assertEquals(80,session.getDraftTeacherScore());
+        assertNull(session.getTeacherScore());
+        assertFalse(session.isGraded());
+        verify(sse, never()).sendPing("student@example.test");
     }
     @Test void notificationFailureDoesNotTurnASavedGradeIntoAnApplicationError() {
         doThrow(new IllegalStateException("synthetic transport failure")).when(sse).sendPing(anyString());
         assertEquals(4,service.gradeSession(session.getSessionId(),request(100,3),"teacher@example.test"));
+        var assignment = session.getAssignment();
+        when(assignments.findLockedById(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
+        when(sessions.findLockedGradesForPublication(assignment.getAssignmentId(), true, false)).thenReturn(List.of(session));
+        assertEquals(1, service.publishGrades(assignment.getAssignmentId(), GradePublicationMode.SAVED, "teacher@example.test"));
         assertTrue(session.isGraded());assertEquals(100,session.getTeacherScore());
     }
 }

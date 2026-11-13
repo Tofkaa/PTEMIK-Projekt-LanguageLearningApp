@@ -48,6 +48,11 @@ public class AssignmentSession {
     @Column(name = "teacher_comment", columnDefinition = "TEXT")
     private String teacherComment;
 
+    private Integer draftTeacherScore;
+
+    @Column(columnDefinition = "TEXT")
+    private String draftTeacherComment;
+
     @Column(name = "is_graded", columnDefinition = "boolean default false")
     private boolean isGraded = false;
 
@@ -61,7 +66,7 @@ public class AssignmentSession {
     private String allocatedAudioExercises;
     @Column(columnDefinition = "TEXT")
     private String draftState;
-    /** Input revision while open; publication revision after the attempt is finished. */
+    /** Input revision while open; grading revision after the attempt is finished. */
     @Column(nullable = false, columnDefinition = "bigint default 0")
     private long draftRevision;
     private Instant draftSavedAt;

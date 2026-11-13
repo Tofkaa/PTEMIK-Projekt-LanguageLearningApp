@@ -9,12 +9,18 @@ import ListToolbar from '../components/ListToolbar';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { Container, Card, Button, Badge, Table, Modal, Form, Spinner, Row, Col, Alert } from 'react-bootstrap';
+import { Container, Card, Button, Badge, Table, Modal, Form, Spinner, Row, Col, Alert, Dropdown } from 'react-bootstrap';
 import { assignmentApi } from '../services/assignmentApi';
 import { formatToLocalDisplay, parseServerDate } from '../utils/dateUtils';
 import ExercisePreviewCard from '../components/ExercisePreviewCard';
 import LanguageText from '../components/LanguageText';
 import LearningFeedback from '../components/LearningFeedback';
+
+const publicationModes = [
+    { mode: 'ALL', label: 'Összes eredmény', description: 'A mentett tanári értékelések és az átnézésre váró beadások gépi eredményei kerülnek ki.' },
+    { mode: 'SAVED', label: 'Csak a mentett értékelések', description: 'A mentett tanári értékelések kerülnek ki. Az átnézésre váró beadások később is közzétehetők.' },
+    { mode: 'AUTOMATIC', label: 'Csak a gépi eredmények', description: 'Az átnézésre váró beadások gépi eredményei kerülnek ki. A mentett értékeléseket külön közzéteheted.' },
+];
 
 /**
  * @component
@@ -48,6 +54,14 @@ const AssignmentSubmissions = () => {
     const [latestGrade, setLatestGrade] = useState(null);
     const gradingView = useRef(0);
     const [feedback, setFeedback] = useState(null);
+    const [publication, setPublication] = useState(null);
+    const [isPublishing, setIsPublishing] = useState(false);
+    const [publicationError, setPublicationError] = useState('');
+    const publicationCounts = {
+        ALL: (summary?.saved ?? 0) + (summary?.automatic ?? 0),
+        SAVED: summary?.saved ?? 0,
+        AUTOMATIC: summary?.automatic ?? 0,
+    };
 
     /**
      * Calculates if the student's submission is late, and if it is, by how much
@@ -173,15 +187,34 @@ const AssignmentSubmissions = () => {
                 revision: selectedSession.gradingRevision ?? 0
             });
             setSessions(previous => previous.map(session => session.sessionId === selectedSession.sessionId
-                ? { ...session, teacherScore: score, teacherComment: gradeForm.teacherComment, graded: true,
+                ? { ...session, teacherScore: score, teacherComment: gradeForm.teacherComment, gradeSaved: true,
                     gradingRevision: response.data?.gradingRevision ?? (selectedSession.gradingRevision ?? 0) + 1 } : session));
-            setFeedback({ type: 'success', msg: `Az értékelés publikálva: ${selectedSession.studentName}.` });
+            setFeedback({ type: 'success', msg: `Az értékelés mentve: ${selectedSession.studentName}.` });
             setIsGradingModalOpen(false);
         } catch (error) {
             if (error.response?.status === 409) setGradeConflict(true);
             setGradeError(error.response?.data?.message || 'Nem sikerült elmenteni az értékelést. A pontszám és a megjegyzés megmaradt; próbáld újra!');
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handlePublish = async () => {
+        if (!publication || isPublishing) return;
+        setIsPublishing(true);
+        setPublicationError('');
+        try {
+            const { data } = await assignmentApi.publishGrades(assignmentId, publication.mode);
+            setPublication(null);
+            setFeedback({ type: data.published ? 'success' : 'info', msg: data.published
+                ? `${data.published} eredmény közzétéve.`
+                : 'Jelenleg nincs közzétehető eredmény ebben a csoportban.' });
+            setSummary(null);
+            list.reload();
+        } catch (error) {
+            setPublicationError(error.response?.data?.message || 'A közzétételt nem sikerült visszaigazolni. Próbáld újra!');
+        } finally {
+            setIsPublishing(false);
         }
     };
 
@@ -236,6 +269,20 @@ const AssignmentSubmissions = () => {
                 </Col>
             </Row>
 
+            <Dropdown className="mb-3">
+                <Dropdown.Toggle variant="success" disabled={!publicationCounts.ALL || list.pending || Boolean(summaryError)}>
+                    Eredmények közzététele
+                </Dropdown.Toggle>
+                <Dropdown.Menu>
+                    {publicationModes.map(option => (
+                        <Dropdown.Item as="button" key={option.mode} disabled={!publicationCounts[option.mode]}
+                            onClick={() => { setPublicationError(''); setPublication(option); }}>
+                            {option.label} ({publicationCounts[option.mode]})
+                        </Dropdown.Item>
+                    ))}
+                </Dropdown.Menu>
+            </Dropdown>
+
             <Card className="bg-dark text-light border-secondary shadow-lg">
                 <Card.Body className="p-0">
                     <div className="table-responsive" role="region" tabIndex={0} aria-label="Beadások, görgethető táblázat">
@@ -257,6 +304,8 @@ const AssignmentSubmissions = () => {
                             ) : (
                                 sessions.map(session => {
                                     const lateString = getLateInfo(session);
+                                    const canModifyGrade = session.graded || session.gradeSaved;
+                                    const gradeAction = canModifyGrade ? 'Módosítás' : 'Értékelés';
 
                                     return (
                                         <tr key={session.sessionId} className="align-middle">
@@ -281,11 +330,15 @@ const AssignmentSubmissions = () => {
                                                 )}
                                             </td>
                                             <td className="text-center">
-                                                {session.graded ? <Badge bg="info">Publikálva</Badge> : <Badge bg="warning" text="dark">Várakozik</Badge>}
+                                                {session.gradeSaved
+                                                    ? <Badge bg="success">{session.graded ? 'Módosítás mentve' : 'Értékelés mentve'}</Badge>
+                                                    : session.graded ? <Badge bg="info">Publikálva</Badge>
+                                                        : <Badge bg="warning" text="dark">Átnézésre vár</Badge>}
                                             </td>
                                             <td className="text-end">
-                                                <Button aria-label={`${session.graded ? 'Módosítás' : 'Értékelés'}: ${session.studentName}, ${formatToLocalDisplay(session.finishedAt)}`} variant={session.graded ? "outline-info" : "primary"} size="sm" onClick={() => openGradingModal(session)}>
-                                                    {session.graded ? 'Módosítás' : 'Értékelés'}
+                                                <Button aria-label={`${gradeAction}: ${session.studentName}, ${formatToLocalDisplay(session.finishedAt)}`}
+                                                    variant={canModifyGrade ? "outline-info" : "primary"} size="sm" onClick={() => openGradingModal(session)}>
+                                                    {gradeAction}
                                                 </Button>
                                             </td>
                                         </tr>
@@ -299,6 +352,23 @@ const AssignmentSubmissions = () => {
             </Card>
 
             <ListNavigation list={list} label="Beadások" disabled={isGradingModalOpen} />
+            <Modal show={Boolean(publication)} onHide={() => { if (!isPublishing) setPublication(null); }}
+                aria-labelledby="grade-publication-title" centered contentClassName="bg-dark text-light border-secondary">
+                <Modal.Header closeButton={!isPublishing} closeLabel="Közzététel bezárása">
+                    <Modal.Title as="h2" id="grade-publication-title">{publication?.label}</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    <LearningFeedback error={publicationError} />
+                    <p>{publication?.description}</p>
+                    <p className="mb-0">Közzétehető eredmények a legutóbbi összesítés szerint: {publicationCounts[publication?.mode]}.</p>
+                </Modal.Body>
+                <Modal.Footer>
+                    <Button variant="outline-secondary" disabled={isPublishing} onClick={() => setPublication(null)}>Mégse</Button>
+                    <Button variant="success" disabled={isPublishing} onClick={handlePublish}>
+                        {isPublishing && <Spinner size="sm" aria-hidden="true" className="me-2" />}Közzététel
+                    </Button>
+                </Modal.Footer>
+            </Modal>
             {/* GRADING MODAL */}
             <Modal show={isGradingModalOpen} onHide={closeGradingModal} aria-labelledby="grading-modal-title" size="lg" centered contentClassName="bg-dark text-light border-secondary">
                 <Modal.Header closeButton closeLabel="Értékelés bezárása" className="border-secondary">
@@ -312,8 +382,8 @@ const AssignmentSubmissions = () => {
                         {(gradeConflict || latestGrade || isReloadingGrade) && <div className="mb-3">
                             <Button variant="outline-info" onClick={reloadLatestGrade} aria-busy={isReloadingGrade}
                                 aria-disabled={isReloadingGrade || isSubmitting}>Legfrissebb értékelés betöltése</Button>
-                            {latestGrade && <section className="border rounded p-3 mt-2" aria-label="Legfrissebb publikált értékelés">
-                                <p role="status">A legfrissebb értékelést betöltöttük. A saját mezőid megmaradtak; összevetés után újra publikálhatsz.</p>
+                            {latestGrade && <section className="border rounded p-3 mt-2" aria-label="Legfrissebb értékelés">
+                                <p role="status">A legfrissebb értékelést betöltöttük. A saját mezőid megmaradtak, így összevetés után mentheted a módosításaidat.</p>
                                 <p>Legutóbbi pontszám: {latestGrade.teacherScore ?? latestGrade.finalScore}%</p>
                                 <p style={{ whiteSpace: 'pre-wrap' }}>{latestGrade.teacherComment || 'Nincs tanári megjegyzés.'}</p>
                             </section>}
@@ -438,7 +508,7 @@ const AssignmentSubmissions = () => {
                     <Modal.Footer className="border-secondary">
                         <Button variant="outline-secondary" onClick={closeGradingModal} disabled={isSubmitting}>Mégse</Button>
                         <Button variant="success" type="submit" className="fw-bold px-4" aria-disabled={isSubmitting || isReloadingGrade || gradeConflict} aria-busy={isSubmitting}>
-                            {isSubmitting && <Spinner size="sm" aria-hidden="true" className="me-2" />}Eredmény Publikálása
+                            {isSubmitting && <Spinner size="sm" aria-hidden="true" className="me-2" />}Értékelés mentése
                         </Button>
                     </Modal.Footer>
                 </Form>

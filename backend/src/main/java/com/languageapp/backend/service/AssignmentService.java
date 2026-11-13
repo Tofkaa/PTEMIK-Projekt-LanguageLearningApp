@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 import com.languageapp.backend.dto.request.ExerciseSubmission;
+import com.languageapp.backend.enums.GradePublicationMode;
 import com.languageapp.backend.enums.MembershipStatus;
 import java.time.Instant;
 import java.time.Clock;
@@ -436,9 +437,11 @@ public class AssignmentService {
             catch (Exception invalid) { log.warn("Saved assignment answers could not be decoded."); }
         }
         var timing = this.timing.timingResponse(s);
+        boolean gradeSaved = !ownResult && s.getDraftTeacherScore() != null;
         return new AssignmentSessionResponse(s.getSessionId(), s.getUser().getName(), s.getUser().getEmail(),
                 s.getStartedAt(), s.getFinishedAt(), visible ? s.getFinalScore() : null,
-                visible ? s.getTeacherScore() : null, visible ? s.getTeacherComment() : null, s.isGraded(),
+                !visible ? null : gradeSaved ? s.getDraftTeacherScore() : s.getTeacherScore(),
+                !visible ? null : gradeSaved ? s.getDraftTeacherComment() : s.getTeacherComment(), s.isGraded(), gradeSaved,
                 answers, timing.timeLimitMinutes(), timing.deadline(), s.getDraftRevision(), visible,
                 ownResult ? s.getStreakAwardedDay() : null);
     }
@@ -458,7 +461,16 @@ public class AssignmentService {
         args.put("minutes",timing.positiveLimit(assignment.getTimeLimitMinutes()));args.put("until",assignment.getAvailableUntil()==null?null:assignment.getAvailableUntil().toString());
         String from="(select x.*,case when x.timing_initialized then x.effective_time_limit_minutes else cast(:minutes as integer) end as page_minutes,case when x.timing_initialized then x.effective_available_until else cast(:until as timestamptz) end as page_until from assignment_sessions x where x.assignment_id=:assignment) s join users u on u.user_id=s.user_id";
         String streakField = teacher ? "" : ",'streakAwardedDay',s.streak_awarded_day";
-        String fields="jsonb_build_object('sessionId',s.session_id,'studentName',u.name,'studentEmail',u.email,'startedAt',s.started_at,'finishedAt',s.finished_at,'finalScore',case when "+visible+" then s.final_score end,'teacherScore',case when "+visible+" then s.teacher_score end,'teacherComment',case when "+visible+" then s.teacher_comment end,'graded',s.is_graded,'answers','[]'::jsonb,'timeLimitMinutes',s.page_minutes,'submissionDeadline',least(s.page_until,s.started_at+s.page_minutes*interval '1 minute'),'gradingRevision',s.draft_revision,'resultsAvailable',"+visible+streakField+")::text";
+        String gradeSaved = teacher ? "s.draft_teacher_score is not null" : "false";
+        String fields = """
+                jsonb_build_object('sessionId',s.session_id,'studentName',u.name,'studentEmail',u.email,
+                    'startedAt',s.started_at,'finishedAt',s.finished_at,'finalScore',case when %s then s.final_score end,
+                    'teacherScore',case when %s then s.draft_teacher_score when %s then s.teacher_score end,
+                    'teacherComment',case when %s then s.draft_teacher_comment when %s then s.teacher_comment end,
+                    'graded',s.is_graded,'gradeSaved',%s,'answers','[]'::jsonb,'timeLimitMinutes',s.page_minutes,
+                    'submissionDeadline',least(s.page_until,s.started_at+s.page_minutes*interval '1 minute'),
+                    'gradingRevision',s.draft_revision,'resultsAvailable',%s%s)::text
+                """.formatted(visible, gradeSaved, visible, gradeSaved, visible, gradeSaved, visible, streakField);
         return cursorLists.page(from,
                 "s.assignment_id=:assignment and s.finished_at is not null" + (teacher?"":" and s.user_id=:owner")
                         +" and (lower(u.name) like :q escape '!' or lower(u.email) like :q escape '!') and (:state='ALL' or s.is_graded=(:state='GRADED'))",
@@ -467,7 +479,7 @@ public class AssignmentService {
                     return new AssignmentSessionResponse(row.id(),n.path("studentName").asText(),n.path("studentEmail").asText(),
                             Instant.parse(n.path("startedAt").asText()),Instant.parse(n.path("finishedAt").asText()),
                             nullableInt(n,"finalScore"),nullableInt(n,"teacherScore"),n.path("teacherComment").isNull()?null:n.path("teacherComment").asText(),
-                            n.path("graded").asBoolean(),List.of(),nullableInt(n,"timeLimitMinutes"),
+                            n.path("graded").asBoolean(),n.path("gradeSaved").asBoolean(),List.of(),nullableInt(n,"timeLimitMinutes"),
                             n.path("submissionDeadline").isNull()?null:Instant.parse(n.path("submissionDeadline").asText()),n.path("gradingRevision").asLong(),n.path("resultsAvailable").asBoolean(),
                             n.hasNonNull("streakAwardedDay") ? java.time.LocalDate.parse(n.path("streakAwardedDay").asText()) : null);
                 });
@@ -516,7 +528,7 @@ public class AssignmentService {
     }
 
     /**
-     * Saves the teacher's manual evaluation for a specific session and marks it as graded.
+     * Saves the teacher's manual evaluation as a private draft.
      *
      * @param sessionId    The UUID of the session being graded.
      * @param request      The {@link TeacherGradeRequest} containing score and optional comments.
@@ -533,11 +545,40 @@ public class AssignmentService {
         }
 
         var before = gradeState(session);
-        long revision = grading.publish(session, request);
+        long revision = grading.saveGrade(session, request);
         auditTrail.successForSubject(session.getAssignment().getClassroom().getTeacher().getUserId(),
-                "ASSIGNMENT_GRADE_PUBLISHED", "ASSIGNMENT_SESSION", sessionId, session.getUser().getUserId(),
+                "ASSIGNMENT_GRADE_SAVED", "ASSIGNMENT_SESSION", sessionId, session.getUser().getUserId(),
                 before, gradeState(session), request.getScoreChangeReason() == null ? null : request.getScoreChangeReason().name());
+        events.notifyAfterCommit(List.of(teacherEmail));
         return revision;
+    }
+
+    @Transactional(timeout = 30)
+    public int publishGrades(UUID assignmentId, GradePublicationMode mode, String teacherEmail) {
+        // Take the assignment lock first, as in submission and individual grading.
+        // This keeps the selection stable against concurrent saves, submissions and publication.
+        ClassroomAssignment assignment = assignmentRepository.findLockedById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        User teacher = assignment.getClassroom().getTeacher();
+        if (!teacher.getEmail().equals(teacherEmail)) {
+            throw new ForbiddenException("Nincs jogosultságod közzétenni ezeket az értékeléseket.");
+        }
+
+        var sessions = sessionRepository.findLockedGradesForPublication(
+                assignmentId, mode != GradePublicationMode.AUTOMATIC, mode != GradePublicationMode.SAVED);
+        List<String> recipients = new ArrayList<>();
+        for (AssignmentSession session : sessions) {
+            var before = gradeState(session);
+            grading.publishGrade(session);
+            auditTrail.successForSubject(teacher.getUserId(), "ASSIGNMENT_GRADE_PUBLISHED", "ASSIGNMENT_SESSION",
+                    session.getSessionId(), session.getUser().getUserId(), before, gradeState(session), mode.name());
+            recipients.add(session.getUser().getEmail());
+        }
+        if (!sessions.isEmpty()) {
+            recipients.add(teacherEmail);
+            events.notifyAfterCommit(recipients);
+        }
+        return sessions.size();
     }
 
     private Map<String, Object> gradeState(AssignmentSession session) {
@@ -546,6 +587,7 @@ public class AssignmentService {
         state.put("finishedAt", session.getFinishedAt());
         state.put("finalScore", session.getFinalScore());
         state.put("teacherScore", session.getTeacherScore());
+        state.put("draftTeacherScore", session.getDraftTeacherScore());
         state.put("effectiveScore", session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore());
         state.put("graded", session.isGraded());
         state.put("revision", session.getDraftRevision());
