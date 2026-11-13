@@ -168,7 +168,7 @@ class AssignmentConcurrencyPersistenceTest {
             var submit=pool.submit(()->{await(go);service.submitAssignment(u.session,submit(f,1,"wrong"),u.email);});
             var expiry=pool.submit(()->{await(go);service.closeExpiredSession(u.session);});go.countDown();submit.get(10,TimeUnit.SECONDS);expiry.get(10,TimeUnit.SECONDS);
         }finally{go.countDown();pool.shutdownNow();}
-        var result=sessions.findById(u.session).orElseThrow();assertEquals(NOW.plusSeconds(600),result.getFinishedAt());assertEquals(100,result.getFinalScore());verify(streak,times(1)).updateActivity(any(User.class));
+        var result=sessions.findById(u.session).orElseThrow();assertEquals(NOW.plusSeconds(600),result.getFinishedAt());assertEquals(100,result.getFinalScore());verify(streak,times(1)).updateActivity(any(User.class), eq(NOW.plusSeconds(600)));
     }
 
     @Test void independentFinalSubmissionsDoNotExcludeEachOther() throws Exception {

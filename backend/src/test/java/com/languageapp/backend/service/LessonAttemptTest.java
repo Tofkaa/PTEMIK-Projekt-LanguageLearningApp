@@ -100,7 +100,7 @@ class LessonAttemptTest {
         assertTrue(response.isLessonMastered()); assertTrue(response.isTopicMastered());
         assertEquals(20, response.getXpEarned()); assertEquals(20, user.getXp());
         assertSame(response, evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, request));
-        verify(results, times(1)).save(any()); verify(streak, times(1)).updateActivity(user);
+        verify(results, times(1)).save(any()); verify(streak, times(1)).updateActivity(eq(user), any());
         var captured = ArgumentCaptor.forClass(Result.class); verify(results).save(captured.capture());
         assertTrue(captured.getValue().isManualPractice());
     }

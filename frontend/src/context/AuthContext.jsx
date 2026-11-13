@@ -5,6 +5,8 @@ import axios from 'axios';
 import api from '../services/api';
 import { vocabularyApi } from '../services/vocabularyApi';
 import { userApi } from '../services/userApi';
+import { parseServerDate } from '../utils/dateUtils';
+import { streakDay, streakDisplay } from '../utils/streak';
 import { authSnapshot, beginAuthentication, endSession, getAccessToken, getAuthEpoch, isCurrentAuth,
     queueAuthCookieOperation, requireCurrentAuth, storeAccessToken, subscribeAuth } from '../services/authSession';
 
@@ -15,6 +17,11 @@ const courseKey = value => JSON.stringify([value?.userId, value?.activeCourseId,
 const mergeProfile = (current, data) => {
     if (!current) return { ...data, activeCourseRevision: revision(data) };
     const next = { ...current, ...data };
+    if (data.streakStatus && (parseServerDate(data.streakStatus.serverNow)?.getTime() ?? 0)
+            < (parseServerDate(current.streakStatus?.serverNow)?.getTime() ?? 0)) {
+        next.streakStatus = current.streakStatus;
+        next.streak = current.streak;
+    }
     if (data.activeCourseId && data.activeCourseId !== current.activeCourseId && data.activeCourseRevision >= revision(current)) {
         next.activeCourseName = data.activeCourseName;
         next.activeCourseFlagUrl = data.activeCourseFlagUrl;
@@ -47,12 +54,18 @@ export const AuthProvider = ({ children }) => {
     const courseRequest = useRef(0);
     const courseQueue = useRef(Promise.resolve());
     const profileFlight = useRef(null);
+    const [streakClock, setStreakClock] = useState(() => Date.now());
 
     const publishProfile = useCallback((data, snapshot) => {
         if (!data || !isCurrentAuth(snapshot)) return null;
         const current = userRef.current;
         if (current?.userId && data.userId && current.userId !== data.userId) return null;
         const next = mergeProfile(current, data);
+        if (next.streakStatus && next.streakStatus !== current?.streakStatus) {
+            const receivedAt = Date.now();
+            next.streakClockOffset = (parseServerDate(next.streakStatus.serverNow)?.getTime() ?? receivedAt) - receivedAt;
+            setStreakClock(receivedAt);
+        }
         if (courseKey(current) !== courseKey(next)) { ++vocabularyRequest.current; setVocabularyMap({}); }
         userRef.current = next;
         setUser(next);
@@ -70,17 +83,18 @@ export const AuthProvider = ({ children }) => {
                 console.error('Hiba a szótérkép betöltésekor:', safeError(error));
         }
     }, []);
-    const refreshProfile = useCallback(() => {
+    const refreshProfile = useCallback((afterSubmission = false) => {
         const snapshot = authSnapshot();
         if (!snapshot.token || !userRef.current?.userId) return Promise.resolve(false);
-        if (profileFlight.current?.epoch === snapshot.epoch) return profileFlight.current.promise;
+        if (!afterSubmission && profileFlight.current?.epoch === snapshot.epoch)
+            return profileFlight.current.promise;
         const promise = (async () => {
             try {
                 const response = await api.get('/users/me', { skipGlobalError: true });
                 if (!isCurrentAuth(snapshot)) return false;
                 const next = publishProfile(response?.data, snapshot);
                 if (!next) return false;
-                await fetchVocabularyMap(snapshot, next);
+                if (!afterSubmission) await fetchVocabularyMap(snapshot, next);
                 return true;
             } catch (error) {
                 if (isCurrentAuth(snapshot) && [401, 403].includes(error.response?.status)) endSession(snapshot.epoch);
@@ -91,6 +105,31 @@ export const AuthProvider = ({ children }) => {
         void promise.finally(() => { if (profileFlight.current?.promise === promise) profileFlight.current = null; });
         return promise;
     }, [publishProfile, fetchVocabularyMap]);
+    const refreshStreak = useCallback(() => refreshProfile(true), [refreshProfile]);
+
+    useEffect(() => {
+        const nextDay = parseServerDate(user?.streakStatus?.nextDayAt)?.getTime();
+        if (!nextDay) return;
+        const offset = user.streakClockOffset || 0;
+        const updateClock = () => setStreakClock(Date.now());
+        let active = true;
+        let timer;
+        const rollOver = async () => {
+            updateClock();
+            if (!await refreshStreak() && active) timer = window.setTimeout(rollOver, 60_000);
+        };
+        timer = window.setTimeout(rollOver, Math.max(0, nextDay - (Date.now() + offset)));
+        window.addEventListener('focus', updateClock);
+        window.addEventListener('online', rollOver);
+        document.addEventListener('visibilitychange', updateClock);
+        return () => {
+            active = false;
+            window.clearTimeout(timer);
+            window.removeEventListener('focus', updateClock);
+            window.removeEventListener('online', rollOver);
+            document.removeEventListener('visibilitychange', updateClock);
+        };
+    }, [user?.streakStatus, user?.streakClockOffset, refreshStreak]);
     const checkLoggedInUser = useCallback(async () => {
         const snapshot = authSnapshot();
         setStartupError(false);
@@ -249,7 +288,10 @@ export const AuthProvider = ({ children }) => {
         <button type="button" className="btn btn-outline-secondary" onClick={() => logout()}>Kijelentkezés</button>
     </main>;
 
-    return <AuthContext.Provider value={{ user, setUser: updateCurrentUser, login, authenticate, completeOAuthLogin, completeTotp,
+    const serverTime = streakClock + (user?.streakClockOffset || 0);
+    const streak = streakDisplay(user?.streakStatus, user?.streak, serverTime);
+    return <AuthContext.Provider value={{ user, streak, streakToday: streakDay(serverTime), refreshStreak,
+        setUser: updateCurrentUser, login, authenticate, completeOAuthLogin, completeTotp,
         logout, vocabularyMap, refreshVocabulary: () => fetchVocabularyMap(authSnapshot()), changeLanguage, updateProfile, syncXp, syncCourseSelection }}>{children}</AuthContext.Provider>;
 };
 

@@ -17,6 +17,7 @@ import { useNotifications } from '../context/NotificationContext.jsx';
 import CryptoJS from 'crypto-js';
 import ClickableText from '../components/ClickableText.jsx';
 import LearningFeedback from '../components/LearningFeedback.jsx';
+import StreakCelebration from '../components/StreakCelebration';
 import LanguageText from '../components/LanguageText.jsx';
 import TranslationHint from '../components/TranslationHint.jsx';
 import DurationText from '../components/DurationText.jsx';
@@ -40,7 +41,7 @@ const generateHash = (input) => {
 const LessonPlayer = () => {
     const { id: lessonId } = useParams();
     const navigate = useNavigate();
-    const { user, updateProfile } = useAuth();
+    const { user, updateProfile, refreshStreak } = useAuth();
 
     const [searchParams] = useSearchParams();
     const challengeId = searchParams.get('challengeId');
@@ -278,8 +279,10 @@ const LessonPlayer = () => {
                 refreshNotifications();
             }
             
-            try {
-                const userResponse = await api.get('/users/me'); 
+            if (refreshStreak) {
+                void refreshStreak();
+            } else try {
+                const userResponse = await api.get('/users/me');
                 await updateProfile(userResponse.data);
             } catch (fetchErr) {
                 console.warn("Failed to fetch fresh profile, initiating fallback update:", safeError(fetchErr));
@@ -325,6 +328,7 @@ const LessonPlayer = () => {
                     </div>
                     <h1 ref={headingRef} tabIndex={-1} className="fw-bold display-5 mb-2">{isPassed ? 'Sikeres Lecke!' : 'Gyakorolj még egy kicsit!'}</h1>
                     <EarnedAchievements awards={lessonResult.newAchievements} />
+                    <StreakCelebration awardedDay={lessonResult.streakAwardedDay} />
                     <p className="text-light opacity-75 fs-5 fst-italic">"{lessonResult.feedback}"</p>
                     {(lessonResult.lessonMastered || lessonResult.topicMastered) && <div className="border border-success rounded p-3 mt-3">
                         <h2 className="h4">{lessonResult.topicMastered ? 'Témakörmastery teljesítve!' : 'Leckemastery teljesítve!'}</h2>

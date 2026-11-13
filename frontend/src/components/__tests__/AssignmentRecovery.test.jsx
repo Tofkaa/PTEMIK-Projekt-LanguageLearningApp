@@ -8,7 +8,7 @@ vi.mock('../../services/assignmentApi', () => ({ assignmentApi: {
     getSession: vi.fn(), saveDraft: vi.fn(), getSessionTiming: vi.fn(), submitAssignment: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { post: vi.fn() } }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { activeCourseCode: 'en' }, vocabularyMap: {} }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 'streak-recovery', activeCourseCode: 'en' }, vocabularyMap: {} }) }));
 const NOW = Date.parse('2026-10-24T16:00:00Z');
 const items = ['one', 'two'].map(exerciseId => ({ exerciseId, type: 'TRANSLATION', content: { question: exerciseId, answerLang: 'en' } }));
 let server;
@@ -89,17 +89,25 @@ it('blocks stale-tab overwrites and requires deliberate loading of the server st
 });
 
 it('shows completion when a delayed autosave reports server-side deadline finalization', async () => {
+    server.sessionData.timing.streakAwardedDay = '2026-10-24';
     assignmentApi.saveDraft.mockResolvedValue({ data: { revision: 0, timing: { ...server.sessionData.timing, finished:true } } });
-    await open(); type('unconfirmed late edit'); await advance(600);
+    await open(); type('unconfirmed late edit'); await advance(600); await advance(50);
     expect(screen.getByRole('heading', { name: 'Sikeres Beküldés!' })).toHaveFocus();
+    expect(screen.getByText('Teljesítetted a mai napi sorozatot!')).toBeInTheDocument();
     expect(assignmentApi.submitAssignment).not.toHaveBeenCalled();
+    server.sessionData.timing.finished = true;
+    cleanup();
+    await open(); await advance(50);
+    expect(screen.queryByText('Teljesítetted a mai napi sorozatot!')).not.toBeInTheDocument();
 });
 
 it('opens an already finished attempt as a summary and never submits or saves again', async () => {
     server.sessionData.timing.finished = true;
+    server.sessionData.timing.streakAwardedDay = '2026-10-23';
     server.sessionData.exercises = [];
     await open(); await advance(10000);
     expect(screen.getByRole('heading', { name: 'Sikeres Beküldés!' })).toBeInTheDocument();
+    expect(screen.queryByText('Teljesítetted a mai napi sorozatot!')).not.toBeInTheDocument();
     expect(assignmentApi.submitAssignment).not.toHaveBeenCalled(); expect(assignmentApi.saveDraft).not.toHaveBeenCalled();
 });
 

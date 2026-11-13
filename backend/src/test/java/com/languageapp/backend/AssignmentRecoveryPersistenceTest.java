@@ -101,7 +101,7 @@ class AssignmentRecoveryPersistenceTest {
         try {var a=pool.submit(finish);var b=pool.submit(finish);start.countDown();assertTrue(a.get(20,TimeUnit.SECONDS));assertTrue(b.get(20,TimeUnit.SECONDS));}
         finally {pool.shutdownNow();}
         assertNotNull(sessions.findById(f.session()).orElseThrow().getFinishedAt());
-        verify(streak,times(1)).updateActivity(any());verify(sse,times(1)).sendPing(any());
+        verify(streak,times(1)).updateActivity(any(), any());verify(sse,times(1)).sendPing(any());
     }
     @Test void expiredAttemptUsesPersistedDraftAndLogicalDeadlineWithoutBrowser() {
         Fixture f=fixture();service.saveDraft(f.session(),draft(f),f.email());

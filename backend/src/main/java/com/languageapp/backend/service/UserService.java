@@ -67,6 +67,7 @@ public class UserService {
         log.debug("profile.read_requested");
 
         User user = getUserByEmail(email);
+        var streak = StreakService.status(user, clock.instant());
 
         return UserResponse.builder()
                 .userId(user.getUserId())
@@ -74,7 +75,8 @@ public class UserService {
                 .name(user.getName())
                 .role(user.getRole())
                 .xp(user.getXp())
-                .streak(user.getStreak())
+                .streak(streak.days())
+                .streakStatus(streak)
                 .preferredDifficulty(user.getPreferredDifficulty().name())
                 .userTag(user.getUserTag())
                 .friendCode(user.getFriendCode())

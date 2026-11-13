@@ -112,12 +112,11 @@ public class AssignmentController {
      * Student submits the final results for an assignment.
      */
     @PostMapping("/sessions/{sessionId}/submit")
-    public ResponseEntity<Void> submitAssignment(
+    public ResponseEntity<AssignmentTimingResponse> submitAssignment(
             @PathVariable UUID sessionId,
             @Valid @RequestBody AssignmentSubmitRequest request,
             Authentication auth) {
-        assignmentService.submitAssignment(sessionId, request, auth.getName());
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(assignmentService.submitAssignment(sessionId, request, auth.getName()));
     }
 
     @DeleteMapping("/{id}")

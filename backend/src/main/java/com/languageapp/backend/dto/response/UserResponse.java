@@ -23,6 +23,7 @@ public class UserResponse {
     private Role role;
     private int xp;
     private int streak;
+    private StreakStatus streakStatus;
     private String preferredDifficulty;
     private String userTag;
     private String friendCode;

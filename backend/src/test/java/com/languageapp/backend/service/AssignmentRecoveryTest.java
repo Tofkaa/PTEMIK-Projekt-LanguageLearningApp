@@ -49,11 +49,14 @@ class AssignmentRecoveryTest {
         session.setStartedAt(now.minusSeconds(60));
         member = new ClassroomMember(); member.setUser(student); member.setClassroom(room); member.setStatus(MembershipStatus.ACCEPTED);
         lenient().when(sessionRepository.findAssignmentId(session.getSessionId())).thenReturn(Optional.of(assignment.getAssignmentId()));
+        lenient().when(sessionRepository.findStudentId(session.getSessionId())).thenReturn(Optional.of(student.getUserId()));
+        lenient().when(userRepository.findForLearningUpdate(student.getUserId())).thenReturn(Optional.of(student));
         lenient().when(sessionRepository.findLockedById(session.getSessionId())).thenReturn(Optional.of(session));
         lenient().when(sessionRepository.findLockedStudentAttempts(assignment.getAssignmentId(),student.getUserId())).thenReturn(List.of(session));
         lenient().when(sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(assignment.getAssignmentId(),student.getUserId())).thenReturn(List.of(session));
         lenient().when(assignmentRepository.findForStudentWork(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
         lenient().when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        lenient().when(userRepository.findByEmailForAuthentication(student.getEmail())).thenReturn(Optional.of(student));
         lenient().when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(room.getClassroomId(),student.getUserId())).thenReturn(Optional.of(member));
         lenient().when(evaluationService.calculateEvaluationDetails(any(),any(),any())).thenReturn(new EvaluationService.EvaluationDetails(1,0));
     }
@@ -130,7 +133,7 @@ class AssignmentRecoveryTest {
         service.submitAssignment(session.getSessionId(),submit("different"),student.getEmail());
         service.closeExpiredSession(session.getSessionId());
         verify(evaluationService,times(1)).calculateEvaluationDetails(any(),any(),any());
-        verify(streakService,times(1)).updateActivity(student);
+        verify(streakService,times(1)).updateActivity(student, now);
         verify(sseService,times(1)).sendPing("teacher@example.test");
     }
     @Test void unrelatedAndDuplicateExercisesAreRejectedBeforeEvaluation() {
@@ -149,9 +152,26 @@ class AssignmentRecoveryTest {
     @Test void backgroundExpiryFinalizesWithoutAnOpenBrowserAndWithoutLateChanges() {
         service.saveDraft(session.getSessionId(),draft(),student.getEmail());
         when(clock.instant()).thenReturn(now.plusSeconds(600));
+        var day = java.time.LocalDate.ofInstant(now.plusSeconds(540), java.time.ZoneId.of("Europe/Budapest"));
+        when(streakService.updateActivity(student, now.plusSeconds(540))).thenReturn(day);
         service.closeExpiredSession(session.getSessionId());
         assertEquals(now.plusSeconds(540),session.getFinishedAt());
         assertTrue(session.getRawAnswers().contains("saved apple"));
+        assertEquals(day, service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getTiming().streakAwardedDay());
+    }
+
+    @Test void whitespaceOnlyDraftDoesNotCreditTheDeadlineDay() {
+        var empty = draft();
+        empty.setAnswers(List.of(answer(first.getExerciseId(), "   ")));
+        empty.setCurrentAnswer(" ");
+        service.saveDraft(session.getSessionId(),empty,student.getEmail());
+        when(clock.instant()).thenReturn(now.plusSeconds(600));
+
+        service.closeExpiredSession(session.getSessionId());
+
+        assertNotNull(session.getFinishedAt());
+        assertNull(session.getStreakAwardedDay());
+        verifyNoInteractions(streakService);
     }
 
     @Test void readingALegacyCompletedAttemptNeverChangesItsTimingOrAllocatesNewQuestions() {

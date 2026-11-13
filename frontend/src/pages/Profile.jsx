@@ -4,13 +4,14 @@ import api from '../services/api';
 import { useEffect, useRef } from 'react';
 import { Container, Row, Col, Card, Badge, Button } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
+import StreakIndicator from '../components/StreakIndicator';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import AchievementsSection from '../components/profile/AchievementSection.jsx';
 import RecentResultsSection from '../components/profile/RecentResultsSection.jsx';
 import AccessibleCode from '../components/AccessibleCode';
 
 const Profile = () => {
-    const { user, syncXp } = useAuth();
+    const { user, streak, syncXp } = useAuth();
     const navigate = useNavigate();
     const { hash } = useLocation();
     const achievementsHeading = useRef(null);
@@ -97,7 +98,7 @@ const Profile = () => {
                                     </div>
                                     <div className="w-100 p-3 bg-black bg-opacity-25 rounded-3 border border-secondary d-flex flex-wrap gap-2 justify-content-between align-items-center">
                                         <dt className="text-body-secondary small text-uppercase fw-bold">Napi sorozat</dt>
-                                        <dd className="h4 text-warning fw-bold mb-0"><span aria-hidden="true">🔥 </span>{user.streak || 0} nap</dd>
+                                        <dd className="mb-0"><StreakIndicator streak={streak} /></dd>
                                     </div>
                                 </dl>
                             </Card.Body>

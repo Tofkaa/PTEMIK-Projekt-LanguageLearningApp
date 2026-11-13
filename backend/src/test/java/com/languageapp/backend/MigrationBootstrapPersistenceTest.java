@@ -87,7 +87,23 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).size(),count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 11;
+    private static final int CURRENT_MIGRATION_COUNT = 12;
+
+    @Test void streakMigrationKeepsTheExistingRun() throws Exception {
+        var source = copy();
+        Flyway.configure().configuration(flyway(source).getConfiguration()).target("11").load().migrate();
+        var db = new JdbcTemplate(source);
+        UUID learner = sentinel(db, "LOCAL");
+        db.update("update users set last_activity_date = date '2026-10-10' where user_id = ?", learner);
+        String before = userHash(db, learner);
+
+        migrate(source);
+
+        assertEquals(before, userHash(db, learner));
+        assertEquals(List.of("2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10"),
+                db.queryForList("select activity_day::text from daily_streak_credits where user_id=? order by activity_day",
+                        String.class, learner));
+    }
 
     @Test void freshStartupUsesVersionedMigrationsAndValidatedSchema(){
         assertEquals(CURRENT_MIGRATION_COUNT,jdbc.queryForObject("select count(*) from flyway_schema_history where success and type='SQL'",Integer.class));

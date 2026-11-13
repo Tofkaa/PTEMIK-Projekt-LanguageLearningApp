@@ -24,6 +24,7 @@ public class PersonalDataLifecycle {
         Map.entry("vocabulary_daily_budgets","user_id=?"), Map.entry("users","user_id=?"), Map.entry("course_enrollments","user_id=?"), Map.entry("student_vocabulary","user_id=?"),
         Map.entry("results","user_id=?"),Map.entry("lesson_attempts","user_user_id=?"),
         Map.entry("dynamic_practice_attempts","user_id=?"),Map.entry("progress","user_id=?"),
+        Map.entry("daily_streak_credits","user_id=?"),
         Map.entry("user_achievements","user_id=?"),Map.entry("invitation_links","owner_id=?"),
         Map.entry("oauth_identities","user_id=?"),Map.entry("mail_outbox","user_id=?"),
         Map.entry("friendships","user_id=? or friend_id=?"),Map.entry("challenges","challenger_id=? or opponent_id=?"),
@@ -59,6 +60,7 @@ public class PersonalDataLifecycle {
         data.put("courseEnrollments",rows("course_id,joined_at","course_enrollments","user_id=?","course_id",id));
         data.put("vocabulary",rows("vocabulary_id,course_id,word,translation,source,shared_translation_id,shared_translation_version,manually_added,personal_meaning,content_version,srs_level,first_seen_at,last_practiced_at,next_practice_at","student_vocabulary","user_id=?","vocabulary_id",id));
         data.put("vocabularyDailyBudgets",rows("budget_day,cards_created,personal_xp","vocabulary_daily_budgets","user_id=?","budget_day",id));
+        data.put("dailyStreakCredits",rows("activity_day","daily_streak_credits","user_id=?","activity_day",id));
         data.put("relationships",rows("friendship_id,user_id,friend_id,status,created_at","friendships","user_id=? or friend_id=?","friendship_id",id));
         data.put("challenges",rows("challenge_id,challenger_id,opponent_id,lesson_id,winner_id,target_difficulty,start_time,end_time,completed_at,status","challenges","challenger_id=? or opponent_id=?","challenge_id",id));
         data.put("classroomMemberships",rows("classroom_member_id,classroom_id,status,joined_at","classroom_members","user_id=?","classroom_member_id",id));
@@ -115,9 +117,9 @@ public class PersonalDataLifecycle {
         // AccountDeletionService may already have queued removal of the approval entity.
         entities.flush();
         UUID id=user.getUserId();
-        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
+        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","daily_streak_credits","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
             jdbc.update("delete from "+table+" where user_id=?",id);
-        jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
+        jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,streak_awarded_day=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
         jdbc.update("update admin_logs set details='[Személyes adatok eltávolítva]' where admin_id=? or target_user_id=? or position(lower(?) in lower(coalesce(details,'')))>0",id,id,user.getEmail());
         jdbc.update("update classrooms set is_active=false where teacher_id=?",id);
         // Shared scores/history remain pseudonymous; do not turn deletion into a challenge reward.

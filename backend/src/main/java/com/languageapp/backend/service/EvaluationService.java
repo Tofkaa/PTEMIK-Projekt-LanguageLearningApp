@@ -173,9 +173,7 @@ public class EvaluationService {
         }
 
         // --- 2. GAMIFICATION: DAILY STREAK ENGINE ---
-        if (passed) {
-            streakService.updateActivity(user);
-        }
+        var streakAwardedDay = passed ? streakService.updateActivity(user, receivedAt) : null;
 
         // --- 3. DYNAMIC DIFFICULTY EVALUATION ---
         String oldDifficulty = currentAttemptDifficulty;
@@ -223,6 +221,7 @@ public class EvaluationService {
                 .feedback(feedback)
                 .mistakes(mistakes)
                 .newStreak(user.getStreak() != null ? user.getStreak() : 0)
+                .streakAwardedDay(streakAwardedDay == null ? null : streakAwardedDay.toString())
                 .newDifficulty(newDifficulty)
                 .isLevelUp(isLevelUp)
                 .isLevelDown(isLevelDown)

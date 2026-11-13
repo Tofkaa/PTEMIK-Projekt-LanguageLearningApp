@@ -557,3 +557,60 @@ body { overflow-wrap: anywhere; }
         animation: none;
     }
 }
+.streak-navbar {
+  position: relative;
+  padding: .25rem .5rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--bs-body-color);
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .app-navbar-brand { font-size: 1rem; }
+  .app-navbar-toggle { padding-inline: .375rem; }
+}
+
+.streak-navbar-status {
+  position: absolute;
+  top: calc(100% + .375rem);
+  right: 0;
+  z-index: 2;
+  padding: .25rem .5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .375rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  font-size: .875rem;
+}
+
+.streak-navbar:not(:focus-visible):not(:hover) .streak-navbar-status {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.streak-flame {
+  display: inline-block;
+  flex-shrink: 0;
+  filter: grayscale(1);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+.streak-flame-lit {
+  filter: none;
+}
+
+@keyframes streak-ignition {
+  from { filter: grayscale(1); transform: scale(.8); }
+  55% { filter: grayscale(0); transform: scale(1.25); }
+  to { filter: grayscale(0); transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .streak-flame-ignition { animation: streak-ignition .55s ease-out; }
+}

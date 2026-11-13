@@ -40,7 +40,7 @@ export default function useAssignmentDraft({ sessionId, snapshot, revision, init
                     setSavedSignature(signature);
                     setStatus('saved');
                     setError('');
-                    if (data.timing?.finished) finish.current();
+                    if (data.timing?.finished) finish.current(data.timing);
                 }
                 return { ok: true, finished: data.timing?.finished, revision: version.current };
             } catch (err) {

@@ -8,8 +8,11 @@ import com.languageapp.backend.dto.response.ExerciseSnapshot;
 import com.languageapp.backend.dto.response.MistakeDTO;
 import com.languageapp.backend.entity.AssignmentSession;
 import com.languageapp.backend.entity.Exercise;
+import com.languageapp.backend.entity.User;
+import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.BadRequestException;
 import com.languageapp.backend.repository.AssignmentSessionRepository;
+import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -29,7 +32,7 @@ class AssignmentGrading {
     private final StreakService streakService;
     private final AssignmentEvents events;
 
-    void finishSession(AssignmentSession session, List<ExerciseSubmission> submitted, Instant finishedAt) {
+    void finishSession(AssignmentSession session, List<ExerciseSubmission> submitted, Instant finishedAt, boolean expired) {
         List<Exercise> assignmentExercises = allocation.sessionExercises(session);
         List<MistakeDTO> mistakes = new ArrayList<>();
         List<ExerciseSubmission> rawAnswers = submitted != null ? submitted : List.of();
@@ -55,6 +58,7 @@ class AssignmentGrading {
         session.setFinalScore(finalScore);
 
         List<AssignmentSessionResponse.AnswerDetail> detailedAnswers = new ArrayList<>();
+        boolean hasSavedAnswer = false;
 
         // Hogy a tanár lássa a hiányzó kérdéseket is, végigmegyünk a kiosztott feladatokon
         List<Exercise> targetExercises = assignmentExercises;
@@ -76,11 +80,13 @@ class AssignmentGrading {
 
             boolean isCorrect = false;
             boolean isRetried = false;
+            boolean matching = WordMatching.TYPE.equals(ex.getType());
             String studentAnswerText = "Nincs válasz (Időtúllépés)";
 
             if (studentSub != null) {
                 isRetried = studentSub.isRetried();
                 studentAnswerText = studentSub.getAnswer() != null ? studentSub.getAnswer().toString() : "Nincs válasz";
+                hasSavedAnswer |= !matching && !studentAnswerText.isBlank();
 
                 isCorrect = true;
                 for (MistakeDTO m : mistakes) {
@@ -92,15 +98,15 @@ class AssignmentGrading {
             }
 
             String serverCorrectAnswer = null;
-            if (com.languageapp.backend.validation.WordMatching.TYPE.equals(ex.getType())) {
+            if (matching) {
                 var board = ex.getContent().get("matching");
                 if (studentSub != null) {
-                    var description = com.languageapp.backend.validation.WordMatching.describe(board, studentAnswerText);
+                    var description = WordMatching.describe(board, studentAnswerText);
+                    hasSavedAnswer |= !description.isBlank();
                     studentAnswerText = description.isEmpty() ? "Nincs válasz" : description;
                 }
-                var key = com.languageapp.backend.validation.WordMatching.key(ex.getCorrectAnswer());
-                serverCorrectAnswer = com.languageapp.backend.validation.WordMatching.describe(board,
-                        com.languageapp.backend.validation.WordMatching.encode(key));
+                var key = WordMatching.key(ex.getCorrectAnswer());
+                serverCorrectAnswer = WordMatching.describe(board, WordMatching.encode(key));
             } else if (ex.getCorrectAnswer() != null) {
                 java.util.Map<String, Object> ca = ex.getCorrectAnswer();
                 if (ca.containsKey("answer")) {
@@ -133,7 +139,11 @@ class AssignmentGrading {
         sessionRepository.save(session);
         events.notifyAfterCommit(List.of(session.getAssignment().getClassroom().getTeacher().getEmail()));
 
-        streakService.updateActivity(session.getUser());
+        User student = session.getUser();
+        if (student.isActive() && student.getRole() != Role.DELETED
+                && (!expired || hasSavedAnswer)) {
+            session.setStreakAwardedDay(streakService.updateActivity(student, finishedAt));
+        }
 
         log.info("assignment.submitted");
     }

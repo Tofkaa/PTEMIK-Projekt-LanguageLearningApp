@@ -145,7 +145,7 @@ class AssignmentExpirySelectionPersistenceTest {
         try {var one=pool.submit(close);var two=pool.submit(close);start.countDown();assertTrue(one.get(20,TimeUnit.SECONDS));assertTrue(two.get(20,TimeUnit.SECONDS));}
         finally {pool.shutdownNow();assertTrue(pool.awaitTermination(10,TimeUnit.SECONDS));}
         var saved=sessions.findById(id).orElseThrow();assertEquals(now.minusSeconds(60),saved.getFinishedAt());assertEquals(0,saved.getFinalScore());
-        verify(streak).updateActivity(any());verify(sse).sendPing(f.teacher().getEmail());
+        verifyNoInteractions(streak);verify(sse).sendPing(f.teacher().getEmail());
     }
 
     @Test void leasesDistributeAcrossConnectionsAndRecoverWithFencing() throws Exception {

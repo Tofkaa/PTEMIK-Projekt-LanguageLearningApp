@@ -52,6 +52,7 @@ class AssignmentAccommodationTest {
         lenient().when(assignmentRepository.findForStudentWork(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
         lenient().when(assignmentRepository.findById(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
         lenient().when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        lenient().when(userRepository.findByEmailForAuthentication(student.getEmail())).thenReturn(Optional.of(student));
         lenient().when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())).thenReturn(Optional.of(member));
         lenient().when(sessionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }

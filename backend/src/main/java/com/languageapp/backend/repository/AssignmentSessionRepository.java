@@ -53,6 +53,9 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     @Query("SELECT s.assignment.assignmentId FROM AssignmentSession s WHERE s.sessionId = :id")
     Optional<UUID> findAssignmentId(@Param("id") UUID id);
 
+    @Query("SELECT s.user.userId FROM AssignmentSession s WHERE s.sessionId = :id")
+    Optional<UUID> findStudentId(@Param("id") UUID id);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM AssignmentSession s WHERE s.sessionId = :id")
     Optional<AssignmentSession> findLockedById(@Param("id") UUID id);

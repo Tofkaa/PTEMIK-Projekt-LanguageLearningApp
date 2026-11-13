@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,6 +26,7 @@ public class AssignmentSessionResponse {
     private Instant submissionDeadline;
     private long gradingRevision;
     private boolean resultsAvailable;
+    private LocalDate streakAwardedDay;
 
     @Data
     @AllArgsConstructor

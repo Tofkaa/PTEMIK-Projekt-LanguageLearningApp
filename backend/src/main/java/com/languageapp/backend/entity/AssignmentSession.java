@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Getter
@@ -35,6 +36,8 @@ public class AssignmentSession {
 
     @Column(name = "finished_at")
     private Instant finishedAt;
+
+    private LocalDate streakAwardedDay;
 
     @Column(name = "final_score")
     private Integer finalScore;

@@ -26,6 +26,7 @@ import TranslationHint from '../components/TranslationHint.jsx';
 import LiveDuration from '../components/LiveDuration.jsx';
 import useStageFocus from '../hooks/useStageFocus';
 import AssignmentReview from '../components/AssignmentReview';
+import StreakCelebration from '../components/StreakCelebration';
 import useAssignmentDraft from '../hooks/useAssignmentDraft';
 import { hasCourseWords } from '../utils/courseText';
 
@@ -65,6 +66,7 @@ const AssignmentLoader = ({ sessionId }) => {
 
 const AssignmentPlayerSession = ({ attempt, onReload }) => {
     const course = useVocabularyCourse();
+    const { refreshStreak } = useAuth() || {};
     const { sessionId } = useParams();
     const navigate = useNavigate();
     const sessionData = attempt.sessionData;
@@ -85,6 +87,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
     
     const [timeLeft, setTimeLeft] = useState(null);
     const [showSummary, setShowSummary] = useState(sessionData.timing?.finished === true);
+    const [streakAwardedDay, setStreakAwardedDay] = useState(sessionData.timing?.streakAwardedDay);
     const [reviewing, setReviewing] = useState(draft?.reviewing || false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -113,7 +116,11 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
     [exercises, collectedAnswers, currentIndex, currentAnswer, reviewing]);
     const initialDraft = useMemo(() => draft ? { queue: draft.queue, answers: draft.answers,
         currentIndex: draft.currentIndex, currentAnswer: draft.currentAnswer, reviewing: draft.reviewing } : null, [draft]);
-    const finishRecovered = useCallback(() => setShowSummary(true), []);
+    const finishRecovered = useCallback(value => {
+        setStreakAwardedDay(value?.streakAwardedDay);
+        setShowSummary(true);
+    }, []);
+    useEffect(() => { if (showSummary) void refreshStreak?.(); }, [showSummary, refreshStreak]);
     const saving = useAssignmentDraft({ sessionId, snapshot, revision: attempt.revision, initialDraft,
         enabled: !showSummary && !isSubmitting, onFinished: finishRecovered });
     const saveStatus = <div className="mb-3">
@@ -139,9 +146,9 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
         if (nextDeadline !== previousDeadline.current) setTimingNotice('A tanár frissítette az időbeállításaidat.');
         previousDeadline.current = nextDeadline;
         setTimingError('');
-        if (value.finished) setShowSummary(true);
+        if (value.finished) finishRecovered(value);
         return value;
-    }, [sessionId]);
+    }, [sessionId, finishRecovered]);
 
     useEffect(() => {
         if (!sessionData?.timing || showSummary) return;
@@ -328,9 +335,8 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                 retried: ans.retried
             }));
 
-            await assignmentApi.submitAssignment(sessionId, payload, saved.revision);
-
-            setShowSummary(true);
+            const response = await assignmentApi.submitAssignment(sessionId, payload, saved.revision);
+            finishRecovered(response?.data);
             
            } catch (error) {
             console.error('Nem sikerült beküldeni a tesztet.', safeError(error));
@@ -389,6 +395,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                     <Card className="text-center p-5 bg-dark text-light border-success shadow-lg" style={{ maxWidth: '600px', margin: '0 auto' }}>
                         <div aria-hidden="true" className="display-1 mb-4">🎉</div>
                         <h1 ref={headingRef} tabIndex={-1} className="h2 fw-bold text-success mb-3">Sikeres Beküldés!</h1>
+                        <StreakCelebration awardedDay={streakAwardedDay} />
                         <p className="fs-5 text-secondary mb-4">
                             A válaszaidat rögzítettük. Az eredményedet a tanári értékelés után tekintheted meg az osztályteremben!
                         </p>

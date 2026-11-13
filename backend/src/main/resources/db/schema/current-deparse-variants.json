@@ -1,5 +1,8 @@
 {
   "constraints": {
+    "audit_events.audit_events_outcome_check": [
+      "CHECK (((outcome)::text = ANY (ARRAY[('SUCCEEDED'::character varying)::text, ('FAILED'::character varying)::text])))"
+    ],
     "bootstrap_seed_history.bootstrap_seed_history_outcome_check": [
       "CHECK (((outcome)::text = ANY (ARRAY[('REGISTERED'::character varying)::text, ('CREATED'::character varying)::text, ('ADOPTED'::character varying)::text])))"
     ],

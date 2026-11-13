@@ -1,5 +1,8 @@
 {
   "columns": [
+    {"table": "daily_streak_credits", "column": "user_id", "type": "uuid", "nullable": false, "default": null},
+    {"table": "daily_streak_credits", "column": "activity_day", "type": "date", "nullable": false, "default": null},
+    {"table": "assignment_sessions", "column": "streak_awarded_day", "type": "date", "nullable": true, "default": null},
     {"table": "audit_events", "column": "event_id", "type": "uuid", "nullable": false, "default": "gen_random_uuid()"},
     {"table": "audit_events", "column": "event_number", "type": "bigint", "nullable": false, "default": null},
     {"table": "audit_events", "column": "occurred_at", "type": "timestamp with time zone", "nullable": false, "default": "clock_timestamp()"},
@@ -2292,6 +2295,8 @@
     }
   ],
   "constraints": [
+    {"table": "daily_streak_credits", "name": "daily_streak_credits_pkey", "type": "p", "definition": "PRIMARY KEY (user_id, activity_day)", "valid": true},
+    {"table": "daily_streak_credits", "name": "daily_streak_credits_user_id_fkey", "type": "f", "definition": "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE", "valid": true},
     {"table": "audit_events", "name": "audit_events_actor_check", "type": "c", "definition": "CHECK (((actor_id IS NULL) OR (actor_system IS NULL)))", "valid": true},
     {"table": "audit_events", "name": "audit_events_event_number_key", "type": "u", "definition": "UNIQUE (event_number)", "valid": true},
     {"table": "audit_events", "name": "audit_events_outcome_check", "type": "c", "definition": "CHECK (((outcome)::text = ANY ((ARRAY['SUCCEEDED'::character varying, 'FAILED'::character varying])::text[])))", "valid": true},
@@ -3180,6 +3185,7 @@
     }
   ],
   "indexes": [
+    {"table": "daily_streak_credits", "name": "daily_streak_credits_pkey", "definition": "CREATE UNIQUE INDEX daily_streak_credits_pkey ON public.daily_streak_credits USING btree (user_id, activity_day)", "valid": true},
     {"table": "audit_events", "name": "audit_events_event_number_key", "definition": "CREATE UNIQUE INDEX audit_events_event_number_key ON public.audit_events USING btree (event_number)", "valid": true},
     {"table": "audit_events", "name": "audit_events_pkey", "definition": "CREATE UNIQUE INDEX audit_events_pkey ON public.audit_events USING btree (event_id)", "valid": true},
     {"table": "audit_events", "name": "idx_audit_events_action", "definition": "CREATE INDEX idx_audit_events_action ON public.audit_events USING btree (action, occurred_at, event_id)", "valid": true},

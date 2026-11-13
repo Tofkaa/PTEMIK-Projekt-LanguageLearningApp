@@ -34,6 +34,7 @@ public class LegacyPersonalDataCleanup implements ApplicationRunner {
           or exists(select 1 from oauth_link_intents t where t.user_id=u.user_id)
           or exists(select 1 from mail_outbox t where t.user_id=u.user_id)
           or exists(select 1 from vocabulary_daily_budgets t where t.user_id=u.user_id)
+          or exists(select 1 from daily_streak_credits t where t.user_id=u.user_id)
           or exists(select 1 from student_vocabulary t where t.user_id=u.user_id)
           or exists(select 1 from course_enrollments t where t.user_id=u.user_id)
           or exists(select 1 from lesson_attempts t where t.user_user_id=u.user_id)

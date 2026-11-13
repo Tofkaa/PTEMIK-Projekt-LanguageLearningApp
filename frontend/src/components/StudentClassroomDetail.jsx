@@ -12,6 +12,7 @@ import { getUnseenIds, markAsViewed } from '../utils/viewedStore';
 import { parseServerDate, formatToLocalDisplay } from '../utils/dateUtils';
 import { useCurrentTime } from '../hooks/useCurrentTime';
 import ExercisePreviewCard from '../components/ExercisePreviewCard';
+import StreakCelebration from './StreakCelebration';
 
 async function loadStudentResults(assignmentId, params, signal) {
     if (!assignmentId) return { data: { items: [] } };
@@ -42,7 +43,7 @@ const StudentClassroomDetail = ({ classroom }) => {
     const { id: classroomId } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
-    const { user } = useAuth();
+    const { user, refreshStreak } = useAuth();
     const { notifications } = useNotifications();
     
     const classroomName = classroom?.name || location.state?.className || 'Osztályterem';
@@ -63,6 +64,8 @@ const StudentClassroomDetail = ({ classroom }) => {
     const [expandedPreviewId, setExpandedPreviewId] = useState(null);
     const [stats, setStats] = useState(null);
     const currentTime = useCurrentTime();
+
+    useEffect(() => { if (isResultModalOpen) void refreshStreak?.(); }, [isResultModalOpen, refreshStreak]);
 
     useEffect(() => {
         if (activeMainTab !== 'statistics') return;
@@ -432,6 +435,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                     ) : (
                         studentSessions.map((session, idx) => (
                             <div key={session.sessionId} className="mb-5 bg-black bg-opacity-25 p-3 rounded border border-secondary">
+                                <StreakCelebration awardedDay={session.streakAwardedDay} />
                                 {session.resultsAvailable === false ? (
                                     <><h5 className="fw-bold text-primary">{idx + 1}. Próbálkozás</h5>
                                     <p role="status">Az eredmény és a részletes visszajelzés a tanári közzététel után lesz elérhető.</p></>

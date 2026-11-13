@@ -87,13 +87,18 @@ class AssignmentTiming {
     }
 
     AssignmentTimingResponse timingResponse(AssignmentSession s) {
+        return timingResponse(s, false);
+    }
+
+    AssignmentTimingResponse timingResponse(AssignmentSession s, boolean includeStreakAward) {
         // Legacy attempts use the original common settings, never a subsequently granted accommodation.
         Integer minutes = s.isTimingInitialized() ? s.getEffectiveTimeLimitMinutes() : positiveLimit(s.getAssignment().getTimeLimitMinutes());
         Instant until = s.isTimingInitialized() ? s.getEffectiveAvailableUntil() : s.getAssignment().getAvailableUntil();
         Instant deadline = minutes == null ? until : s.getStartedAt().plus(minutes, ChronoUnit.MINUTES);
         if (until != null && (deadline == null || until.isBefore(deadline))) deadline = until;
         return new AssignmentTimingResponse(s.getSessionId(), s.getStartedAt(), minutes, until, deadline,
-                s.getAssignment().isAllowLateSubmission(), s.getFinishedAt() != null, clock.instant());
+                s.getAssignment().isAllowLateSubmission(), s.getFinishedAt() != null, clock.instant(),
+                includeStreakAward ? s.getStreakAwardedDay() : null);
     }
 
 }

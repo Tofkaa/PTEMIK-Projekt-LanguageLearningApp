@@ -1,5 +1,6 @@
 import { Container, Row, Col, Card, Button, Spinner, Alert, ProgressBar, Badge } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
+import StreakIndicator from '../components/StreakIndicator';
 import useScopedData from '../hooks/useScopedData';
 import { useNavigate } from 'react-router-dom';
 import Leaderboard from '../components/Leaderboard.jsx';
@@ -14,7 +15,7 @@ import { getMasteryRecommendation, LEVEL_NAMES } from '../utils/mastery';
  */
 const Dashboard = () => {
     // --- CONTEXT & ROUTING ---
-    const { user } = useAuth();
+    const { user, streak } = useAuth();
     const hasUser = Boolean(user);
     const navigate = useNavigate();
 
@@ -286,9 +287,9 @@ const Dashboard = () => {
                                         {/* 2. Daily Streak */}
                                         <div className="d-flex justify-content-between align-items-center p-3 bg-black bg-opacity-25 rounded-3">
                                             <span className="fw-bold text-light d-flex align-items-center gap-2">
-                                                <span aria-hidden="true" className="fs-4">🔥</span> Napi sorozat
+                                                Napi sorozat
                                             </span>
-                                            <span className="text-warning fw-bold fs-5">{user?.streak || 0} nap</span>
+                                            <StreakIndicator streak={streak} />
                                         </div>
 
                                         {/* 3. Course Progress - NOW FIXING THE UNUSED VARIABLE ISSUE */}

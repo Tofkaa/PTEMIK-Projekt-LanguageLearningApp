@@ -201,13 +201,33 @@ class UserWritesPersistenceTest {
         assertEquals(0,f.user().getRowVersion());
     }
     @Test void twoActivitiesOnOneBudapestDayIncrementTheStreakOnlyOnce() throws Exception {
-        Fixture f=fixture();tx.executeWithoutResult(status -> users.findForLearningUpdate(f.user().getUserId()).orElseThrow().setLastActivityDate(today.minusDays(1)));
+        Fixture f=fixture();tx.executeWithoutResult(status -> {
+            users.findForLearningUpdate(f.user().getUserId()).orElseThrow().setLastActivityDate(today.minusDays(1));
+            for (int daysAgo = 1; daysAgo <= 5; daysAgo++)
+                jdbc.update("insert into daily_streak_credits (user_id, activity_day) values (?, ?)",
+                        f.user().getUserId(), today.minusDays(daysAgo));
+        });
         var pool=Executors.newFixedThreadPool(2);var go=new CountDownLatch(1);
-        Callable<Boolean> activity=() -> {assertTrue(go.await(10,TimeUnit.SECONDS));tx.executeWithoutResult(status ->
-                streaks.updateActivity(users.findForLearningUpdate(f.user().getUserId()).orElseThrow()));return true;};
-        try {var one=pool.submit(activity);var two=pool.submit(activity);go.countDown();one.get(15,TimeUnit.SECONDS);two.get(15,TimeUnit.SECONDS);}
+        Callable<LocalDate> activity=() -> {assertTrue(go.await(10,TimeUnit.SECONDS));return tx.execute(status ->
+                streaks.updateActivity(users.findForLearningUpdate(f.user().getUserId()).orElseThrow()));};
+        try {var one=pool.submit(activity);var two=pool.submit(activity);go.countDown();assertNotEquals(one.get(15,TimeUnit.SECONDS),two.get(15,TimeUnit.SECONDS));}
         finally {go.countDown();pool.shutdownNow();}
         User fresh=users.findById(f.user().getUserId()).orElseThrow();assertEquals(6,fresh.getStreak());assertEquals(today,fresh.getLastActivityDate());
+    }
+    @Test void aLateDeadlineCanConnectAnAlreadyCreditedDayToAnEarlierRun() {
+        Fixture f = fixture();
+        tx.executeWithoutResult(status -> {
+            User user = users.findForLearningUpdate(f.user().getUserId()).orElseThrow();
+            jdbc.update("insert into daily_streak_credits (user_id, activity_day) values (?, ?)",
+                    user.getUserId(), today.minusDays(2));
+            assertEquals(today, streaks.updateActivity(user, now));
+            assertEquals(1, user.getStreak());
+            assertEquals(today.minusDays(1), streaks.updateActivity(user, now.minusSeconds(86400)));
+            assertNull(streaks.updateActivity(user, now.minusSeconds(86400)));
+        });
+        User user = users.findById(f.user().getUserId()).orElseThrow();
+        assertEquals(3, user.getStreak());
+        assertEquals(today, user.getLastActivityDate());
     }
     @Test void anActivitySnapshotBeforeTheNightResetMustRetryInsteadOfRestoringTheOldUserRow() {
         Fixture f=fixture();

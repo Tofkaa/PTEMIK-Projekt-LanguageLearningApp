@@ -9,13 +9,14 @@ import { useEffect, useState } from 'react';
 import CoursePicker from './CoursePicker';
 import { courseDisplayName } from '../utils/courseDisplay';
 import ThemeToggle from './ThemeToggle.jsx'; 
+import StreakIndicator from './StreakIndicator';
 import { getUnseenIds, getScopedCounter, setScopedCounter } from '../utils/viewedStore.js';
 
 
 
 
 const NavigationBar = () => {
-    const { user, logout , changeLanguage} = useAuth();
+    const { user, streak, logout, changeLanguage } = useAuth();
     const navigate = useNavigate();
     const { notifications } = useNotifications();
     
@@ -74,11 +75,14 @@ const NavigationBar = () => {
         >
             <Container>
                 {/* Brand Logo */}
-                <Navbar.Brand as={Link} to="/dashboard" className="fw-bold d-flex align-items-center gap-2" style={{ color: 'var(--app-accent-text)' }}>
+                <Navbar.Brand as={Link} to="/dashboard" className="app-navbar-brand fw-bold d-flex align-items-center gap-2 me-0 me-lg-3" style={{ color: 'var(--app-accent-text)' }}>
                     <img src="/languageapp.svg" width="32" height="32" alt="" /> LanguageApp
                 </Navbar.Brand>
                 
-                <Navbar.Toggle aria-controls="basic-navbar-nav" label="Navigációs menü" />
+                <div className="d-flex d-lg-none align-items-center gap-2">
+                    <StreakIndicator streak={streak} compact className="streak-navbar" />
+                    <Navbar.Toggle className="app-navbar-toggle" aria-controls="basic-navbar-nav" label="Navigációs menü" />
+                </div>
                 <Navbar.Collapse id="basic-navbar-nav">
                     
                     {/* Main Navigation Links  */}
@@ -131,6 +135,9 @@ const NavigationBar = () => {
                         <Badge bg="warning" text="dark" className="rounded-pill px-3 py-2 shadow-sm fs-6 d-flex align-items-center gap-1">
                             <span aria-hidden="true">⭐</span> {user.xp || 0} XP
                         </Badge>
+                        <div className="d-none d-lg-block">
+                            <StreakIndicator streak={streak} compact className="streak-navbar" />
+                        </div>
 
                          <NavDropdown 
                             className="tour-language-selector mx-2"

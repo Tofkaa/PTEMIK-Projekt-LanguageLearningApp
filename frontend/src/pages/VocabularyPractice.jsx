@@ -1,5 +1,7 @@
 import { safeError } from '../utils/safeError';
 import EarnedAchievements from '../components/EarnedAchievements';
+import StreakCelebration from '../components/StreakCelebration';
+import StreakIndicator from '../components/StreakIndicator';
 import { useState, useEffect, useRef } from 'react';
 import { Container, Card, Button, ProgressBar, Spinner, Form } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
@@ -23,6 +25,7 @@ const VocabularyPractice = () => {
 
 const VocabularySession = ({ courseId }) => {
     const navigate = useNavigate();
+    const { streak, refreshStreak } = useAuth();
     const { refreshNotifications } = useNotifications();
     const [exercises, setExercises] = useState([]);
     const [attemptId, setAttemptId] = useState(null);
@@ -161,6 +164,7 @@ const VocabularySession = ({ courseId }) => {
             setSessionSummary(response.data);
             setIsCompleted(true);
             refreshNotifications?.();
+            void refreshStreak?.();
         } catch (err) {
             if (!alive.current || controller.signal.aborted) return;
             if (err.response?.status === 409) { setError(err.response?.data?.message || 'A kurzus megváltozott. Nyisd meg újra a gyakorlást.'); return; }
@@ -232,8 +236,8 @@ const VocabularySession = ({ courseId }) => {
                         <p className="small text-light opacity-75">A kézzel felvett közös jelentés is automatikus jutalmazású. A saját jelentésű szavakért csökkentett XP jár, a hozzájuk kapcsolódó bónusszal együtt napi 50 XP-ig. A keret elérése után az SRS-haladásod továbbra is frissül.</p>
                         <hr className="border-secondary" />
                         <p className="fs-5 mb-0 d-flex justify-content-between">
-                            <span><span aria-hidden="true">🔥</span> Napi Streak:</span>
-                            <span className="text-danger fw-bold">{sessionSummary.newStreak} nap</span>
+                            <span>Napi sorozat</span>
+                            <StreakIndicator streak={streak || { days: sessionSummary.newStreak }} />
                         </p>
                     </div>
                 ) : (
@@ -243,6 +247,7 @@ const VocabularySession = ({ courseId }) => {
                 )}
 
                 <EarnedAchievements awards={sessionSummary?.newAchievements} />
+                <StreakCelebration awardedDay={sessionSummary?.streakAwardedDay} />
                 <Button variant="success" size="lg" className="rounded-pill fw-bold shadow-sm" onClick={() => navigate('/hub')}>
                     Vissza a Szótárba
                 </Button>

@@ -308,7 +308,7 @@ class DynamicPracticePersistenceTest {
         Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);
         var first=service.submit(f.email,request);var repeat=service.submit(f.email,request);assertEquals(first,repeat);assertEquals(12,first.earnedXp());assertEquals(22,xp(f));
         var word=words.findById(f.words.getFirst()).orElseThrow();assertEquals(2,word.getSrsLevel());assertEquals(NOW.plus(Duration.ofDays(3)),word.getNextPracticeAt());
-        verify(streak,times(1)).updateActivity(any());verify(achievements,times(1)).checkAndAwardAchievements(any(),eq(100));assertTrue(service.start(f.email,f.course).exercises().isEmpty());
+        verify(streak,times(1)).updateActivity(any(), any());verify(achievements,times(1)).checkAndAwardAchievements(any(),eq(100));assertTrue(service.start(f.email,f.course).exercises().isEmpty());
     }
     @Test void firstCheckedWrongAnswerCannotBeChangedAfterRevealingTheSolution(){
         Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var good=submit(start.attemptId(),true);var q=good.getResults().getFirst();
@@ -335,7 +335,7 @@ class DynamicPracticePersistenceTest {
         try{Callable<UUID> job=()->{go.await();return service.start(f.email,f.course).attemptId();};var a=pool.submit(job);var b=pool.submit(job);go.countDown();assertEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));assertEquals(1,attempts.findByUserUserId(f.user).size());}finally{go.countDown();pool.shutdownNow();}}
     @Test void concurrentSubmissionsHaveOneRewardAndOneSrsTransition()throws Exception{Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var request=submit(start.attemptId(),true);var pool=Executors.newFixedThreadPool(2);var go=new CountDownLatch(1);
         try{Callable<com.languageapp.backend.dto.response.DynamicPracticeResult> job=()->{go.await();return service.submit(f.email,request);};var a=pool.submit(job);var b=pool.submit(job);go.countDown();assertEquals(a.get(10,TimeUnit.SECONDS),b.get(10,TimeUnit.SECONDS));}finally{go.countDown();pool.shutdownNow();}
-        assertEquals(22,xp(f));assertEquals(2,words.findById(f.words.getFirst()).orElseThrow().getSrsLevel());verify(streak,times(1)).updateActivity(any());}
+        assertEquals(22,xp(f));assertEquals(2,words.findById(f.words.getFirst()).orElseThrow().getSrsLevel());verify(streak,times(1)).updateActivity(any(), any());}
     @Test void rollbackDoesNotLeaveARewardOrConsumedAttempt(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);tx.executeWithoutResult(s->{service.submit(f.email,submit(start.attemptId(),true));s.setRollbackOnly();});assertEquals(10,xp(f));assertNull(attempts.findById(start.attemptId()).orElseThrow().getResult());assertEquals(12,service.submit(f.email,submit(start.attemptId(),true)).earnedXp());}
     @Test void accountExportIncludesRawPracticeDataAndDeletionRemovesIt(){Fixture f=fixture(1,true);var start=service.start(f.email,f.course);var q=submit(start.attemptId(),true).getResults().getFirst();service.check(f.email,new DynamicPracticeCheckRequest(start.attemptId(),q.getExerciseId(),"WRONG"));
         var data=profiles.exportUserData(f.email);assertEquals(1,((List<?>)data.get("dynamicPracticeAttempts")).size());assertFalse(json.writeValueAsString(data.get("dynamicPracticeAttempts")).contains("expectedAnswer"));
@@ -363,6 +363,6 @@ class DynamicPracticePersistenceTest {
         var frozen=service.check(f.email,new DynamicPracticeCheckRequest(start.attemptId(),answer.getExerciseId(),"WRONG"));
         assertEquals(answer.getAnswer(),frozen.answer());assertTrue(frozen.correct());
         assertEquals(json.readTree(json.writeValueAsString(summary)),json.readTree(json.writeValueAsString(service.submit(f.email,request))));
-        assertEquals(22,xp(f));verify(streak,times(1)).updateActivity(any());
+        assertEquals(22,xp(f));verify(streak,times(1)).updateActivity(any(), any());
     }
 }
