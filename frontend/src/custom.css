@@ -364,6 +364,37 @@ body { overflow-wrap: anywhere; }
     border-bottom: 2px solid var(--app-accent-text);
 }
 
+.btn-matching-neutral {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-bg: var(--bs-body-bg);
+    --bs-btn-border-color: var(--app-control-border);
+    --bs-btn-hover-color: var(--bs-body-color);
+    --bs-btn-hover-bg: var(--bs-tertiary-bg);
+    --bs-btn-hover-border-color: var(--app-accent-text);
+    --bs-btn-active-color: var(--bs-body-color);
+    --bs-btn-active-bg: var(--bs-tertiary-bg);
+    --bs-btn-active-border-color: var(--app-accent-text);
+    --bs-btn-disabled-color: var(--bs-body-color);
+    --bs-btn-disabled-bg: var(--bs-body-bg);
+    --bs-btn-disabled-border-color: var(--app-control-border);
+}
+
+.word-matching-card.btn-outline-success {
+    --bs-btn-color: var(--bs-success-text-emphasis);
+    --bs-btn-border-color: var(--bs-success-text-emphasis);
+    --bs-btn-disabled-color: var(--bs-success-text-emphasis);
+    --bs-btn-disabled-border-color: var(--bs-success-text-emphasis);
+}
+
+.word-matching-card.btn-outline-danger {
+    --bs-btn-disabled-color: var(--bs-danger-text-emphasis);
+    --bs-btn-disabled-border-color: var(--bs-danger-text-emphasis);
+}
+
+.word-matching-card:disabled {
+    opacity: 1;
+}
+
 .word-bank-piece { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; }
 .word-bank-piece .word-token {
     min-width: 0;

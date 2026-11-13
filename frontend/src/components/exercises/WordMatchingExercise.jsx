@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { decodeMatching, encodeMatching } from '../../utils/wordMatching';
 
 export default function WordMatchingExercise({ board, status, currentAnswer = '', onAnswer, onMatch, disabled, showOutcome = true }) {
+    const id = useId();
     const [selection, setSelection] = useState(null);
     const [attemptedPair, setAttemptedPair] = useState(null);
     const buttons = useRef(new Map());
@@ -62,7 +63,7 @@ export default function WordMatchingExercise({ board, status, currentAnswer = ''
     function column(side, title, lang) {
         return <section className="col-6" aria-label={title}>
             <h3 className="h6 text-center">{title}</h3>
-            <ul className="list-unstyled d-grid gap-2">
+            <ul className="list-unstyled d-grid gap-2" lang={lang}>
                 {board[side].map(card => {
                     const index = orderedPairs.findIndex(word => side === 'words' ? word.id === card.id : pairs[word.id] === card.id);
                     const locked = !!onMatch && index >= 0;
@@ -71,10 +72,13 @@ export default function WordMatchingExercise({ board, status, currentAnswer = ''
                         : progress?.rejected.includes(card.id));
                     const tile = { side, id: card.id };
                     const rejected = rejectedPair?.[side === 'words' ? 'word' : 'meaning'] === card.id;
+                    const labelId = `${id}-${side}-${card.id}`;
+                    const pairId = `${labelId}-pair`;
                     return <li key={card.id}>
-                        <Button type="button" className="w-100 text-break" disabled={unavailable}
+                        <Button type="button" className="word-matching-card w-100 text-break" disabled={unavailable}
                             variant={rejected ? 'outline-danger' : selected?.id === card.id ? 'info'
-                                : index >= 0 && immediate ? 'outline-success' : index >= 0 ? 'outline-info' : 'outline-light'}
+                                : index >= 0 && immediate ? 'outline-success' : index >= 0 ? 'outline-info' : 'matching-neutral'}
+                            lang={lang} aria-labelledby={labelId} aria-describedby={index >= 0 ? pairId : undefined}
                             aria-pressed={selected?.id === card.id}
                             ref={node => { if (node) buttons.current.set(card.id, node); else buttons.current.delete(card.id); }}
                             draggable={!unavailable}
@@ -93,9 +97,9 @@ export default function WordMatchingExercise({ board, status, currentAnswer = ''
                                 drag.current = null;
                             }}
                             onClick={() => choose(tile)}>
-                            <span lang={lang}>{card.text}</span>
+                            <span id={labelId} lang={lang}>{card.text}</span>
                             {rejected && <span className="ms-2" aria-hidden="true">✕</span>}
-                            {index >= 0 && <span className="ms-2" lang="hu">({index + 1}. pár)</span>}
+                            {index >= 0 && <span id={pairId} className="ms-2" lang="hu">({index + 1}. pár)</span>}
                         </Button>
                     </li>;
                 })}

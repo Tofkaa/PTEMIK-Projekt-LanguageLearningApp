@@ -19,8 +19,18 @@ it('keeps a strict answer editable without announcing correctness', () => {
         </>;
     }
     render(<StrictExercise />);
-    fireEvent.click(screen.getByRole('button', { name: 'apple' }));
+    const apple = screen.getByRole('button', { name: 'apple' });
+    expect(apple).toHaveClass('btn-matching-neutral');
+    expect(apple).toHaveAttribute('lang', 'en');
+    expect(screen.getByRole('button', { name: 'körte' })).toHaveAttribute('lang', 'hu');
+    fireEvent.click(apple);
     fireEvent.click(screen.getByRole('button', { name: 'körte' }));
+    expect(apple).toHaveAccessibleName('apple');
+    expect(apple).toHaveAccessibleDescription('(1. pár)');
+    const label = document.getElementById(apple.getAttribute('aria-labelledby'));
+    expect(label).toHaveAttribute('lang', 'en');
+    const description = document.getElementById(apple.getAttribute('aria-describedby'));
+    expect(description).toHaveAttribute('lang', 'hu');
     expect(screen.getByRole('button', { name: /körte/ })).toHaveTextContent('1. pár');
     expect(screen.getByRole('status')).toHaveTextContent('1 / 4 pár');
     expect(screen.getByRole('button', { name: 'Beadás' })).toBeDisabled();
