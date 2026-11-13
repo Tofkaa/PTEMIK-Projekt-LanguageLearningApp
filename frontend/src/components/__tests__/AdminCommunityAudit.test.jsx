@@ -24,8 +24,8 @@ const users = [
     { userId: 'self', name: 'Admin', email: 'admin@example.test', role: 'ADMIN', active: true },
     { userId: 'student', name: 'Anna', email: 'anna@example.test', role: 'STUDENT', active: true },
 ];
-const history = [{ challengeId: 'duel', challengerName: 'Admin', opponentName: 'Anna',
-    lessonTitle: 'Gyümölcsök', difficulty: 'MEDIUM', status: 'COMPLETED', winnerName: 'Admin', language: 'en' }];
+const history = [{ challengeId: 'duel', challengerId: 'self', challengerName: 'Admin', opponentId: 'student', opponentName: 'Anna',
+    lessonTitle: 'Gyümölcsök', difficulty: 'MEDIUM', status: 'COMPLETED', winnerId: 'self', winnerName: 'Admin', language: 'en' }];
 
 beforeEach(() => {
     vi.resetAllMocks();

@@ -34,7 +34,7 @@ public class ListReadService {
     public CursorPage<UserRow> users(ListQuery q) {
         return read("users u",search("u.name","u.email")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
                 "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role,"
-                        + "'totpEnabled',exists(select 1 from totp_factors f where f.user_id=u.user_id)",
+                        + "'verified',u.is_verified,'totpEnabled',exists(select 1 from totp_factors f where f.user_id=u.user_id)",
                 args(q),q,UserRow.class);
     }
     public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail) {
@@ -61,7 +61,10 @@ public class ListReadService {
     }
     public CursorPage<ClassroomRow> classrooms(ListQuery q) {
         return read("classrooms c join users u on u.user_id=c.teacher_id",search("c.name","u.name","u.email","c.invite_code")+active("c.is_active",q),
-                "c.classroom_id","lower(c.name)","text","'classroomId',c.classroom_id,'name',c.name,'description',c.description,'inviteCode',c.invite_code,'createdAt',c.created_at,'active',c.is_active,'teacherName',u.name,'teacherEmail',u.email",args(q),q,ClassroomRow.class);
+                "c.classroom_id","lower(c.name)","text",
+                "'classroomId',c.classroom_id,'name',c.name,'description',c.description,'inviteCode',c.invite_code,'createdAt',c.created_at,'active',c.is_active,'teacherName',u.name,'teacherEmail',u.email,"
+                        + "'teacherId',u.user_id,'teacherPictureUrl',u.profile_picture_url,'teacherAvailable',u.is_active and u.is_verified and u.role<>'DELETED'",
+                args(q),q,ClassroomRow.class);
     }
     public CursorPage<TopicRow> topics(ListQuery q) {
         return read("lesson_topics t join courses c on c.course_id=t.course_id",search("t.name","c.language_code")+active("t.is_active",q),
@@ -117,6 +120,10 @@ public class ListReadService {
         return read("challenges c join users a on a.user_id=c.challenger_id join users b on b.user_id=c.opponent_id join lessons l on l.lesson_id=c.lesson_id join lesson_topics t on t.topic_id=l.topic_id join courses co on co.course_id=t.course_id left join users w on w.user_id=c.winner_id",
                 "(c.challenger_id=:owner or c.opponent_id=:owner) and " +(history?"c.status in ('COMPLETED','DECLINED','EXPIRED')":"c.status in ('DRAFT','PENDING') and c.end_time>current_timestamp")
                         +" and "+search("a.name","b.name","l.title"),"c.challenge_id","coalesce(c.end_time,c.start_time,'epoch'::timestamptz)","timestamptz",
-                "'challengeId',c.challenge_id,'lessonId',l.lesson_id,'challengerName',a.name,'opponentName',b.name,'lessonTitle',l.title,'difficulty',c.target_difficulty,'status',c.status,'isMyTurn',((c.status='DRAFT' and c.challenger_id=:owner) or (c.status='PENDING' and c.opponent_id=:owner)),'expiresAt',c.end_time,'startTime',c.start_time,'completedAt',c.completed_at,'winnerName',case when w.user_id is not null then w.name when c.status='COMPLETED' then 'Döntetlen' else null end,'courseCode',co.language_code,'courseId',co.course_id,'courseName',co.title",args,q,ChallengeRow.class);
+                "'challengeId',c.challenge_id,'lessonId',l.lesson_id,'challengerName',a.name,'opponentName',b.name,'lessonTitle',l.title,'difficulty',c.target_difficulty,'status',c.status,'isMyTurn',((c.status='DRAFT' and c.challenger_id=:owner) or (c.status='PENDING' and c.opponent_id=:owner)),'expiresAt',c.end_time,'startTime',c.start_time,'completedAt',c.completed_at,'winnerName',case when w.user_id is not null then w.name when c.status='COMPLETED' then 'Döntetlen' else null end,'courseCode',co.language_code,'courseId',co.course_id,'courseName',co.title,"
+                        + "'challengerId',a.user_id,'opponentId',b.user_id,'winnerId',w.user_id,"
+                        + "'challengerPictureUrl',a.profile_picture_url,'opponentPictureUrl',b.profile_picture_url,"
+                        + "'challengerAvailable',a.is_active and a.is_verified and a.role<>'DELETED',"
+                        + "'opponentAvailable',b.is_active and b.is_verified and b.role<>'DELETED'",args,q,ChallengeRow.class);
     }
 }

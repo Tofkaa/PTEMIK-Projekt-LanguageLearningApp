@@ -9,6 +9,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import AchievementsSection from '../components/profile/AchievementSection.jsx';
 import RecentResultsSection from '../components/profile/RecentResultsSection.jsx';
 import AccessibleCode from '../components/AccessibleCode';
+import { HiddenIdentifierLabel } from '../components/profile/ProfileVisibilitySettings';
 
 const Profile = () => {
     const { user, streak, syncXp } = useAuth();
@@ -82,9 +83,11 @@ const Profile = () => {
                                     <p className="h3 text-light fw-bold mb-1">
                                         {user.name} <span className="text-info fs-5">#{user.userTag}</span>
                                     </p>
+                                    <HiddenIdentifierLabel hidden={user.hideUserTag} />
                                     <Badge bg="dark" border="secondary" className="border text-light font-monospace px-3 py-2 mt-2 fs-6">
                                         Barátkód: <span className="text-warning"><AccessibleCode code={user.friendCode} /></span>
                                     </Badge>
+                                    <HiddenIdentifierLabel hidden={user.hideFriendCode} />
                                 </div>
                                 <InvitationShare targetName={user.name} />
                                 <Badge bg="info" text="dark" className="px-3 py-2 rounded-pill mb-4 fw-bold">

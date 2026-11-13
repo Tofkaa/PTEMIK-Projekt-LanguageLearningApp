@@ -28,6 +28,8 @@ public class AssignmentSessionResponse {
     private long gradingRevision;
     private boolean resultsAvailable;
     private LocalDate streakAwardedDay;
+    private UUID studentId;
+    private String studentPictureUrl;
 
     @Data
     @AllArgsConstructor

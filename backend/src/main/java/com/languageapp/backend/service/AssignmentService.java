@@ -443,7 +443,7 @@ public class AssignmentService {
                 !visible ? null : gradeSaved ? s.getDraftTeacherScore() : s.getTeacherScore(),
                 !visible ? null : gradeSaved ? s.getDraftTeacherComment() : s.getTeacherComment(), s.isGraded(), gradeSaved,
                 answers, timing.timeLimitMinutes(), timing.deadline(), s.getDraftRevision(), visible,
-                ownResult ? s.getStreakAwardedDay() : null);
+                ownResult ? s.getStreakAwardedDay() : null, s.getUser().getUserId(), s.getUser().getProfilePictureUrl());
     }
 
     @Transactional(readOnly=true, timeout=10)
@@ -464,6 +464,7 @@ public class AssignmentService {
         String gradeSaved = teacher ? "s.draft_teacher_score is not null" : "false";
         String fields = """
                 jsonb_build_object('sessionId',s.session_id,'studentName',u.name,'studentEmail',u.email,
+                    'studentId',u.user_id,'studentPictureUrl',u.profile_picture_url,
                     'startedAt',s.started_at,'finishedAt',s.finished_at,'finalScore',case when %s then s.final_score end,
                     'teacherScore',case when %s then s.draft_teacher_score when %s then s.teacher_score end,
                     'teacherComment',case when %s then s.draft_teacher_comment when %s then s.teacher_comment end,
@@ -481,7 +482,8 @@ public class AssignmentService {
                             nullableInt(n,"finalScore"),nullableInt(n,"teacherScore"),n.path("teacherComment").isNull()?null:n.path("teacherComment").asText(),
                             n.path("graded").asBoolean(),n.path("gradeSaved").asBoolean(),List.of(),nullableInt(n,"timeLimitMinutes"),
                             n.path("submissionDeadline").isNull()?null:Instant.parse(n.path("submissionDeadline").asText()),n.path("gradingRevision").asLong(),n.path("resultsAvailable").asBoolean(),
-                            n.hasNonNull("streakAwardedDay") ? java.time.LocalDate.parse(n.path("streakAwardedDay").asText()) : null);
+                            n.hasNonNull("streakAwardedDay") ? java.time.LocalDate.parse(n.path("streakAwardedDay").asText()) : null,
+                            UUID.fromString(n.path("studentId").asText()), n.path("studentPictureUrl").asText(null));
                 });
     }
     private Integer nullableInt(tools.jackson.databind.JsonNode node,String field) { return node.path(field).isNull()?null:node.path(field).asInt(); }

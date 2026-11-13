@@ -50,9 +50,10 @@ public interface ClassroomMemberRepository extends JpaRepository<ClassroomMember
         UUID getUserId();
         String getName();
         String getEmail();
+        String getProfilePictureUrl();
     }
 
-    @Query("select m.user.userId as userId, m.user.name as name, m.user.email as email from ClassroomMember m " +
+    @Query("select m.user.userId as userId, m.user.name as name, m.user.email as email, m.user.profilePictureUrl as profilePictureUrl from ClassroomMember m " +
             "where m.classroom.classroomId = :classroomId and m.status = com.languageapp.backend.enums.MembershipStatus.ACCEPTED")
     List<AcceptedStudent> findAcceptedStudents(@org.springframework.data.repository.query.Param("classroomId") UUID classroomId);
 }

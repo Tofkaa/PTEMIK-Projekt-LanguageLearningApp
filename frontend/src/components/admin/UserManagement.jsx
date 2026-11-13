@@ -8,6 +8,7 @@ import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
 import LearningFeedback from '../LearningFeedback';
 import TotpRecoveryDialog from './TotpRecoveryDialog';
+import { Link } from 'react-router-dom';
 
 const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
 const ROLE_LABELS = { STUDENT: 'Diák', TEACHER: 'Tanár', ADMIN: 'Admin' };
@@ -123,6 +124,9 @@ const UserManagement = () => {
                                             {isSelf && <Badge bg="primary" className="ms-2">TE VAGY</Badge>}
                                         </div>
                                         <div className="text-light small">{u.email}</div>
+                                        {u.active && u.verified && !isDeleted &&
+                                            <Link className="link-info small" to={isSelf ? '/profile' : '/profile/' + u.userId}
+                                                aria-label={`Profil megtekintése: ${u.name}#${u.userTag}`}>Profil megtekintése</Link>}
                                         {isSelf && <span id={`${id}-self`} className="visually-hidden">Saját fiókod jogosultságát és státuszát itt nem módosíthatod.</span>}
                                     </th>
                                     <td className="small text-secondary">

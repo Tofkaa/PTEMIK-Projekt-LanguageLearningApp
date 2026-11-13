@@ -11,6 +11,7 @@ import EmailChangeSettings from '../components/EmailChangeSettings';
 import PasswordChangeSettings from '../components/PasswordChangeSettings';
 import TotpSettings from '../components/TotpSettings';
 import PrivacySettings from '../components/PrivacySettings';
+import ProfileVisibilitySettings from '../components/profile/ProfileVisibilitySettings';
 
 const Settings = () => {
     const { user, setUser } = useAuth();
@@ -156,6 +157,7 @@ const Settings = () => {
                                     </Form.Text>
                                 </Form.Group>
                             </Form>
+                            <ProfileVisibilitySettings key={'visibility:' + user.userId} user={user} setUser={setUser} />
                         </Tab>
 
                         {/* 2. TAB: Learning Preferences */}

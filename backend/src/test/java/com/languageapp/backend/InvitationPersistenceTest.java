@@ -34,6 +34,7 @@ class InvitationPersistenceTest {
     @Autowired InvitationService invitations;
     @Autowired org.springframework.jdbc.core.JdbcTemplate quotaJdbc;
     @Autowired FriendshipService friendships;
+    @Autowired OtherProfileService profiles;
     @Autowired ClassroomService classroomService;
     @Autowired UserRepository users;
     @Autowired ClassroomRepository classrooms;
@@ -91,6 +92,121 @@ class InvitationPersistenceTest {
         assertEquals("PENDING",invitations.confirm(f.student.getEmail(),"classroom",token).state());
         assertEquals("PENDING",invitations.confirm(f.student.getEmail(),"classroom",token).state());
         assertEquals(1,memberships.findAllByClassroom_ClassroomIdAndStatus(f.classroomId,MembershipStatus.PENDING).size());
+    }
+
+    @Test void profileVisibilityFollowsViewerAndClassroomOwnership() throws Exception {
+        Fixture f = fixture();
+        UUID target = f.other.getUserId();
+        String ownerAuth = auth(f.other);
+        mvc.perform(put("/api/users/me/profile-visibility").header("Authorization", ownerAuth)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                    {"hideUserTag":true,"hideFriendCode":true}
+                    """)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/users/me").header("Authorization", ownerAuth))
+                .andExpect(jsonPath("$.userTag").value(f.other.getUserTag()))
+                .andExpect(jsonPath("$.friendCode").value(f.other.getFriendCode()))
+                .andExpect(jsonPath("$.hideUserTag").value(true))
+                .andExpect(jsonPath("$.hideFriendCode").value(true));
+
+        String profile = "/api/users/" + target + "/profile";
+        mvc.perform(get(profile)).andExpect(status().isUnauthorized());
+        mvc.perform(get(profile).header("Authorization", auth(f.student)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.person.userTag").doesNotExist())
+                .andExpect(jsonPath("$.friendCode").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.recentResults").doesNotExist())
+                .andExpect(jsonPath("$.mutualFriends").doesNotExist());
+        assertNull(profiles.profile(f.teacher.getEmail(), target).person().userTag());
+        tx.executeWithoutResult(status -> {
+            Classroom room = em.getReference(Classroom.class, f.classroomId);
+            for (User student : List.of(f.student, f.other)) {
+                ClassroomMember member = new ClassroomMember();
+                member.setClassroom(room);
+                member.setUser(em.getReference(User.class, student.getUserId()));
+                member.setStatus(MembershipStatus.ACCEPTED);
+                em.persist(member);
+            }
+        });
+        assertEquals(1, profiles.profile(f.student.getEmail(), target).commonClassrooms().size());
+        assertEquals(f.other.getUserTag(), classroomService.getClassroomMembers(f.classroomId, MembershipStatus.ACCEPTED, f.teacher.getEmail())
+                .stream().filter(member -> target.equals(member.getUserId())).findFirst().orElseThrow().getUserTag());
+        assertNull(classroomService.getClassroomMembers(f.classroomId, MembershipStatus.ACCEPTED, f.student.getEmail())
+                .stream().filter(member -> target.equals(member.getUserId())).findFirst().orElseThrow().getUserTag());
+        String token = invitations.manage(f.other.getEmail(), "friend", null, "current").token();
+        assertEquals(f.other.getName(), invitations.preview(f.student.getEmail(), "friend", token).title());
+        User admin = tx.execute(status -> user("admin" + target, Role.ADMIN, em.find(User.class, target).getActiveCourse()));
+        var adminProfile = profiles.profile(admin.getEmail(), target);
+        assertEquals(f.other.getUserTag(), adminProfile.person().userTag());
+        assertEquals(f.other.getFriendCode(), adminProfile.friendCode());
+    }
+
+    @Test void profileRequestAndProgressRequireAcceptedFriendship() throws Exception {
+        Fixture f = fixture();
+        UUID viewer = f.student.getUserId(), target = f.other.getUserId();
+        profiles.updateVisibility(f.other.getEmail(), true, true);
+        String viewerAuth = auth(f.student);
+        String comparison = "/api/users/" + target + "/profile/comparison";
+        mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/friendships/request/" + target).header("Authorization", viewerAuth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("CREATED"));
+        assertEquals(FriendshipService.RequestState.INCOMING_PENDING,
+                friendships.requestFromProfile(f.other.getEmail(), viewer));
+        var rows = connections.findConnectionsBetween(viewer, target);
+        assertEquals(1, rows.size());
+        UUID request = rows.getFirst().getFriendshipId();
+        assertEquals(request, profiles.profile(f.other.getEmail(), viewer).relationship().incomingRequestId());
+        mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isForbidden());
+        friendships.acceptRequest(request, target);
+        for (User student : List.of(f.student, f.other)) {
+            friendships.requestFromProfile(student.getEmail(), f.teacher.getUserId());
+            UUID mutual = connections.findConnectionsBetween(student.getUserId(), f.teacher.getUserId()).getFirst().getFriendshipId();
+            friendships.acceptRequest(mutual, f.teacher.getUserId());
+        }
+        assertEquals(List.of(f.teacher.getUserId()), profiles.profile(f.student.getEmail(), target).mutualFriends()
+                .stream().map(person -> person.userId()).toList());
+        tx.executeWithoutResult(status -> {
+            User student = em.find(User.class, viewer);
+            Course course = student.getActiveCourse();
+            quotaJdbc.update("insert into course_enrollments(user_id,course_id) values (?,?)", viewer, course.getCourseId());
+            StudentVocabulary card = new StudentVocabulary();
+            card.setUser(student);
+            card.setCourse(course);
+            card.setWord("apple");
+            card.setTranslation("alma");
+            em.persist(card);
+            LessonTopic topic = new LessonTopic();
+            topic.setCourse(course);
+            topic.setName("Topic");
+            em.persist(topic);
+            Lesson lesson = new Lesson();
+            lesson.setTopic(topic);
+            lesson.setTitle("Lesson");
+            em.persist(lesson);
+            for (String difficulty : List.of("EASY", "MEDIUM")) {
+                Exercise exercise = new Exercise();
+                exercise.setLesson(lesson);
+                exercise.setDifficulty(difficulty);
+                exercise.setType("TRANSLATION");
+                em.persist(exercise);
+                Progress pass = new Progress();
+                pass.setUser(student);
+                pass.setLesson(lesson);
+                pass.setCompletedDifficulty(difficulty);
+                pass.setIsCompleted(true);
+                pass.setCompletedAt(java.time.Instant.now());
+                em.persist(pass);
+            }
+        });
+        mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].viewer.vocabularyCards").value(1))
+                .andExpect(jsonPath("$[0].viewer.completedLessons").value(1))
+                .andExpect(jsonPath("$[0].viewer.masteredLessons").value(1))
+                .andExpect(jsonPath("$[0].viewer.masteredTopics").value(1))
+                .andExpect(jsonPath("$[0].other").doesNotExist());
+        friendships.removeFriend(request, viewer);
+        mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isForbidden());
+        assertNull(profiles.profile(f.student.getEmail(), target).mutualFriends());
     }
     @Test void oppositeDirectionFriendConfirmationsCannotCreateTwoRowsOrAutoAccept() throws Exception {
         Fixture f=fixture(); String a=invitations.manage(f.student.getEmail(),"friend",null,"current").token();

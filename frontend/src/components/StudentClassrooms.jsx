@@ -1,3 +1,4 @@
+import ProfileLink from './profile/ProfileLink';
 import { courseDisplayName } from '../utils/courseDisplay';
 import { safeError } from '../utils/safeError';
 import { useState, useEffect, useCallback } from 'react';
@@ -168,7 +169,7 @@ const StudentClassrooms = () => {
                                         </Card.Text>
                                         <div className="mt-3 pt-3 border-top border-secondary">
                                             <span className="text-secondary" style={{ fontSize: '0.85rem' }}>Tanár: </span>
-                                            <span className="fw-bold text-light">{room.teacherName}</span>
+                                            <ProfileLink userId={room.teacherId} name={room.teacherName} picture={room.teacherPictureUrl} />
                                         </div>
                                     </Card.Body>
                                 </Card>

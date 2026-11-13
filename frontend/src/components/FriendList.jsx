@@ -14,6 +14,7 @@ import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
 import LearningFeedback from './LearningFeedback';
 import AccessibleCode from './AccessibleCode';
+import ProfileLink from './profile/ProfileLink';
 
 
 
@@ -215,15 +216,14 @@ const FriendList = () => {
                                 <div className="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-3">
                                     <div>
                                         <h3 className="h5 text-light mb-0 fw-bold">
-                                            {friend.name}
+                                            <ProfileLink userId={friend.friendId} name={friend.name}
+                                                picture={friend.profilePictureUrl} />
                                         </h3>
-                                        <div className="text-light small">
-                                            #{friend.userTag}
-                                        </div>
+                                        {friend.userTag && <div className="text-light small">#{friend.userTag}</div>}
                                     </div>
-                                    <Badge bg="secondary" text="light" className="community-code font-monospace">
+                                    {friend.friendCode && <Badge bg="secondary" text="light" className="community-code font-monospace">
                                         <AccessibleCode code={friend.friendCode} />
-                                    </Badge>
+                                    </Badge>}
                                 </div>
                                 
                                 <div className="d-flex gap-2 mt-auto">
@@ -231,7 +231,7 @@ const FriendList = () => {
                                         variant="outline-info" 
                                         size="sm" 
                                         className="w-100 fw-bold"
-                                        aria-label={`Kihívás: ${friend.name}#${friend.userTag}`}
+                                        aria-label={`Kihívás: ${friend.name}${friend.userTag ? '#' + friend.userTag : ''}`}
                                         onClick={() => handleOpenChallenge(friend)}
                                     >
                                         <span aria-hidden="true">⚔️ </span>Kihívás
@@ -240,7 +240,7 @@ const FriendList = () => {
                                         variant="outline-danger" 
                                         size="sm"
                                         title="Barát törlése"
-                                        aria-label={`Barát törlése: ${friend.name}#${friend.userTag}`}
+                                        aria-label={`Barát törlése: ${friend.name}${friend.userTag ? '#' + friend.userTag : ''}`}
                                         aria-disabled={!!removingId}
                                         aria-busy={removingId === friend.friendshipId}
                                         onClick={(event) => handleRemoveFriend(friend.friendshipId, friend.name, event.currentTarget)}

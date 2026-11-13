@@ -16,4 +16,5 @@ public class ClassroomMemberResponse {
     private String userTag;
     private MembershipStatus status;
     private Instant joinedAt;
+    private String profilePictureUrl;
 }

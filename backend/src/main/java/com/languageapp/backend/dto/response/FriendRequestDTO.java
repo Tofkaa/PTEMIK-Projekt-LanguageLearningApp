@@ -12,4 +12,6 @@ public class FriendRequestDTO {
     private String senderName;
     private String senderTag;
     private Instant sentAt;
+    private UUID senderId;
+    private String profilePictureUrl;
 }

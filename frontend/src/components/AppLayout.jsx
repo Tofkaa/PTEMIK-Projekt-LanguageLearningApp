@@ -24,6 +24,7 @@ const pageTitles = [
     ['/vocabulary/flashcards', 'Szókártyás gyakorlás'],
     ['/lesson/:id', 'Lecke'],
     ['/profile', 'Profilom'],
+    ['/profile/:userId', 'Felhasználói profil'],
     ['/oauth2/redirect', 'Bejelentkezés folyamatban'],
     ['/friends', 'Közösség'],
     ['/verify', 'E-mail-cím megerősítése'],

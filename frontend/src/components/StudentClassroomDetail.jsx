@@ -1,3 +1,4 @@
+import ProfileLink from './profile/ProfileLink';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
 import { safeError } from '../utils/safeError';
@@ -204,6 +205,10 @@ const StudentClassroomDetail = ({ classroom }) => {
                     ← Vissza az osztályokhoz
                 </Button>
                 <h1 className="h2 fw-bold m-0 app-accent-text">{classroomName}</h1>
+                {classroom?.teacherName && <div className="mt-2">
+                    Tanár: <ProfileLink userId={classroom.teacherId} name={classroom.teacherName}
+                        picture={classroom.teacherPictureUrl} />
+                </div>}
             </div>
 
            <Tabs id="student-classroom-tabs" aria-label="Osztálytermi funkciók" activeKey={activeMainTab} onSelect={(k) => setActiveMainTab(k)} className="mb-4 custom-dark-tabs">
@@ -368,8 +373,8 @@ const StudentClassroomDetail = ({ classroom }) => {
                         <ListGroup variant="flush">
                             {classmates.map(member => (
                                 <ListGroup.Item key={member.memberId} className="bg-dark text-light border-secondary">
-                                    <span className="fw-bold">{member.studentName || member.name || member.username}</span> 
-                                    <span className="text-secondary ms-2">#{member.userTag}</span>
+                                    <ProfileLink userId={member.userId} name={member.studentName || member.name || member.username}
+                                        tag={member.userTag} picture={member.profilePictureUrl} />
                                 </ListGroup.Item>
                             ))}
                         </ListGroup>

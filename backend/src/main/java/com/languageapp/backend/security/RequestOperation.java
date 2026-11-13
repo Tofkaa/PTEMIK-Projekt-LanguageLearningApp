@@ -21,6 +21,7 @@ public enum RequestOperation {
         if(path.startsWith("/api/admin/dictionary") && java.util.Set.of("POST","PUT","DELETE").contains(method)) return path.endsWith("/preview") ? ADMIN_DICTIONARY_PREVIEW : ADMIN_DICTIONARY_WRITE;
         if(path.matches("/api/vocabulary/cards(?:/[^/]+)?") && java.util.Set.of("POST","PUT","DELETE").contains(method)) return VOCAB_WRITE;
         if("POST".equals(method) && path.equals("/api/vocabulary/suggest")) return VOCAB_HELP;
+        if ("POST".equals(method) && path.matches("/api/friendships/request/[^/]+")) return MANUAL_CODE;
         if("POST".equals(method)) {
             return switch(path) {
                 case "/api/auth/login" -> LOGIN;

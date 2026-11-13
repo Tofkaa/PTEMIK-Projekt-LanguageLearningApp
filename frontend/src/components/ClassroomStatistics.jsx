@@ -3,6 +3,7 @@ import { Tab, Tabs, Card, Button, Badge, Row, Col, ListGroup, Table, ProgressBar
 import { formatToLocalTimestamp } from '../utils/dateUtils';
 import ExercisePreviewCard from './ExercisePreviewCard';
 import LanguageText from './LanguageText';
+import ProfileLink from './profile/ProfileLink';
 
 /** Presentation and export of already authorized classroom read models. */
 export default function ClassroomStatistics({ stats, advancedStats, classroomName }) {
@@ -100,7 +101,7 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
                                         {stats.studentProgress.map((s, idx) => (
                                             <tr key={idx} className="align-middle">
                                                 <th scope="row" className="fw-normal">
-                                                    <div className="fw-bold">{s.studentName}</div>
+                                                    <ProfileLink userId={s.studentId} name={s.studentName} picture={s.studentPictureUrl} />
                                                     <div className="small text-secondary">{s.studentEmail}</div>
                                                 </th>
                                                 <td className="text-center"><span aria-hidden="true">{s.completedCount} / {stats.totalAssignments}</span><span className="visually-hidden">Összesen {stats.totalAssignments} feladatból {s.completedCount} befejezett</span></td>
@@ -159,7 +160,7 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
                                             {advancedStats.heatmapData.map((row, idx) => (
                                                 <tr key={idx}>
                                                     <th scope="row" className="text-start fw-bold text-light bg-black bg-opacity-25 p-3 border-end border-2 border-info">
-                                                        {row.studentName}
+                                                        <ProfileLink userId={row.studentId} name={row.studentName} picture={row.studentPictureUrl} />
                                                     </th>
 
                                                     {advancedStats.assignmentHeaders.map(header => {

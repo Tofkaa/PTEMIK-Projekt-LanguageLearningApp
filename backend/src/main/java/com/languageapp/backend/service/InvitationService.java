@@ -110,7 +110,9 @@ public class InvitationService {
                     : actor.getRole() != Role.STUDENT ? "FORBIDDEN"
                     : members.findByClassroom_ClassroomIdAndUser_UserId(room.getClassroomId(), actor.getUserId())
                         .map(m -> m.getStatus() == MembershipStatus.ACCEPTED ? "CONNECTED" : m.getStatus() == MembershipStatus.REJECTED ? "REJECTED" : "PENDING").orElse("READY");
-            return new InvitationPreview(link.getKind(), room.getName(), "Tanár: "+link.getOwner().getName()+" · "+room.getCourse().getLanguageName(), state, room.getClassroomId());
+            return new InvitationPreview(link.getKind(), room.getName(), "Tanár: "+link.getOwner().getName()+" · "+room.getCourse().getLanguageName(), state, room.getClassroomId(),
+                    link.getOwner().getUserId(), link.getOwner().getName(), null, link.getOwner().getProfilePictureUrl(),
+                    room.getCourse().getLanguageName());
         }
         String state = "READY";
         if (link.getOwner().getUserId().equals(actor.getUserId())) state = "SELF";
@@ -119,7 +121,10 @@ public class InvitationService {
             if (connections.stream().anyMatch(f -> f.getStatus() == FriendshipStatus.ACCEPTED)) state = "CONNECTED";
             else if (!connections.isEmpty()) state = connections.getFirst().getUser().getUserId().equals(actor.getUserId()) ? "PENDING" : "INCOMING";
         }
-        return new InvitationPreview(link.getKind(), link.getOwner().getName()+"#"+link.getOwner().getUserTag(), "Barátkapcsolat meghívója", state, null);
+        String tag = ProfileVisibility.tag(link.getOwner(), actor);
+        String name = link.getOwner().getName();
+        return new InvitationPreview(link.getKind(), tag == null ? name : name + "#" + tag,
+                "Barátkapcsolat meghívója", state, null, link.getOwner().getUserId(), name, tag, link.getOwner().getProfilePictureUrl(), null);
     }
 
     private ResourceNotFoundException unavailable() { return new ResourceNotFoundException("Ez a meghívó nem érvényes vagy már nem használható. Kérj új linket a tulajdonosától!"); }

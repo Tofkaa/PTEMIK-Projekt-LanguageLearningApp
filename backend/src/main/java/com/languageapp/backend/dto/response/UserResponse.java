@@ -27,6 +27,8 @@ public class UserResponse {
     private String preferredDifficulty;
     private String userTag;
     private String friendCode;
+    private boolean hideUserTag;
+    private boolean hideFriendCode;
     private boolean isVerified;
     private String profilePictureUrl;
     private UUID activeCourseId;

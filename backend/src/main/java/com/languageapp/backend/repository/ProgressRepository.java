@@ -17,6 +17,10 @@ public interface ProgressRepository extends JpaRepository<Progress, UUID> {
     @Query("select count(distinct p.lesson.lessonId) from Progress p where p.user.userId = :userId and p.isCompleted = true")
     long countCompletedLessons(@Param("userId") UUID userId);
 
+    @Query("select count(distinct p.lesson.lessonId) from Progress p where p.user.userId = :userId "
+            + "and p.lesson.topic.course.courseId = :courseId and p.isCompleted = true")
+    long countCompletedCourseLessons(@Param("userId") UUID userId, @Param("courseId") UUID courseId);
+
     Optional<Progress> findByUserUserIdAndLessonLessonId(UUID userId, UUID lessonId);
 
     Optional<Progress> findByUserUserIdAndLessonLessonIdAndCompletedDifficulty(UUID userId, UUID lessonId, String difficulty);

@@ -15,8 +15,9 @@ public class LeaderboardController {
     private final LeaderboardService leaderboard;
 
     @GetMapping("/global")
-    public ResponseEntity<List<UserRankingDTO>> getGlobalLeaderboard(@RequestParam(defaultValue="xp") String sortBy) {
-        return ResponseEntity.ok(leaderboard.global(sortBy));
+    public ResponseEntity<List<UserRankingDTO>> getGlobalLeaderboard(@RequestParam(defaultValue="xp") String sortBy,
+            Authentication authentication) {
+        return ResponseEntity.ok(leaderboard.global(sortBy, authentication == null ? null : authentication.getName()));
     }
 
     @GetMapping("/friends")

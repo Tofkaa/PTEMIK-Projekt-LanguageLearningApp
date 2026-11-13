@@ -17,7 +17,8 @@ public class LeaderboardService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
 
-    public List<UserRankingDTO> global(String sortBy) {
+    public List<UserRankingDTO> global(String sortBy, String email) {
+        User viewer = email == null ? null : userRepository.findByEmail(email).orElse(null);
         List<User> topUsers;
         if ("streak".equalsIgnoreCase(sortBy)) {
             topUsers = userRepository.findTop50ByOrderByStreakDesc();
@@ -29,7 +30,8 @@ public class LeaderboardService {
         int currentRank = 1;
         for (User u : topUsers) {
             leaderboard.add(new UserRankingDTO(
-                    u.getUserId(), u.getName(), u.getUserTag(), u.getXp(), u.getStreak(), currentRank++
+                    u.getUserId(), u.getName(), ProfileVisibility.tag(u, viewer), u.getXp(), u.getStreak(),
+                    currentRank++, u.getProfilePictureUrl()
             ));
         }
 
@@ -61,7 +63,8 @@ public class LeaderboardService {
         int currentRank = 1;
         for (User u : leaderboardUsers) {
             leaderboard.add(new UserRankingDTO(
-                    u.getUserId(), u.getName(), u.getUserTag(), u.getXp(), u.getStreak(), currentRank++
+                    u.getUserId(), u.getName(), ProfileVisibility.tag(u, currentUser), u.getXp(), u.getStreak(),
+                    currentRank++, u.getProfilePictureUrl()
             ));
         }
 

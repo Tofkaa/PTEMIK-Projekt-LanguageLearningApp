@@ -1,6 +1,7 @@
 package com.languageapp.backend.repository;
 
 import com.languageapp.backend.entity.UserAchievement;
+import com.languageapp.backend.entity.Achievement;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
@@ -13,6 +14,13 @@ import java.util.UUID;
 @Repository
 public interface UserAchievementRepository extends JpaRepository<UserAchievement, UUID> {
     List<UserAchievement> findByUserUserId(UUID userId);
+
+    @Query("""
+            select a from Achievement a where exists (
+                select 1 from UserAchievement ua where ua.user.userId = :userId and ua.achievement = a
+            ) order by a.name, a.achievementId
+            """)
+    List<Achievement> findEarnedDefinitions(@Param("userId") UUID userId);
 
     @Query("select ua.achievement.achievementId from UserAchievement ua where ua.user.userId = :userId")
     List<UUID> findOwnedAchievementIds(@Param("userId") UUID userId);

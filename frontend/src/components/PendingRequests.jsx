@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Card, Button, Spinner } from 'react-bootstrap';
 import api from '../services/api';
 import { useNotifications } from '../context/NotificationContext';
+import ProfileLink from './profile/ProfileLink';
 import { formatToLocalDisplay } from '../utils/dateUtils';
 import LearningFeedback from './LearningFeedback';
 import TimedSuccessFeedback from './TimedSuccessFeedback';
@@ -111,17 +112,18 @@ const PendingRequests = () => {
                             <Card.Body className="d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                 <div>
                                     <h3 className="h6 text-light mb-1 fw-bold">
-                                        {request.senderName} <span className="text-info">#{request.senderTag}</span>
+                                        <ProfileLink userId={request.senderId} name={request.senderName} tag={request.senderTag}
+                                            picture={request.profilePictureUrl} />
                                     </h3>
                                     <small className="text-light">
                                         {formatToLocalDisplay(request.sentAt, false)}
                                     </small>
                                 </div>
                                 <div className="d-flex flex-wrap gap-2">
-                                    <Button aria-label={`Elfogad: ${request.senderName}#${request.senderTag}`} aria-disabled={!!busyId} aria-busy={busyId === request.friendshipId} variant="success" size="sm" className="fw-bold" onClick={(event) => handleAction(request.friendshipId, 'accept', event.currentTarget)}>
+                                    <Button aria-label={`Elfogad: ${request.senderName}${request.senderTag ? '#' + request.senderTag : ''}`} aria-disabled={!!busyId} aria-busy={busyId === request.friendshipId} variant="success" size="sm" className="fw-bold" onClick={(event) => handleAction(request.friendshipId, 'accept', event.currentTarget)}>
                                         Elfogad
                                     </Button>
-                                    <Button aria-label={`Elutasít: ${request.senderName}#${request.senderTag}`} aria-disabled={!!busyId} aria-busy={busyId === request.friendshipId} variant="outline-danger" size="sm" onClick={(event) => handleAction(request.friendshipId, 'reject', event.currentTarget)}>
+                                    <Button aria-label={`Elutasít: ${request.senderName}${request.senderTag ? '#' + request.senderTag : ''}`} aria-disabled={!!busyId} aria-busy={busyId === request.friendshipId} variant="outline-danger" size="sm" onClick={(event) => handleAction(request.friendshipId, 'reject', event.currentTarget)}>
                                         Elutasít
                                     </Button>
                                 </div>

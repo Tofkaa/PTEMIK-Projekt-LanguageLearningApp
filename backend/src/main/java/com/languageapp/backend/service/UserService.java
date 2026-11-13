@@ -80,6 +80,8 @@ public class UserService {
                 .preferredDifficulty(user.getPreferredDifficulty().name())
                 .userTag(user.getUserTag())
                 .friendCode(user.getFriendCode())
+                .hideUserTag(user.isHideUserTag())
+                .hideFriendCode(user.isHideFriendCode())
                 .isVerified(user.isVerified())
                 .profilePictureUrl(user.getProfilePictureUrl())
                 .activeCourseId(user.getActiveCourse().getCourseId())
@@ -367,6 +369,8 @@ public class UserService {
         profile.put("name", user.getName());
         profile.put("email", user.getEmail());
         profile.put("userTag", user.getUserTag());
+        profile.put("hideUserTag", user.isHideUserTag());
+        profile.put("hideFriendCode", user.isHideFriendCode());
         profile.put("registeredAt", user.getCreatedAt());
         profile.put("xp", user.getXp());
         profile.put("streak", user.getStreak());
@@ -496,6 +500,8 @@ public class UserService {
         user.setPasswordHash("DELETED");
         user.setUserTag("0000");
         user.setFriendCode(null);
+        user.setHideUserTag(false);
+        user.setHideFriendCode(false);
         user.setProfilePictureUrl(null);
         user.setProviderId(null);
         user.setRole(Role.DELETED);

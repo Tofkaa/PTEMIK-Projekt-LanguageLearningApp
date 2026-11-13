@@ -11,6 +11,7 @@ import PrivateRoute from './components/PrivateRoute.jsx';
 import GuestRoute from './components/GuestRoute.jsx'; 
 import NotFound from './pages/NotFound.jsx'; 
 import Profile from './pages/Profile.jsx';
+import OtherProfile from './pages/OtherProfile.jsx';
 import Friends from './pages/Friends.jsx';
 import ClassroomsPage from './pages/ClassroomsPage.jsx';
 import NavigationBar from './components/NavigationBar.jsx';
@@ -112,6 +113,7 @@ function App() {
                         {/* Other pages */}
                         <Route path="/lesson/:id" element={<PrivateRoute><Lesson /></PrivateRoute>} />
                         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+                        <Route path="/profile/:userId" element={<VerifiedRoute><OtherProfile /></VerifiedRoute>} />
                         <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
 
                         {/* Commuunity */}

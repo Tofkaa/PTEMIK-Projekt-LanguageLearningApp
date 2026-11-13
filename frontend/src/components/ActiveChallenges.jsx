@@ -1,6 +1,7 @@
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
 import ListToolbar from './ListToolbar';
+import ProfileLink from './profile/ProfileLink';
 /**
  * @file ActiveChallenges.jsx
  * @description Displays the list of ongoing duels for the authenticated user.
@@ -53,7 +54,8 @@ const ActiveChallenges = () => {
             <h2 className="h5 text-light mb-4">Aktív Kihívások ({challenges.length})</h2>
             <Row>
                 {challenges.map((challenge) => {
-                    const iAmChallenger = challenge.challengerName === user?.name;
+                    const iAmChallenger = challenge.challengerId === user?.userId;
+                    const opponent = iAmChallenger ? 'opponent' : 'challenger';
                     return (
                         <Col md={12} key={challenge.challengeId} className="mb-3">
                             <Card className={`bg-dark border-${challenge.isMyTurn ? 'warning' : 'secondary'} shadow-sm`}>
@@ -61,9 +63,10 @@ const ActiveChallenges = () => {
                                     <div>
                                         <h3 className="h5 text-light mb-1 fw-bold">
                                             <span aria-hidden="true">{iAmChallenger ? '⚔️ ' : '🔥 '}</span>
-                                            {iAmChallenger 
-                                                ? `Kihívtad: ${challenge.opponentName}`
-                                                : `${challenge.challengerName} kihívott téged!`}
+                                            {iAmChallenger && 'Kihívtad: '}
+                                            <ProfileLink userId={challenge[opponent + 'Id']} name={challenge[opponent + 'Name']}
+                                                picture={challenge[opponent + 'PictureUrl']} available={challenge[opponent + 'Available']} />
+                                            {!iAmChallenger && ' kihívott téged!'}
                                         </h3>
                                         <p className="mb-1">Lecke: {challenge.lessonTitle || 'Kihívásfeladat'}</p>
                                         <div className="text-secondary small mt-1">

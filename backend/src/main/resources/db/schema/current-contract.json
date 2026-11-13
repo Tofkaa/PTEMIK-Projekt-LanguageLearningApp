@@ -2157,6 +2157,20 @@
     },
     {
       "table": "users",
+      "column": "hide_user_tag",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "users",
+      "column": "hide_friend_code",
+      "type": "boolean",
+      "nullable": false,
+      "default": "false"
+    },
+    {
+      "table": "users",
       "column": "active_course_id",
       "type": "uuid",
       "nullable": true,

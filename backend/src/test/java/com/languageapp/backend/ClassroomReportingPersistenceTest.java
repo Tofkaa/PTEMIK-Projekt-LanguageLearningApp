@@ -309,7 +309,7 @@ class ClassroomReportingPersistenceTest {
             }
         });
         for(String sort:List.of("xp","streak")) {
-            var global=leaderboards.getGlobalLeaderboard(sort).getBody();assertEquals(50,global.size());
+            var global=leaderboards.getGlobalLeaderboard(sort, null).getBody();assertEquals(50,global.size());
             assertTrue(global.stream().noneMatch(u -> Set.of(f.second().getUserId(),f.third().getUserId()).contains(u.getUserId())));
             var auth=new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(f.first().getEmail(),"unused");
             var friends=leaderboards.getFriendsLeaderboard(auth,sort).getBody();

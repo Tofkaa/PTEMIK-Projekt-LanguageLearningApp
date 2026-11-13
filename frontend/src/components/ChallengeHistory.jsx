@@ -2,6 +2,7 @@ import { courseDisplayName } from '../utils/courseDisplay';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
 import ListToolbar from './ListToolbar';
+import ProfileLink from './profile/ProfileLink';
 /**
  * @file ChallengeHistory.jsx
  * @description Renders a read-only log of all closed (Completed, Expired, Declined) challenges.
@@ -44,7 +45,7 @@ const ChallengeHistory = () => {
         
         if (challenge.status === 'COMPLETED') {
             if (challenge.winnerName === "Döntetlen") return <Badge bg="warning" text="dark">Döntetlen <span aria-hidden="true">🤝</span></Badge>;
-            if (challenge.winnerName === user?.name) return <Badge bg="success">Győzelem! <span aria-hidden="true">🏆</span></Badge>;
+            if (challenge.winnerId === user?.userId) return <Badge bg="success">Győzelem! <span aria-hidden="true">🏆</span></Badge>;
             return <Badge bg="danger">Vereség <span aria-hidden="true">😢</span></Badge>;
         }
         return null;
@@ -59,8 +60,8 @@ const ChallengeHistory = () => {
             <h2 className="h5 text-light mb-4">Előzmények ({history.length})</h2>
             <Row>
                 {history.map((challenge) => {
-                    const iAmChallenger = challenge.challengerName === user?.name;
-                    const opponentName = iAmChallenger ? challenge.opponentName : challenge.challengerName;
+                    const opponent = challenge.challengerId === user?.userId ? 'opponent' : 'challenger';
+                    const winner = challenge.winnerId === challenge.challengerId ? 'challenger' : 'opponent';
 
                     const courseCode = challenge.language || challenge.courseCode;
                     const courseData = { name: courseDisplayName({ ...challenge, courseCode }), flag: '' };
@@ -71,7 +72,9 @@ const ChallengeHistory = () => {
                                 <Card.Body className="d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                     <div>
                                         <h3 className="h6 text-light mb-1">
-                                            <span aria-hidden="true">⚔️ </span>Ellenfél: <strong className="text-info">{opponentName}</strong>
+                                            <span aria-hidden="true">⚔️ </span>Ellenfél: <ProfileLink userId={challenge[opponent + 'Id']}
+                                                name={challenge[opponent + 'Name']} picture={challenge[opponent + 'PictureUrl']}
+                                                available={challenge[opponent + 'Available']} />
                                         </h3>
                                         <div className="text-light small">
                                            
@@ -86,7 +89,8 @@ const ChallengeHistory = () => {
                                         {getResultBadge(challenge)}
                                         {challenge.winnerName && challenge.winnerName !== "Döntetlen" && challenge.status === 'COMPLETED' && (
                                             <small className="text-light mt-1" style={{ fontSize: '0.75rem' }}>
-                                                Győztes: {challenge.winnerName}
+                                                Győztes: <ProfileLink userId={challenge.winnerId} name={challenge.winnerName}
+                                                    picture={challenge[winner + 'PictureUrl']} available={challenge[winner + 'Available']} />
                                             </small>
                                         )}
                                     </div>

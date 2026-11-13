@@ -1,4 +1,5 @@
 import useCursorList from '../hooks/useCursorList';
+import ProfileLink from '../components/profile/ProfileLink';
 import ListNavigation from '../components/ListNavigation';
 import ListToolbar from '../components/ListToolbar';
 /**
@@ -310,7 +311,7 @@ const AssignmentSubmissions = () => {
                                     return (
                                         <tr key={session.sessionId} className="align-middle">
                                             <th scope="row" className="fw-normal">
-                                                <div className="fw-bold">{session.studentName}</div>
+                                                <ProfileLink userId={session.studentId} name={session.studentName} picture={session.studentPictureUrl} />
                                                 <div className="small text-secondary">{session.studentEmail}</div>
                                             </th>
                                             <td>

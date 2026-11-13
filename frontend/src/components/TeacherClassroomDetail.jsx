@@ -1,3 +1,4 @@
+import ProfileLink from './profile/ProfileLink';
 import { safeError } from '../utils/safeError';
 import InvitationShare from './InvitationShare';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -341,8 +342,8 @@ const TeacherClassroomDetail = ({ classroom }) => {
                                             {/* JAVÍTÁS: userTag hozzáadása a várakozókhoz is */}
                                             <div>
                                                 <div className="fw-bold">
-                                                    {member.studentName || member.name}
-                                                    <span className="text-secondary small ms-1">#{member.userTag}</span>
+                                                    <ProfileLink userId={member.userId} name={member.studentName || member.name}
+                                                        tag={member.userTag} picture={member.profilePictureUrl} />
                                                 </div>
                                                 <div className="text-secondary small">{member.email}</div>
                                             </div>
@@ -363,7 +364,11 @@ const TeacherClassroomDetail = ({ classroom }) => {
                                 <ListGroup variant="flush">
                                     {acceptedMembers.map(member => (
                                         <ListGroup.Item key={member.memberId} className="bg-dark text-light border-secondary d-flex flex-wrap gap-3 justify-content-between">
-                                            <div><div className="fw-bold">{member.studentName || member.name} <span className="text-light small">#{member.userTag}</span></div><div className="text-secondary small">Belépett: {formatToLocalDisplay(member.joinedAt, false)}</div></div>
+                                            <div>
+                                                <ProfileLink userId={member.userId} name={member.studentName || member.name}
+                                                    tag={member.userTag} picture={member.profilePictureUrl} />
+                                                <div className="text-secondary small">Belépett: {formatToLocalDisplay(member.joinedAt, false)}</div>
+                                            </div>
                                             <Button aria-label={`Kirúgás: ${member.studentName || member.name}#${member.userTag}`} aria-disabled={memberBusy} variant="outline-danger" size="sm" onClick={event => handleKick(member.userId, event.currentTarget)}>Kirúgás</Button>
                                         </ListGroup.Item>
                                     ))}

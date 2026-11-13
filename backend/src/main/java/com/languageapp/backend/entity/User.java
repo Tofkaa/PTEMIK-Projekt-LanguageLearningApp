@@ -106,6 +106,12 @@ public class User {
     @Column(name = "friend_code", unique = true, length = 10)
     private String friendCode;
 
+    @Column(name = "hide_user_tag", nullable = false)
+    private boolean hideUserTag;
+
+    @Column(name = "hide_friend_code", nullable = false)
+    private boolean hideFriendCode;
+
     /**
      * Budapest calendar date of the user's last valid learning activity.
      * Used by the scheduled Cron job to evaluate streak expirations.

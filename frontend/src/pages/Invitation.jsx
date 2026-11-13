@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Container } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext';
+import ProfileLink from '../components/profile/ProfileLink';
 import { useNotifications } from '../context/NotificationContext';
 import api from '../services/api';
 import LearningFeedback from '../components/LearningFeedback';
@@ -128,8 +129,13 @@ function InvitationLanding({ intent }) {
                         <p>Előbb erősítsd meg az e-mail címedet a kapott levélben! Utána itt folytathatod.</p>
                         <Button variant="info" disabled={busy} onClick={checkVerification}>Megerősítés ellenőrzése</Button>
                     </> : loading ? <p role="status">Meghívó betöltése…</p> : preview && <>
-                        <h2 className="h4">{preview.title}</h2>
-                        <p>{preview.description}</p>
+                        <h2 className="h4">{!classroom && preview.ownerId
+                            ? <ProfileLink userId={preview.ownerId} name={preview.ownerName} tag={preview.ownerTag} picture={preview.ownerPictureUrl} />
+                            : preview.title}</h2>
+                        <p>{classroom && preview.ownerId ? <>
+                            Tanár: <ProfileLink userId={preview.ownerId} name={preview.ownerName} picture={preview.ownerPictureUrl} />
+                            {' · '}{preview.courseName}
+                        </> : preview.description}</p>
                         {preview.state === 'READY' ? <>
                             <p>{classroom ? 'A csatlakozási kérelmet a tanárnak külön jóvá kell hagynia.' : 'A barátkérelmet a másik felhasználónak külön el kell fogadnia.'}</p>
                             <Button variant="info" disabled={busy} onClick={confirm} aria-busy={busy}>

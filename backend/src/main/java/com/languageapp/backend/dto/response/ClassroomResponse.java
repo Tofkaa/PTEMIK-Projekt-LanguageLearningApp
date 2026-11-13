@@ -18,4 +18,6 @@ public class ClassroomResponse {
     private UUID courseId;
     private String courseCode;
     private String courseName;
+    private UUID teacherId;
+    private String teacherPictureUrl;
 }

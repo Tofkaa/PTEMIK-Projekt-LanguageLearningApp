@@ -53,13 +53,24 @@ public class FriendshipService {
 
     public enum RequestState { CREATED, OUTGOING_PENDING, INCOMING_PENDING, CONNECTED }
 
+    @Transactional
+    public RequestState requestFromProfile(String email, UUID targetId) {
+        User sender = userRepository.findByEmail(email).orElse(null);
+        User target = userRepository.findById(targetId).orElse(null);
+        return requestByAccount(sender, target);
+    }
+
     /** Same transaction-scoped pair lock as manual-code requests; no automatic acceptance. */
     @Transactional
     public RequestState requestFromInvitation(User sender, User target) {
+        return requestByAccount(sender, target);
+    }
+
+    private RequestState requestByAccount(User sender, User target) {
         ConnectionChecks.requireVerified(sender);
         ConnectionChecks.requireAvailableTarget(target);
         if (sender.getUserId().equals(target.getUserId()))
-            throw new BadRequestException("Ez a saját meghívólinked.");
+            throw new BadRequestException("Saját magadnak nem küldhetsz barátkérelmet.");
         lockPair(sender.getUserId(), target.getUserId());
         var existing = friendshipRepository.findConnectionsBetween(sender.getUserId(), target.getUserId());
         if (existing.stream().anyMatch(f -> f.getStatus() == FriendshipStatus.ACCEPTED)) return RequestState.CONNECTED;
@@ -116,8 +127,10 @@ public class FriendshipService {
                 .map(friendship -> new FriendRequestDTO(
                         friendship.getFriendshipId(),
                         friendship.getUser().getName(),
-                        friendship.getUser().getUserTag(),
-                        friendship.getCreatedAt()
+                        ProfileVisibility.tag(friendship.getUser(), friendship.getFriend()),
+                        friendship.getCreatedAt(),
+                        friendship.getUser().getUserId(),
+                        friendship.getUser().getProfilePictureUrl()
                 ))
                 .collect(Collectors.toList());
     }
@@ -163,6 +176,9 @@ public class FriendshipService {
         if (!friendship.getFriend().getUserId().equals(receiverId)) {
             throw new BadRequestException("You are not authorized to reject this request.");
         }
+        if (friendship.getStatus() != FriendshipStatus.PENDING) {
+            throw new BadRequestException("Ez a kérelem már nem függőben lévő kérelem.");
+        }
 
         friendshipRepository.delete(friendship);
         log.info("friendship.rejected");
@@ -199,16 +215,17 @@ public class FriendshipService {
                 .stream()
                 .map(friendship -> {
                     // Determine which user in the bidirectional relationship is the "friend"
-                    User otherUser = friendship.getUser().getUserId().equals(currentUserId)
-                            ? friendship.getFriend()
-                            : friendship.getUser();
+                    boolean outgoing = friendship.getUser().getUserId().equals(currentUserId);
+                    User otherUser = outgoing ? friendship.getFriend() : friendship.getUser();
+                    User viewer = outgoing ? friendship.getUser() : friendship.getFriend();
 
                     return new FriendDTO(
                             friendship.getFriendshipId(),
                             otherUser.getUserId(),
                             otherUser.getName(),
-                            otherUser.getUserTag(),
-                            otherUser.getFriendCode()
+                            ProfileVisibility.tag(otherUser, viewer),
+                            ProfileVisibility.friendCode(otherUser, viewer),
+                            otherUser.getProfilePictureUrl()
                     );
                 })
                 .collect(Collectors.toList());

@@ -85,6 +85,8 @@ describe('accessible application layout', () => {
         ['/account-deletion#token=test-secret', 'Fióktörlés áttekintése'],
         ['/assignment/session/123/play', 'Feladatmegoldás'],
         ['/assignment/123/submissions', 'Beadások értékelése'],
+        ['/profile', 'Profilom'],
+        ['/profile/291e3e85-274c-4433-ad1b-f048d624a91a', 'Felhasználói profil'],
         ['/missing', 'Az oldal nem található'],
     ])('sets a meaningful title on direct entry to %s', (path, title) => {
         render(<MemoryRouter initialEntries={[path]}><ExamplePage /></MemoryRouter>);

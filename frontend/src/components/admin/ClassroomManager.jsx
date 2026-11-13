@@ -1,4 +1,5 @@
 import useCursorList from '../../hooks/useCursorList';
+import ProfileLink from '../profile/ProfileLink';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
 import React, { useState } from 'react';
@@ -55,7 +56,8 @@ const ClassroomManager = () => {
                        <tr key={c.classroomId} className={!c.active ? 'bg-danger bg-opacity-10' : ''}>
                             <td>
                                 <div className="fw-bold text-light">{c.name}</div>
-                                <div className="text-secondary small">Tanár: {c.teacherName} ({c.teacherEmail})</div>
+                                <div className="text-secondary small">Tanár: <ProfileLink userId={c.teacherId} name={c.teacherName}
+                                    picture={c.teacherPictureUrl} available={c.teacherAvailable} /> ({c.teacherEmail})</div>
                             </td>
                             <td><code className="text-info">{c.inviteCode}</code></td>
                             <td className="text-center">

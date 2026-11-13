@@ -106,7 +106,7 @@ class ChallengeServiceTest {
 
         // Mockoljuk, hogy barátok (visszaadunk egy DTO-t, aminek a barát ID-ja az opponent ID-ja)
         com.languageapp.backend.dto.response.FriendDTO mockFriend = new com.languageapp.backend.dto.response.FriendDTO(
-                UUID.randomUUID(), opponent.getUserId(), "Opponent", "1234", "XXX");
+                UUID.randomUUID(), opponent.getUserId(), "Opponent", "1234", "XXX", null);
         when(friendshipService.getMyFriends(challenger.getUserId())).thenReturn(List.of(mockFriend));
 
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(i -> i.getArguments()[0]);

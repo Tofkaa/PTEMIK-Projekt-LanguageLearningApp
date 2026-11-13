@@ -1,3 +1,4 @@
+import ProfileLink from './profile/ProfileLink';
 import { safeError } from '../utils/safeError';
 /**
  * @file Leaderboard.jsx
@@ -143,12 +144,8 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                                         <tr key={player.userId} className={isMe ? 'table-active' : ''}>
                                             <td className="fw-bold">{getRankIcon(player.rank)}</td>
                                             <th scope="row" className="text-start fw-normal">
-                                                <span className={`fw-bold ${isMe ? 'text-info' : 'text-light'}`}>
-                                                    {player.name}
-                                                </span>
-                                                <span className="text-secondary ms-1" style={{ fontSize: '0.85rem' }}>
-                                                    #{player.userTag}
-                                                </span>
+                                                <ProfileLink userId={player.userId} name={player.name} tag={player.userTag}
+                                                    picture={player.profilePictureUrl} />
                                                 {isMe && <Badge bg="info" className="ms-2">Te</Badge>}
                                             </th>
                                             <td>

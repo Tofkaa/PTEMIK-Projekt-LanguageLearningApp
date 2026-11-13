@@ -219,9 +219,10 @@ public class ClassroomService {
                         member.getUser().getUserId(),
                         member.getUser().getName(),
                         member.getUser().getEmail(),
-                        member.getUser().getUserTag(),
+                        ProfileVisibility.tag(member.getUser(), requestingUser, isTeacher),
                         member.getStatus(),
-                        member.getJoinedAt()
+                        member.getJoinedAt(),
+                        member.getUser().getProfilePictureUrl()
                 ))
                 .toList();
     }
@@ -282,7 +283,9 @@ public class ClassroomService {
                 activeMemberCount,
                 classroom.getCourse().getCourseId(),
                 classroom.getCourse().getLanguageCode(),
-                classroom.getCourse().getTitle()
+                classroom.getCourse().getTitle(),
+                classroom.getTeacher().getUserId(),
+                classroom.getTeacher().getProfilePictureUrl()
         );
     }
 

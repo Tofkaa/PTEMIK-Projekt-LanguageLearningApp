@@ -19,4 +19,5 @@ public class FriendDTO {
 
     /** The friend's globally unique, shareable code. */
     private String friendCode;
+    private String profilePictureUrl;
 }

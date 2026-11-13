@@ -32,7 +32,8 @@ class AssignmentReporting {
             progressList.add(new ClassroomStatisticsResponse.StudentProgressDTO(
                     student.getName(), student.getEmail(), row == null ? 0 : Math.toIntExact(row.getCompletedCount()),
                     row == null ? 0.0 : Math.round(row.getAverageScore() * 10.0) / 10.0,
-                    row == null ? "Nincs adat" : row.getLastActivity().toString()));
+                    row == null ? "Nincs adat" : row.getLastActivity().toString(),
+                    student.getUserId(), student.getProfilePictureUrl()));
         }
 
         double totalAvg = progressList.stream()
@@ -94,7 +95,8 @@ class AssignmentReporting {
                 }
             }
             heatmapData.add(ClassroomAnalyticsResponse.StudentHeatmapRowDTO.builder()
-                    .studentName(student.getName()).studentEmail(student.getEmail()).scores(scores).build());
+                    .studentName(student.getName()).studentEmail(student.getEmail()).studentId(student.getUserId())
+                    .studentPictureUrl(student.getProfilePictureUrl()).scores(scores).build());
         }
 
         // 4. Sort and Extract Top 5 Mistakes
