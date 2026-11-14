@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-25 controller, 159 explicit HTTP-végpont.
+26 controller, 164 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -37,6 +37,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [NotificationController](#notificationcontroller)
 - [OAuthLinkController](#oauthlinkcontroller)
 - [OAuthLoginController](#oauthlogincontroller)
+- [OtherProfileController](#otherprofilecontroller)
 - [ResultController](#resultcontroller)
 - [TotpController](#totpcontroller)
 - [UserController](#usercontroller)
@@ -374,6 +375,15 @@ public com.languageapp.backend.dto.response.AdminExercisePreview preview(
 @GetMapping
 public Object list(
         @RequestParam Map<String,String> params
+);
+```
+
+### GET `/api/admin/dictionary/source-languages`
+
+```java
+@GetMapping("/source-languages")
+public List<String> sourceLanguages(
+
 );
 ```
 
@@ -1040,6 +1050,16 @@ public ResponseEntity<ExerciseCheckResponse> checkExercise(
 
 [Forrás](../backend/src/main/java/com/languageapp/backend/controller/FriendshipController.java)
 
+### POST `/api/friendships/request/{targetId}`
+
+```java
+@PostMapping("/request/{targetId}")
+public ResponseEntity<?> sendProfileRequest(
+        @PathVariable UUID targetId,
+        Authentication authentication
+);
+```
+
 ### POST `/api/friendships/request`
 
 ```java
@@ -1190,7 +1210,8 @@ public ResponseEntity<InvitationService.ManagedLink> revokeClassroom(
 ```java
 @GetMapping("/global")
 public ResponseEntity<List<UserRankingDTO>> getGlobalLeaderboard(
-        @RequestParam(defaultValue="xp") String sortBy
+        @RequestParam(defaultValue="xp") String sortBy,
+        Authentication authentication
 );
 ```
 
@@ -1402,6 +1423,41 @@ public ResponseEntity<Access> exchange(
         @RequestBody Exchange body,
         @RequestHeader(value="Origin",required=false)String origin,
         HttpServletRequest request
+);
+```
+
+
+## OtherProfileController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/OtherProfileController.java)
+
+### GET `/api/users/{userId}/profile`
+
+```java
+@GetMapping("/{userId}/profile")
+public ResponseEntity<OtherProfileResponse> profile(
+        @PathVariable UUID userId,
+        Authentication auth
+);
+```
+
+### GET `/api/users/{userId}/profile/comparison`
+
+```java
+@GetMapping("/{userId}/profile/comparison")
+public ResponseEntity<List<OtherProfileResponse.Comparison>> comparison(
+        @PathVariable UUID userId,
+        Authentication auth
+);
+```
+
+### PUT `/api/users/me/profile-visibility`
+
+```java
+@PutMapping("/me/profile-visibility")
+public ResponseEntity<Void> updateVisibility(
+        @Valid @RequestBody VisibilityRequest request,
+        Authentication auth
 );
 ```
 
