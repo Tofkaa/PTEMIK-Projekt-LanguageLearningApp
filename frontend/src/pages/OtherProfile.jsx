@@ -3,6 +3,7 @@ import { Alert, Button, Card, Col, Container, Row, Spinner, Table } from 'react-
 import { Link, Navigate, useParams } from 'react-router-dom';
 import AccessibleCode from '../components/AccessibleCode';
 import ProfileLink, { ProfileAvatar } from '../components/profile/ProfileLink';
+import AchievementComparison from '../components/profile/AchievementComparison';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import api from '../services/api';
@@ -13,6 +14,28 @@ const metrics = [
     ['masteredLessons', 'Lecke-Mastery'],
     ['masteredTopics', 'Témakör-Mastery'],
 ];
+
+function OverallComparison({ viewer, xp, streak, otherName }) {
+    return <Table variant="dark" responsive size="sm" className="mb-4">
+        <caption className="caption-top fw-semibold text-info">Összesített haladás</caption>
+        <thead><tr><th scope="col">Mutató</th><th scope="col">Te</th><th scope="col">{otherName}</th>
+            <th scope="col">Különbség (te − {otherName})</th></tr></thead>
+        <tbody>
+            {[
+                ['Összes XP', viewer.xp, xp, 'XP'],
+                ['Aktuális streak', viewer.streak, streak, 'nap'],
+            ].map(([label, own, other, unit]) => {
+                const difference = own - other;
+                return <tr key={label}>
+                    <th scope="row">{label}</th>
+                    <td>{own} {unit}</td>
+                    <td>{other} {unit}</td>
+                    <td>{difference > 0 ? '+' : ''}{difference} {unit}</td>
+                </tr>;
+            })}
+        </tbody>
+    </Table>;
+}
 
 function ComparisonTable({ course, otherName }) {
     return <Table variant="dark" responsive size="sm" className="mb-4">
@@ -134,8 +157,9 @@ function LoadedProfile({ userId }) {
             </Col>
             <Col lg={8} className="d-flex flex-column gap-4">
                 <Card className="bg-dark border-secondary"><Card.Body>
-                    <h2 className="h5 text-warning">Kitüntetések</h2>
-                    {achievements.length ? <ul className="list-unstyled mb-0">
+                    <h2 className="h5 text-warning">{relationship.state === 'FRIENDS' ? 'Kitüntetések összehasonlítása' : 'Kitüntetések'}</h2>
+                    {relationship.state === 'FRIENDS' ? <AchievementComparison achievements={achievements} otherName={person.name} />
+                        : achievements.length ? <ul className="list-unstyled mb-0">
                         {achievements.map(award => <li key={award.achievementId} className="py-2">
                             <strong><span aria-hidden="true">{award.iconUrl} </span>{award.name}</strong>
                             <div className="text-body-secondary small">{award.description}</div>
@@ -165,6 +189,8 @@ function LoadedProfile({ userId }) {
                             {showComparison ? 'Összehasonlítás bezárása' : 'Összehasonlítás megnyitása'}
                         </Button>
                         {showComparison && <div className="mt-3">
+                            {profile.viewerStats && <OverallComparison viewer={profile.viewerStats}
+                                xp={profile.xp} streak={profile.streak} otherName={person.name} />}
                             <ProfileComparison endpoint={endpoint + '/comparison'} otherName={person.name} />
                         </div>}
                     </Card.Body></Card>

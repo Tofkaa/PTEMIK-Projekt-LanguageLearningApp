@@ -1,7 +1,7 @@
 package com.languageapp.backend.repository;
 
 import com.languageapp.backend.entity.UserAchievement;
-import com.languageapp.backend.entity.Achievement;
+import com.languageapp.backend.dto.response.OtherProfileResponse.Award;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
@@ -16,11 +16,16 @@ public interface UserAchievementRepository extends JpaRepository<UserAchievement
     List<UserAchievement> findByUserUserId(UUID userId);
 
     @Query("""
-            select a from Achievement a where exists (
-                select 1 from UserAchievement ua where ua.user.userId = :userId and ua.achievement = a
-            ) order by a.name, a.achievementId
+            select new com.languageapp.backend.dto.response.OtherProfileResponse$Award(
+                a.achievementId, a.name, a.description, a.iconUrl,
+                min(case when ua.user.userId = :viewerId then ua.achievedAt else null end),
+                min(case when ua.user.userId = :targetId then ua.achievedAt else null end))
+            from UserAchievement ua join ua.achievement a
+            where ua.user.userId = :targetId or ua.user.userId = :viewerId
+            group by a.achievementId, a.name, a.description, a.iconUrl
+            order by a.name, a.achievementId
             """)
-    List<Achievement> findEarnedDefinitions(@Param("userId") UUID userId);
+    List<Award> findProfileAwards(@Param("targetId") UUID targetId, @Param("viewerId") UUID viewerId);
 
     @Query("select ua.achievement.achievementId from UserAchievement ua where ua.user.userId = :userId")
     List<UUID> findOwnedAchievementIds(@Param("userId") UUID userId);

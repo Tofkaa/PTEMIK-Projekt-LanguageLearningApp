@@ -41,13 +41,17 @@ public class OtherProfileService {
         User viewer = verifiedViewer(email);
         User other = availableUser(targetId);
         Relationship relationship = relationship(viewer, other);
-        List<Award> awards = achievements.findEarnedDefinitions(targetId).stream()
-                .map(a -> new Award(a.getAchievementId(), a.getName(), a.getDescription(), a.getIconUrl()))
-                .toList();
+        boolean friends = relationship.state() == Connection.FRIENDS;
+        List<Award> awards = achievements.findProfileAwards(targetId, friends ? viewer.getUserId() : null);
+        if (!friends) {
+            awards = awards.stream().map(a -> new Award(a.achievementId(), a.name(), a.description(), a.iconUrl(), null, null)).toList();
+        }
+        var now = clock.instant();
         return new OtherProfileResponse(person(other, viewer), ProfileVisibility.friendCode(other, viewer),
-                other.getXp(), StreakService.status(other, clock.instant()).days(), awards,
+                other.getXp(), StreakService.status(other, now).days(), awards,
                 commonClassrooms(viewer.getUserId(), targetId), relationship,
-                relationship.state() == Connection.FRIENDS ? mutualFriends(viewer, other) : null);
+                friends ? mutualFriends(viewer, other) : null,
+                friends ? new ViewerStats(viewer.getXp(), StreakService.status(viewer, now).days()) : null);
     }
 
     @Transactional

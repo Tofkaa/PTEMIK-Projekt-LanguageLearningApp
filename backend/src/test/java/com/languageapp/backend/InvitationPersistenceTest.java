@@ -116,7 +116,8 @@ class InvitationPersistenceTest {
                 .andExpect(jsonPath("$.friendCode").doesNotExist())
                 .andExpect(jsonPath("$.email").doesNotExist())
                 .andExpect(jsonPath("$.recentResults").doesNotExist())
-                .andExpect(jsonPath("$.mutualFriends").doesNotExist());
+                .andExpect(jsonPath("$.mutualFriends").doesNotExist())
+                .andExpect(jsonPath("$.viewerStats").doesNotExist());
         assertNull(profiles.profile(f.teacher.getEmail(), target).person().userTag());
         tx.executeWithoutResult(status -> {
             Classroom room = em.getReference(Classroom.class, f.classroomId);
@@ -167,7 +168,30 @@ class InvitationPersistenceTest {
                 .stream().map(person -> person.userId()).toList());
         tx.executeWithoutResult(status -> {
             User student = em.find(User.class, viewer);
+            User friend = em.find(User.class, target);
+            student.setXp(70);
+            student.setStreak(4);
+            student.setLastActivityDate(java.time.LocalDate.now(java.time.ZoneId.of("Europe/Budapest")).minusDays(3));
             Course course = student.getActiveCourse();
+            Achievement sharedAward = new Achievement();
+            sharedAward.setName("A közös kitüntetés");
+            em.persist(sharedAward);
+            Achievement ownAward = new Achievement();
+            ownAward.setName("B saját kitüntetés");
+            em.persist(ownAward);
+            for (User recipient : List.of(student, friend)) {
+                UserAchievement award = new UserAchievement();
+                award.setUser(recipient);
+                award.setAchievement(sharedAward);
+                em.persist(award);
+            }
+            UserAchievement earnedOnlyByViewer = new UserAchievement();
+            earnedOnlyByViewer.setUser(student);
+            earnedOnlyByViewer.setAchievement(ownAward);
+            em.persist(earnedOnlyByViewer);
+            em.flush();
+            quotaJdbc.update("update user_achievements set achieved_at='2026-01-02T00:00:00Z' where user_id=? and achievement_id=?", target, sharedAward.getAchievementId());
+            quotaJdbc.update("update user_achievements set achieved_at='2026-01-01T00:00:00Z' where user_id=? and achievement_id=?", viewer, sharedAward.getAchievementId());
             quotaJdbc.update("insert into course_enrollments(user_id,course_id) values (?,?)", viewer, course.getCourseId());
             StudentVocabulary card = new StudentVocabulary();
             card.setUser(student);
@@ -198,6 +222,19 @@ class InvitationPersistenceTest {
                 em.persist(pass);
             }
         });
+        String profile = "/api/users/" + target + "/profile";
+        mvc.perform(get(profile).header("Authorization", viewerAuth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerStats.xp").value(70))
+                .andExpect(jsonPath("$.viewerStats.streak").value(0))
+                .andExpect(jsonPath("$.achievements[0].first").value("VIEWER"))
+                .andExpect(jsonPath("$.achievements[0].viewerAchievedAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.achievements[0].otherAchievedAt").value("2026-01-02T00:00:00Z"))
+                .andExpect(jsonPath("$.achievements[1].name").value("B saját kitüntetés"))
+                .andExpect(jsonPath("$.achievements[1].otherAchievedAt").doesNotExist());
+        mvc.perform(get("/api/users/" + viewer + "/profile").header("Authorization", auth(f.other)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.achievements[0].first").value("OTHER"))
+                .andExpect(jsonPath("$.achievements[1].viewerAchievedAt").doesNotExist());
         mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].viewer.vocabularyCards").value(1))
                 .andExpect(jsonPath("$[0].viewer.completedLessons").value(1))
@@ -206,6 +243,10 @@ class InvitationPersistenceTest {
                 .andExpect(jsonPath("$[0].other").doesNotExist());
         friendships.removeFriend(request, viewer);
         mvc.perform(get(comparison).header("Authorization", viewerAuth)).andExpect(status().isForbidden());
+        mvc.perform(get(profile).header("Authorization", viewerAuth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.viewerStats").doesNotExist())
+                .andExpect(jsonPath("$.achievements.length()").value(1))
+                .andExpect(jsonPath("$.achievements[0].otherAchievedAt").doesNotExist());
         assertNull(profiles.profile(f.student.getEmail(), target).mutualFriends());
     }
     @Test void oppositeDirectionFriendConfirmationsCannotCreateTwoRowsOrAutoAccept() throws Exception {
