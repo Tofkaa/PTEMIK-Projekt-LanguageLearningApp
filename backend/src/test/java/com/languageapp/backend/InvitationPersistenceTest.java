@@ -115,6 +115,7 @@ class InvitationPersistenceTest {
                 .andExpect(jsonPath("$.person.userTag").doesNotExist())
                 .andExpect(jsonPath("$.friendCode").doesNotExist())
                 .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.registeredEmail").doesNotExist())
                 .andExpect(jsonPath("$.recentResults").doesNotExist())
                 .andExpect(jsonPath("$.mutualFriends").doesNotExist())
                 .andExpect(jsonPath("$.viewerStats").doesNotExist());
@@ -140,6 +141,9 @@ class InvitationPersistenceTest {
         var adminProfile = profiles.profile(admin.getEmail(), target);
         assertEquals(f.other.getUserTag(), adminProfile.person().userTag());
         assertEquals(f.other.getFriendCode(), adminProfile.friendCode());
+        mvc.perform(get(profile).header("Authorization", auth(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registeredEmail").value(f.other.getEmail()));
     }
 
     @Test void profileRequestAndProgressRequireAcceptedFriendship() throws Exception {

@@ -2,7 +2,8 @@ import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
 import { useId, useRef, useState } from 'react';
-import { Table, Badge, Button, Form, Modal, Spinner } from 'react-bootstrap';
+import { Table, Badge, Button, Form, Modal } from 'react-bootstrap';
+import LoadingTableRows from '../LoadingTableRows';
 import { adminApi } from '../../services/adminApi'; 
 import { formatToLocalDisplay } from '../../utils/dateUtils';
 import { useAuth } from '../../context/AuthContext'; 
@@ -81,21 +82,17 @@ const UserManagement = () => {
         }
     };
 
-    const filteredUsers = users;
-
-    if (isLoading) {
-        return <div role="status" className="text-center py-5"><Spinner animation="border" variant="light" aria-hidden="true" /> Felhasználók betöltése…</div>;
-    }
+    const visibleUsers = list.previousItems ?? users;
 
     return (
         <div>
-            <LearningFeedback error={message.type === 'danger' ? message.text : ''}
+            <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
 
             <ListToolbar list={list} label="Felhasználók" query={searchTerm} setQuery={setSearchTerm}
                 searchLabel="Felhasználók keresése név vagy e-mail alapján" placeholder="Keresés név vagy email alapján…"
                 direction={direction} setDirection={setDirection} disabled={busyUserId !== null || change !== null} />
-            <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" className="table-responsive">
+            <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" aria-busy={isRefreshing} className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                     <caption className="visually-hidden">Felhasználók, fiókstátuszok és jogosultságok kezelése</caption>
                     <thead className="bg-black bg-opacity-25">
@@ -108,10 +105,10 @@ const UserManagement = () => {
                         </tr>
                     </thead>
                     <tbody>
-                        {filteredUsers.length === 0 ? (
-                            <tr><td colSpan="5" className="text-center text-light py-4">Nincs találat.</td></tr>
+                        {isLoading ? <LoadingTableRows columns={5} /> : visibleUsers.length === 0 ? (
+                            <tr><td colSpan="5" className="text-center text-light py-4">{isRefreshing ? 'Betöltés…' : list.error || 'Nincs találat.'}</td></tr>
                         ) : (
-                            filteredUsers.map(u => {
+                            visibleUsers.map(u => {
                                 const isSelf = u.userId === currentUser?.userId;
                                 const isDeleted = isDeletedUser(u);
                                 const deletedDescriptionId = `${id}-deleted-${u.userId}`;
@@ -125,14 +122,15 @@ const UserManagement = () => {
                                         </div>
                                         <div className="text-light small">{u.email}</div>
                                         {u.active && u.verified && !isDeleted &&
-                                            <Link className="link-info small" to={isSelf ? '/profile' : '/profile/' + u.userId}
+                                            <Link className="link-info small" to={isSelf ? '/profile' : '/profile/' + u.userId} state={{ fromProfileLink: true }}
                                                 aria-label={`Profil megtekintése: ${u.name}#${u.userTag}`}>Profil megtekintése</Link>}
                                         {isSelf && <span id={`${id}-self`} className="visually-hidden">Saját fiókod jogosultságát és státuszát itt nem módosíthatod.</span>}
                                     </th>
-                                    <td className="small text-secondary">
+                                    <td className="small text-secondary text-nowrap">
                                         {formatToLocalDisplay(u.createdAt, false)}
                                     </td>
                                     <td className="text-center">
+                                        {!isDeleted && u.verified === false && <div><Badge bg="warning" text="dark" className="mb-1">E-mail nincs megerősítve</Badge></div>}
                                         {isDeleted ? <Badge bg="secondary">Törölt</Badge> : u.active ? (
                                             <Badge bg="success">Aktív</Badge>
                                         ) : (

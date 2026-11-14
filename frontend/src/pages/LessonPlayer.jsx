@@ -314,12 +314,11 @@ const LessonPlayer = () => {
         const lostXp = maxPotentialXp - lessonResult.xpEarned;
 
         return (
-            <div className="min-vh-100 d-flex flex-column justify-content-center align-items-center text-light pb-5 pt-5">
+            <div className="min-vh-100 d-flex flex-column align-items-center text-light px-3 pb-5 pt-4">
                 <div className="text-center mb-4">
                     <div 
-                        className="mb-3 d-inline-flex justify-content-center align-items-center rounded-circle shadow-lg"
+                        className="lesson-result-icon mb-3 d-inline-flex justify-content-center align-items-center rounded-circle shadow-lg"
                         style={{ 
-                            width: '120px', height: '120px', fontSize: '4rem', 
                             backgroundColor: isPassed ? 'rgba(25, 135, 84, 0.2)' : 'rgba(220, 53, 69, 0.2)',
                             border: `4px solid ${isPassed ? '#198754' : '#dc3545'}`
                         }}
@@ -327,9 +326,21 @@ const LessonPlayer = () => {
                         <span aria-hidden="true">{isPassed ? '🏆' : '💔'}</span>
                     </div>
                     <h1 ref={headingRef} tabIndex={-1} className="fw-bold display-5 mb-2">{isPassed ? 'Sikeres Lecke!' : 'Gyakorolj még egy kicsit!'}</h1>
+                    <p className="text-light opacity-75 fs-5 fst-italic">"{lessonResult.feedback}"</p>
+                    <div className="d-flex flex-wrap justify-content-center gap-2">
+                        {isPassed || challengeId ? (
+                            <Button variant="info" size="lg" className="fw-bold rounded-pill text-dark px-4" onClick={() => navigate(challengeId ? '/friends' : '/dashboard')}>
+                                Visszatérés
+                            </Button>
+                        ) : (
+                            <>
+                                <Button variant="outline-info" size="lg" className="fw-bold rounded-pill" onClick={() => window.location.reload()}>Újrapróbálom</Button>
+                                <Button variant="outline-secondary" onClick={() => navigate('/dashboard')}>Később folytatom</Button>
+                            </>
+                        )}
+                    </div>
                     <EarnedAchievements awards={lessonResult.newAchievements} />
                     <StreakCelebration awardedDay={lessonResult.streakAwardedDay} />
-                    <p className="text-light opacity-75 fs-5 fst-italic">"{lessonResult.feedback}"</p>
                     {(lessonResult.lessonMastered || lessonResult.topicMastered) && <div className="border border-success rounded p-3 mt-3">
                         <h2 className="h4">{lessonResult.topicMastered ? 'Témakörmastery teljesítve!' : 'Leckemastery teljesítve!'}</h2>
                         <p className="mb-0">Minden elérhető nehézségi szintet sikeresen teljesítettél {lessonResult.topicMastered ? 'ebben a témakörben' : 'ebben a leckében'}.</p>
@@ -338,7 +349,7 @@ const LessonPlayer = () => {
 
                 {(lessonResult.isLevelUp || lessonResult.levelUp) && (
                     <div 
-                        className="mb-4 p-3 rounded-4 border border-warning w-100 d-flex align-items-center justify-content-center gap-3 pulse-warning-banner"
+                        className="reward-reveal mb-4 p-3 rounded-4 border border-warning w-100 d-flex align-items-center justify-content-center gap-3"
                         style={{ 
                             maxWidth: '600px', 
                             backgroundColor: 'rgba(255, 193, 7, 0.15)'
@@ -441,18 +452,6 @@ const LessonPlayer = () => {
                             </div>
                         )}
 
-                        <div className="d-grid gap-3 mt-4">
-                            {isPassed || challengeId ? (
-                                <Button variant="info" size="lg" className="fw-bold rounded-pill text-dark py-3" onClick={() => navigate(challengeId ? '/friends' : '/dashboard')}>
-                                    Visszatérés
-                                </Button>
-                            ) : (
-                                <>
-                                    <Button variant="outline-info" size="lg" className="fw-bold rounded-pill py-3" onClick={() => window.location.reload()}>Újrapróbálom</Button>
-                                    <Button variant="outline-secondary" onClick={() => navigate(challengeId ? '/friends' : '/dashboard')}>Később folytatom</Button>
-                                </>
-                            )}
-                        </div>
                     </Card.Body>
                 </Card>
             </div>
@@ -520,10 +519,10 @@ const LessonPlayer = () => {
                 </Instruction>
                 
                 {/* Question 2 Text */}
-                <ExerciseAudio key={`${currentExercise.exerciseId}:${currentIndex}`} exercise={currentExercise} transcript={feedback?.audioTranscript} />
+                <ExerciseAudio key={`${currentExercise.exerciseId}:${currentIndex}`} exercise={currentExercise} />
                 {questionText && (
                     <div 
-                        className="learning-player-question-panel mb-5 p-4 rounded-4 border border-info border-opacity-50 text-center w-100"
+                        className="learning-player-question-panel mb-4 p-4 rounded-4 border border-info border-opacity-50 text-center w-100"
                         style={{ 
                             maxWidth: '800px', 
                             backgroundColor: 'rgba(13, 202, 240, 0.05)',
@@ -546,7 +545,6 @@ const LessonPlayer = () => {
                                     onWordClick={(word) => setClickedWords(prev => new Set(prev).add(word))}
                                 />
                         </h2>
-                        {allowDictionary && !challengeId && (courseDictionaryEnabled || content?.hint) && <p lang="hu" className="small text-body-secondary mt-3 mb-0">Az aláhúzott szavak fordítása Enterrel vagy Szóközzel megnyitható.</p>}
 
                        {(!allowDictionary || !courseDictionaryEnabled) && content?.hint && (
                             <div tabIndex={0} role="note" aria-labelledby="lesson-hint-title" aria-describedby="lesson-hint-content" className="d-inline-block text-start mt-2 px-3 py-2 rounded" style={{ backgroundColor: 'rgba(13, 202, 240, 0.1)', borderLeft: '4px solid #0dcaf0' }}>
@@ -568,7 +566,7 @@ const LessonPlayer = () => {
                     )}
 
                     {type === 'WORD_BANK' && (
-                        <WordBankExercise key={currentExercise.exerciseId} data={content} onAnswer={setCurrentAnswer} currentAnswer={currentAnswer} disabled={isInputDisabled} />
+                        <WordBankExercise key={`${currentExercise.exerciseId}:${currentIndex}`} data={content} onAnswer={setCurrentAnswer} currentAnswer={currentAnswer} disabled={isInputDisabled} />
                     )}
                     {isMatching && <WordMatchingExercise key={currentExercise.exerciseId} board={content.matching}
                         status={matching} onMatch={challengeId ? undefined : matchPair} currentAnswer={currentAnswer}
@@ -626,19 +624,22 @@ const LessonPlayer = () => {
     return (
         <VocabularyCourseProvider courseId={attempt?.courseId} courseCode={attempt?.courseCode} dictionaryEnabled={attempt?.dictionaryEnabled}>
         <div ref={stageRef} className="learning-player pb-5 text-light">
-            <Container className="learning-player-shell">
+            <Container className="learning-player-shell core-lesson-shell">
                 {/* Progress Bar Header */}
-                {attempt && <p className="small text-body-secondary">
+                {attempt && <p className="small text-body-secondary mb-2">
                     {attempt.manualPractice ? 'Kézzel választott ismétlés' : 'A lecke szintje'}: {attempt.difficulty}.
                     {attempt.manualPractice && ' A dinamikus ajánlásod változatlan marad.'}
                 </p>}
-                {challengeId && <p lang="hu" className="small text-body-secondary">A kihívás a korábban is gyakorolható tananyagból készül. Az időt a szerver az első megnyitástól méri. A szünet és az offline idő is beleszámít; újranyitáskor az idő folytatódik.</p>}
-                <div className="learning-player-progress mb-4">
+                {challengeId && <details lang="hu" className="small text-body-secondary mb-2">
+                    <summary>Kihívás mód</summary>
+                    <p className="mb-0 mt-1">Az idő az első megnyitástól telik. A szünet és az offline idő is beleszámít.</p>
+                </details>}
+                <div className="learning-player-progress mb-3">
                     <div className="learning-player-progress-row d-flex justify-content-between align-items-center mb-2 fw-bold text-light opacity-75 small">
                         <span style={{ width: '60px' }}><span aria-hidden="true">{currentIndex + 1} / {exercises.length}</span><span lang="hu" className="visually-hidden">{currentIndex + 1}. feladat, összesen {exercises.length}.</span></span>
                         
                         <LiveDuration id="lesson-elapsed-time" seconds={elapsedTime} label="Eltelt idő"
-                            className="text-info fs-6 px-3 py-1 bg-dark rounded-pill border border-secondary" />
+                            className="lesson-clock text-info fs-6 px-3 py-1 bg-dark rounded-pill border border-secondary" />
                         
                         <span className="text-end" style={{ width: '60px' }}>{Math.round(progressPercentage)}%</span>
                     </div>
@@ -649,14 +650,11 @@ const LessonPlayer = () => {
 
                 {/* Quiz Card */}
                 <Card className="shadow-lg border-0 bg-dark text-light rounded-4">
-                    <Card.Body className="learning-player-body p-4 p-md-5 text-center d-flex flex-column align-items-center">
+                    <Card.Body className="learning-player-body p-3 p-md-4 text-center d-flex flex-column align-items-center">
                         
                         {renderExercise()}
 
-                        {/* IMMEDIATE FEEDBACK BOX */}
-                        <LearningFeedback feedback={exerciseFeedback} error={checkError} />
-                        
-                        <div className="learning-player-actions d-flex justify-content-between mt-5 w-100" style={{ maxWidth: '700px' }}>
+                        <div className="learning-player-actions lesson-actions d-grid mt-3 w-100">
                             <Button variant="outline-secondary" className="rounded-pill px-4" onClick={() => navigate('/dashboard')}>
                                 Később folytatom
                             </Button>
@@ -665,14 +663,21 @@ const LessonPlayer = () => {
                                 ref={actionRef}
                                 variant={buttonVariant} 
                                 size="lg"
-                                className="px-5 fw-bold rounded-pill shadow-sm"
+                                className="lesson-check-action fw-bold rounded-pill shadow-sm"
                                 onClick={handleCheckOrNext} 
                                 disabled={!canAdvance}
                                 aria-disabled={isChecking || isSubmitting || !canAdvance}
                                 aria-busy={isChecking || isSubmitting}
                             >
-                                {isChecking ? <><Spinner size="sm" animation="border" aria-hidden="true" /> Ellenőrzés folyamatban...</> : buttonText}
+                                <span className="lesson-action-sizing" aria-hidden="true">Befejezés és Értékelés</span>
+                                <span>{isChecking ? <><Spinner size="sm" animation="border" aria-hidden="true" /> Ellenőrzés…</> : buttonText}</span>
                             </Button>
+                        </div>
+                        <div className="lesson-check-feedback w-100">
+                            <LearningFeedback feedback={exerciseFeedback} error={checkError} />
+                            {feedback?.audioTranscript && <p className="mt-2 mb-0 text-start">
+                                <strong>Leirat: </strong><span lang={currentExercise?.content?.audioLang}>{feedback.audioTranscript}</span>
+                            </p>}
                         </div>
                     </Card.Body>
                 </Card>

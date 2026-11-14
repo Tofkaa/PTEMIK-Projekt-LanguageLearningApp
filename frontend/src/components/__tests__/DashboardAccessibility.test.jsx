@@ -127,8 +127,8 @@ describe('dashboard screen reader context', () => {
         expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAccessibleName('Dashboard');
         expect(screen.getByRole('link', { name: 'Osztálytermek' })).toHaveAccessibleName('Osztálytermek');
         fireEvent.click(screen.getByRole('button', { name: 'Tanult nyelv: Angol' }));
-        expect(await screen.findByRole('option', { name: 'Angol (en)' })).toBeInTheDocument();
-        expect(screen.getByRole('combobox', { name: 'Kurzus kiválasztása' })).toHaveValue('course-en');
-        expect(screen.getByRole('option', { name: 'Spanyol (es)' })).toHaveValue('course-es');
+        expect(await screen.findByText('Angol (en)')).toHaveAttribute('aria-current', 'true');
+        expect(screen.getByText('Spanyol (es)')).toBeVisible();
+        expect(screen.queryByRole('searchbox', { name: 'Kurzusok keresése' })).not.toBeInTheDocument();
     });
 });

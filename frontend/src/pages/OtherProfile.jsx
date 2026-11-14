@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Row, Spinner, Table } from 'react-bootstrap';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import AccessibleCode from '../components/AccessibleCode';
 import ProfileLink, { ProfileAvatar } from '../components/profile/ProfileLink';
 import AchievementComparison from '../components/profile/AchievementComparison';
@@ -136,6 +136,7 @@ function LoadedProfile({ userId }) {
                         <ProfileAvatar url={person.profilePictureUrl} size={104} />
                         <h1 className="h3 mt-3">{person.name}{person.userTag &&
                             <span className="text-info ms-2 fs-5">#{person.userTag}</span>}</h1>
+                        {profile.registeredEmail && <p>E-mail: {profile.registeredEmail}</p>}
                         {profile.friendCode && <p>Barátkód: <AccessibleCode code={profile.friendCode} /></p>}
                         <dl className="row text-start mt-4">
                             <dt className="col-7">Összes XP</dt><dd className="col-5 text-warning">{profile.xp}</dd>
@@ -203,8 +204,14 @@ function LoadedProfile({ userId }) {
 export default function OtherProfile() {
     const { userId } = useParams();
     const { user } = useAuth();
+    const { state } = useLocation();
+    const navigate = useNavigate();
     if (user?.userId === userId) return <Navigate to="/profile" replace />;
     return <Container className="mt-5 pt-4 text-light pb-5">
+        <Button variant="outline-info" className="mobile-touch-target mb-3" onClick={() => {
+            if (state?.fromProfileLink) navigate(-1);
+            else navigate('/friends', { replace: true });
+        }}><span aria-hidden="true">← </span>Vissza</Button>
         <LoadedProfile key={user?.userId + ':' + userId} userId={userId} />
     </Container>;
 }

@@ -1,6 +1,7 @@
 import { vocabularyViewedScope } from '../utils/viewedStore';
 import { useState, useEffect } from 'react';
-import { Container, Card, Table, Button, Form, Spinner, Badge, Row, Col, Alert } from 'react-bootstrap';
+import { Container, Card, Table, Button, Form, Badge, Row, Col, Alert } from 'react-bootstrap';
+import LoadingTableRows from '../components/LoadingTableRows';
 import { useNavigate } from 'react-router-dom';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from '../components/ListNavigation';
@@ -69,16 +70,7 @@ const VocabularyHub = () => {
         return 'success'; // 6 = mesteri
     };
 
-    const filteredVocabulary = vocabulary;
-
-    if (isLoading) {
-        return (
-            <div className="min-vh-100 d-flex flex-column justify-content-center align-items-center text-light">
-                <Spinner animation="border" variant="info" className="mb-3" aria-hidden="true" />
-                <h1 className="h5">Szószedet betöltése...</h1>
-            </div>
-        );
-    }
+    const visibleVocabulary = list.previousItems ?? vocabulary;
 
     return (
         <Container className="vocabulary-hub-page py-5 text-light">
@@ -165,43 +157,45 @@ const VocabularyHub = () => {
             {/* Vocabulary Table */}
             <ListNavigation list={list} label="Szószedet" position="top" />
             <Card className="bg-dark border-secondary shadow-lg rounded-4 overflow-hidden">
-                <div className="table-responsive" role="region" tabIndex={0} aria-label="Szószedet, görgethető táblázat">
-                <Table hover variant="dark" className="vocabulary-table align-middle mb-0 text-center">
+                <div className="table-responsive" role="region" tabIndex={0} aria-label="Szószedet, görgethető táblázat" aria-busy={list.pending}>
+                <Table hover variant="dark" role="table" className="vocabulary-table align-middle mb-0 text-center">
                     <caption className="visually-hidden">Szószedet, jelentések és ismétlési időpontok</caption>
-                    <thead>
-                        <tr className="text-secondary text-uppercase fs-7" style={{ letterSpacing: '1px' }}>
-                            <th scope="col" className="py-3 text-start ps-4">Célszó (Idegen nyelv)</th>
-                            <th scope="col" className="py-3 text-start">Jelentés (Magyar)</th>
-                            <th scope="col" className="py-3">SRS Szint</th><th scope="col">Kártya</th>
-                            <th scope="col" aria-sort={dateOrder === 'ASC' ? 'ascending' : 'descending'} className="py-3 pe-4">Következő Ismétlés</th>
+                    <thead role="rowgroup">
+                        <tr role="row" className="text-secondary text-uppercase fs-7" style={{ letterSpacing: '1px' }}>
+                            <th role="columnheader" scope="col" className="py-3 text-start ps-4">Célszó (Idegen nyelv)</th>
+                            <th role="columnheader" scope="col" className="py-3 text-start">Jelentés (Magyar)</th>
+                            <th role="columnheader" scope="col" className="py-3">SRS Szint</th><th role="columnheader" scope="col">Kártya</th>
+                            <th role="columnheader" scope="col" aria-sort={dateOrder === 'ASC' ? 'ascending' : 'descending'} className="py-3 pe-4">Következő Ismétlés</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        {filteredVocabulary.length > 0 ? (
-                            filteredVocabulary.map(item => (
-                                <tr key={item.word} className="border-secondary">
-                                    <th scope="row" lang={user?.activeCourseCode || undefined} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
-                                    <td lang="hu" className="text-start text-light opacity-90">{item.translation}
+                    <tbody role="rowgroup">
+                        {isLoading ? <LoadingTableRows columns={5} rowClassName="vocabulary-entry" /> : visibleVocabulary.length > 0 ? (
+                            visibleVocabulary.map(item => (
+                                <tr role="row" key={item.vocabularyId || item.word} className="vocabulary-entry border-secondary">
+                                    <th role="rowheader" scope="row" lang={user?.activeCourseCode || undefined} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
+                                    <td role="cell" lang="hu" className="text-start text-light opacity-90">{item.translation}
                                         {item.manuallyAdded && <Badge className="ms-2" bg="secondary">Kézzel felvett</Badge>}
                                         {item.personalMeaning && <Badge className="ms-2" bg="info">Saját jelentés</Badge>}
                                         {item.manuallyAdded && !item.personalMeaning && <Badge className="ms-2" bg="success">Automatikus jutalmazás</Badge>}
                                         {item.suspended && <Badge className="ms-2" bg="warning" text="dark">Felülvizsgálat alatt – nem gyakorolható</Badge>}
                                     </td>
-                                    <td>
-                                        <Badge bg={getSrsBadgeVariant(item.srsLevel)} className="px-3 py-2 rounded-pill">
+                                    <td role="cell">
+                                        <Badge bg={getSrsBadgeVariant(item.srsLevel)} className="vocabulary-level px-3 py-2 rounded-pill">
                                             Szint {item.srsLevel}
                                         </Badge>
                                     </td>
-                                    <td><Button size="sm" variant="outline-info" onClick={() => setEditor({ scope, card: item })} aria-label={`${item.word} jelentésének szerkesztése`}>Szerkesztés</Button></td>
-                                    <td className="pe-4 text-secondary small">
+                                    <td role="cell"><Button size="sm" variant="outline-info" className="vocabulary-edit-action" disabled={list.pending}
+                                        onClick={() => setEditor({ scope, card: item })} aria-label={`${item.word} jelentésének szerkesztése`}>Szerkesztés</Button></td>
+                                    <td role="cell" className="pe-4 text-secondary small">
+                                        <span className="d-sm-none" aria-hidden="true">Következő ismétlés: </span>
                                         {item.nextPracticeAt ? formatToLocalTimestamp(item.nextPracticeAt) : 'Azonnal esedékes'}
                                     </td>
                                 </tr>
                             ))
                         ) : (
-                            <tr>
-                                <td colSpan="5" className="py-5 text-center text-muted">
-                                    Nem található szó a megadott szűrési feltételekkel.
+                            <tr role="row">
+                                <td role="cell" colSpan="5" className="py-5 text-center text-muted">
+                                    {list.pending ? 'Betöltés…' : 'Nem található szó a megadott szűrési feltételekkel.'}
                                 </td>
                             </tr>
                         )}

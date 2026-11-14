@@ -51,7 +51,8 @@ public class OtherProfileService {
                 other.getXp(), StreakService.status(other, now).days(), awards,
                 commonClassrooms(viewer.getUserId(), targetId), relationship,
                 friends ? mutualFriends(viewer, other) : null,
-                friends ? new ViewerStats(viewer.getXp(), StreakService.status(viewer, now).days()) : null);
+                friends ? new ViewerStats(viewer.getXp(), StreakService.status(viewer, now).days()) : null,
+                viewer.getRole() == Role.ADMIN ? other.getEmail() : null);
     }
 
     @Transactional

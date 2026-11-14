@@ -31,8 +31,8 @@ export default function StreakCelebration({ awardedDay }) {
     }, [userId, today, awardedDay]);
 
     if (!celebratedDay || celebratedDay !== today) return null;
-    return <p role="status" className="d-flex align-items-center justify-content-center gap-2 fw-bold mb-3">
-        <span className="streak-flame streak-flame-lit streak-flame-ignition" aria-hidden="true">🔥</span>
+    return <p role="status" className="reward-reveal d-flex align-items-center justify-content-center gap-2 fw-bold mb-3">
+        <span className="streak-flame streak-flame-lit" aria-hidden="true">🔥</span>
         Teljesítetted a mai napi sorozatot!
     </p>;
 }

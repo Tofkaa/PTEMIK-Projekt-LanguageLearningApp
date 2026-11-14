@@ -20,7 +20,8 @@ export default function ProfileLink({ userId, name, tag, picture, available = tr
     const className = 'd-inline-flex align-items-center gap-2 fw-semibold';
     const linkable = inRouter && available && userId && (user?.verified || user?.isVerified || user?.userId === userId);
     return <>
-        {linkable ? <Link className={className + ' link-info'} to={user?.userId === userId ? '/profile' : '/profile/' + userId}>
+        {linkable ? <Link className={className + ' link-info'} to={user?.userId === userId ? '/profile' : '/profile/' + userId}
+            state={{ fromProfileLink: true }}>
             {content}
         </Link> : <span className={className}>{content}</span>}
         {tag && <> <span className="text-body-secondary ms-1">#{tag}</span></>}

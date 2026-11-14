@@ -43,7 +43,121 @@
     max-inline-size: 100%;
 }
 
+.lesson-clock { font-variant-numeric: tabular-nums; }
+.lesson-actions { max-inline-size: 43.75rem; grid-template-columns: auto auto; justify-content: space-between; }
+
+.lesson-actions .lesson-check-action {
+    display: inline-grid;
+    align-items: center;
+    padding-inline: 1.5rem;
+}
+
+.lesson-check-action > span { grid-area: 1 / 1; }
+.lesson-action-sizing { visibility: hidden; }
+
+.lesson-check-feedback .alert { margin-block: 0.75rem 0 !important; }
+.learning-player .matching-progress { min-block-size: 3em; }
+.matching-pair-placeholder { display: inline-block; min-inline-size: 6ch; text-align: start; }
+
+.lesson-result-icon {
+    inline-size: clamp(3rem, 12svh, 6rem);
+    aspect-ratio: 1;
+    font-size: clamp(1.75rem, 6svh, 3.25rem);
+}
+
+.word-bank-token-layout {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.word-bank-answer-frame { position: relative; display: grid; }
+.word-bank-answer-frame > .word-bank-answer { grid-area: 1 / 1; }
+.word-bank-answer-frame > [data-word-bank-zone] {
+    contain: size;
+    overflow-y: auto;
+    align-content: safe center;
+}
+.word-bank-answer-sizing { visibility: hidden; }
+.word-token-placeholder::before { content: attr(data-word); }
+.word-bank-sentence:focus { grid-area: 1 / 1; align-self: end; z-index: 1; background: var(--bs-body-bg); }
+.word-bank-help summary { color: var(--app-accent-text); cursor: pointer; }
+.word-bank-help p { padding: 0.5rem 0; }
+.core-lesson-shell .word-token { padding: 0.5rem 0.75rem; min-block-size: 2.75rem; }
+.core-lesson-shell .word-token-placeholder { display: inline-grid; align-items: center; }
+
+.vocabulary-level,
+.vocabulary-edit-action,
+.assignment-result-question .assignment-result-details {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+
+.leaderboard-scroll { max-block-size: 23rem; overflow: auto; }
+.leaderboard-scroll:focus-visible { outline-offset: -3px; }
+.leaderboard-scroll thead { position: sticky; inset-block-start: 0; z-index: 1; }
+.leaderboard-scroll .leaderboard-table { min-width: 0; }
+.leaderboard-score { font-variant-numeric: tabular-nums; }
+.audit-events-table { min-inline-size: 42rem; }
+.achievement-admin-table th,
+.achievement-admin-table td {
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+.achievement-admin-table td:first-child { min-inline-size: 11rem; }
+.achievement-admin-table td:nth-child(2) { min-inline-size: 12rem; }
+.achievement-admin-table .badge { overflow-wrap: normal; }
+
+@keyframes reward-reveal {
+    from { transform: translateY(0.3rem); opacity: 0.65; }
+    to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .reward-reveal { animation: reward-reveal 220ms ease-out; }
+}
+
+@media (max-width: 575.98px), (pointer: coarse) {
+    .mobile-touch-target,
+    .list-page-actions .btn,
+    .list-navigation-top .list-page-actions .btn,
+    .tutorial-tooltip .btn {
+        min-block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+    }
+    .modal-header .btn-close,
+    .learning-feedback .btn-close {
+        box-sizing: border-box;
+        min-block-size: 2.75rem;
+        min-inline-size: 2.75rem;
+        margin-block: 0;
+    }
+    .learning-player { padding-block-end: calc(3rem + env(safe-area-inset-bottom, 0px)) !important; }
+    .modal-footer { padding-block-end: calc(var(--bs-modal-padding) + env(safe-area-inset-bottom, 0px)); }
+}
+.tour-language-selector .dropdown-menu {
+    max-inline-size: min(24rem, calc(100vw - 2rem));
+    max-block-size: min(22rem, 60svh);
+    overflow-y: auto;
+}
+
 @media (max-width: 575.98px) {
+    .nav-tabs[role="tablist"] {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 0.25rem 0.25rem 0;
+        scroll-padding-inline: 0.25rem;
+    }
+
+    .nav-tabs[role="tablist"] > .nav-item { flex: 0 0 auto; }
+    .nav-tabs[role="tablist"] .nav-link {
+        white-space: nowrap;
+        min-block-size: 2.75rem;
+    }
+    .nav-tabs[role="tablist"] .nav-link:focus-visible { outline-offset: -3px; }
+
     /* Keep normal text and inputs readable; scale oversized display text only. */
     #main-content :is(.display-1, .display-2, .display-3, .display-4, .display-5, .display-6, .fs-1) {
         font-size: 1.75rem !important;
@@ -93,9 +207,21 @@
         min-block-size: 2.75rem;
     }
 
+    .core-lesson-shell .lesson-actions {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.5rem;
+    }
+    #main-content .core-lesson-shell .lesson-actions > .btn { padding-inline: 0.25rem !important; }
+    .core-lesson-shell .learning-player-question-panel { margin-block-end: 0.75rem !important; }
+    .core-lesson-shell .word-token { padding: 0.5rem 0.65rem; }
+
     .dashboard-page .fs-5 {
         font-size: 1rem !important;
     }
+
+    .dashboard-page .tour-hero-widget .card-body { padding: 1rem !important; gap: 0.75rem !important; }
+    .dashboard-page .dashboard-hero-copy h2 { font-size: 1.125rem; }
+    .dashboard-page .dashboard-hero-action .btn { padding-block: 0.5rem !important; }
 
     .vocabulary-hub-page {
         padding-block-start: 1.5rem !important;
@@ -112,4 +238,38 @@
         padding-inline: 1rem !important;
         min-block-size: 2.75rem;
     }
+
+    .vocabulary-hub-page .vocabulary-table {
+        min-inline-size: 0;
+        display: block;
+    }
+    .vocabulary-table thead {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    .vocabulary-table tbody { display: block; }
+    .vocabulary-entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.375rem 0.5rem;
+        padding: 0.75rem;
+        border-block-end: 1px solid var(--bs-border-color);
+        text-align: start;
+    }
+    .vocabulary-table .vocabulary-entry > * {
+        grid-column: 1 / -1;
+        padding: 0 !important;
+        border: 0;
+        box-shadow: none;
+    }
+    .vocabulary-table .vocabulary-entry > :nth-child(3) { grid-column: 1; }
+    .vocabulary-table .vocabulary-entry > :nth-child(4) { grid-column: 2; }
+    .vocabulary-edit-action { min-block-size: 2.75rem; }
+    .assignment-result-question { flex-wrap: wrap; }
+    .assignment-result-question > div { flex: 1 1 10rem; }
+    .assignment-result-question .assignment-result-details { min-block-size: 2.75rem; }
 }

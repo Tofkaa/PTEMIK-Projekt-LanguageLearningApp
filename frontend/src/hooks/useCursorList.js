@@ -55,6 +55,9 @@ export default function useCursorList(fetchPage, params = {}, scope = '', search
     }, [key, baseKey, serialized, cursor, revision, requestKey, local, supportsLocal]);
     const current = result.key === key && result.cursor === cursor;
     const pending = !local && (!current || result.revision !== revision) && !error;
+    const items = local ? complete.items.filter(item => searchValues(item).some(value =>
+        String(value ?? '').toLowerCase().includes((params.q || '').trim().toLowerCase()))) : current ? result.items : EMPTY;
+    const previousItems = pending && !current && result.key === key ? result.items : null;
     useEffect(() => {
         const intent = navigation.current;
         if (!intent) return;
@@ -69,15 +72,14 @@ export default function useCursorList(fetchPage, params = {}, scope = '', search
             (equivalent || top).focus({ preventScroll: true });
         }
     }, [pending, error, key, cursor]);
-    const moveTo = nextCursors => {
+    const moveTo = (nextCursors, fromBottom) => {
         const origin = document.activeElement;
-        navigation.current = { key, cursor: nextCursors.at(-1), origin, action: origin?.getAttribute('aria-label') };
+        navigation.current = fromBottom ? { key, cursor: nextCursors.at(-1), origin, action: origin?.getAttribute('aria-label') } : null;
         setPosition({ key, cursors: nextCursors });
     };
     return {
         attachTop,
-        items: local ? complete.items.filter(item => searchValues(item).some(value =>
-            String(value ?? '').toLowerCase().includes((params.q || '').trim().toLowerCase()))) : current ? result.items : EMPTY,
+        items, previousItems, visibleItems: previousItems ?? items,
         setItems: update => {
             setResult(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update }));
             if (local) setComplete(prev => ({ ...prev, items: typeof update === 'function' ? update(prev.items) : update }));
@@ -86,8 +88,8 @@ export default function useCursorList(fetchPage, params = {}, scope = '', search
         page: local ? 1 : cursors.length,
         hasPrevious: !local && cursors.length > 1,
         hasNext: !local && current && Boolean(result.nextCursor),
-        next: () => { if (!pending && current && result.nextCursor) moveTo([...cursors, result.nextCursor]); },
-        previous: () => { if (!pending && cursors.length > 1) moveTo(cursors.slice(0, -1)); },
+        next: fromBottom => { if (!pending && current && result.nextCursor) moveTo([...cursors, result.nextCursor], fromBottom); },
+        previous: fromBottom => { if (!pending && cursors.length > 1) moveTo(cursors.slice(0, -1), fromBottom); },
         first: () => { setPosition({ key, cursors: [null] }); reload(); },
     };
 }

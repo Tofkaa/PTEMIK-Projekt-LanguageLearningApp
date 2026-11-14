@@ -4,7 +4,9 @@ import { Button } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx'; 
 import TutorialTooltip from './TutorialTooltip';
 
-const TutorialTour = () => {
+const narrowMenuTargets = ['.tour-navbar-classrooms', '.tour-navbar-community', '.tour-dictionary-hub', '.tour-profile-menu'];
+
+const TutorialTour = ({ heroAvailable = true, heroLoading = false }) => {
     const { user } = useAuth(); 
     const [run, setRun] = useState(false);
     const returnFocus = useRef(null);
@@ -88,17 +90,24 @@ const TutorialTour = () => {
         }
     ]);
 
-    const steps = useMemo(() => baseSteps.map(step => !wideNavigation && [
-        '.tour-navbar-classrooms', '.tour-navbar-community', '.tour-dictionary-hub', '.tour-profile-menu',
-    ].includes(step.target) ? {
-        ...step,
-        target: 'body',
-        placement: 'center',
-        content: <><p>Keskeny nézetben ezt a Navigációs menü gombbal megnyitható menüben találod.</p><div>{step.content}</div></>,
-    } : step), [baseSteps, wideNavigation]);
+    const steps = useMemo(() => baseSteps.map(step => {
+        if (step.target === '.tour-hero-widget' && !heroAvailable) {
+            return { ...step, target: 'body', placement: 'center',
+                content: 'Az ajánló itt jelenik meg, amikor a kurzusban van elérhető lecke.' };
+        }
+        if (!wideNavigation && narrowMenuTargets.includes(step.target)) {
+            return { ...step, target: 'body', placement: 'center',
+                content: <><p>Keskeny nézetben ezt a Navigációs menü gombbal megnyitható menüben találod.</p><div>{step.content}</div></> };
+        }
+        if (!wideNavigation && step.target === '.tour-leaderboard') {
+            return { ...step, target: () => document.querySelector('.leaderboard-heading') || document.querySelector('.tour-leaderboard'),
+                placement: 'bottom', floatingOptions: { shiftOptions: { crossAxis: true } } };
+        }
+        return step;
+    }), [baseSteps, heroAvailable, wideNavigation]);
 
     useEffect(() => {
-        if (!identifier) return;
+        if (!identifier || heroLoading) return;
         const tutorialKey = `hasSeenTutorial_${identifier}`;
         const hasSeenTutorial = localStorage.getItem(tutorialKey);
         
@@ -106,7 +115,7 @@ const TutorialTour = () => {
             const timer = setTimeout(() => { if (!localStorage.getItem(tutorialKey)) startTour(); }, 1000);
             return () => clearTimeout(timer);
         }
-    }, [identifier, startTour]);
+    }, [heroLoading, identifier, startTour]);
 
     const handleJoyrideCallback = (data) => {
         const { status, action } = data;
@@ -120,7 +129,8 @@ const TutorialTour = () => {
 
 return <>
         <div className="container d-flex justify-content-end pt-3">
-            <Button variant="outline-info" size="sm" onClick={startTour} aria-disabled={run}>Az oldal bemutatása</Button>
+            <Button variant="outline-info" size="sm" aria-disabled={run || heroLoading}
+                onClick={() => { if (!heroLoading) startTour(); }}>Az oldal bemutatása</Button>
         </div>
         <Joyride
             steps={steps}

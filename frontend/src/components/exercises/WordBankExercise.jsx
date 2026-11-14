@@ -4,7 +4,13 @@ import { startWordBankAutoScroll } from '../../utils/wordBankAutoScroll';
 
 /** A changed exercise or checking state cancels any unfinished gesture. */
 export default function WordBankExercise(props) {
-    return <WordBank key={JSON.stringify([props.data, props.disabled])} {...props} />;
+    return <>
+        <details className="word-bank-help small text-start mb-2" lang="hu">
+            <summary>Billentyűzetes súgó</summary>
+            <p className="mb-0">Enterrel vagy Szóközzel hozzáadhatsz és visszavehetsz szavakat. Húzd magát a szókártyát a kívánt helyre. A válaszban a Bal és Jobb nyíl áthelyezi a kijelölt szót, a Home és az End az elejére vagy végére teszi. A Shift+Enter beszúrási helyet választ, az Escape megszakítja a mozgatást. A teljes mondat külön Tab-lépéssel elérhető.</p>
+        </details>
+        <WordBank key={JSON.stringify([props.data, props.disabled])} {...props} />
+    </>;
 }
 
 function WordBank({ data, currentAnswer, onAnswer, disabled = false }) {
@@ -192,29 +198,39 @@ function WordBank({ data, currentAnswer, onAnswer, disabled = false }) {
         onClickCapture={event => { if (suppressClick.current) { suppressClick.current = false; event.preventDefault(); event.stopPropagation(); } }}
         onKeyDown={event => { if (event.key === 'Escape' && (movement || gesture.current)) { event.preventDefault(); event.stopPropagation(); cancel(); } }}>
         <legend className="visually-hidden">Mondatépítés</legend>
-        <p id={`${id}-instructions`} lang="hu" className="small text-body-secondary">Kattintással vagy Enter/Szóköz billentyűvel hozzáadhatsz és visszavehetsz szavakat. Húzd magát a szókártyát a kívánt helyre. A válaszban Tab-bal kijelölt szót Bal/Jobb nyíllal mozgathatod, Home/End az elejére/végére teszi. Shift+Enter után beszúrási helyet is választhatsz. Escape megszakítja a mozgatást. A teljes mondat külön Tab-lépéssel elérhető.</p>
-        <div role="group" aria-label="Összeállított válasz" data-word-bank-zone="selected"
-            className={`word-bank-answer mb-4 p-3 d-flex flex-wrap gap-2 justify-content-center align-items-center${movement?.target?.zone === 'selected' ? ' word-bank-zone-active' : ''}`}>
-            {selectedWords.length === 0 && <span className="text-body-secondary fst-italic">Még nem választottál szót.</span>}
-            {selectedWords.map((word, index) => <span key={`selected-${index}`}
-                className={`word-bank-piece${pointerTarget === index ? ' word-bank-insert-before' : ''}${pointerTarget === selectedWords.length && index === selectedWords.length - 1 ? ' word-bank-insert-after' : ''}`}
-                data-word-bank-selected={index}>
-                {slot(index)}
-                <button type="button" lang={data?.answerLang} aria-labelledby={`${id}-selected-word-${index}`}
-                    className="word-token word-token-selected" disabled={disabled} ref={register(`selected-${index}`)}
-                    aria-describedby={`${id}-instructions`}
-                    {...cardPointers({ zone: 'selected', index })}
-                    onClick={() => deselect(index)} onKeyDown={event => cardKey(event, { zone: 'selected', index })}>
-                    <span id={`${id}-selected-word-${index}`} lang={data?.answerLang}>{word}</span>
-                </button>
-            </span>)}
-            {slot(selectedWords.length)}
+        <p id={`${id}-instructions`} lang="hu" className="visually-hidden">Enter vagy Szóköz: szó hozzáadása vagy visszavétele. A mozgatás billentyűi a Billentyűzetes súgóban találhatók.</p>
+        <div className="word-bank-answer-frame">
+            {/* Measure with all tokens so an assembled sentence fits without moving the controls. */}
+            <div className="word-bank-answer word-bank-answer-sizing word-bank-token-layout p-2" aria-hidden="true">
+                {tokens.map(token => <span key={token.id} className="word-bank-piece"><span className="word-token word-token-placeholder" data-word={token.word} /></span>)}
+            </div>
+            <div role="group" aria-label="Összeállított válasz" data-word-bank-zone="selected"
+                className={`word-bank-answer word-bank-token-layout p-2${movement?.target?.zone === 'selected' ? ' word-bank-zone-active' : ''}`}>
+                {selectedWords.length === 0 && <span className="text-body-secondary fst-italic">Még nem választottál szót.</span>}
+                {selectedWords.map((word, index) => <span key={`selected-${index}`}
+                    className={`word-bank-piece${pointerTarget === index ? ' word-bank-insert-before' : ''}${pointerTarget === selectedWords.length && index === selectedWords.length - 1 ? ' word-bank-insert-after' : ''}`}
+                    data-word-bank-selected={index}>
+                    {slot(index)}
+                    <button type="button" lang={data?.answerLang} aria-labelledby={`${id}-selected-word-${index}`}
+                        className="word-token word-token-selected" disabled={disabled} ref={register(`selected-${index}`)}
+                        aria-describedby={`${id}-instructions`}
+                        {...cardPointers({ zone: 'selected', index })}
+                        onClick={() => deselect(index)} onKeyDown={event => cardKey(event, { zone: 'selected', index })}>
+                        <span id={`${id}-selected-word-${index}`} lang={data?.answerLang}>{word}</span>
+                    </button>
+                </span>)}
+                {slot(selectedWords.length)}
+                {movement?.mode === 'choice' && movement.source.zone === 'selected' && <button type="button" disabled={disabled}
+                    className="btn btn-outline-secondary" lang="hu"
+                    onClick={() => drop(movement.source, { zone: 'available' })}>Vissza a választható szavakhoz</button>}
+            </div>
+            {currentAnswer && <p tabIndex={0} lang={data?.answerLang} className="word-bank-sentence visually-hidden-focusable text-body mb-0">{currentAnswer}</p>}
         </div>
-        {currentAnswer && <p tabIndex={0} lang={data?.answerLang} className="word-bank-sentence text-body mb-4">{currentAnswer}</p>}
         <div role="group" aria-label="Választható szavak" data-word-bank-zone="available"
-            className={`word-bank-available d-flex flex-wrap gap-2 justify-content-center${movement?.target?.zone === 'available' ? ' word-bank-zone-active' : ''}`}>
-            {movement?.mode === 'choice' && movement.source.zone === 'selected' && <button type="button" disabled={disabled} className="btn btn-outline-secondary" lang="hu" onClick={() => drop(movement.source, { zone: 'available' })}>Vissza a választható szavakhoz</button>}
-            {available.map(token => <span key={token.id} className="word-bank-piece">
+            className={`word-bank-available word-bank-token-layout mt-2${movement?.target?.zone === 'available' ? ' word-bank-zone-active' : ''}`}>
+            {tokens.map(token => used.has(token.id)
+                ? <span key={token.id} className="word-bank-piece invisible" aria-hidden="true"><span className="word-token word-token-placeholder" data-word={token.word} /></span>
+                : <span key={token.id} className="word-bank-piece">
                 <button type="button" className="word-token" lang={data?.answerLang} aria-labelledby={`${id}-available-word-${token.id}`}
                     disabled={disabled} ref={register(`available-${token.id}`)} aria-describedby={`${id}-instructions`}
                     {...cardPointers({ zone: 'available', index: token.id })}

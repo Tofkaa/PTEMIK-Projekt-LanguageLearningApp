@@ -98,8 +98,8 @@ export default function WordMatchingExercise({ board, status, currentAnswer = ''
                             }}
                             onClick={() => choose(tile)}>
                             <span id={labelId} lang={lang}>{card.text}</span>
-                            {rejected && <span className="ms-2" aria-hidden="true">✕</span>}
-                            {index >= 0 && <span id={pairId} className="ms-2" lang="hu">({index + 1}. pár)</span>}
+                            {index >= 0 ? <span id={pairId} className="ms-2" lang="hu">({index + 1}. pár)</span>
+                                : <span className="ms-2 matching-pair-placeholder" aria-hidden="true">{rejected && '✕'}</span>}
                         </Button>
                     </li>;
                 })}
@@ -113,10 +113,11 @@ export default function WordMatchingExercise({ board, status, currentAnswer = ''
             {column('words', 'Idegen szavak', board.wordLang)}
             {column('meanings', 'Magyar jelentések', 'hu')}
         </div>
-        {(!finished || showOutcome) && <p ref={feedbackRef} tabIndex={-1} className="small text-body-secondary" role="status">
-            {finished ? (status.correct ? 'Minden pár helyes.' : 'Elfogyott a hibakeret. A feladat hibás.')
-                : active ? `Ez a párosítás hibás. Válassz másik jelentést. A szónál még ${status.errorsAllowed - progress.misses} hiba fér bele.`
+        <p ref={feedbackRef} tabIndex={finished && !showOutcome ? undefined : -1} className="matching-progress small text-body-secondary mb-0"
+            role={finished && !showOutcome ? undefined : 'status'}>
+            {finished ? (showOutcome ? (status.correct ? 'Minden pár helyes.' : 'Elfogyott a hibakeret. A feladat hibás.') : null)
+                : active ? `Hibás pár. Ennél a szónál még ${status.errorsAllowed - progress.misses} hiba fér bele.`
                     : `${orderedPairs.length} / ${board.words.length} pár`}
-        </p>}
+        </p>
     </div>;
 }

@@ -3,14 +3,14 @@ package com.languageapp.backend.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OtherProfileResponse(
         Person person, String friendCode, int xp, int streak, List<Award> achievements,
-        List<Room> commonClassrooms, Relationship relationship, List<Person> mutualFriends, ViewerStats viewerStats) {
+        List<Room> commonClassrooms, Relationship relationship, List<Person> mutualFriends, ViewerStats viewerStats,
+        String registeredEmail) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Person(UUID userId, String name, String userTag, String profilePictureUrl) { }

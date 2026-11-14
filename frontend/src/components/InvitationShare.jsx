@@ -57,8 +57,8 @@ function ShareControls({ kind = 'friend', classroomId, targetName = 'saját prof
             if (alive.current) setError(failure.response?.data?.message || 'Nem sikerült kezelni a meghívólinket. Próbáld újra!');
         } finally { if (alive.current) setBusy(false); }
     };
-    return <div className="my-3 text-start" aria-label={`Meghívólink: ${targetName}`}>
-        <Button ref={copyButton} variant="outline-info" disabled={busy} onClick={() => perform('copy')} aria-label={`Meghívólink másolása: ${targetName}`}>
+    return <div className="my-3 text-start w-100" aria-label={`Meghívólink: ${targetName}`}>
+        <Button ref={copyButton} className={kind === 'classroom' ? undefined : 'd-block mx-auto'} variant="outline-info" disabled={busy} onClick={() => perform('copy')} aria-label={`Meghívólink másolása: ${targetName}`}>
             {busy ? 'Feldolgozás…' : 'Meghívólink másolása'}
         </Button>
         <details className="mt-2">

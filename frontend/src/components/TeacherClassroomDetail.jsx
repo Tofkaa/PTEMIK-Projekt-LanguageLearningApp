@@ -14,6 +14,7 @@ import { getUnseenIds, markAsViewed } from '../utils/viewedStore';
 import AssignmentTimingModal from './AssignmentTimingModal';
 import LearningFeedback from './LearningFeedback';
 import TimedSuccessFeedback from './TimedSuccessFeedback';
+import ConfirmActionDialog from './ConfirmActionDialog';
 import ClassroomStatistics from './ClassroomStatistics';
 import AssignmentBuilder from './AssignmentBuilder';
 
@@ -49,6 +50,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
     }, [pendingMembers, acceptedMembers]);
     const [assignments, setAssignments] = useState([]);
     const [timingAssignment, setTimingAssignment] = useState(null);
+    const [confirmation, setConfirmation] = useState(null);
     const [stats, setStats] = useState(null);
     const [advancedStats, setAdvancedStats] = useState(null);
 
@@ -144,6 +146,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
             setMemberFeedback({ id: ++memberFeedbackSequence.current, text: 'Az osztálytagság módosítása sikerült.' });
         } catch (error) {
             setMemberError(error.response?.data?.message || 'Nem sikerült módosítani az osztálytagságot. Próbáld újra!');
+            if (action === 'remove') throw error;
         } finally {
             setMemberBusy(false);
         }
@@ -152,25 +155,24 @@ const TeacherClassroomDetail = ({ classroom }) => {
     /**
      * Removes an accepted student from the classroom.
      */
-    const handleKick = async (studentId, origin) => {
-        if (window.confirm("Biztosan el akarod távolítani ezt a diákot az osztályból?")) {
-            await handleMemberAction(studentId, 'remove', origin);
-        }
-    };
+    const handleKick = (studentId, origin) => setConfirmation({
+        title: 'Tanuló eltávolítása',
+        description: 'Eltávolítod a tanulót az osztályteremből?',
+        confirmLabel: 'Eltávolítás',
+        errorMessage: 'Nem sikerült eltávolítani a tanulót. Próbáld újra!',
+        run: () => handleMemberAction(studentId, 'remove', origin),
+    });
 
-    // --- ASSIGNMENT CREATION LOGIC ---
-
-    const handleDeleteAssignment = async (assignmentId) => {
-        if (window.confirm("Biztosan törölni szeretnéd ezt a feladatot? Figyelem: Ha már vannak diákok, akik elkezdték vagy beküldték, az ő eredményeik is véglegesen elvesznek!")) {
-            try {
-                await assignmentApi.deleteAssignment(assignmentId);
-                fetchDashboardData(true);
-            } catch (error) {
-                console.error("Hiba a feladat törlésekor:", safeError(error));
-                alert("Nem sikerült törölni a feladatot.");
-            }
-        }
-    };
+    const handleDeleteAssignment = assignment => setConfirmation({
+        title: 'Feladat törlése',
+        description: `Törlöd a(z) „${assignment.title}” feladatot? A feladat és a hozzá tartozó eredmények eltűnnek az osztályteremből.`,
+        confirmLabel: 'Feladat törlése',
+        errorMessage: 'Nem sikerült törölni a feladatot. Próbáld újra!',
+        run: async () => {
+            await assignmentApi.deleteAssignment(assignment.assignmentId);
+            await fetchDashboardData(true);
+        },
+    });
 
     if (isLoading) {
         return <Container className="d-flex justify-content-center align-items-center" style={{ height: '50vh' }}><div className="spinner-border text-primary"></div></Container>;
@@ -251,7 +253,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
                         >
                             <span aria-hidden="true">📊 </span>Eredmények
                         </Button>
-                        <Button aria-label={`törlés: ${a.title}`} variant="outline-danger" size="sm" onClick={() => handleDeleteAssignment(a.assignmentId)}>törlés<span aria-hidden="true">🗑️</span></Button>
+                        <Button aria-label={`törlés: ${a.title}`} variant="outline-danger" size="sm" onClick={() => handleDeleteAssignment(a)}>törlés<span aria-hidden="true">🗑️</span></Button>
                     </div>
                 </Card.Body>
             </Card>
@@ -260,6 +262,10 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
     return (
         <Container className="py-4 text-light">
+            {confirmation && <ConfirmActionDialog title={confirmation.title} confirmLabel={confirmation.confirmLabel}
+                onConfirm={confirmation.run} onClose={() => setConfirmation(null)} errorMessage={confirmation.errorMessage}>
+                {confirmation.description}
+            </ConfirmActionDialog>}
             {timingAssignment && <AssignmentTimingModal assignment={timingAssignment} onHide={() => setTimingAssignment(null)} />}
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div>
@@ -324,7 +330,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
                     </span>}>
 
                     <h2 ref={memberHeadingRef} tabIndex={-1} className="h4 mt-3">Tagság kezelése</h2>
-                    <LearningFeedback error={memberError} />
+                    <LearningFeedback error={memberError} onDismiss={() => setMemberError('')} />
                     <TimedSuccessFeedback message={memberFeedback} focusTarget={memberHeadingRef}
                         onDismiss={() => setMemberFeedback(current => current?.id === memberFeedback?.id ? null : current)} />
                     <Row className="g-4 mt-1">

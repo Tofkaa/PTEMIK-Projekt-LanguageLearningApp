@@ -66,7 +66,10 @@ describe('accessible exercise controls', () => {
         expect(screen.getByRole('button', { name: 'like' })).toHaveFocus();
         expect(screen.getByRole('button', { name: 'like' })).toHaveAttribute('lang', 'en');
         expect(screen.getByRole('button', { name: 'I' })).toHaveAttribute('lang', 'en');
-        expect(screen.getByText(/Húzd magát a szókártyát/)).toHaveAttribute('lang', 'hu');
+        const help = screen.getByText('Billentyűzetes súgó').closest('details');
+        expect(help).toHaveAttribute('lang', 'hu');
+        expect(help).not.toHaveAttribute('open');
+        expect(help).toHaveTextContent(/Húzd magát a szókártyát/);
         expect(screen.getByRole('status')).toHaveTextContent('1 szó az összeállított válaszban.');
         const sentence = screen.getByText('I', { selector: 'p.word-bank-sentence' });
         expect(sentence).toHaveAttribute('lang', 'en');

@@ -84,7 +84,8 @@ export default function CurriculumImporter({ onImported }) {
     };
     return <Card className="bg-dark border-secondary mb-4"><Card.Body>
         <h3 className="h5">Tananyag importálása</h3>
-        <LearningFeedback error={error} feedback={success ? { type: 'success', msg: success } : null} />
+        <LearningFeedback error={error} feedback={success ? { type: 'success', msg: success } : null}
+            onDismiss={() => { setError(''); setSuccess(''); }} />
         <p>Az import új elemeket ad hozzá. A meglévő tananyagot és tanulói eredményeket megőrzi. Előbb ellenőrizd az előnézetet, majd külön mentsd a tananyagot.</p>
         <Row className="g-3 mb-3"><Col md={4}><Form.Group controlId="curriculum-import-level">
             <Form.Label>Mit szeretnél importálni?</Form.Label>

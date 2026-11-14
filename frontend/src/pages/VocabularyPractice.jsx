@@ -51,6 +51,10 @@ const VocabularySession = ({ courseId }) => {
     const isMatching = currentEx?.type === 'WORD_MATCHING';
     const matching = matchingByExercise[currentEx?.exerciseId];
     const checked = isMatching ? matching?.finished : !!feedback;
+    const exerciseFeedback = isMatching && matching?.finished
+        ? (matching.correct ? { type: 'success', msg: 'Minden pár helyes.' }
+            : { type: 'danger', msg: 'Elfogyott a hibakeret. A feladat hibás.' })
+        : feedback;
 
     useEffect(() => {
         const controller = new AbortController();
@@ -316,7 +320,7 @@ const VocabularySession = ({ courseId }) => {
                             </div>
                         )}
                         {isMatching && <WordMatchingExercise key={currentEx.exerciseId} board={currentEx.matching}
-                            status={matching} onMatch={matchPair} disabled={isChecking} />}
+                            status={matching} onMatch={matchPair} disabled={isChecking} showOutcome={false} />}
 
                         {currentEx.type === 'TRANSLATION' && (
                             <Form.Group className="my-4" controlId="vocabulary-answer">
@@ -338,7 +342,6 @@ const VocabularySession = ({ courseId }) => {
                             </Form.Group>
                         )}
 
-                        <LearningFeedback feedback={feedback} error={saveError} />
                     </Card.Body>
                 </Card>
 
@@ -364,6 +367,9 @@ const VocabularySession = ({ courseId }) => {
                     >
                         Kilépés a Szótárba
                     </Button>
+                </div>
+                <div className="lesson-check-feedback w-100" style={{ maxWidth: '600px' }}>
+                    <LearningFeedback feedback={exerciseFeedback} error={saveError} />
                 </div>
 
             </Container>

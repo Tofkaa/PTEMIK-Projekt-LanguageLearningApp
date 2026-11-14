@@ -66,13 +66,13 @@ const Leaderboard = ({defaultScope = 'global'}) => {
      * @returns {JSX.Element} The rendered rank indicator.
      */
     const getRankIcon = (rank) => {
-        if (rank >= 1 && rank <= 3) return <><span className="visually-hidden">{rank}. hely</span><span aria-hidden="true" className="fs-4">{['🥇', '🥈', '🥉'][rank - 1]}</span></>;
+    if (rank >= 1 && rank <= 3) return <><span className="visually-hidden">{rank}. hely</span><span aria-hidden="true">{['🥇', '🥈', '🥉'][rank - 1]}</span></>;
         return <span className="text-secondary fw-bold px-2">{rank}.</span>;
     };
 
     return (
         <Card className="bg-dark border-secondary shadow-lg mt-4 mb-5">
-            <Card.Header className="border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-center p-3 gap-3">
+            <Card.Header className="leaderboard-heading border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-center p-3 gap-3">
                 <h2 className="h4 text-light mb-0 fw-bold"><span aria-hidden="true">🏆 </span>Ranglista</h2>
                 
                 <div className="d-flex gap-2 flex-wrap justify-content-center">
@@ -108,7 +108,7 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                 </div>
             </Card.Header>
 
-            <Card.Body className="p-0 position-relative" style={{ minHeight: '300px' }}>
+            <Card.Body className="p-0 position-relative" style={{ minHeight: '8rem' }}>
                 {loading && (
                     <div role="status" className="position-absolute top-50 start-50 translate-middle text-center">
                         <Spinner animation="border" variant="info" aria-hidden="true" /> Ranglista betöltése…
@@ -124,16 +124,16 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                 )}
 
                 {!loading && !error && players.length > 0 && (
-                    <div className="table-responsive" role="region" tabIndex={0}
+                    <div className="leaderboard-scroll table-responsive" role="region" tabIndex={0}
                         aria-label={`${scope === 'global' ? 'Globális' : 'Barátok'} ranglista, ${sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint, görgethető táblázat`}>
                         <Table size="sm" hover variant="dark" className="leaderboard-table mb-0 text-center align-middle">
                             <caption className="visually-hidden">{scope === 'global' ? 'Globális' : 'Barátok'} ranglista, {sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint</caption>
                             <thead className="text-uppercase text-secondary" style={{ fontSize: '0.85rem' }}>
                                 <tr>
-                                    <th scope="col" className="py-3 border-secondary">Hely.</th>
-                                    <th scope="col" className="text-start py-3 border-secondary">Játékos</th>
-                                    <th scope="col" className="py-3 border-secondary">Szint</th>
-                                    <th scope="col" className="py-3 border-secondary">{sortBy === 'xp' ? 'Összes XP' : 'Napi Sorozat'}</th>
+                                    <th scope="col" className="py-2 border-secondary">Hely.</th>
+                                    <th scope="col" className="text-start py-2 border-secondary">Játékos</th>
+                                    <th scope="col" className="py-2 border-secondary">Szint</th>
+                                    <th scope="col" className="py-2 border-secondary">{sortBy === 'xp' ? 'Összes XP' : 'Napi Sorozat'}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -149,11 +149,11 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                                                 {isMe && <Badge bg="info" className="ms-2">Te</Badge>}
                                             </th>
                                             <td>
-                                                <Badge bg="secondary" pill className="leaderboard-level px-3 py-2 border border-secondary">
+                                                <Badge bg="secondary" pill className="leaderboard-level px-2 py-1 border border-secondary">
                                                     {calculateLevel(player.xp)}. szint
                                                 </Badge>
                                             </td>
-                                            <td className="fw-bold text-warning fs-5">
+                                            <td className="leaderboard-score fw-bold text-warning">
                                                 {sortBy === 'xp' ? `${player.xp} XP` : `${player.streak} nap`}
                                             </td>
                                         </tr>

@@ -8,7 +8,8 @@ const common = { translationId: 'shared', sourceLanguage: 'en', targetLanguage: 
 const card = { vocabularyId: 'card', userId: 'learner', courseId: 'course', courseTitle: 'Angol', word: 'apple', translation: 'saját alma', version: 4, srsLevel: 3, nextPracticeAt: '2026-11-10T00:00:00Z', personalMeaning: true, manuallyAdded: true };
 beforeEach(() => {
     vi.resetAllMocks();
-    api.get.mockImplementation(async url => ({ data: { items: url === '/admin/dictionary' ? [common] : url === '/admin/users' ? [{ userId: 'learner', email: 'learner@example.test', name: 'Tanuló' }] : [card], hasMore: false } }));
+    api.get.mockImplementation(async url => ({ data: url === '/admin/dictionary/source-languages' ? ['de', 'en']
+        : { items: url === '/admin/dictionary' ? [common] : url === '/admin/users' ? [{ userId: 'learner', email: 'learner@example.test', name: 'Tanuló' }] : [card], hasMore: false } }));
     api.put.mockResolvedValue({ data: {} }); api.post.mockResolvedValue({ data: {} }); api.delete.mockResolvedValue({});
 });
 afterEach(cleanup);
@@ -24,7 +25,14 @@ async function supportEditor() {
     fireEvent.click(await screen.findByRole('button', { name: 'apple tanulói kártyájának kezelése' }));
 }
 it('sends a versioned shared correction with a required reason and no SRS mutation fields', async () => {
-    await sharedEditor();
+    render(<DictionaryManager />);
+    await screen.findByRole('option', { name: 'en' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forrásnyelv kódja' }), { target: { value: 'en' } });
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/dictionary', expect.objectContaining({
+        params: expect.objectContaining({ language: 'en' }),
+    })));
+    fireEvent.click(await screen.findByRole('button', { name: 'apple közös fordításának kezelése' }));
+    fireEvent.change(screen.getByLabelText('Adminisztrátori indoklás'), { target: { value: 'Hibabejelentés' } });
     fireEvent.change(screen.getByLabelText('Javított magyar jelentés'), { target: { value: 'javított alma' } });
     fireEvent.click(screen.getByRole('button', { name: 'Közös javítás mentése' }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/dictionary/shared', { version: 2, translation: 'javított alma', reason: 'Hibabejelentés' }));

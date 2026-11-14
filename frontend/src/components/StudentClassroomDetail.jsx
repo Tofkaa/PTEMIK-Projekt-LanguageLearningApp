@@ -434,11 +434,11 @@ const StudentClassroomDetail = ({ classroom }) => {
                 </Modal.Header>
                 <Modal.Body className="p-4 custom-scrollbar" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
                     <ListNavigation list={results} label="Próbálkozások" position="top" />
-                    {results.pending && <p role="status">Eredmények és válaszok betöltése…</p>}
+                    {results.pending && !results.previousItems && <p role="status">Eredmények és válaszok betöltése…</p>}
                     {!results.pending && studentSessions.length === 0 ? (
                         <p className="text-muted">Nincs elérhető értékelés.</p>
                     ) : (
-                        studentSessions.map((session, idx) => (
+                        results.visibleItems.map((session, idx) => (
                             <div key={session.sessionId} className="mb-5 bg-black bg-opacity-25 p-3 rounded border border-secondary">
                                 <StreakCelebration awardedDay={session.streakAwardedDay} />
                                 {session.resultsAvailable === false ? (
@@ -470,8 +470,8 @@ const StudentClassroomDetail = ({ classroom }) => {
 
                                 {session.answersError && <div className="mb-3">
                                     <p role="alert">A válaszokat nem sikerült betölteni.</p>
-                                    <Button variant="outline-info" size="sm" aria-disabled={session.detailsPending} aria-busy={session.detailsPending}
-                                        onClick={() => loadAnswers(session.sessionId)}>Válaszok újrapróbálása: {idx + 1}. próbálkozás</Button>
+                                    <Button variant="outline-info" size="sm" aria-disabled={session.detailsPending || results.pending} aria-busy={session.detailsPending}
+                                        onClick={() => { if (!results.pending) loadAnswers(session.sessionId); }}>Válaszok újrapróbálása: {idx + 1}. próbálkozás</Button>
                                 </div>}
                                 <div className="text-secondary fw-bold mb-3">Válaszaid:</div>
                                 <ul className="list-unstyled">
@@ -481,12 +481,12 @@ const StudentClassroomDetail = ({ classroom }) => {
                                         return (
                                             <li key={i} className="mb-3 p-3 bg-dark rounded border border-secondary shadow-sm">
                                                 
-                                                <div className="small text-info fw-bold mb-2 pb-1 border-bottom border-secondary d-flex justify-content-between align-items-center">
+                                                <div className="assignment-result-question small text-info fw-bold mb-2 pb-1 border-bottom border-secondary d-flex justify-content-between align-items-center gap-2">
                                                     <div>{i + 1}. Kérdés: <span className="text-light fw-normal">{ans.question}</span></div>
                                                     
                                                     {ans.exercise && (
-                                                        <Button aria-label={`részletek: ${idx + 1}. próbálkozás, ${i + 1}. kérdés`} aria-expanded={expandedPreviewId === previewId} variant="link" size="sm" className="text-info p-0 text-decoration-none" onClick={() => togglePreview(previewId)}>
-                                                            részletek<span aria-hidden="true">👁️</span>
+                                                        <Button aria-label={`Részletek: ${idx + 1}. próbálkozás, ${i + 1}. kérdés`} aria-expanded={expandedPreviewId === previewId} variant="link" size="sm" className="assignment-result-details app-accent-link flex-shrink-0" onClick={() => togglePreview(previewId)}>
+                                                            Részletek
                                                         </Button>
                                                     )}
                                                 </div>

@@ -398,7 +398,12 @@ describe('persistent settings feedback and grading', () => {
             : [] }));
         api.put.mockRejectedValueOnce({ response: { data: { message: 'Hibás jelszó.' } } });
         try {
-            render(<MemoryRouter><Settings /></MemoryRouter>);
+            const view = render(<MemoryRouter><Settings /></MemoryRouter>);
+            await screen.findAllByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
+            expect(screen.getAllByRole('heading', { name: 'Kétfaktoros hitelesítés' })).toHaveLength(1);
+            auth.user = { ...auth.user, userId: 'other-verified-account' };
+            view.rerender(<MemoryRouter><Settings /></MemoryRouter>);
+            expect(screen.getAllByRole('heading', { name: 'Kétfaktoros hitelesítés' })).toHaveLength(1);
             const [emailFactor, passwordFactor] = await screen.findAllByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
             const change = (input, value) => fireEvent.change(input, { target: { value } });
             change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), 'old-password');

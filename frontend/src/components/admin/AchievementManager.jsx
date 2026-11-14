@@ -4,6 +4,13 @@ import { Card, Form, Button, Spinner, Table, Badge } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import LearningFeedback from '../LearningFeedback';
 
+const criteriaLabels = {
+    FIRST_LESSON: 'Első lecke', LESSON_COUNT: 'Elvégzett leckék', LESSON_MASTERY: 'Lecke-mastery',
+    TOPIC_MASTERY: 'Témakör-mastery', XP_MILESTONE: 'XP-mérföldkő', PERFECT_SCORE: 'Hibátlan lecke',
+    SOCIAL_FRIENDS: 'Barátok', SOCIAL_DUELS: 'Kihívások', STREAK_DAYS: 'Napi sorozat',
+    VOCAB_COUNT: 'Szókártyák', MASTERED_VOCAB_COUNT: 'Elsajátított szókártyák',
+};
+
 const AchievementManager = () => {
     const [selectedFile, setSelectedFile] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
@@ -11,6 +18,11 @@ const AchievementManager = () => {
     const [achievements, setAchievements] = useState([]);
     const [isLoadingAch, setIsLoadingAch] = useState(true);
     const [statusBusy, setStatusBusy] = useState(false);
+    const [query, setQuery] = useState('');
+    const [category, setCategory] = useState('');
+    const categories = [...new Set(achievements.map(award => award.criteria?.type).filter(Boolean))];
+    const visibleAchievements = achievements.filter(award => (!category || award.criteria?.type === category)
+        && award.name.toLocaleLowerCase('hu').includes(query.trim().toLocaleLowerCase('hu')));
 
     useEffect(() => {
         fetchAchievements();
@@ -89,7 +101,7 @@ const AchievementManager = () => {
 
     return (
         <div>
-            <LearningFeedback error={message.type === 'danger' ? message.text : ''}
+            <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
 
             <Card className="bg-dark border-secondary shadow-lg mb-4 rounded-4">
@@ -106,24 +118,37 @@ const AchievementManager = () => {
             </Card>
 
             <h3 className="h5 text-light fw-bold mb-3">Menedzselt Kitüntetések</h3>
+            <div className="d-flex flex-wrap gap-3 mb-3">
+                <Form.Group controlId="achievement-search">
+                    <Form.Label>Keresés név szerint</Form.Label>
+                    <Form.Control type="search" value={query} onChange={event => setQuery(event.target.value)} />
+                </Form.Group>
+                <Form.Group controlId="achievement-category">
+                    <Form.Label>Kategória</Form.Label>
+                    <Form.Select value={category} onChange={event => setCategory(event.target.value)}>
+                        <option value="">Minden kategória</option>
+                        {categories.map(type => <option key={type} value={type}>{criteriaLabels[type] || type}</option>)}
+                    </Form.Select>
+                </Form.Group>
+            </div>
             {isLoadingAch ? (
                 <div role="status" className="text-center py-4"><Spinner animation="border" variant="info" aria-hidden="true" /> Kitüntetések betöltése…</div>
-            ) : achievements.length === 0 ? (
-                <p className="text-secondary fst-italic">Még nincsenek kitüntetések a rendszerben.</p>
+            ) : visibleAchievements.length === 0 ? (
+                <p className="text-secondary">{achievements.length ? 'Nincs a szűrésnek megfelelő kitüntetés.' : 'Még nincsenek kitüntetések a rendszerben.'}</p>
             ) : (
                 <div role="region" tabIndex={0} aria-label="Kitüntetések, görgethető táblázat" className="table-responsive rounded-4 border border-secondary">
-                    <Table hover variant="dark" className="admin-data-table m-0 align-middle">
+                    <Table hover variant="dark" className="admin-data-table achievement-admin-table m-0 align-middle">
                         <caption className="visually-hidden">Menedzselt kitüntetések és státuszműveleteik</caption>
                         <thead className="bg-black bg-opacity-25">
                             <tr className="text-secondary">
                                 <th scope="col" className="py-3 px-4">Ikon & Név</th>
                                 <th scope="col" className="py-3">Leírás</th>
-                                <th scope="col" className="py-3">Szabály (Criteria)</th>
+                                <th scope="col" className="py-3">Kategória</th>
                                 <th scope="col" className="text-end py-3 px-4">Művelet</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {achievements.map(ach => (
+                            {visibleAchievements.map(ach => (
                                 <tr key={ach.achievementId} className={!ach.active ? 'bg-danger bg-opacity-10' : ''}>
                                     <td className="px-4">
                                         <span aria-hidden="true" className="fs-4 me-3">{ach.iconUrl}</span>
@@ -131,14 +156,14 @@ const AchievementManager = () => {
                                         {!ach.active && <Badge bg="danger" className="ms-2">Felfüggesztve</Badge>}
                                     </td>
                                     <td className="text-secondary small">{ach.description}</td>
-                                    <td><Badge bg="secondary" pill className="px-3 py-2">{ach.criteria?.type}</Badge></td>
+                                    <td><Badge bg="secondary" pill className="px-3 py-2">{criteriaLabels[ach.criteria?.type] || ach.criteria?.type}</Badge></td>
                                     <td className="text-end px-4">
                                         <Button
                                             aria-label={`${ach.active ? 'Felfüggesztés' : 'Visszaállítás'}: ${ach.name}`}
                                             aria-disabled={statusBusy}
                                             variant={ach.active ? "outline-danger" : "outline-success"} 
                                             size="sm" 
-                                            className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto" 
+                                            className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto text-nowrap"
                                             onClick={() => handleStatusToggle(ach.achievementId, ach.name, ach.active)}
                                         >
                                             <span aria-hidden="true">{ach.active ? '🛑' : '♻️'}</span> {ach.active ? 'Felfüggesztés' : 'Visszaállítás'}

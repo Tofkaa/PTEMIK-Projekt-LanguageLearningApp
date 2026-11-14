@@ -6,6 +6,7 @@ import { getAuthEpoch } from '../../services/authSession';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
+import LearningFeedback from '../LearningFeedback';
 
 const failure = error => error.response?.data?.message || 'A művelet nem sikerült. Próbáld újra.';
 const auditChanged = () => window.dispatchEvent(new Event('adminActionOccurred'));
@@ -30,28 +31,45 @@ function SharedTranslations() {
     const [q, setQ] = useState(''), [language, setLanguage] = useState(''), [state, setState] = useState('ALL');
     const [selected, setSelected] = useState(null), [notice, setNotice] = useState('');
     const list = useCursorList((params, signal) => api.get('/admin/dictionary', { params, signal }), { q, language, state });
+    const [languages, setLanguages] = useState(null);
+    const [languageError, setLanguageError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const controller = new AbortController();
+        api.get('/admin/dictionary/source-languages', { signal: controller.signal, skipGlobalError: true })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setLanguages(Array.isArray(data) ? data.filter(code => typeof code === 'string' && code) : []);
+            })
+            .catch(() => { if (!controller.signal.aborted) setLanguageError(true); });
+        return () => controller.abort();
+    }, [attempt]);
     return <>
         <p>A javítás minden kapcsolt, közös jelentésű kártyán megjelenik, az SRS-haladás megtartásával. A saját jelentéseket nem írja felül.</p>
-        {notice && <Alert variant="success" role="status">{notice}</Alert>}
+        <LearningFeedback feedback={notice ? { type: 'success', msg: notice } : null} onDismiss={() => setNotice('')} />
         <Form.Label htmlFor="dictionary-query">Keresés szó vagy jelentés alapján</Form.Label>
         <Form.Control id="dictionary-query" maxLength={100} value={q} onChange={e => setQ(e.target.value)} className="mb-3" />
         <div className="d-flex gap-3 flex-wrap mb-3">
-            <Form.Group controlId="dictionary-language"><Form.Label>Forrásnyelv kódja (üresen minden nyelv)</Form.Label>
-                <Form.Control maxLength={64} value={language} onChange={e => setLanguage(e.target.value)} /></Form.Group>
+            <Form.Group controlId="dictionary-language"><Form.Label>Forrásnyelv kódja</Form.Label>
+                <Form.Select value={language} disabled={!languages} onChange={e => setLanguage(e.target.value)}>
+                    <option value="">Minden nyelv</option>
+                    {languages?.map(code => <option key={code} value={code}>{code}</option>)}
+                </Form.Select>
+                {languageError && <Button size="sm" variant="link" onClick={() => { setLanguageError(false); setAttempt(value => value + 1); }}>Nyelvkódok újratöltése</Button>}
+            </Form.Group>
             <Form.Group controlId="dictionary-state"><Form.Label>Fordítás állapota</Form.Label><Form.Select value={state} onChange={e => setState(e.target.value)}>
                 <option value="ALL">Összes</option><option value="ACTIVE">Használható</option><option value="INVALID">Felülvizsgálat alatt</option><option value="MISSING">Hiányzó jelentés</option>
             </Form.Select></Form.Group>
         </div>
         <ReadStatus list={list} />
         <ListNavigation list={list} label="Közös fordítások" position="top" />
-        <Table responsive variant="dark"><caption className="visually-hidden">Közös fordítások és kapcsolt kártyák</caption><thead><tr>
+        <Table responsive variant="dark" aria-busy={list.pending}><caption className="visually-hidden">Közös fordítások és kapcsolt kártyák</caption><thead><tr>
             <th scope="col">Szó / nyelv</th><th scope="col">Magyar jelentés</th><th scope="col">Állapot</th><th scope="col">Kapcsolt kártyák</th><th scope="col">Művelet</th>
-        </tr></thead><tbody>{list.items.map(row => <tr key={row.translationId}>
+        </tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.translationId}>
             <th scope="row">{row.word} ({row.sourceLanguage})</th><td>{row.translation || 'Nincs jelentés'}</td>
             <td><Badge bg={row.invalidated ? 'warning' : row.translation ? 'success' : 'secondary'}>{row.invalidated ? 'Felülvizsgálat alatt' : row.translation ? 'Használható' : 'Hiányzó'}</Badge> {row.origin}</td>
-            <td>{row.linkedCards}</td><td><Button variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} közös fordításának kezelése`}>Kezelés</Button></td>
+            <td>{row.linkedCards}</td><td><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} közös fordításának kezelése`}>Kezelés</Button></td>
         </tr>)}</tbody></Table>
-        {!list.isLoading && !list.items.length && !list.error && <p>Nincs a szűrésnek megfelelő közös fordítás.</p>}
+        {!list.pending && !list.items.length && !list.error && <p>Nincs a szűrésnek megfelelő közös fordítás.</p>}
         <ListNavigation list={list} label="Közös fordítások" />
         {selected && <TranslationEditor key={selected.translationId} row={selected} onClose={() => { setSelected(null); list.reload(); }} onSaved={message => { setSelected(null); setNotice(message); list.reload(); auditChanged(); }} />}
     </>;
@@ -115,8 +133,8 @@ function SupportCards() {
         <p>Támogatási kéréshez vagy hibabejelentéshez válassz ki egy konkrét felhasználót. Javításhoz és törléshez kötelező indoklás tartozik.</p>
         <Form.Label htmlFor="support-user-search">Felhasználó keresése név vagy e-mail alapján</Form.Label><Form.Control id="support-user-search" maxLength={100} value={q} onChange={e => setQ(e.target.value)} className="mb-3" />
         <ReadStatus list={users} /><ListNavigation list={users} label="Támogatási felhasználók" position="top" />
-        <Table responsive variant="dark"><thead><tr><th scope="col">Felhasználó</th><th scope="col">E-mail</th><th scope="col">Kártyák</th></tr></thead><tbody>{users.items.map(row => <tr key={row.userId}>
-            <th scope="row">{row.name}</th><td>{row.email}</td><td><Button size="sm" variant="outline-info" disabled={row.role === 'DELETED'} onClick={() => setSelected(row)} aria-label={`${row.email} kártyáinak megnyitása`}>Megnyitás</Button></td>
+        <Table responsive variant="dark" aria-busy={users.pending}><thead><tr><th scope="col">Felhasználó</th><th scope="col">E-mail</th><th scope="col">Kártyák</th></tr></thead><tbody>{users.visibleItems.map(row => <tr key={row.userId}>
+            <th scope="row">{row.name}</th><td>{row.email}</td><td><Button size="sm" variant="outline-info" disabled={users.pending || row.role === 'DELETED'} onClick={() => setSelected(row)} aria-label={`${row.email} kártyáinak megnyitása`}>Megnyitás</Button></td>
         </tr>)}</tbody></Table><ListNavigation list={users} label="Támogatási felhasználók" />
     </>;
 }
@@ -125,15 +143,15 @@ function UserCards({ owner }) {
     const [q, setQ] = useState(''), [selected, setSelected] = useState(null), [notice, setNotice] = useState('');
     const list = useCursorList((params, signal) => api.get(`/admin/dictionary/users/${owner}/cards`, { params, signal }), { q }, owner);
     return <>
-        {notice && <Alert variant="success" role="status">{notice}</Alert>}
+        <LearningFeedback feedback={notice ? { type: 'success', msg: notice } : null} onDismiss={() => setNotice('')} />
         <Form.Label htmlFor="support-card-query">Keresés szó, jelentés vagy kurzus alapján</Form.Label><Form.Control id="support-card-query" maxLength={100} value={q} onChange={e => setQ(e.target.value)} className="mb-3" />
         <ReadStatus list={list} /><ListNavigation list={list} label="Tanulói kártyák" position="top" />
-        <Table responsive variant="dark"><thead><tr><th scope="col">Szó / kurzus</th><th scope="col">Jelentés</th><th scope="col">SRS</th><th scope="col">Művelet</th></tr></thead><tbody>{list.items.map(row => <tr key={row.vocabularyId}>
+        <Table responsive variant="dark" aria-busy={list.pending}><thead><tr><th scope="col">Szó / kurzus</th><th scope="col">Jelentés</th><th scope="col">SRS</th><th scope="col">Művelet</th></tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.vocabularyId}>
             <th scope="row">{row.word}<div className="small fw-normal">{row.courseTitle}</div></th><td>{row.translation}
                 {row.manuallyAdded && <Badge bg="secondary" className="ms-2">Kézzel felvett</Badge>}{row.personalMeaning && <Badge bg="info" className="ms-2">Saját jelentés</Badge>}{row.suspended && <Badge bg="warning" className="ms-2">Felülvizsgálat alatt</Badge>}</td>
-            <td>Szint {row.srsLevel}<div className="small">{formatToLocalTimestamp(row.nextPracticeAt)}</div></td><td><Button variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} tanulói kártyájának kezelése`}>Kezelés</Button></td>
+            <td>Szint {row.srsLevel}<div className="small">{formatToLocalTimestamp(row.nextPracticeAt)}</div></td><td><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} tanulói kártyájának kezelése`}>Kezelés</Button></td>
         </tr>)}</tbody></Table>
-        {!list.isLoading && !list.items.length && !list.error && <p>A felhasználónak nincs a keresésnek megfelelő kártyája.</p>}
+        {!list.pending && !list.items.length && !list.error && <p>A felhasználónak nincs a keresésnek megfelelő kártyája.</p>}
         <ListNavigation list={list} label="Tanulói kártyák" />
         {selected && <SupportEditor key={selected.vocabularyId} owner={owner} row={selected} onClose={() => { setSelected(null); list.reload(); }} onSaved={message => { setSelected(null); setNotice(message); list.reload(); auditChanged(); }} />}
     </>;

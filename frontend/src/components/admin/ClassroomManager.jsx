@@ -11,12 +11,12 @@ const ClassroomManager = () => {
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('ASC');
     const list = useCursorList(adminApi.getAllClassrooms, { q: query, direction });
-    const { items: classrooms, setItems: setClassrooms, isLoading } = list;
+    const { visibleItems: classrooms, setItems: setClassrooms, isLoading } = list;
     const [message, setMessage] = useState({ text: '', type: '' });
     const [statusBusy, setStatusBusy] = useState(false);
 
     const handleStatusToggle = async (id, currentStatus) => {
-        if (statusBusy) return;
+        if (statusBusy || list.pending) return;
         const nextStatus = !currentStatus;
         if (window.confirm(`Biztosan ${nextStatus ? 'visszaállítod' : 'felfüggeszted'} ezt az osztálytermet?`)) {
             setStatusBusy(true);
@@ -37,10 +37,10 @@ const ClassroomManager = () => {
 
     return (
         <div>
-            <LearningFeedback error={message.type === 'danger' ? message.text : ''}
+            <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
             <ListToolbar list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
-            <div role="region" tabIndex={0} aria-label="Osztálytermek, görgethető táblázat" className="table-responsive">
+            <div role="region" tabIndex={0} aria-label="Osztálytermek, görgethető táblázat" aria-busy={list.pending} className="table-responsive">
             <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                 <caption className="visually-hidden">Osztálytermek moderációja</caption>
                 <thead className="bg-black bg-opacity-25">
@@ -67,7 +67,7 @@ const ClassroomManager = () => {
                                 <Button variant={c.active ? 'outline-danger' : 'outline-success'} size="sm"
                                     className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto"
                                     aria-label={`${c.active ? 'Letiltás' : 'Visszaállítás'}: ${c.name}, ${c.teacherName}`}
-                                    aria-disabled={statusBusy} onClick={() => handleStatusToggle(c.classroomId, c.active)}>
+                                    aria-disabled={statusBusy || list.pending} onClick={() => handleStatusToggle(c.classroomId, c.active)}>
                                     <span aria-hidden="true">{c.active ? '🛑' : '♻️'}</span> {c.active ? 'Letiltás' : 'Visszaállítás'}
                                 </Button>
                             </td>

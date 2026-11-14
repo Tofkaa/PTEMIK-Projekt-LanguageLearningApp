@@ -5,7 +5,7 @@ function AwardStatus({ label, date, first }) {
         <div className="fw-semibold text-break">{label}</div>
         {date ? <time dateTime={date}>{formatToLocalTimestamp(date)}</time>
             : <span className="text-body-secondary">Még nincs meg</span>}
-        {first && <div><span className="badge text-bg-info text-wrap">Korábban szerezte meg</span></div>}
+        {first && <div><span className="badge border border-info text-info text-wrap mt-1">Korábban szerezte meg</span></div>}
     </div>;
 }
 

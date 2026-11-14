@@ -188,10 +188,12 @@ const Settings = () => {
 
                         {/* 3. TAB: Security */}
                         <Tab eventKey="security" title="Biztonság" className="p-4">
-                            {activeTab === 'security' && user.verified === true && <TotpSettings key={user.userId || user.email} onEnabledChange={setTotpEnabled} />}
-                            {activeTab === 'security' && user.verified === true && <OAuthConnections key={user.userId || user.email}
-                                initialError={new URLSearchParams(location.search).has('oauth_link_error') ? 'A szolgáltatói hitelesítés nem fejeződött be. Indíts új összekapcsolást.' : ''}
-                                success={location.state?.oauthLinkMessage || ''} />}
+                            {activeTab === 'security' && user.verified === true && <React.Fragment key={user.userId || user.email}>
+                                <TotpSettings onEnabledChange={setTotpEnabled} />
+                                <OAuthConnections
+                                    initialError={new URLSearchParams(location.search).has('oauth_link_error') ? 'A szolgáltatói hitelesítés nem fejeződött be. Indíts új összekapcsolást.' : ''}
+                                    success={location.state?.oauthLinkMessage || ''} />
+                            </React.Fragment>}
 
                             {user.verified !== true && <p className="mb-4">Belépési mód hozzáadásához előbb erősítsd meg az e-mail-címedet. A lap tetején kérhetsz új megerősítő levelet, és ellenőrizheted az állapotot.</p>}
                             <EmailChangeSettings secondFactorRequired={totpEnabled} />

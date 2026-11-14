@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Col, Form, Modal, Row, Table } from 'react-bootstrap';
+import { Alert, Badge, Button, Col, Form, Modal, Row, Table } from 'react-bootstrap';
 import ListNavigation from '../ListNavigation';
 import useCursorList from '../../hooks/useCursorList';
 import { adminApi } from '../../services/adminApi';
@@ -17,6 +17,21 @@ const fields = [
 
 const actor = event => event.actorSystem || event.actorId || 'Azonosítatlan';
 const outcome = event => event.outcome === 'SUCCEEDED' ? 'Sikeres' : 'Sikertelen';
+const actionGroups = [
+    [/^(LOGIN_|LOGOUT$|TOTP_|OAUTH_|PASSWORD_)/, 'Fiókbiztonság', 'warning'],
+    [/^(ACCOUNT_|ROLE_|EMAIL_)/, 'Fiók', 'info'],
+    [/^(ASSIGNMENT_|CLASSROOM_)/, 'Osztályterem', 'primary'],
+    [/^(CURRICULUM_|COURSE_|TOPIC_|LESSON_|EXERCISE_)/, 'Tananyag', 'success'],
+    [/^(DICTIONARY_|VOCABULARY_)/, 'Szótár', 'primary'],
+    [/^ACHIEVEMENT_/, 'Kitüntetés', 'success'],
+    [/^AUDIT_/, 'Audit', 'secondary'],
+];
+
+function AuditAction({ action }) {
+    const [, label, variant] = actionGroups.find(([pattern]) => pattern.test(action)) ?? [null, 'Egyéb', 'secondary'];
+    return <><Badge bg={variant} text={['info', 'warning'].includes(variant) ? 'dark' : undefined}>{label}</Badge>
+        <div className="small mt-1">{action}</div></>;
+}
 
 function AuditDetail({ event, close }) {
     const [result, setResult] = useState(null);
@@ -162,31 +177,29 @@ export default function AuditEvents() {
                 {canExport && !completePeriod && <Form.Text>Az exporthoz add meg és alkalmazd az időszakot.</Form.Text>}
                 {canExport && completePeriod && filtersChanged && <Form.Text>Exportálás előtt alkalmazd a módosított szűrőket.</Form.Text>}
             </Form>
-            {feedback && <Alert variant="warning">{feedback}</Alert>}
-            {!list.pending && !list.error && (
-                <div className="table-responsive" role="region" tabIndex={0} aria-label="Auditesemények táblázata">
-                    <Table variant="dark" hover className="align-middle">
+            {feedback && <Alert variant="warning" dismissible onClose={() => setFeedback('')} closeLabel="Üzenet bezárása">{feedback}</Alert>}
+            <div className="table-responsive" role="region" tabIndex={0} aria-label="Auditesemények táblázata" aria-busy={list.pending}>
+                    <Table variant="dark" hover className="align-middle audit-events-table">
                         <caption className="visually-hidden">Auditesemények és eredményük</caption>
                         <thead><tr>
                             <th scope="col">Időpont</th><th scope="col">Végrehajtó</th><th scope="col">Művelet</th>
-                            <th scope="col">Érintett objektum</th><th scope="col">Eredmény</th><th scope="col">Részletek</th>
+                            <th scope="col">Érintett objektum</th><th scope="col" className="text-nowrap">Eredmény</th><th scope="col">Részletek</th>
                         </tr></thead>
                         <tbody>
-                            {list.items.length === 0 && <tr><td colSpan={6}>Nincs a szűrésnek megfelelő auditesemény.</td></tr>}
-                            {list.items.map(event => (
+                            {list.visibleItems.length === 0 && !list.pending && !list.error && <tr><td colSpan={6}>Nincs a szűrésnek megfelelő auditesemény.</td></tr>}
+                            {list.visibleItems.map(event => (
                                 <tr key={event.eventId}>
                                     <td>{formatToLocalTimestamp(event.occurredAt)}</td>
                                     <td><span className="text-break">{actor(event)}</span></td>
-                                    <td>{event.action}</td>
+                                    <td><AuditAction action={event.action} /></td>
                                     <td>{event.objectType}{event.objectId && <div className="small text-break">{event.objectId}</div>}</td>
                                     <td>{outcome(event)}</td>
-                                    <td><Button size="sm" variant="outline-info" onClick={() => setSelected(event)}>Megtekintés</Button></td>
+                                    <td><Button size="sm" variant="outline-info" className="text-nowrap" disabled={list.pending} onClick={() => setSelected(event)}>Megtekintés</Button></td>
                                 </tr>
                             ))}
                         </tbody>
                     </Table>
-                </div>
-            )}
+            </div>
             <ListNavigation list={list} label="Auditesemények" />
             {selected && <AuditDetail key={selected.eventId} event={selected} close={() => setSelected(null)} />}
         </>

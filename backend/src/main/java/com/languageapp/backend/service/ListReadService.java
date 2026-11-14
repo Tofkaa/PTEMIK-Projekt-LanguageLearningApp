@@ -6,6 +6,7 @@ import com.languageapp.backend.dto.response.ListViews.*;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -19,6 +20,7 @@ public class ListReadService {
     private final CursorLists lists;
     private final ObjectMapper json;
     private final UserRepository users;
+    private final JdbcTemplate jdbc;
 
     private <T> CursorPage<T> read(String from,String where,String id,String key,String type,String fields,Map<String,Object> args,ListQuery q,Class<T> viewType) {
         return lists.page(from,where,id,key,type,"jsonb_build_object("+fields+")::text",args,q,r->json.readValue(r.payload(),viewType));
@@ -96,6 +98,14 @@ public class ListReadService {
                         +" and (:origin='ALL' or (:origin='MANUAL' and v.manually_added) or (:origin='PERSONAL' and v.personal_meaning) or (:origin='AUTOMATIC' and not v.personal_meaning))",
                 "v.vocabulary_id","coalesce(v.next_practice_at,'epoch'::timestamptz)","timestamptz",
                 "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
+    }
+    public List<String> dictionarySourceLanguages() {
+        return jdbc.queryForList("""
+                select source_language from dictionary_translations
+                union
+                select language_code from courses where status = 'PUBLISHED'
+                order by 1
+                """, String.class);
     }
     public CursorPage<AdminDictionaryStore.Translation> dictionary(ListQuery q,String language) {
         q.states("ALL","ACTIVE","INVALID","MISSING");

@@ -39,7 +39,7 @@ const AssignmentSubmissions = () => {
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('DESC');
     const list = useCursorList((params, signal) => assignmentApi.getAssignmentSessions(assignmentId, params, signal), { q: query, direction }, assignmentId);
-    const { items: sessions, setItems: setSessions, isLoading } = list;
+    const { visibleItems: sessions, setItems: setSessions, isLoading } = list;
     const [summary, setSummary] = useState(null);
     const [summaryError, setSummaryError] = useState('');
     
@@ -234,7 +234,7 @@ const AssignmentSubmissions = () => {
                 <p className="h4 text-secondary">{classroomName}</p>
                 <h1 className="h2 fw-bold m-0 app-accent-text">Beadott munkák: {assignmentTitle}</h1>
             </div>
-            <LearningFeedback feedback={feedback} />
+            <LearningFeedback feedback={feedback} onDismiss={() => setFeedback(null)} />
 
             <ListToolbar list={list} label="Beadások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={isGradingModalOpen} />
             {summaryError && <Alert variant="warning">{summaryError}</Alert>}
@@ -301,7 +301,7 @@ const AssignmentSubmissions = () => {
                         </thead>
                         <tbody>
                             {sessions.length === 0 ? (
-                                <tr><td colSpan="6" className="text-center py-4 text-light">Még senki sem küldte be ezt a feladatot.</td></tr>
+                                <tr><td colSpan="6" className="text-center py-4 text-light">{list.pending ? 'Betöltés…' : 'Nincs megjeleníthető beadás.'}</td></tr>
                             ) : (
                                 sessions.map(session => {
                                     const lateString = getLateInfo(session);
@@ -338,7 +338,7 @@ const AssignmentSubmissions = () => {
                                             </td>
                                             <td className="text-end">
                                                 <Button aria-label={`${gradeAction}: ${session.studentName}, ${formatToLocalDisplay(session.finishedAt)}`}
-                                                    variant={canModifyGrade ? "outline-info" : "primary"} size="sm" onClick={() => openGradingModal(session)}>
+                                                    variant={canModifyGrade ? "outline-info" : "primary"} size="sm" disabled={list.pending} onClick={() => openGradingModal(session)}>
                                                     {gradeAction}
                                                 </Button>
                                             </td>

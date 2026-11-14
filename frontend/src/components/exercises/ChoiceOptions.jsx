@@ -13,7 +13,7 @@ export default function ChoiceOptions({ options = [], currentAnswer, onAnswer, d
                         checked={currentAnswer === option} value={option}
                         disabled={disabled} onChange={() => onAnswer(option)} />
                     <span lang={lang} className="fw-bold">{option}</span>
-                    {currentAnswer === option && <span className="exercise-choice-mark" aria-hidden="true">✓</span>}
+                    <span className={`exercise-choice-mark${currentAnswer === option ? '' : ' invisible'}`} aria-hidden="true">✓</span>
                 </label>
             </Col>)}
         </Row>

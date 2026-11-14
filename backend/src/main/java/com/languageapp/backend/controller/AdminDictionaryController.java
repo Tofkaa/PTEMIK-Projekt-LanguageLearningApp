@@ -14,6 +14,10 @@ public class AdminDictionaryController {
     private final AdminDictionaryStore store;
     private final AdminDictionaryService service;
     @GetMapping public Object list(@RequestParam Map<String,String> params){return lists.dictionary(ListQuery.of(params,"ASC"),params.getOrDefault("language",""));}
+    @GetMapping("/source-languages")
+    public List<String> sourceLanguages() {
+        return lists.dictionarySourceLanguages();
+    }
     @GetMapping("/{id}") public Object get(@PathVariable UUID id,Principal actor){return store.get(id,actor.getName());}
     @PutMapping("/{id}") public Object save(@PathVariable UUID id,@RequestBody AdminDictionaryStore.Mutation request,Principal actor){return store.save(id,request,actor.getName());}
     @PostMapping("/{id}/invalidate") public Object invalidate(@PathVariable UUID id,@RequestBody AdminDictionaryStore.Mutation request,Principal actor){return store.invalidate(id,request,actor.getName());}

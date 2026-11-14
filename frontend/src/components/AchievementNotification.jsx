@@ -45,7 +45,7 @@ export default function AchievementNotification({ awards, onClose, onPresented }
         onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)}
         onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-        <div className="border border-info rounded-4 p-3 bg-body text-body shadow-sm">
+        <div className="reward-reveal border border-info rounded-4 p-3 bg-body text-body shadow-sm">
             <p className="fw-bold mb-2"><span aria-hidden="true">🏆 </span>{summary}</p>
             <ul className="list-unstyled mb-2">{awards.map(award => <li key={award.userAchievementId}>
                 <span aria-hidden="true">{award.iconUrl} </span>

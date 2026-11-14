@@ -6,13 +6,55 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import { useEffect, useState } from 'react'; 
-import CoursePicker from './CoursePicker';
+import useCursorList from '../hooks/useCursorList';
+import { courseApi } from '../services/courseApi';
 import { courseDisplayName } from '../utils/courseDisplay';
 import ThemeToggle from './ThemeToggle.jsx'; 
 import StreakIndicator from './StreakIndicator';
 import { getUnseenIds, getScopedCounter, setScopedCounter } from '../utils/viewedStore.js';
 
+const languageRegions = { en: 'GB', de: 'DE', es: 'ES', fr: 'FR', it: 'IT', pt: 'PT', hu: 'HU',
+    ja: 'JP', ko: 'KR', zh: 'CN', ru: 'RU', ar: 'SA', nl: 'NL', pl: 'PL', uk: 'UA', tr: 'TR' };
 
+function CourseDropdown({ user, onChange }) {
+    const list = useCursorList(courseApi.list, { includeEnrolled: true }, user.userId);
+    const [changing, setChanging] = useState(false);
+    const [open, setOpen] = useState(false);
+    const code = user.activeCourseCode || '';
+    const region = code.match(/^[a-z]{2,3}-([a-z]{2})(?:-|$)/i)?.[1].toUpperCase()
+        || languageRegions[code.toLowerCase().split('-')[0]];
+    const flag = region ? String.fromCodePoint(...Array.from(region, letter => letter.charCodeAt(0) + 127397)) : '🌐';
+    const activeCourseName = courseDisplayName({ courseName: user.activeCourseName, courseCode: code });
+    async function selectCourse(id) {
+        if (changing || list.pending || id === user.activeCourseId) return;
+        setChanging(true);
+        try {
+            if (await onChange(id)) {
+                setOpen(false);
+                document.getElementById('language-nav-dropdown')?.focus();
+            }
+        } finally { setChanging(false); }
+    }
+    useEffect(() => {
+        window.addEventListener('course-catalog-updated', list.reload);
+        return () => window.removeEventListener('course-catalog-updated', list.reload);
+    }, [list.reload]);
+    return <NavDropdown className="tour-language-selector mx-2" id="language-nav-dropdown" align="end" menuVariant="dark"
+        autoClose="outside" show={open} onToggle={setOpen} title={<>
+            <span aria-hidden="true" className="me-2">{flag} {code.toUpperCase()}</span>
+            <span className="visually-hidden">{code ? `Tanult nyelv: ${activeCourseName}` : 'Kurzus kiválasztása'}</span>
+        </>}>
+        {list.visibleItems.filter(course => course.courseId).map(course => <NavDropdown.Item key={course.courseId}
+            active={course.courseId === user.activeCourseId} disabled={changing || list.pending}
+            aria-current={course.courseId === user.activeCourseId ? 'true' : undefined}
+            onClick={() => void selectCourse(course.courseId)}>{course.title} ({course.languageCode})</NavDropdown.Item>)}
+        {list.pending && <div role="status" className="px-3 py-2">Kurzusok betöltése…</div>}
+        {!list.pending && !list.error && !list.items.length && <div className="px-3 py-2">Nincs elérhető kurzus.</div>}
+        {list.error && <NavDropdown.Item as="button" onClick={list.reload}>Kurzusok újratöltése</NavDropdown.Item>}
+        {list.hasPrevious && <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.previous()}>Előző kurzusoldal</NavDropdown.Item>}
+        {list.hasNext && <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.next()}>Következő kurzusoldal</NavDropdown.Item>}
+    </NavDropdown>;
+}
 
 
 const NavigationBar = () => {
@@ -47,7 +89,6 @@ const NavigationBar = () => {
     const classroomPings = unseenAssignments + unseenResults + unseenTeacherPending + unseenTeacherUngraded;
     const communityPings = (notifications?.pendingFriends || 0) + (notifications?.pendingChallenges || 0);
 
-    const activeCourseName = courseDisplayName({ courseName: user.activeCourseName, courseCode: user.activeCourseCode });
     const rawDueVocabCount = notifications?.dueVocabularyCount || 0;
     const seenDueVocabCount = getScopedCounter('seenDueVocabCount', vocabularyViewedScope(user));
     if (notifications.vocabularyCourseId === user.activeCourseId && rawDueVocabCount < seenDueVocabCount) {
@@ -57,10 +98,10 @@ const NavigationBar = () => {
     const dueVocabCount = rawDueVocabCount > seenDueVocabCount ? rawDueVocabCount : 0;
     const handleLanguageChange = async (courseId) => {
         try {
-            await changeLanguage(courseId);
-            
+            return await changeLanguage(courseId) !== false;
         } catch (error) {
             console.error("Sikertelen nyelvváltás", safeError(error));
+            return false;
         }
     };
                            
@@ -133,30 +174,14 @@ const NavigationBar = () => {
                     <Nav className="align-items-lg-center gap-3 mt-3 mt-lg-0">
                         <ThemeToggle />
                         <Badge bg="warning" text="dark" className="rounded-pill px-3 py-2 shadow-sm fs-6 d-flex align-items-center gap-1">
-                            <span aria-hidden="true">⭐</span> {user.xp || 0} XP
+                            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m13 2-9 12h7l-1 8 10-12h-7z" /></svg>
+                            {' '}{user.xp || 0} XP
                         </Badge>
                         <div className="d-none d-lg-block">
                             <StreakIndicator streak={streak} compact className="streak-navbar" />
                         </div>
 
-                         <NavDropdown 
-                            className="tour-language-selector mx-2"
-                            title={
-                                <span className="fs-5 d-inline-flex align-items-center" style={{cursor: 'pointer'}}>
-                                    <span aria-hidden="true">{user.activeCourseCode?.toUpperCase()}</span>
-                                    <span className="visually-hidden">Tanult nyelv: {activeCourseName}</span>
-                                </span>
-                            } 
-                            id="language-nav-dropdown" 
-                            align="end" 
-                            menuVariant="dark"
-                        >
-                            <NavDropdown.Header className="text-light opacity-75">Kurzus kiválasztása</NavDropdown.Header>
-                            <div className="p-3" style={{ minWidth: '280px' }}>
-                                <CoursePicker includeEnrolled label="Kurzus kiválasztása" value={user.activeCourseId || ''}
-                                    selectedLabel={activeCourseName} onChange={handleLanguageChange} />
-                            </div>
-                        </NavDropdown>
+                        <CourseDropdown key={user.userId} user={user} onChange={handleLanguageChange} />
 
                         <NavDropdown 
                             className="tour-profile-menu"

@@ -523,13 +523,6 @@ body { overflow-wrap: anywhere; }
     color: #333333 !important; /* Specific dark text for readability on light card */
 }
 
-/* Pulse warning animation for dynamic difficulty change at the end of lessons */
-.pulse-warning-banner {
-    animation: neon-rank-up 1.5s 2 alternate;
-    border: 2px solid #ffc107; 
-    transition: all 0.3s ease-in-out;
-}
-
 /* Breathing animation for demotion (level down) banner */
 .breathing-demote-banner {
     animation: tactical-reset 2.5s 2 alternate;
@@ -565,25 +558,12 @@ body { overflow-wrap: anywhere; }
     }
 }
 
-@keyframes neon-rank-up {
-    0% {
-        box-shadow: 0 0 5px rgba(255, 193, 7, 0.2), inset 0 0 5px rgba(255, 193, 7, 0.1);
-        transform: scale(1);
-    }
-    100% {
-        box-shadow: 0 0 30px 10px rgba(255, 193, 7, 0.9), inset 0 0 15px 5px rgba(255, 193, 7, 0.4);
-        transform: scale(1.02); 
-        border-color: #ffea99; 
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .lesson-card {
         transition: none;
         transform: none;
     }
 
-    .pulse-warning-banner,
     .breathing-demote-banner {
         animation: none;
     }
@@ -634,14 +614,4 @@ body { overflow-wrap: anywhere; }
 
 .streak-flame-lit {
   filter: none;
-}
-
-@keyframes streak-ignition {
-  from { filter: grayscale(1); transform: scale(.8); }
-  55% { filter: grayscale(0); transform: scale(1.25); }
-  to { filter: grayscale(0); transform: scale(1); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .streak-flame-ignition { animation: streak-ignition .55s ease-out; }
 }

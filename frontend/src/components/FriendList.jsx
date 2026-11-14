@@ -8,6 +8,7 @@ import { safeError } from '../utils/safeError';
 
 import { useState, useEffect, useRef } from 'react';
 import { Card, Button, Spinner, Alert, Badge, Row, Col, Modal, Form } from 'react-bootstrap';
+import ConfirmActionDialog from './ConfirmActionDialog';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useNotifications } from '../context/NotificationContext';
@@ -42,8 +43,7 @@ const FriendList = () => {
     const [expiresIn, setExpiresIn] = useState(3);
     const [challengeLoading, setChallengeLoading] = useState(false);
     const [challengeError, setChallengeError] = useState('');
-    const [removeError, setRemoveError] = useState('');
-    const [removingId, setRemovingId] = useState(null);
+    const [removeTarget, setRemoveTarget] = useState(null);
     const listHeadingRef = useRef(null);
     const restoreListFocus = useRef(false);
     const lessonRequestId = useRef(0);
@@ -173,23 +173,12 @@ const FriendList = () => {
         }
     };
 
-    const handleRemoveFriend = async (friendshipId, friendName, button) => {
-        if (removingId) return;
-        if (window.confirm(`Biztosan törlöd ${friendName} felhasználót a barátaid közül?`)) {
-            setRemovingId(friendshipId);
-            setRemoveError('');
-            try {
-                await api.delete(`/friendships/${friendshipId}`);
-                restoreListFocus.current = !!button.closest('.card')?.contains(document.activeElement);
-                setFriends(previous => previous.filter(friend => friend.friendshipId !== friendshipId));
-                refreshNotifications?.();
-            } catch (err) {
-                console.error("Hiba a barát törlésekor:", safeError(err));
-                setRemoveError('Nem sikerült törölni a barátot. Próbáld újra!');
-            } finally {
-                setRemovingId(null);
-            }
-        }
+    const handleRemoveFriend = async () => {
+        const { friendshipId } = removeTarget;
+        await api.delete(`/friendships/${friendshipId}`, { skipGlobalError: true });
+        restoreListFocus.current = true;
+        setFriends(previous => previous.filter(friend => friend.friendshipId !== friendshipId));
+        refreshNotifications?.();
     };
     
     if (loading) return <div role="status" className="text-center p-4"><Spinner animation="border" variant="info" aria-hidden="true" /> Barátlista betöltése…</div>;
@@ -206,7 +195,11 @@ const FriendList = () => {
 
     return (
         <div className="p-3">
-            <LearningFeedback error={removeError} />
+            {removeTarget && <ConfirmActionDialog title="Barátság megszüntetése"
+                confirmLabel="Barátság megszüntetése" onConfirm={handleRemoveFriend}
+                onClose={() => setRemoveTarget(null)} errorMessage="Nem sikerült megszüntetni a barátságot. Próbáld újra!">
+                Megszünteted a barátságot ezzel a felhasználóval? <strong>{removeTarget.name}</strong>
+            </ConfirmActionDialog>}
             <h2 ref={listHeadingRef} tabIndex={-1} className="h5 text-light mb-4">Barátaim ({friends.length})</h2>
             <Row>
                 {friends.map((friend) => (
@@ -241,9 +234,8 @@ const FriendList = () => {
                                         size="sm"
                                         title="Barát törlése"
                                         aria-label={`Barát törlése: ${friend.name}${friend.userTag ? '#' + friend.userTag : ''}`}
-                                        aria-disabled={!!removingId}
-                                        aria-busy={removingId === friend.friendshipId}
-                                        onClick={(event) => handleRemoveFriend(friend.friendshipId, friend.name, event.currentTarget)}
+                                        className="mobile-touch-target"
+                                        onClick={() => setRemoveTarget(friend)}
                                     >
                                         <span aria-hidden="true">✖</span>
                                     </Button>

@@ -12,6 +12,7 @@ export default function PrivacySettings() {
     const isOAuthUser = user?.authProvider && user.authProvider !== 'LOCAL';
     const navigate = useNavigate();
     const [isExporting, setIsExporting] = useState(false);
+    const [exportError, setExportError] = useState('');
 
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -23,6 +24,7 @@ export default function PrivacySettings() {
     // --- GDPR: DATA EXPORT ---
     const handleExportData = async () => {
         setIsExporting(true);
+        setExportError('');
         try {
             const response = await api.get('/users/me/export');
 
@@ -46,7 +48,7 @@ export default function PrivacySettings() {
 
         } catch (error) {
             console.error("Adat letöltés hiba:", safeError(error));
-            alert(error.response?.data?.message || "Nem sikerült letölteni az adatokat. Kérlek, próbáld újra később.");
+            setExportError(error.response?.data?.message || 'Nem sikerült letölteni az adatokat. Próbáld újra később.');
         } finally {
             setIsExporting(false);
         }
@@ -92,6 +94,7 @@ export default function PrivacySettings() {
 
 
     return (<>
+        <LearningFeedback error={exportError} onDismiss={() => setExportError('')} />
                          <h2 className="h5 fw-bold text-info mb-3"><span aria-hidden="true">🛡️ </span>Adatvédelmi Beállítások</h2>
                          <p className="text-secondary small mb-4">
                              Itt kezelheted a GDPR-hoz kapcsolódó jogaidat: letöltheted a rendszerben tárolt adataidat, vagy véglegesen törölheted a fiókodat.

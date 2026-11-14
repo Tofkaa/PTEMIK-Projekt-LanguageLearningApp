@@ -7,7 +7,7 @@ export default function EarnedAchievements({ awards = EMPTY }) {
     const { presentInline } = useAchievementFeedback();
     useEffect(() => { if (awards?.length) presentInline(awards); }, [awards, presentInline]);
     if (!awards?.length) return null;
-    return <section className="border border-info rounded-4 p-3 my-4 text-start" aria-label="Most szerzett kitüntetések">
+    return <section className="reward-reveal border border-info rounded-4 p-3 my-4 text-start" aria-label="Most szerzett kitüntetések">
         <h2 className="h4"><span aria-hidden="true">🏆 </span>Új kitüntetések</h2>
         <ul className="list-unstyled">{awards.map(award => <li key={award.userAchievementId} className="mb-2">
             <span aria-hidden="true">{award.iconUrl} </span><strong>{award.name}</strong>

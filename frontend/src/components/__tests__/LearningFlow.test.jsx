@@ -218,7 +218,9 @@ describe('lesson focus and feedback', () => {
         const clock = screen.getByRole('button', { name: 'Eltelt idő lekérése' });
         expect(clock).toHaveTextContent('02:05');
         expect(document.getElementById(clock.getAttribute('aria-controls'))).toBeEmptyDOMElement();
-        expect(screen.getByText(/A kihívás a korábban is gyakorolható/)).toHaveTextContent('A szünet és az offline idő is beleszámít');
+        const challengeInfo = screen.getByText('Kihívás mód').closest('details');
+        expect(challengeInfo).not.toHaveAttribute('open');
+        expect(challengeInfo).toHaveTextContent('A szünet és az offline idő is beleszámít');
         expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts?challengeId=duel');
         act(() => vi.advanceTimersByTime(3000));
         expect(clock).toHaveTextContent('02:08');

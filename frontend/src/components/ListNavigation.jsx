@@ -20,12 +20,12 @@ export default function ListNavigation({ list, label, disabled = false, position
             </span>
             {(list.pending || list.hasPrevious || list.hasNext) && <div className="list-page-actions">
                 <Button type="button" size="sm" variant="outline-secondary" aria-label="Előző oldal"
-                    aria-disabled={busy || !list.hasPrevious} onClick={() => { if (!busy && list.hasPrevious) list.previous(); }}>
+                    aria-disabled={busy || !list.hasPrevious} onClick={() => { if (!busy && list.hasPrevious) list.previous(!top); }}>
                     <span aria-hidden="true">‹</span> Előző
                 </Button>
                 <span className="list-page-number" aria-hidden="true">{list.page}</span>
                 <Button type="button" size="sm" variant="outline-secondary" aria-label="Következő oldal"
-                    aria-disabled={busy || !list.hasNext} onClick={() => { if (!busy && list.hasNext) list.next(); }}>
+                    aria-disabled={busy || !list.hasNext} onClick={() => { if (!busy && list.hasNext) list.next(!top); }}>
                     Következő <span aria-hidden="true">›</span>
                 </Button>
             </div>}

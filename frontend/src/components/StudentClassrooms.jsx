@@ -3,7 +3,8 @@ import { courseDisplayName } from '../utils/courseDisplay';
 import { safeError } from '../utils/safeError';
 import { useState, useEffect, useCallback } from 'react';
 import { classroomApi } from '../services/classroomApi';
-import { Card, Button, Form, Row, Col, Badge, Alert } from 'react-bootstrap';
+import { Card, Button, Form, Row, Col, Badge } from 'react-bootstrap';
+import LearningFeedback from './LearningFeedback';
 import { Link } from 'react-router-dom';
 import { useNotifications } from '../context/NotificationContext';
 import { useAuth } from '../context/AuthContext';
@@ -119,12 +120,9 @@ const StudentClassrooms = () => {
                         </div>
                     </Form>
                     
-                    <div role="status" aria-atomic="true">
-                        {statusMessage.text && statusMessage.type === 'success' && <Alert role="presentation" variant="success" className="mt-3 fw-bold">{statusMessage.text}</Alert>}
-                    </div>
-                    <div role="alert" aria-atomic="true">
-                        {statusMessage.text && statusMessage.type === 'error' && <Alert role="presentation" variant="danger" className="mt-3 fw-bold">{statusMessage.text}</Alert>}
-                    </div>
+                    <LearningFeedback feedback={statusMessage.type === 'success' ? { type: 'success', msg: statusMessage.text } : null}
+                        error={statusMessage.type === 'error' ? statusMessage.text : ''}
+                        onDismiss={() => setStatusMessage({ text: '', type: '' })} />
                 </Card.Body>
             </Card>
 

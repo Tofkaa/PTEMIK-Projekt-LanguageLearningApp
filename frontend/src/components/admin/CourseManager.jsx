@@ -78,7 +78,7 @@ export default function CourseManager() {
             <h3 className="h5 mb-0">Kurzusok</h3>
             <Button onClick={() => edit(null)} disabled={busy}>Új kurzus</Button>
         </div>
-        {notice && <Alert variant="success" role="status">{notice}</Alert>}
+        <LearningFeedback feedback={notice ? { type: 'success', msg: notice } : null} onDismiss={() => setNotice('')} />
         {!editor && !action && errors}
         <Row className="mb-3 g-2">
             <Col md={8}><Form.Control type="search" aria-label="Kurzusok keresése" value={query} onChange={event => setQuery(event.target.value)} /></Col>
@@ -89,7 +89,7 @@ export default function CourseManager() {
         </Row>
         <ListNavigation list={list} label="Kurzusok" position="top" />
         {!list.pending && !list.error && !list.items.length && <p>Nincs megjeleníthető kurzus.</p>}
-        {list.items.map(course => <section key={course.courseId} className="border border-secondary rounded p-3 mb-3" aria-label={course.title}>
+        {list.visibleItems.map(course => <section key={course.courseId} className="border border-secondary rounded p-3 mb-3" aria-label={course.title}>
             <div className="d-flex align-items-center gap-2 flex-wrap">
                 {safeImageUrl(course.flagUrl) && <img alt="" referrerPolicy="no-referrer" src={safeImageUrl(course.flagUrl)} width="32" height="24" />}
                 <h4 className="h6 mb-0">{course.title}</h4>

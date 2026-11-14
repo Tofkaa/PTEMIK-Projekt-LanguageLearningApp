@@ -4,10 +4,12 @@ import { formatToLocalTimestamp } from '../utils/dateUtils';
 import ExercisePreviewCard from './ExercisePreviewCard';
 import LanguageText from './LanguageText';
 import ProfileLink from './profile/ProfileLink';
+import LearningFeedback from './LearningFeedback';
 
 /** Presentation and export of already authorized classroom read models. */
 export default function ClassroomStatistics({ stats, advancedStats, classroomName }) {
     const [expandedMistakeIndex, setExpandedMistakeIndex] = useState(null);
+    const [exportError, setExportError] = useState('');
     const toggleMistakePreview = (index) => {
         setExpandedMistakeIndex(prev => prev === index ? null : index);
     };
@@ -20,9 +22,10 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
 
     const exportToCSV = () => {
         if (!advancedStats || !advancedStats.heatmapData || advancedStats.heatmapData.length === 0) {
-            alert("Nincs exportálható adat.");
+            setExportError('Nincs exportálható adat.');
             return;
         }
+        setExportError('');
 
         // CSV Fejléc összeállítása (Európai szabvány szerint pontosvesszővel elválasztva az Excelhez)
         const headers = ['Diák Neve', ...advancedStats.assignmentHeaders.map(h => h.title)];
@@ -59,6 +62,7 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
 
     return (
         <>
+            <LearningFeedback error={exportError} onDismiss={() => setExportError('')} />
             {stats && advancedStats && (
                 <div className="mt-4">
                     <h2 className="h4">Osztálystatisztikák</h2>

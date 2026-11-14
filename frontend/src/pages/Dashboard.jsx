@@ -129,7 +129,7 @@ const Dashboard = () => {
 
    return (
         <div className="dashboard-page min-vh-100 pb-5 text-light">
-            <TutorialTour />
+            <TutorialTour heroAvailable={Boolean(heroState)} heroLoading={isLoading} />
             <Container>
                 {/* --- HEADER SECTION --- */}
                 <Row className="mb-4 pt-3">

@@ -23,9 +23,8 @@ const CurriculumManager = () => {
     const [message, setMessage] = useState({ text: '', type: '' });
     
     const [query, setQuery] = useState('');
-    const [direction, setDirection] = useState('ASC');
-    const list = useCursorList(adminApi.getAllTopics, { q: query, direction }, '', topicSearchValues);
-    const { items: topics, setItems: setTopics, isLoading: isLoadingTopics } = list;
+    const list = useCursorList(adminApi.getAllTopics, { q: query }, '', topicSearchValues);
+    const { visibleItems: topics, setItems: setTopics, isLoading: isLoadingTopics } = list;
     const [expandedTopic, setExpandedTopic] = useState(null);
     const [treeRevision, setTreeRevision] = useState(0);
     const [previewModal, setPreviewModal] = useState({ show: false, exercise: null });
@@ -33,7 +32,7 @@ const CurriculumManager = () => {
     const fetchTopics = () => { list.reload(); setTreeRevision(value => value + 1); };
 
     const handleStatusToggle = async (id, type, name, currentStatus) => {
-        if (statusBusy) return;
+        if (statusBusy || list.pending) return;
         const nextStatus = !currentStatus;
         if (window.confirm(`Biztosan ${nextStatus ? 'visszaállítod' : 'felfüggeszted'} ezt a(z) ${type} elemet? (${name})`)) {
             setStatusBusy(true);
@@ -62,7 +61,7 @@ const CurriculumManager = () => {
 
     return (
         <div className="cms-manager">
-            <LearningFeedback error={message.type === 'danger' ? message.text : ''}
+            <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type !== 'danger' && message.text ? { type: message.type, msg: message.text } : null} />
 
             <div className="cms-heading">
@@ -74,7 +73,7 @@ const CurriculumManager = () => {
             <section id="curriculum-import-panel" hidden={!showImport} aria-label="Tananyag importálása">
             <CurriculumImporter onImported={fetchTopics} />
             </section>
-            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
+            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} disabled={statusBusy} />
             {isLoadingTopics && <p role="status">Tananyagok betöltése…</p>}
             {!list.pending && topics.length === 0 && <p className="cms-empty">Nincs a keresésnek megfelelő témakör.</p>}
             {Object.entries(topics.reduce((groups, topic) => {
@@ -91,12 +90,12 @@ const CurriculumManager = () => {
                                 onClick={() => setExpandedTopic(expandedTopic === topic.topicId ? null : topic.topicId)}>
                                 <span className="cms-chevron" aria-hidden="true">{expandedTopic === topic.topicId ? '⌄' : '›'}</span>{topic.topicName}</Button></h5>
                             <div className="cms-actions"><Badge bg={topic.active ? 'success' : 'danger'}>{topic.active ? 'Aktív' : 'Felfüggesztve'}</Badge>
-                                <Button variant={topic.active ? 'outline-danger' : 'outline-success'} size="sm" aria-disabled={statusBusy}
+                                <Button variant={topic.active ? 'outline-danger' : 'outline-success'} size="sm" aria-disabled={statusBusy || list.pending}
                                     aria-label={`${topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: ${topic.topicName}`}
                                     onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}>{topic.active ? 'Felfüggesztés' : 'Visszaállítás'}</Button></div>
                         </div>
                         {expandedTopic === topic.topicId && <div id={`topic-${topic.topicId}`} className="cms-topic-body">
-                            <CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy} />
+                            <CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy || list.pending} />
                         </div>}
                     </div>)}
                 </div>

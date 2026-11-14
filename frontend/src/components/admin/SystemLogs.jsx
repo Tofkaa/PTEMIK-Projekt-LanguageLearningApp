@@ -10,7 +10,7 @@ const SystemLogs = () => {
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('DESC');
     const list = useCursorList(adminApi.getSystemLogs, { q: query, direction });
-    const { items: logs, isLoading } = list;
+    const { visibleItems: logs, isLoading } = list;
 
     useEffect(() => {
         window.addEventListener('adminActionOccurred', list.reload);
@@ -91,7 +91,7 @@ const SystemLogs = () => {
                             {logs.length === 0 ? (
                                 <tr>
                                     <td colSpan="4" className="text-center text-secondary py-5">
-                                        Még nincsenek rögzített események a naplóban.
+                                        {list.pending ? 'Betöltés…' : 'Még nincsenek rögzített események a naplóban.'}
                                     </td>
                                 </tr>
                             ) : (

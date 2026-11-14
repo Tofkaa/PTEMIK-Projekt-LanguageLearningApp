@@ -386,29 +386,30 @@ describe('friend list and challenge form', () => {
         expect(submit).toHaveFocus();
     });
 
-    it('shows a remove error in the friend list even when the challenge modal is closed', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+    it('keeps the friendship confirmation open when removal fails', async () => {
         api.delete.mockRejectedValue(new Error('offline'));
         render(<MemoryRouter><FriendList /></MemoryRouter>);
         fireEvent.click(await screen.findByRole('button', { name: 'Barát törlése: Tesztelő#42' }));
-        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Nem sikerült törölni a barátot. Próbáld újra!'));
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Kihívás: Tesztelő#42' })).toBeInTheDocument();
+        const dialog = screen.getByRole('dialog', { name: 'Barátság megszüntetése' });
+        expect(api.delete).not.toHaveBeenCalled();
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Barátság megszüntetése' }));
+        expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nem sikerült megszüntetni a barátságot.');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Mégse' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Kihívás: Tesztelő#42' })).toBeInTheDocument());
     });
 
     it('blocks duplicate removal and preserves a meaningful focus target after the final friend disappears', async () => {
-        vi.spyOn(window, 'confirm').mockReturnValue(true);
         let resolveRemoval;
         api.delete.mockImplementation(() => new Promise(resolve => { resolveRemoval = resolve; }));
         render(<MemoryRouter><FriendList /></MemoryRouter>);
         const remove = await screen.findByRole('button', { name: 'Barát törlése: Tesztelő#42' });
         remove.focus();
         fireEvent.click(remove);
-        fireEvent.click(remove);
-        expect(api.delete).toHaveBeenCalledExactlyOnceWith('/friendships/friendship');
-        expect(remove).toHaveFocus();
+        const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Barátság megszüntetése' });
+        fireEvent.click(confirm);
+        fireEvent.click(confirm);
+        expect(api.delete).toHaveBeenCalledExactlyOnceWith('/friendships/friendship', { skipGlobalError: true });
         await act(async () => resolveRemoval({}));
-        expect(screen.getByRole('heading', { name: 'Még nincsenek barátaid a listán.' })).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Még nincsenek barátaid a listán.' })).toHaveFocus());
     });
 });
