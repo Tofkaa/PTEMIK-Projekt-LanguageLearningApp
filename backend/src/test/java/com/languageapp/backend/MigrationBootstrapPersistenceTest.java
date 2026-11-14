@@ -75,6 +75,14 @@ class MigrationBootstrapPersistenceTest {
         UUID id=UUID.randomUUID();db.update("insert into users(user_id,name,email,auth_provider,role,is_active,is_verified,preferred_difficulty,row_version,xp,streak,created_at,active_course_revision) values(?,?,?,?,'STUDENT',true,true,'DYNAMIC',0,123,4,current_timestamp,0)",id,"Preserve me",id+"@example.invalid",provider);return id;
     }
     String userHash(JdbcTemplate db,UUID id){return db.queryForObject("select md5(to_jsonb(u)::text) from users u where user_id=?",String.class,id);}
+    void assertUserPreservedAfterUpgrade(JdbcTemplate db, UUID id, String before) {
+        assertEquals(before, db.queryForObject("""
+                select md5((to_jsonb(u) - array['hide_user_tag', 'hide_friend_code'])::text)
+                from users u where user_id=?
+                """, String.class, id));
+        assertFalse(db.queryForObject("select hide_user_tag from users where user_id=?", Boolean.class, id));
+        assertFalse(db.queryForObject("select hide_friend_code from users where user_id=?", Boolean.class, id));
+    }
     int count(String table){assertTrue(table.matches("[a-z_]+"));return jdbc.queryForObject("select count(*) from "+table,Integer.class);}
     String seedHash(){return jdbc.queryForObject("select md5(coalesce(jsonb_agg(to_jsonb(h) order by seed_key)::text,'[]')) from bootstrap_seed_history h",String.class);}
     void completeSeedCounts() throws Exception {
@@ -87,7 +95,7 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).size(),count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 12;
+    private static final int CURRENT_MIGRATION_COUNT = 14;
 
     @Test void streakMigrationKeepsTheExistingRun() throws Exception {
         var source = copy();
@@ -99,7 +107,7 @@ class MigrationBootstrapPersistenceTest {
 
         migrate(source);
 
-        assertEquals(before, userHash(db, learner));
+        assertUserPreservedAfterUpgrade(db, learner, before);
         assertEquals(List.of("2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10"),
                 db.queryForList("select activity_day::text from daily_streak_credits where user_id=? order by activity_day",
                         String.class, learner));
@@ -141,7 +149,8 @@ class MigrationBootstrapPersistenceTest {
     }
     @Test void twoLegacyReplicasAdoptOnlyTheVerifiedSchemaWithoutChangingExistingData() throws Exception {
         var source=copy();legacy(source);var db=new JdbcTemplate(source);UUID id=sentinel(db,"LOCAL");String before=userHash(db,id);
-        together(()->migrate(source),()->migrate(source));assertEquals(before,userHash(db,id));
+        together(()->migrate(source),()->migrate(source));
+        assertUserPreservedAfterUpgrade(db, id, before);
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history where type='BASELINE' and version='1'",Integer.class));
         assertEquals(new SchemaContract(json).baselineDescription(),db.queryForObject("select description from flyway_schema_history where type='BASELINE'",String.class));
         assertEquals(1,db.queryForObject("select count(*) from flyway_schema_history where type='SQL' and version='2'",Integer.class));
@@ -151,13 +160,16 @@ class MigrationBootstrapPersistenceTest {
         var db=new JdbcTemplate(source);UUID course=UUID.randomUUID();
         db.update("insert into courses(course_id,language_code,language_name,is_active) values(?,'en','Original course',true)",course);
         UUID user=sentinel(db,"LOCAL");db.update("update users set active_course_id=? where user_id=?",course,user);
-        String before=userHash(db,user);migrate(source);assertEquals(before,userHash(db,user));
+        String before=userHash(db,user);
+        migrate(source);
+        assertUserPreservedAfterUpgrade(db, user, before);
+        String upgraded = userHash(db, user);
         assertEquals(course,db.queryForObject("select active_course_id from users where user_id=?",UUID.class,user));
         assertEquals("Original course",db.queryForObject("select title from courses where course_id=?",String.class,course));
         assertEquals(course,db.queryForObject("select course_id from courses where is_default",UUID.class));
         db.update("insert into courses(course_id,language_code,language_name,title,is_active) values(?,'en','English','Second course',true)",UUID.randomUUID());
         assertEquals(2,db.queryForObject("select count(*) from courses where language_code='en'",Integer.class));
-        migrate(source);assertEquals(before,userHash(db,user));
+        migrate(source);assertEquals(upgraded,userHash(db,user));
     }
     @Test void unrelatedNonemptyDatabaseCannotBeAutomaticallyBaselined() throws Exception {
         var source=copy();var db=new JdbcTemplate(source);db.execute("create table unrelated(id integer primary key)");
