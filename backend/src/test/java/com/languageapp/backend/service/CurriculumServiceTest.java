@@ -58,12 +58,17 @@ class CurriculumServiceTest {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
         for(String type:List.of("TRANSLATION","MULTIPLE_CHOICE","WORD_BANK","IMAGE_CHOICE")) {
             var request=validChoice();request.setType(type);request.setAudioUrl("https://res.cloudinary.com/demo/video/upload/apple.mp3");
-            request.getContent().putAll(java.util.Map.of("audioLang","en","audioTranscript","Apple","audioAlternative","Válaszd az alma megfelelőjét.","audioAlternativeLang","hu","audioAlternativeInAssignments",false));
+            request.getContent().putAll(java.util.Map.of("audioLang","en","audioTranscript","Apple","audioAlternative","Válaszd az alma megfelelőjét.","audioAlternativeLang","hu"));
+            if (type.equals("TRANSLATION")) request.getContent().put("audioAlternativeInAssignments", false);
             if(type.equals("IMAGE_CHOICE")) {request.setImageUrl("/apple.png");request.getContent().putAll(java.util.Map.of("imageAlt","Gyümölcs","imageAltLang","hu","imagePurpose","informative"));}
             curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(),List.of(request));
         }
         var saved=ArgumentCaptor.forClass(Exercise.class);verify(exerciseRepository,times(4)).save(saved.capture());
-        for(var e:saved.getAllValues()) {assertTrue(e.getAudioUrl().endsWith("apple.mp3"));assertEquals("Apple",e.getContent().get("audioTranscript"));}
+        for (var exercise : saved.getAllValues()) {
+            assertTrue(exercise.getAudioUrl().endsWith("apple.mp3"));
+            assertEquals("Apple", exercise.getContent().get("audioTranscript"));
+            assertFalse(exercise.getContent().containsKey("audioAlternativeInAssignments"));
+        }
     }
 
     @Test void rejectsInvalidSchemaVariantsBeforeSavingAnyExercise() {

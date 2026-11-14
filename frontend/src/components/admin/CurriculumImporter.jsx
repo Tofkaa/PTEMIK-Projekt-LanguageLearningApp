@@ -72,7 +72,7 @@ export default function CurriculumImporter({ onImported }) {
                         Object.assign(item.content, { question: 'Hallgasd meg a hangot, és írd le a hallott mondatot!',
                             audioLang: item.content.answerLang, audioTranscript: 'A hang pontos célnyelvi leirata – írd át',
                             audioAlternative: 'Egyenértékű kérdés, amely nem árulja el a választ – írd át',
-                            audioAlternativeLang: 'hu', audioAlternativeInAssignments: false });
+                            audioAlternativeLang: 'hu' });
                     }
                     (item.lessons || item.exercises || []).forEach(addAudio);
                 };
@@ -102,7 +102,7 @@ export default function CurriculumImporter({ onImported }) {
         </Row>
         <Button variant="outline-info" disabled={busy || !ready} onClick={() => download()} className="mb-3">Verziózott JSON-minta letöltése</Button>
         <Button variant="outline-info" disabled={busy || !ready} onClick={() => download(true)} className="mb-3 ms-2">Hangos JSON-minta letöltése</Button>
-        <p className="small">Hangos feladathoz saját Cloudinary-hangfájl HTTPS-címét add meg (MP3, WAV, OGG vagy M4A). A hangot előbb a Cloudinary felületén töltsd fel. A szöveges alternatíva önálló kérdés legyen; dolgozatbeli engedélyezését a mintában külön állíthatod. A leirat csak ellenőrzés után látható a tanulónak.</p>
+        <p className="small">Hangos feladathoz saját, a Cloudinary felületén feltöltött hangfájl HTTPS-címét add meg (MP3, WAV, OGG vagy M4A). A szöveges alternatíva önálló kérdés legyen. A dolgozatban a tanár engedélyezheti a segédletek között. A leirat csak ellenőrzés után látható a tanulónak.</p>
         <Form.Group controlId="json-upload-input" className="mb-3"><Form.Label>Tananyag JSON-fájlja</Form.Label>
             <Form.Control ref={input} type="file" accept=".json,application/json" disabled={busy} onChange={selectFile} aria-describedby="curriculum-import-help" />
             <Form.Text id="curriculum-import-help">1-es verziójú JSON vagy korábbi listaformátum, legfeljebb 2 MB. A mintában szereplő szövegeket és megoldásokat írd át valódi tananyagra. Minden szöveg nyelvjelölése legyen pontos.</Form.Text>

@@ -245,10 +245,15 @@ public class AssignmentService {
                 session.getEffectiveTimeLimitMinutes(),
                 assignment.isAllowRetries() && assignment.isHasFeedback(),
                 assignment.isHasFeedback(),
-                StudentExerciseView.responses(exercises,!assignment.isHasFeedback()),
+                assignmentPrompts(assignment, exercises),
                 assignment.getClassroom().getClassroomId(),
                 timing.timingResponse(session), assignment.getClassroom().getCourse().getCourseId(), assignment.getClassroom().getCourse().getLanguageCode(), assignment.getClassroom().getCourse().isDictionaryEnabled()
         );
+    }
+
+    private List<ExerciseSnapshot> assignmentPrompts(ClassroomAssignment assignment, List<Exercise> exercises) {
+        boolean allowAudioAlternative = !assignment.isTest() || assignment.isAllowDictionary();
+        return StudentExerciseView.responses(exercises, !assignment.isHasFeedback(), allowAudioAlternative);
     }
 
     /**
@@ -314,7 +319,7 @@ public class AssignmentService {
         finishExpired(s);
         var a = s.getAssignment();
         return new AssignmentRecoveryResponse(new AssignmentStartResponse(id, s.getStartedAt(), s.getEffectiveTimeLimitMinutes(),
-                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), StudentExerciseView.responses(exercises,!a.isHasFeedback()), a.getClassroom().getClassroomId(), timing.timingResponse(s, true), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode(),a.getClassroom().getCourse().isDictionaryEnabled()),
+                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), assignmentPrompts(a, exercises), a.getClassroom().getClassroomId(), timing.timingResponse(s, true), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode(),a.getClassroom().getCourse().isDictionaryEnabled()),
                 mapToResponse(a, email), drafts.draft(s), s.getDraftRevision(), s.getDraftSavedAt());
     }
 

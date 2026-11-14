@@ -18,8 +18,7 @@ A hang kérdésforrás: az `audioUrl` a feladat felső szintjén szerepel, a `ty
       "audioLang": "en",
       "audioTranscript": "Apple.",
       "audioAlternative": "Válaszd ki az alma angol megfelelőjét!",
-      "audioAlternativeLang": "hu",
-      "audioAlternativeInAssignments": false
+      "audioAlternativeLang": "hu"
     },
     "correctAnswer": {"answer": "apple"}
   }]
@@ -30,7 +29,7 @@ A mintacím helyére saját, előzetesen feltöltött hangfájl címe szüksége
 
 Engedélyezett: HTTPS `res.cloudinary.com`, illetve saját `/media/audio/` útvonal, `mp3`, `wav`, `ogg`, `m4a` kiterjesztéssel. Saját útvonalhoz a fájlt a statikus kiszolgálóban kell elhelyezni. Nincs tetszőleges host, HTTP, beágyazott jelszó, fragment, data/blob URL vagy backendoldali letöltés. A frontend URL-szűrő és az Nginx `media-src` is korlátozza a forrásokat. A kiterjesztés nem garantálja a böngésző kodektámogatását.
 
-Hang mellett minden `audio*` tartalmi mező a mintában kötelező. A leirat és alternatíva 1–10000 karakter; a hang nyelve a kurzus célnyelve, az alternatíva magyar vagy célnyelvi szöveg. Az alternatíva önálló, egyenértékű kérdés legyen: ne másold ide a megoldást vagy a leiratot. Ezt a tartalmi követelményt ember ellenőrzi. A dolgozatbeli engedélyezéshez kifejezett logikai érték kell; a letölthető minta `false` értéket ad. A tanár az előnézetben ellenőrizheti a feladatot; a szabályt az admin az importban rögzíti, nincs tanulóoldali felülbírálás.
+Hang mellett a mintában szereplő `audio*` tartalmi mezők kötelezőek. A leirat és az alternatíva 1–10000 karakteres. A hang nyelve a kurzus célnyelve, az alternatíva magyar vagy célnyelvi szöveg. Az alternatíva önálló, egyenértékű kérdés legyen, amelyből a tanuló maga juthat el a megoldáshoz. A tanár az előnézetben ellenőrizheti a feladatot. A régi importok `audioAlternativeInAssignments` mezőjét a rendszer figyelmen kívül hagyja.
 
 ## Lejátszás és hozzáférés
 
@@ -38,7 +37,7 @@ Hang mellett minden `audio*` tartalmi mező a mintában kötelező. A leirat és
 - A leirat nem szerepel a kezdő/lecke-/dolgozat-/visszatöltési payloadban. A normál szöveges gyakorlók hash-optimalizálása megmarad; hangos feladat ellenőrzése szerveres, hogy az engedélyezett leiratot is visszaadhassa.
 - Definitív helyes/hibás visszajelzés után a check-válasz `audioTranscript` mezője jelenhet meg. „Majdnem jó” esetén még nem adunk leiratot. Az ismétlési feladat újra rejtett leirattal indul.
 - Visszajelzés nélküli dolgozatnál nincs check-hozzáférés. A leirat az eredménnyel együtt, a meglévő tanári közlési szabály szerint érhető el. Beadás előtti áttekintéskor rejtve marad.
-- Leckében az alternatíva elérhető. Dolgozat indításakor és visszatöltésekor a szerver eltávolítja, ha `audioAlternativeInAssignments` nem `true`; ez a visszajelzési módtól független.
+- A leckében és a tantermi gyakorlóban a tanuló megnyithatja a leckéhez megadott alternatívát. Dolgozatban a tanár a „Megoldási segédletek engedélyezése” kapcsolóval engedélyezheti az alternatívát a szótárral és a tippekkel együtt. A szerver indításkor és visszatöltéskor is alkalmazza a dolgozathoz mentett beállítást, a visszajelzési módtól függetlenül.
 - Hanghiba nem küld választ, nem pontoz és nem léptet tovább. Újratöltés és az engedélyezett alternatíva elérhető; a dolgozat időmérése nem áll meg.
 
 ## Tárolás és migráció

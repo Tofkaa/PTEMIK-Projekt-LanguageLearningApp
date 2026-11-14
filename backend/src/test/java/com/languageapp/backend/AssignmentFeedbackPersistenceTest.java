@@ -75,9 +75,10 @@ class AssignmentFeedbackPersistenceTest {
         var f=fixture(true,feedback);
         // Simulate the first allocation of a legacy session after the audio migration.
         tx.executeWithoutResult(status -> {
+            em.find(ClassroomAssignment.class,f.assignment()).setAllowDictionary(false);
             var e=em.find(Exercise.class,f.exercise());e.setAudioUrl("/media/audio/original.mp3");
             e.setContent(Map.of("question","Hallgasd meg!","audioTranscript","protected-transcript","audioLang","en",
-                    "audioAlternative","protected-alternative","audioAlternativeInAssignments",false));
+                    "audioAlternative","protected-alternative","audioAlternativeInAssignments",true));
             em.find(AssignmentSession.class,f.session()).setAllocatedAudioExercises(null);
         });
         var recovered=service.recoverSession(f.session(),f.student().getEmail());

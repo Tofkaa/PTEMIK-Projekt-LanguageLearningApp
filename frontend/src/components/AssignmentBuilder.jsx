@@ -284,9 +284,11 @@ export default function AssignmentBuilder({ classroomId, classroomCourseId, acce
                                                 checked={assignmentForm.hasFeedback}
                                                 onChange={e => setAssignmentForm({...assignmentForm, hasFeedback: e.target.checked, allowRetries: e.target.checked && assignmentForm.allowRetries})} />
 
-                                             <Form.Check id="assignment-dictionary" type="switch" label="Szótár és Tippek engedélyezése" className="mb-1"
+                                            <Form.Check id="assignment-dictionary" type="switch" label="Megoldási segédletek engedélyezése" className="mb-1"
+                                                aria-describedby="assignment-aids-help"
                                                 checked={assignmentForm.allowDictionary}
                                                 onChange={e => setAssignmentForm({...assignmentForm, allowDictionary: e.target.checked})} />
+                                            <p id="assignment-aids-help" className="text-secondary small mt-1">A szótárra, a tippekre és a hangos feladatok szöveges alternatívájára vonatkozik.</p>
 
                                             <Form.Check id="assignment-randomized" type="switch" label="Kevert sorrend" className="mb-1"
                                                 checked={assignmentForm.isRandomized}

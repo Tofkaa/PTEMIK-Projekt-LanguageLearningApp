@@ -24,8 +24,6 @@ public final class AudioRules {
             try { CurriculumRules.language(content.get(key)); }
             catch (BadRequestException invalid) { fail("content." + key, "érvényes nyelvjelölés szükséges"); }
         }
-        if (!(content.get("audioAlternativeInAssignments") instanceof Boolean))
-            fail("content.audioAlternativeInAssignments", "kifejezett true/false döntés szükséges");
         if (content.containsKey("audioUrl")) fail("content.audioUrl", "az audioUrl a feladat felső szintjére tartozik");
     }
     public static boolean safeUrl(String value) {

@@ -7,6 +7,8 @@ import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.*;
@@ -91,6 +93,32 @@ class AssignmentRecoveryTest {
             assertNotSame(original.getExercises().getFirst(),resumed.getFirst());
         }
         assertEquals(originalIds,service.recoverSession(session.getSessionId(),student.getEmail()).sessionData().getExercises().stream().map(com.languageapp.backend.dto.response.ExerciseSnapshot::getExerciseId).toList());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, true, false, true", "true, true, true, true", "true, false, false, false",
+            "true, false, true, false", "false, false, true, true"})
+    void startAndRecoveryApplyAssignmentPolicyToAudioAlternatives(boolean test, boolean allowDictionary,
+                                                                 boolean feedback, boolean alternativeVisible) {
+        assignment.setTest(test);
+        assignment.setAllowDictionary(allowDictionary);
+        assignment.setHasFeedback(feedback);
+        first.setAudioUrl("/media/audio/question.mp3");
+        first.setContent(Map.of("question", "Listen", "audioTranscript", "Protected transcript",
+                "audioAlternative", "Alternative question", "audioAlternativeLang", "en",
+                "audioAlternativeInAssignments", !alternativeVisible));
+
+        var started = service.startAssignment(assignment.getAssignmentId(), student.getEmail());
+        var recovered = service.recoverSession(started.getSessionId(), student.getEmail()).sessionData();
+
+        for (var response : List.of(started, recovered)) {
+            var audio = response.getExercises().getFirst();
+            assertEquals("/media/audio/question.mp3", audio.getAudioUrl());
+            assertEquals(alternativeVisible ? "Alternative question" : null, audio.getContent().get("audioAlternative"));
+            assertEquals(alternativeVisible ? "en" : null, audio.getContent().get("audioAlternativeLang"));
+            assertFalse(audio.getContent().containsKey("audioTranscript"));
+            assertFalse(audio.getContent().containsKey("audioAlternativeInAssignments"));
+        }
     }
     @Test void staleTabCannotOverwriteNewerDraft() {
         var old = draft(); service.saveDraft(session.getSessionId(),old,student.getEmail());

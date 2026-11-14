@@ -16,16 +16,11 @@ class AudioExerciseTest {
                 "audioLang","en","audioAlternative","Fordítsd le: az alma piros.","audioAlternativeLang","hu","audioAlternativeInAssignments",false)));
         e.setCorrectAnswer(Map.of("answer","The apple is red."));return e;
     }
-    @Test void transcriptNeverAppearsInStartPayloadAndAlternativeHasIndependentAssignmentPolicy() {
+    @Test void lessonPromptKeepsAlternativeAndOmitsTranscript() {
         var e=audio();
-        for(boolean strict:List.of(false,true)) {
-            var prompt=StudentExerciseView.responses(List.of(e),strict).getFirst();
-            assertFalse(prompt.getContent().containsKey("audioTranscript"));
-            assertFalse(prompt.getContent().containsKey("audioAlternative"));
-        }
-        assertTrue(StudentExerciseView.exercises(List.of(e),false).getFirst().getContent().containsKey("audioAlternative"));
-        e.getContent().put("audioAlternativeInAssignments",true);
-        assertTrue(StudentExerciseView.responses(List.of(e),true).getFirst().getContent().containsKey("audioAlternative"));
+        var prompt = StudentExerciseView.exercises(List.of(e), false).getFirst();
+        assertEquals("Fordítsd le: az alma piros.", prompt.getContent().get("audioAlternative"));
+        assertFalse(prompt.getContent().containsKey("audioTranscript"));
         assertEquals("The apple is red.",e.getContent().get("audioTranscript"));
     }
     @Test void audioAllocationKeepsOriginalPromptMediaAndSolutionAfterCurriculumChanges() {
@@ -39,7 +34,7 @@ class AudioExerciseTest {
         assertEquals("The apple is red.",restored.getCorrectAnswer().get("answer"));
         assignment.setExercises(List.of());assertEquals(restored.getExerciseId(),allocation.sessionExercises(s).getFirst().getExerciseId());
     }
-    @Test void mediaValidationRejectsDangerousUrlsAndRequiresExplicitAlternativePolicy() {
+    @Test void mediaValidationRejectsDangerousUrlsAndAcceptsAudioWithoutAnAssignmentPolicy() {
         for(String url:List.of("http://res.cloudinary.com/a.mp3","https://evil.test/a.mp3","//evil.test/a.mp3",
                 "https://res.cloudinary.com@evil.test/a.mp3","/media/audio/../secret.mp3","/media/audio/%2e%2e/a.mp3",
                 "data:audio/mp3;base64,AAA","https://res.cloudinary.com/a.svg","https://res.cloudinary.com/a.mp3#secret"))
@@ -48,6 +43,8 @@ class AudioExerciseTest {
         var e=audio();var request=new ExerciseImportRequest();request.setAudioUrl(e.getAudioUrl());request.setContent(e.getContent());
         assertDoesNotThrow(()->AudioRules.validate(request));
         request.getContent().remove("audioAlternativeInAssignments");
-        assertTrue(assertThrows(BadRequestException.class,()->AudioRules.validate(request)).getMessage().contains("content.audioAlternativeInAssignments"));
+        assertDoesNotThrow(() -> AudioRules.validate(request));
+        request.getContent().remove("audioAlternative");
+        assertTrue(assertThrows(BadRequestException.class, () -> AudioRules.validate(request)).getMessage().contains("content.audioAlternative"));
     }
 }

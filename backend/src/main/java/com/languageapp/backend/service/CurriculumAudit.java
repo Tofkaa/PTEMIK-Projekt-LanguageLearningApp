@@ -62,8 +62,6 @@ final class CurriculumAudit {
         for (String field : TEXT_FIELDS) {
             if (source.get(field) instanceof String text) selected.put(field, text);
         }
-        if (source.get("audioAlternativeInAssignments") instanceof Boolean allowed)
-            selected.put("audioAlternativeInAssignments", allowed);
         if (source.get("options") instanceof List<?> options)
             selected.put("options", options.stream().filter(String.class::isInstance).toList());
         for (String field : List.of("questionParts", "hintParts")) {

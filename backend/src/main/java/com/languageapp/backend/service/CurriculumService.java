@@ -19,6 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -171,19 +172,19 @@ public class CurriculumService {
             exercise.setLesson(parentLesson);
             exercise.setType(exerciseReq.getType());
             exercise.setDifficulty(exerciseReq.getDifficulty());
-            exercise.setContent(exerciseReq.getContent());
+            var content = new LinkedHashMap<>(exerciseReq.getContent());
+            content.remove("audioAlternativeInAssignments");
             exercise.setCorrectAnswer(exerciseReq.getCorrectAnswer());
             if (com.languageapp.backend.validation.WordMatching.TYPE.equals(exercise.getType())) {
                 var matching = com.languageapp.backend.validation.WordMatching.create(
                         com.languageapp.backend.validation.WordMatching.authored(exerciseReq.getCorrectAnswer().get("pairs")),
                         parentLesson.getTopic().getCourse().getLanguageCode());
-                var content = new java.util.LinkedHashMap<>(exercise.getContent());
                 content.put("matching", matching.board());
-                exercise.setContent(content);
                 var solution = new java.util.LinkedHashMap<>(exercise.getCorrectAnswer());
                 solution.put("key", matching.key());
                 exercise.setCorrectAnswer(solution);
             }
+            exercise.setContent(content);
             exercise.setAudioUrl(exerciseReq.getAudioUrl());
 
             if (exerciseReq.getImageUrl() != null) {

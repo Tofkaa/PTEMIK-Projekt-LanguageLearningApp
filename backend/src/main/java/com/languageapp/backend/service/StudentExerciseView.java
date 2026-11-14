@@ -1,5 +1,6 @@
 package com.languageapp.backend.service;
 
+import com.languageapp.backend.dto.response.ExerciseSnapshot;
 import com.languageapp.backend.entity.Exercise;
 import java.util.*;
 
@@ -15,12 +16,17 @@ public final class StudentExerciseView {
             view.setContent(clean(source.getContent(),strict));return view;
         }).toList();
     }
-    public static List<com.languageapp.backend.dto.response.ExerciseSnapshot> responses(List<Exercise> exercises, boolean strict) {
+    public static List<ExerciseSnapshot> responses(List<Exercise> exercises, boolean strict, boolean allowAudioAlternative) {
         return exercises(exercises,strict).stream().map(view -> {
-            if (view.getContent()!=null && !Boolean.TRUE.equals(view.getContent().get("audioAlternativeInAssignments"))) {
-                view.getContent().remove("audioAlternative"); view.getContent().remove("audioAlternativeLang");
+            var content = view.getContent();
+            if (content != null) {
+                content.remove("audioAlternativeInAssignments");
+                if (!allowAudioAlternative) {
+                    content.remove("audioAlternative");
+                    content.remove("audioAlternativeLang");
+                }
             }
-            return com.languageapp.backend.dto.response.ExerciseSnapshot.from(view);
+            return ExerciseSnapshot.from(view);
         }).toList();
     }
     private static Map<String,Object> clean(Map<String,Object> source,boolean strict) {
