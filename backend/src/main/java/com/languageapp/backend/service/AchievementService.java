@@ -43,6 +43,7 @@ public class AchievementService {
     private final SseService sseService;
     private final ChallengeRepository challengeRepository;
     private final StudentVocabularyRepository vocabularyRepository;
+    private final RewardLedger rewardLedger;
 
     /**
      * Iterates through all available achievements in the system and awards them
@@ -65,7 +66,12 @@ public class AchievementService {
         for (Achievement achievement : allAchievements) {
             if (!achievement.isActive() || owned.contains(achievement.getAchievementId())) continue;
             if (isEligible(user, achievement, currentLessonScore, metrics)) {
-                awarded.add(toFeedback(awardAchievement(user, achievement)));
+                var award = awardAchievement(user, achievement);
+                int points = AchievementRewardPolicy.points(achievement);
+                if (awarded.isEmpty()) rewardLedger.initialize(user.getUserId());
+                boolean credited = rewardLedger.record(user.getUserId(), "ACHIEVEMENT",
+                        achievement.getAchievementId().toString(), points, award.getAchievedAt());
+                awarded.add(toFeedback(award, credited ? points : 0));
                 owned.add(achievement.getAchievementId());
             }
         }
@@ -188,6 +194,7 @@ public class AchievementService {
                     .name(ach.getName())
                     .description(ach.getDescription())
                     .iconUrl(ach.getIconUrl())
+                    .rewardPoints(AchievementRewardPolicy.points(ach))
                     .isUnlocked(unlockedAch != null)
                     .achievedAt(unlockedAch != null ? unlockedAch.getAchievedAt() : null)
                     .userAchievementId(unlockedAch != null ? unlockedAch.getUserAchievementId() : null)
@@ -217,17 +224,19 @@ public class AchievementService {
         log.info("achievement.awarded");
         return newAward;
     }
-    private AchievementFeedback toFeedback(UserAchievement award) {
+    private AchievementFeedback toFeedback(UserAchievement award, int rewardPoints) {
         Achievement achievement = award.getAchievement();
         return new AchievementFeedback(award.getUserAchievementId(), achievement.getName(),
-                achievement.getDescription(), achievement.getIconUrl(), award.getAchievedAt().toString());
+                achievement.getDescription(), achievement.getIconUrl(), award.getAchievedAt().toString(), rewardPoints);
     }
 
     @Transactional(readOnly = true)
     public List<AchievementFeedback> getPendingFeedback(UUID userId) {
-        return userAchievementRepository
-                .findByUserUserIdAndFeedbackEnabledTrueAndPresentedAtIsNullOrderByAchievedAtAsc(userId)
-                .stream().map(this::toFeedback).toList();
+        var pending = userAchievementRepository.findByUserUserIdAndFeedbackEnabledTrueAndPresentedAtIsNullOrderByAchievedAtAsc(userId);
+        if (pending.isEmpty()) return List.of();
+        var credits = rewardLedger.achievementCredits(userId);
+        return pending.stream().map(award -> toFeedback(award,
+                credits.getOrDefault(award.getAchievement().getAchievementId(), 0))).toList();
     }
 
     @Transactional

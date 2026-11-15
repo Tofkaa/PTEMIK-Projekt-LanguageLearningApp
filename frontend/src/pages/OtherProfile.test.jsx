@@ -73,3 +73,14 @@ it('shows mutual friends and the two Mastery metrics for accepted friends', asyn
     expect(screen.getByRole('rowheader', { name: 'Témakör-Mastery' })).toBeVisible();
     expect(screen.getByRole('cell', { name: 'Még nem kezdte el' })).toHaveAttribute('rowspan', '4');
 });
+
+it('presents equipped cosmetics and renders biography text without activating markup or links', async () => {
+    const biography = '<a href="https://example.test">teszt</a>';
+    const appearance = { color: '#113355', accent: '#ffffff', pattern: 'STARS' };
+    api.get.mockResolvedValueOnce({ data: { ...profile, cosmetics: { frame: appearance, background: appearance, biography } } });
+    openProfile();
+    const rendered = await screen.findByText(biography);
+    expect(rendered).toBeVisible();
+    expect(rendered.querySelector('a')).toBeNull();
+    expect(document.querySelector('.profile-backdrop.cosmetic-pattern-stars .cosmetic-avatar.cosmetic-pattern-stars')).toBeVisible();
+});

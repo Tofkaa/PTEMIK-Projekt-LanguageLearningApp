@@ -15,6 +15,14 @@ const fields = [
     ['objectId', 'Objektum azonosítója', 'text'],
 ];
 
+const filterHelp = {
+    actorId: 'A műveletet végző fiók teljes UUID-ja.',
+    actorSystem: 'Automatikus műveletet végző folyamat neve vagy annak részlete.',
+    action: 'A művelet neve vagy részlete, például REWARD_ITEM_CREATED vagy CREATED.',
+    objectType: 'A művelettel érintett adat típusa, például REWARD_ITEM vagy REWARD_.',
+    objectId: 'A módosított elem teljes UUID-ja, például egy bolti elem azonosítója.',
+};
+
 const actor = event => event.actorSystem || event.actorId || 'Azonosítatlan';
 const outcome = event => event.outcome === 'SUCCEEDED' ? 'Sikeres' : 'Sikertelen';
 const actionGroups = [
@@ -24,6 +32,7 @@ const actionGroups = [
     [/^(CURRICULUM_|COURSE_|TOPIC_|LESSON_|EXERCISE_)/, 'Tananyag', 'success'],
     [/^(DICTIONARY_|VOCABULARY_)/, 'Szótár', 'primary'],
     [/^ACHIEVEMENT_/, 'Kitüntetés', 'success'],
+    [/^REWARD_ITEM_/, 'Profilbolt', 'info'],
     [/^AUDIT_/, 'Audit', 'secondary'],
 ];
 
@@ -152,11 +161,12 @@ export default function AuditEvents() {
                         <Col sm={6} xl={4} key={name}>
                             <Form.Group controlId={`audit-filter-${name}`}>
                                 <Form.Label>{label}</Form.Label>
-                                <Form.Control type={type} value={draft[name] ?? ''} maxLength={type === 'text' ? 100 : undefined}
+                                <Form.Control type={type} aria-describedby={filterHelp[name] ? 'audit-help-' + name : undefined} value={draft[name] ?? ''} maxLength={type === 'text' ? 100 : undefined}
                                     onChange={event => {
                                         const value = event.target.value;
                                         setDraft(previous => ({ ...previous, [name]: value }));
                                     }} />
+                                {filterHelp[name] && <Form.Text id={'audit-help-' + name}>{filterHelp[name]}</Form.Text>}
                             </Form.Group>
                         </Col>
                     ))}

@@ -22,6 +22,7 @@ public class UserResponse {
     private String name;
     private Role role;
     private int xp;
+    private long rewardBalance;
     private int streak;
     private StreakStatus streakStatus;
     private String preferredDifficulty;

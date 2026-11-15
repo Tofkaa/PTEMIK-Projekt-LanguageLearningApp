@@ -18,6 +18,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LessonAttemptTest {
+    @org.mockito.Mock LearningRewards learningRewards;
+
     @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock UserRepository users;
     @Mock LessonRepository lessons;
@@ -91,6 +93,7 @@ class LessonAttemptTest {
         assertEquals(3, response.getTotalQuestionsCount()); assertEquals(100, response.getScore());
         assertEquals("EASY", passes.getFirst().getCompletedDifficulty());
         verifyNoInteractions(calculator);
+        verify(learningRewards).lesson(eq(user), eq(lesson), anyList(), any());
     }
     @Test void successfulImperfectReplayUnlocksMasteryAndXpOnlyOnce() {
         attempt.setManualPractice(true); pass("MEDIUM");
@@ -101,6 +104,7 @@ class LessonAttemptTest {
         assertEquals(20, response.getXpEarned()); assertEquals(20, user.getXp());
         assertSame(response, evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, request));
         verify(results, times(1)).save(any()); verify(streak, times(1)).updateActivity(eq(user), any());
+        verify(learningRewards, times(1)).lesson(eq(user), eq(lesson), anyList(), any());
         var captured = ArgumentCaptor.forClass(Result.class); verify(results).save(captured.capture());
         assertTrue(captured.getValue().isManualPractice());
     }
@@ -108,6 +112,7 @@ class LessonAttemptTest {
         attempt.setManualPractice(true); pass("EASY");
         assertEquals(0, evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, answers()).getXpEarned());
         assertEquals(0, user.getXp());
+        verify(learningRewards).lesson(eq(user), eq(lesson), anyList(), any());
     }
     @Test void foreignAttemptCannotBeSubmittedOrReadAsCompletedResult() {
         User foreign = new User(); foreign.setUserId(UUID.randomUUID()); attempt.setUser(foreign);

@@ -42,6 +42,7 @@ class AchievementServiceTest {
     @Mock
     private ChallengeRepository challengeRepository;
 
+    @Mock private RewardLedger rewardLedger;
     @InjectMocks
     private AchievementService achievementService;
 

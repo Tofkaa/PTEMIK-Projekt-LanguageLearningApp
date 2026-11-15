@@ -106,6 +106,45 @@ class DynamicPracticePersistenceTest {
         assertEquals(1, personal.limits(f.email()).personalXpToday());
     }
 
+    @Test void dueCorrectCurricularHUBReviewsAccumulateAcrossRealSubmissionsAndReplayPaysOnce() {
+        var f = fixture(3, true);
+        var activation = jdbc.queryForObject("select activated_at from reward_economy", java.time.OffsetDateTime.class);
+        when(clock.instant()).thenReturn(activation.toInstant().plusSeconds(60));
+        tx.executeWithoutResult(status -> {
+            var course = em.find(Course.class, f.course());
+            var topic = new LessonTopic();
+            topic.setCourse(course);
+            topic.setName("Gyakorlandó szavak");
+            em.persist(topic);
+            var lesson = new Lesson();
+            lesson.setTopic(topic);
+            lesson.setTitle("Szókincs");
+            lesson.setLanguage(course.getLanguageCode());
+            em.persist(lesson);
+            for (int i = 0; i < 3; i++) {
+                var exercise = new Exercise();
+                exercise.setLesson(lesson);
+                exercise.setDifficulty("EASY");
+                exercise.setType("TRANSLATION");
+                exercise.setContent(Map.of("hintParts", List.of(
+                        Map.of("text", "zöld alma " + i, "lang", "hu"),
+                        Map.of("text", "=", "lang", "hu"),
+                        Map.of("text", "green apple " + i, "lang", course.getLanguageCode()))));
+                em.persist(exercise);
+            }
+        });
+        var first = service.start(f.email(), f.course());
+        var mixed = submit(first.attemptId(), true);
+        mixed.getResults().getLast().setAnswer("WRONG");
+        service.submit(f.email(), mixed);
+        assertEquals(0L, jdbc.queryForObject("select balance from reward_accounts where user_id = ?", Long.class, f.user()));
+        var second = service.start(f.email(), f.course());
+        var correct = submit(second.attemptId(), true);
+        service.submit(f.email(), correct);
+        service.submit(f.email(), correct);
+        assertEquals(10L, jdbc.queryForObject("select balance from reward_accounts where user_id = ?", Long.class, f.user()));
+    }
+
     @Test void manuallyAddedCommonMeaningStillEarnsAutomaticXpWithoutUsingPersonalBudget() {
         var f = fixture(5, true);
         jdbc.update("update student_vocabulary set manually_added=true where vocabulary_id=?", f.words().getFirst());

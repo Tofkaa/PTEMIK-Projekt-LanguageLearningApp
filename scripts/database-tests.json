@@ -139,6 +139,10 @@
     "environment": "RATE_LIMIT_TEST_DATABASE_URL",
     "prefix": "languageapp_rate_limit_check_"
   },
+  "RewardPersistenceTest": {
+    "environment": "REWARD_TEST_DATABASE_URL",
+    "prefix": "languageapp_reward_check_"
+  },
   "RuntimeBudgetPersistenceTest": {
     "environment": "RUNTIME_BUDGET_TEST_DATABASE_URL",
     "prefix": "languageapp_runtime_check_"

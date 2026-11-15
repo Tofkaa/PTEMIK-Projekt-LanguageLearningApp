@@ -48,6 +48,7 @@ public class EvaluationService {
     private final StreakService streakService;
     private final LessonAttemptRepository attemptRepository;
     private final MasteryService masteryService;
+    private final LearningRewards learningRewards;
 
     /**
      * Orchestrates the entire submission process for a completed lesson.
@@ -208,6 +209,9 @@ public class EvaluationService {
         var newAchievements = achievementService.checkAndAwardAchievements(user, score);
 
         var userProgress = progressRepository.findByUserUserId(userId);
+        var rewardCredits = passed && challengeId == null
+                ? learningRewards.lesson(user, lesson, userProgress, receivedAt)
+                : List.<com.languageapp.backend.dto.response.RewardCredit>of();
         var courseLessons = lessonRepository.findByTopic_Course_CourseId(lesson.getTopic().getCourse().getCourseId());
         LessonSubmitResponse response = LessonSubmitResponse.builder()
                 .newAchievements(newAchievements)
@@ -217,6 +221,7 @@ public class EvaluationService {
                 .correctAnswersCount(correctAnswersCount)
                 .totalQuestionsCount(totalQuestions)
                 .xpEarned(xpEarned)
+                .rewardCredits(rewardCredits)
                 .passed(passed)
                 .feedback(feedback)
                 .mistakes(mistakes)

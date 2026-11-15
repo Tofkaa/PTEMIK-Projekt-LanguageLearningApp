@@ -38,6 +38,7 @@ class NotificationAssignmentTimeTest {
     @Mock private Authentication authentication;
     private static final Instant NOW = Instant.parse("2026-10-16T16:00:00Z");
     @Spy private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    @Mock private com.languageapp.backend.service.RewardShop rewards;
     @InjectMocks private NotificationController controller;
 
     @Test

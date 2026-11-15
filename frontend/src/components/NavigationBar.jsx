@@ -1,4 +1,4 @@
-import { safeImageUrl } from '../utils/contentUrl';
+import { ProfileAvatar } from './profile/ProfileLink';
 import { vocabularyViewedScope } from '../utils/viewedStore';
 import { safeError } from '../utils/safeError';
 import { Navbar, Container, Nav, Badge, NavDropdown } from 'react-bootstrap';
@@ -81,6 +81,8 @@ const NavigationBar = () => {
 
     if (!user) return null;
 
+    const rewardBalance = notifications?.rewardBalance ?? user.rewardBalance;
+
     const unseenAssignments = getUnseenIds('viewedAssignments', user.userId, notifications?.studentActiveAssignmentIds).length;
     const unseenResults = getUnseenIds('viewedResults', user.userId, notifications?.studentGradedSessionIds).length;
     const unseenTeacherPending = getUnseenIds('viewedTeacherPending', user.userId, notifications?.teacherPendingJoinRequestIds).length;
@@ -110,24 +112,24 @@ const NavigationBar = () => {
             aria-label="Fő navigáció"
             bg="dark" 
             variant="dark" 
-            expand="lg" 
+            expand="xl"
             className="shadow-sm mb-4 border-bottom border-secondary position-relative"
             style={{ zIndex: 1050 }}
         >
-            <Container>
+            <Container fluid className="app-navbar-container">
                 {/* Brand Logo */}
                 <Navbar.Brand as={Link} to="/dashboard" className="app-navbar-brand fw-bold d-flex align-items-center gap-2 me-0 me-lg-3" style={{ color: 'var(--app-accent-text)' }}>
                     <img src="/languageapp.svg" width="32" height="32" alt="" /> LanguageApp
                 </Navbar.Brand>
                 
-                <div className="d-flex d-lg-none align-items-center gap-2">
+                <div className="d-flex d-xl-none align-items-center gap-2">
                     <StreakIndicator streak={streak} compact className="streak-navbar" />
                     <Navbar.Toggle className="app-navbar-toggle" aria-controls="basic-navbar-nav" label="Navigációs menü" />
                 </div>
                 <Navbar.Collapse id="basic-navbar-nav">
                     
                     {/* Main Navigation Links  */}
-                    <Nav className="me-auto align-items-lg-center gap-3 mt-3 mt-lg-0">
+                    <Nav className="me-auto align-items-xl-center gap-2 mt-3 mt-xl-0">
                         
                         <Nav.Link as={NavLink} to="/dashboard" className="fw-bold d-flex align-items-center gap-2">
                             <span aria-hidden="true">📊</span> Dashboard
@@ -171,13 +173,18 @@ const NavigationBar = () => {
                     </Nav>
                     
                     {/* Right side section (Theme Toggle, XP and Profile) */}
-                    <Nav className="align-items-lg-center gap-3 mt-3 mt-lg-0">
+                    <Nav className="align-items-xl-center gap-2 mt-3 mt-xl-0">
                         <ThemeToggle />
-                        <Badge bg="warning" text="dark" className="rounded-pill px-3 py-2 shadow-sm fs-6 d-flex align-items-center gap-1">
+                        <Link to="/profile/shop" className="btn btn-sm btn-outline-info rounded-pill d-inline-flex align-self-start align-self-xl-center align-items-center gap-1 fw-bold text-nowrap"
+                            aria-label={Number.isFinite(rewardBalance) ? `Profilbolt, egyenleg ${rewardBalance} jutalompont` : 'Profilbolt'}>
+                            <span aria-hidden="true">◆</span>
+                            {Number.isFinite(rewardBalance) ? `${rewardBalance} RP` : 'Profilbolt'}
+                        </Link>
+                        <Badge bg="warning" text="dark" className="rounded-pill px-3 py-2 shadow-sm fs-6 d-inline-flex align-self-start align-self-xl-center align-items-center gap-1 app-navbar-xp">
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m13 2-9 12h7l-1 8 10-12h-7z" /></svg>
                             {' '}{user.xp || 0} XP
                         </Badge>
-                        <div className="d-none d-lg-block">
+                        <div className="d-none d-xl-block">
                             <StreakIndicator streak={streak} compact className="streak-navbar" />
                         </div>
 
@@ -187,17 +194,8 @@ const NavigationBar = () => {
                             className="tour-profile-menu"
                             title={
                                 <span className="text-light fw-bold d-inline-flex align-items-center gap-2">
-                                    {safeImageUrl(user.profilePictureUrl) ? (
-                                        <img 
-                                            referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)}
-                                            alt=""
-                                            className="rounded-circle object-fit-cover border border-secondary"
-                                            style={{ width: '30px', height: '30px' }}
-                                        />
-                                    ) : (
-                                        <span aria-hidden="true">👤</span>
-                                    )}
-                                    {user.name}
+                                    <ProfileAvatar url={user.profilePictureUrl} userId={user.userId} size={30} />
+                                    <span className="text-truncate app-navbar-profile-name">{user.name}</span>
                                 </span>
                             } 
                             id="basic-nav-dropdown" 

@@ -28,6 +28,7 @@ public class DynamicPracticeService {
     private final AchievementService achievements;
     private final Clock clock;
     private final VocabularyBudgets budgets;
+    private final LearningRewards learningRewards;
     private final tools.jackson.databind.ObjectMapper json;
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
@@ -124,6 +125,7 @@ public class DynamicPracticeService {
         if (request.getResults().size() != attempt.getQuestions().size()) throw invalid();
 
         int correct = 0, earnedXp = 0, applied = 0, personalXp = 0;
+        var correctReviews = new HashSet<UUID>();
         var allocatedCards = attempt.getQuestions().stream().flatMap(question -> question.cards().stream()).toList();
         boolean personalRound = allocatedCards.stream().anyMatch(DynamicPracticeAttempt.MatchingCard::personalMeaning);
         Instant now = clock.instant();
@@ -152,6 +154,7 @@ public class DynamicPracticeService {
                 if (!applyReview(user, attempt, card, cardRight, now)) continue;
                 applied++;
                 if (cardRight) {
+                    correctReviews.add(card.vocabularyId());
                     if (card.personalMeaning()) personalXp++;
                     else earnedXp += 2;
                 }
@@ -170,11 +173,16 @@ public class DynamicPracticeService {
             streakAwardedDay = streak.updateActivity(user, now);
             awards = achievements.checkAndAwardAchievements(user, personalRound ? -1 : correct * 100 / total);
         }
+        List<com.languageapp.backend.dto.response.RewardCredit> rewardCredits = List.of();
+        if (!correctReviews.isEmpty()) {
+            vocabularyRepository.flush();
+            rewardCredits = learningRewards.reviews(user.getUserId(), correctReviews, now);
+        }
         var limits = budgets.limits(user.getUserId());
         var rewards = new DynamicPracticeResult.Rewards(automaticXp, creditedPersonalXp,
                 limits.personalXpToday(), limits.dailyXpLimit());
         var result = new DynamicPracticeResult(awards, correct, total, earnedXp, user.getStreak(), rewards,
-                streakAwardedDay == null ? null : streakAwardedDay.toString());
+                streakAwardedDay == null ? null : streakAwardedDay.toString(), rewardCredits);
         attempt.setAcceptedAnswers(accepted);
         attempt.setCompletedAt(now);
         attempt.setResult(json.convertValue(result,new tools.jackson.core.type.TypeReference<Map<String,Object>>() { }));

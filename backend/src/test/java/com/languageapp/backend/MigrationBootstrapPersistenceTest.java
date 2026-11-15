@@ -95,7 +95,30 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).size(),count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 14;
+    private static final int CURRENT_MIGRATION_COUNT = 15;
+
+    @Test void rewardMigrationRetainsPriorIndependentAndMasteryHistoryWithoutCreditingIt() throws Exception {
+        var source = copy();
+        Flyway.configure().configuration(flyway(source).getConfiguration()).target("14").load().migrate();
+        var db = new JdbcTemplate(source);
+        UUID learner = sentinel(db, "LOCAL");
+        UUID course = UUID.randomUUID(), topic = UUID.randomUUID(), lesson = UUID.randomUUID();
+        db.update("insert into courses(course_id,language_code,language_name,title,is_active,status,is_default) values (?,'en','Angol','Angol',true,'PUBLISHED',false)", course);
+        db.update("insert into lesson_topics(topic_id,name,course_id,is_active) values (?,'Alapok',?,true)", topic, course);
+        db.update("insert into lessons(lesson_id,topic_id,title,language,order_index,is_active) values (?,?,'Lecke','en',0,true)", lesson, topic);
+        for (String difficulty : List.of("EASY", "MEDIUM")) {
+            db.update("insert into exercises(exercise_id,lesson_id,type,difficulty,is_active) values (gen_random_uuid(),?,'TRANSLATION',?,true)", lesson, difficulty);
+            db.update("insert into progress(progress_id,user_id,lesson_id,is_completed,completed_difficulty) values (gen_random_uuid(),?,?,true,?)", learner, lesson, difficulty);
+        }
+        db.update("insert into results(result_id,user_id,lesson_id,score,is_challenge_result,is_test_result) values (gen_random_uuid(),?,?,75,false,false)", learner, lesson);
+        String before = userHash(db, learner);
+        migrate(source);
+        assertEquals(before, userHash(db, learner));
+        assertEquals(1, db.queryForObject("select count(*) from reward_independent_lessons where user_id = ?", Integer.class, learner));
+        assertEquals(1, db.queryForObject("select count(*) from reward_previous_mastery where user_id = ?", Integer.class, learner));
+        assertEquals(0, db.queryForObject("select count(*) from reward_ledger", Integer.class));
+        assertEquals(9, db.queryForObject("select count(*) from reward_catalog where active", Integer.class));
+    }
 
     @Test void streakMigrationKeepsTheExistingRun() throws Exception {
         var source = copy();

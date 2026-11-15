@@ -9,6 +9,7 @@ import com.languageapp.backend.dto.projection.PendingJoinNotification;
 import com.languageapp.backend.dto.projection.SubmissionNotification;
 import com.languageapp.backend.repository.*;
 import com.languageapp.backend.service.SseService;
+import com.languageapp.backend.service.RewardShop;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,7 @@ public class NotificationController {
     private final StudentVocabularyRepository studentVocabularyRepository;
 
     private final SseService sseService;
+    private final RewardShop rewards;
     private final Clock clock;
     private final com.languageapp.backend.security.JwtService jwt;
 
@@ -79,7 +81,7 @@ public class NotificationController {
         return ResponseEntity.ok(new NotificationSummaryDTO(
                 pendingFriends, pendingChallenges, totalFriends, totalHistory,
                 tPendingIds, tUngradedIds, sActiveIds, sGradedIds,
-                now.toEpochMilli(), dueVocabCount, user.xp(), selectedCourseId, activeCourseId, user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(), user.dictionaryEnabled()
+                now.toEpochMilli(), dueVocabCount, user.xp(), rewards.balance(userId), selectedCourseId, activeCourseId, user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(), user.dictionaryEnabled()
         ));
     }
 

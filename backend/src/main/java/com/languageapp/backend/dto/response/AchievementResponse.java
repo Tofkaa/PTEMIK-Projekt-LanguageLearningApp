@@ -13,6 +13,7 @@ public class AchievementResponse {
     private String name;
     private String description;
     private String iconUrl;
+    private int rewardPoints;
     @JsonProperty("isUnlocked")
     private boolean isUnlocked;
     private Instant achievedAt;

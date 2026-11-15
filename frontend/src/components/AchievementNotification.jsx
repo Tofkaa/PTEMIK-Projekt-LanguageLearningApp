@@ -50,6 +50,7 @@ export default function AchievementNotification({ awards, onClose, onPresented }
             <ul className="list-unstyled mb-2">{awards.map(award => <li key={award.userAchievementId}>
                 <span aria-hidden="true">{award.iconUrl} </span>
                 {awards.length > 1 && <strong>{award.name}: </strong>}{award.description}
+                {award.rewardPoints > 0 && <span className="badge text-bg-info ms-2">+{award.rewardPoints} RP</span>}
             </li>)}</ul>
             <p className="small text-body-secondary">A kitüntetések bármikor elérhetők a profilodon.</p>
             <div className="d-flex flex-wrap gap-2">

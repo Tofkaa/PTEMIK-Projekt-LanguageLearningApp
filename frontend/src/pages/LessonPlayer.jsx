@@ -1,3 +1,4 @@
+import RewardBreakdown from '../components/RewardBreakdown';
 import { safeError } from '../utils/safeError';
 import { VocabularyCourseProvider } from '../context/VocabularyCourseContext';
 import { getAuthEpoch } from '../services/authSession';
@@ -339,6 +340,7 @@ const LessonPlayer = () => {
                             </>
                         )}
                     </div>
+                    <RewardBreakdown credits={lessonResult?.rewardCredits} challenge={Boolean(challengeId)} awards={lessonResult.newAchievements} />
                     <EarnedAchievements awards={lessonResult.newAchievements} />
                     <StreakCelebration awardedDay={lessonResult.streakAwardedDay} />
                     {(lessonResult.lessonMastered || lessonResult.topicMastered) && <div className="border border-success rounded p-3 mt-3">

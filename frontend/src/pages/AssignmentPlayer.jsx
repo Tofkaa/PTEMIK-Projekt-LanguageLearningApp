@@ -396,6 +396,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                         <div aria-hidden="true" className="display-1 mb-4">🎉</div>
                         <h1 ref={headingRef} tabIndex={-1} className="h2 fw-bold text-success mb-3">Sikeres Beküldés!</h1>
                         <StreakCelebration awardedDay={streakAwardedDay} />
+                        <p className="small text-body-secondary">Jutalompontok <strong className="ms-2">+0 RP</strong> · Osztálytermi beadás</p>
                         <p className="fs-5 text-secondary mb-4">
                             A válaszaidat rögzítettük. Az eredményedet a tanári értékelés után tekintheted meg az osztályteremben!
                         </p>

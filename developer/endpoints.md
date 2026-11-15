@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-26 controller, 164 explicit HTTP-végpont.
+28 controller, 174 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -39,6 +39,8 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [OAuthLoginController](#oauthlogincontroller)
 - [OtherProfileController](#otherprofilecontroller)
 - [ResultController](#resultcontroller)
+- [RewardCatalogController](#rewardcatalogcontroller)
+- [RewardShopController](#rewardshopcontroller)
 - [TotpController](#totpcontroller)
 - [UserController](#usercontroller)
 - [VerificationEmailController](#verificationemailcontroller)
@@ -1472,6 +1474,116 @@ public ResponseEntity<Void> updateVisibility(
 @GetMapping("/recent")
 public ResponseEntity<List<RecentResultResponse>> getRecentResults(
         Authentication authentication
+);
+```
+
+
+## RewardCatalogController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/RewardCatalogController.java)
+
+### GET `/api/admin/reward-catalog`
+
+```java
+@GetMapping
+public List<Item> list(
+        Authentication authentication
+);
+```
+
+### POST `/api/admin/reward-catalog`
+
+```java
+@PostMapping
+public Item create(
+        Authentication authentication,
+        @Valid @RequestBody Details request
+);
+```
+
+### PUT `/api/admin/reward-catalog/{id}`
+
+```java
+@PutMapping("/{id}")
+public Item update(
+        Authentication authentication,
+        @PathVariable UUID id,
+        @Valid @RequestBody Details request
+);
+```
+
+### PATCH `/api/admin/reward-catalog/{id}/availability`
+
+```java
+@PatchMapping("/{id}/availability")
+public Item availability(
+        Authentication authentication,
+        @PathVariable UUID id,
+        @Valid @RequestBody Availability request
+);
+```
+
+
+## RewardShopController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/RewardShopController.java)
+
+### GET `/api/rewards/shop`
+
+```java
+@GetMapping("/shop")
+public Shop shop(
+        Authentication authentication
+);
+```
+
+### POST `/api/rewards/shop/{id}/purchase`
+
+```java
+@PostMapping("/shop/{id}/purchase")
+public ResponseEntity<PurchaseResult> purchase(
+        Authentication authentication,
+        @PathVariable UUID id,
+        @Valid @RequestBody Purchase request
+);
+```
+
+### PUT `/api/rewards/equipment`
+
+```java
+@PutMapping("/equipment")
+public void equip(
+        Authentication authentication,
+        @Valid @RequestBody Equipment request
+);
+```
+
+### GET `/api/rewards/profile`
+
+```java
+@GetMapping("/profile")
+public OwnPresentation profile(
+        Authentication authentication
+);
+```
+
+### PUT `/api/rewards/biography`
+
+```java
+@PutMapping("/biography")
+public void biography(
+        Authentication authentication,
+        @Valid @RequestBody Biography request
+);
+```
+
+### POST `/api/rewards/frames`
+
+```java
+@PostMapping("/frames")
+public Map<UUID, Appearance> frames(
+        Authentication authentication,
+        @Valid @RequestBody FrameBatch request
 );
 ```
 

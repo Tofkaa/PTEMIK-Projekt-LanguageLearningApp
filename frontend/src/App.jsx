@@ -11,6 +11,8 @@ import PrivateRoute from './components/PrivateRoute.jsx';
 import GuestRoute from './components/GuestRoute.jsx'; 
 import NotFound from './pages/NotFound.jsx'; 
 import Profile from './pages/Profile.jsx';
+import RewardShop from './pages/RewardShop.jsx';
+import AvatarFramesProvider from './context/AvatarFramesProvider';
 import OtherProfile from './pages/OtherProfile.jsx';
 import Friends from './pages/Friends.jsx';
 import ClassroomsPage from './pages/ClassroomsPage.jsx';
@@ -67,6 +69,7 @@ function App() {
   return (
     <ThemeProvider>
         <AuthProvider>
+            <AvatarFramesProvider>
             <NotificationProvider>
                 <Router>
                     <AppLayout navigation={<NavigationBar />} footer={<AccessibilityFooter />}>
@@ -113,6 +116,7 @@ function App() {
                         {/* Other pages */}
                         <Route path="/lesson/:id" element={<PrivateRoute><Lesson /></PrivateRoute>} />
                         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
+                        <Route path="/profile/shop" element={<PrivateRoute><RewardShop /></PrivateRoute>} />
                         <Route path="/profile/:userId" element={<VerifiedRoute><OtherProfile /></VerifiedRoute>} />
                         <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
 
@@ -131,6 +135,7 @@ function App() {
                     </AppLayout>
                 </Router>
             </NotificationProvider>
+            </AvatarFramesProvider>
         </AuthProvider>
     </ThemeProvider>
   );

@@ -55,6 +55,7 @@ public class UserService {
     private final ProfileMediaCleanup mediaCleanup;
     private final com.languageapp.backend.security.TotpService totp;
     private final AuditTrail auditTrail;
+    private final RewardLedger rewardLedger;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -75,6 +76,7 @@ public class UserService {
                 .name(user.getName())
                 .role(user.getRole())
                 .xp(user.getXp())
+                .rewardBalance(rewardLedger.balance(user.getUserId()))
                 .streak(streak.days())
                 .streakStatus(streak)
                 .preferredDifficulty(user.getPreferredDifficulty().name())

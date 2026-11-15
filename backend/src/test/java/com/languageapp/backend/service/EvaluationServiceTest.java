@@ -23,6 +23,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EvaluationServiceTest {
+    @org.mockito.Mock LearningRewards learningRewards;
+
     @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Test void audioTranscriptIsReleasedOnlyAfterDefinitiveFeedback() {
         testExercise.setAudioUrl("/media/audio/test.mp3");

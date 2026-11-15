@@ -16,6 +16,13 @@ function openPreview() {
     return render(<ThemeProvider><Preview /></ThemeProvider>);
 }
 
+const picker = () => screen.getByRole('button', { name: /Megjelenési téma/ });
+
+function selectTheme(label) {
+    fireEvent.click(picker());
+    fireEvent.click(screen.getByRole('button', { name: label }));
+}
+
 function setSystemDark(matches) {
     act(() => {
         media.matches = matches;
@@ -47,7 +54,7 @@ describe('theme preferences', () => {
 
     it('follows system changes by default without losing the current answer or focus', () => {
         openPreview();
-        expect(screen.getByRole('combobox', { name: 'Megjelenési téma' })).toHaveValue('system');
+        expect(picker()).toHaveAccessibleName('Megjelenési téma, jelenleg Rendszer');
         expect(document.documentElement).toHaveAttribute('data-bs-theme', 'light');
         const answer = screen.getByRole('textbox', { name: 'Válasz' });
         fireEvent.change(answer, { target: { value: 'körte' } });
@@ -68,16 +75,15 @@ describe('theme preferences', () => {
         expect(document.documentElement).toHaveAttribute('data-bs-theme', saved);
         view.unmount();
         openPreview();
-        expect(screen.getByRole('combobox')).toHaveValue(saved);
+        expect(picker()).toHaveAccessibleName('Megjelenési téma, jelenleg ' + (saved === 'light' ? 'Világos' : 'Sötét'));
     });
 
     it('persists manual selection and allows returning to the current system preference', () => {
         openPreview();
-        const picker = screen.getByRole('combobox');
-        fireEvent.change(picker, { target: { value: 'dark' } });
+        selectTheme('Sötét');
         expect(localStorage.getItem('app-theme')).toBe('dark');
         expect(document.body).toHaveClass('bg-dark', 'text-light');
-        fireEvent.change(picker, { target: { value: 'system' } });
+        selectTheme('Rendszer');
         expect(document.documentElement).toHaveAttribute('data-bs-theme', 'light');
         expect(document.body).not.toHaveClass('bg-dark', 'text-light');
         setSystemDark(true);
@@ -88,7 +94,7 @@ describe('theme preferences', () => {
         localStorage.setItem('app-theme', 'invalid');
         media.matches = true;
         openPreview();
-        expect(screen.getByRole('combobox')).toHaveValue('system');
+        expect(picker()).toHaveAccessibleName('Megjelenési téma, jelenleg Rendszer');
         expect(document.documentElement).toHaveAttribute('data-bs-theme', 'dark');
     });
 
@@ -96,8 +102,20 @@ describe('theme preferences', () => {
         vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
         vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
         openPreview();
-        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'dark' } });
+        selectTheme('Sötét');
         expect(document.documentElement).toHaveAttribute('data-bs-theme', 'dark');
+    });
+
+    it('keeps labels in the opened menu and exposes the selected choice', () => {
+        openPreview();
+        expect(picker()).toHaveAttribute('aria-expanded', 'false');
+        expect(picker()).toHaveClass('btn-outline-info');
+        expect(picker()).not.toHaveTextContent('Rendszer');
+        fireEvent.click(picker());
+        expect(picker()).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('button', { name: 'Rendszer' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('button', { name: 'Világos' })).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Sötét' })).toBeVisible();
     });
 
     it('cleans up the system preference listener', () => {

@@ -1,3 +1,4 @@
+import RewardBreakdown from '../components/RewardBreakdown';
 import { safeError } from '../utils/safeError';
 import EarnedAchievements from '../components/EarnedAchievements';
 import StreakCelebration from '../components/StreakCelebration';
@@ -250,6 +251,7 @@ const VocabularySession = ({ courseId }) => {
                     </p>
                 )}
 
+                <RewardBreakdown credits={sessionSummary?.rewardCredits} awards={sessionSummary?.newAchievements} />
                 <EarnedAchievements awards={sessionSummary?.newAchievements} />
                 <StreakCelebration awardedDay={sessionSummary?.streakAwardedDay} />
                 <Button variant="success" size="lg" className="rounded-pill fw-bold shadow-sm" onClick={() => navigate('/hub')}>

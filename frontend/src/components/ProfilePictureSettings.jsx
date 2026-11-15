@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { Row, Col, Button, Spinner, Modal } from 'react-bootstrap';
 import Cropper from 'react-easy-crop';
 import api from '../services/api.jsx';
-import { safeImageUrl } from '../utils/contentUrl';
+import { ProfileAvatar } from './profile/ProfileLink';
 import { safeError } from '../utils/safeError';
 import getCroppedImg from '../utils/cropImage.js';
 import ImageCropControls from './ImageCropControls';
@@ -132,13 +132,7 @@ export default function ProfilePictureSettings({ user, setUser }) {
                             <span className="w-100 h-100 rounded-circle bg-secondary d-flex justify-content-center align-items-center">
                                 <Spinner aria-hidden="true" animation="border" variant="light" />
                             </span>
-                        ) : safeImageUrl(user.profilePictureUrl) ? (
-                            <img referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)} alt="" className="w-100 h-100 rounded-circle object-fit-cover border border-2 border-info" />
-                        ) : (
-                            <span className="w-100 h-100 rounded-circle bg-secondary d-flex justify-content-center align-items-center border border-2 border-secondary">
-                                <span aria-hidden="true" style={{ fontSize: '3rem' }}>👤</span>
-                            </span>
-                        )}
+                        ) : <ProfileAvatar url={user.profilePictureUrl} userId={user.userId} size={100} />}
                         {!isUploadingImage && <span aria-hidden="true" className="position-absolute bottom-0 end-0 bg-info rounded-circle p-1" style={{ width: '28px', height: '28px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>✏️</span>}
                     </button>
                 </Col>

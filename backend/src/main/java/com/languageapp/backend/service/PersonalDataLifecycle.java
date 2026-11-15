@@ -98,6 +98,10 @@ public class PersonalDataLifecycle {
             session.put("submittedInputs",ownAnswers);session.put("submittedInputsUnavailable",unavailable);
         }
         data.put("assignmentSessions",sessions);
+        data.put("rewardAccount",rows("balance,biography,biography_visibility","reward_accounts","user_id=?","user_id",id));
+        data.put("rewardTransactions",rows("kind,source,amount,occurred_at","reward_ledger","user_id=?","occurred_at,kind,source",id));
+        data.put("rewardItems",rows("item_id,acquired_at","reward_owned_items","user_id=?","acquired_at,item_id",id));
+        data.put("rewardEquipment",rows("kind,item_id","reward_equipment","user_id=?","kind",id));
         data.put("administrativeEvents",rows("log_id,action_type,target_user_id,target_classroom_id,target_lesson_id,logged_at","admin_logs","admin_id=? or target_user_id=?","log_id",id));
         // Include the existence of each associated event without exposing other accounts or unpublished grades.
         data.put("auditEventMetadata",rows(AUDIT_EXPORT_COLUMNS,"audit_events",AUDIT_SUBJECT,"event_number",id));
@@ -117,7 +121,7 @@ public class PersonalDataLifecycle {
         // AccountDeletionService may already have queued removal of the approval entity.
         entities.flush();
         UUID id=user.getUserId();
-        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","daily_streak_credits","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
+        for(String table:List.of("verification_tokens","password_reset_tokens","account_deletion_tokens","totp_factors","totp_enrollments","vocabulary_daily_budgets","reward_accounts","reward_mastered_words","reward_independent_lessons","reward_previous_mastery","daily_streak_credits","student_vocabulary","assignment_accommodations","classroom_members","course_enrollments"))
             jdbc.update("delete from "+table+" where user_id=?",id);
         jdbc.update("update assignment_sessions set raw_answers=null,draft_state=null,allocated_exercise_ids=null,teacher_comment=null,draft_teacher_score=null,draft_teacher_comment=null,streak_awarded_day=null,finished_at=coalesce(finished_at,current_timestamp),draft_revision=draft_revision+1 where user_id=?",id);
         jdbc.update("update admin_logs set details='[Személyes adatok eltávolítva]' where admin_id=? or target_user_id=? or position(lower(?) in lower(coalesce(details,'')))>0",id,id,user.getEmail());

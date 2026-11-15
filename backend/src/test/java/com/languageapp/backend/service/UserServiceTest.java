@@ -85,6 +85,7 @@ class UserServiceTest {
     @Mock
     private AuditTrail auditTrail;
 
+    @Mock private RewardLedger rewardLedger;
     @InjectMocks
     private UserService userService;
 

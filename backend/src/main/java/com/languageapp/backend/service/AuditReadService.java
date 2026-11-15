@@ -136,9 +136,9 @@ public class AuditReadService {
                 add(conditions, args, "from", from == null ? null : from.toString(), "e.occurred_at >= cast(:from as timestamptz)");
                 add(conditions, args, "until", until == null ? null : until.toString(), "e.occurred_at < cast(:until as timestamptz)");
                 add(conditions, args, "actorId", id(params, "actorId"), "e.actor_id = :actorId");
-                add(conditions, args, "actorSystem", code(params, "actorSystem"), "e.actor_system = :actorSystem");
-                add(conditions, args, "action", code(params, "action"), "e.action = :action");
-                add(conditions, args, "objectType", code(params, "objectType"), "e.object_type = :objectType");
+                add(conditions, args, "actorSystem", code(params, "actorSystem"), "strpos(lower(e.actor_system), lower(:actorSystem)) > 0");
+                add(conditions, args, "action", code(params, "action"), "strpos(lower(e.action), lower(:action)) > 0");
+                add(conditions, args, "objectType", code(params, "objectType"), "strpos(lower(e.object_type), lower(:objectType)) > 0");
                 add(conditions, args, "objectId", id(params, "objectId"), "e.object_id = :objectId");
             } catch (IllegalArgumentException | DateTimeParseException invalid) {
                 throw new BadRequestException("Érvénytelen dátum, azonosító vagy műveletkód az auditszűrőben.");

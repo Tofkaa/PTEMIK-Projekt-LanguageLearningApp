@@ -14,6 +14,8 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class VocabularyInputLimitsTest {
+    @org.mockito.Mock LearningRewards learningRewards;
+
     @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
     @Mock Clock clock;
     @Mock StudentVocabularyRepository vocabulary;

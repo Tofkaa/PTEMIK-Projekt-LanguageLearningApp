@@ -1,0 +1,91 @@
+.cosmetic-pattern-solid,
+.cosmetic-pattern-botanical,
+.cosmetic-pattern-stars,
+.cosmetic-pattern-paper,
+.cosmetic-pattern-waves {
+    background-color: var(--cosmetic-color);
+}
+
+.cosmetic-pattern-botanical {
+    background-image:
+        radial-gradient(ellipse at 25% 25%, var(--cosmetic-accent) 14%, transparent 17%),
+        radial-gradient(ellipse at 75% 75%, var(--cosmetic-accent) 14%, transparent 17%);
+    background-size: 12px 12px;
+}
+
+.cosmetic-pattern-stars {
+    background-image:
+        radial-gradient(circle at 30% 30%, var(--cosmetic-accent) 1px, transparent 1.7px),
+        radial-gradient(circle at 70% 72%, var(--cosmetic-accent) 1.5px, transparent 2.2px);
+    background-size: 19px 23px, 31px 28px;
+}
+
+.cosmetic-pattern-paper {
+    background-image: radial-gradient(var(--cosmetic-accent) .6px, transparent .9px);
+    background-size: 5px 7px;
+}
+
+.cosmetic-pattern-waves {
+    background-image:
+        radial-gradient(ellipse at 0 50%, transparent 57%, var(--cosmetic-accent) 59% 62%, transparent 64%),
+        radial-gradient(ellipse at 100% 50%, transparent 57%, var(--cosmetic-accent) 59% 62%, transparent 64%);
+    background-size: 32px 20px;
+}
+
+.cosmetic-avatar {
+    display: inline-grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.cosmetic-avatar img,
+.cosmetic-avatar .cosmetic-avatar-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.cosmetic-avatar .cosmetic-avatar-fallback {
+    display: grid;
+    place-items: center;
+}
+
+.profile-backdrop {
+    width: 100%;
+    border-radius: 1rem;
+    padding: 1rem .5rem;
+}
+
+.profile-backdrop-preview {
+    min-height: 8rem;
+    display: grid;
+    place-items: center;
+}
+
+.profile-biography {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.profile-page {
+    min-height: 65vh;
+}
+
+.profile-page.profile-backdrop {
+    --profile-tint: 40%;
+    --cosmetic-color: color-mix(in srgb, var(--profile-color), var(--bs-body-bg) calc(100% - var(--profile-tint)));
+    --cosmetic-accent: color-mix(in srgb, var(--profile-accent), var(--cosmetic-color) 75%);
+    border-radius: 0;
+    padding: 0;
+}
+
+[data-bs-theme="dark"] .profile-page.profile-backdrop {
+    --profile-tint: 27%;
+}
+
+#reward-biography-editor {
+    scroll-margin-top: 5rem;
+}

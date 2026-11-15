@@ -81,7 +81,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/auth/**").permitAll() // Public endpoints (login, register)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/courses").permitAll()
                         .requestMatchers("/api/admin/curriculum/import/**").hasRole("ADMIN")
-                        .requestMatchers("/api/admin/courses", "/api/admin/courses/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/courses", "/api/admin/courses/**", "/api/admin/reward-catalog", "/api/admin/reward-catalog/**").hasRole("ADMIN")
                         .anyRequest().authenticated() // All other endpoints require valid JWT
                 )
 

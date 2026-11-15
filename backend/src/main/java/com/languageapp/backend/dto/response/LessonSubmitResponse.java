@@ -29,6 +29,7 @@ public class LessonSubmitResponse {
     private List<MistakeDTO> mistakes;
     private int newStreak;
     private String streakAwardedDay;
+    private List<RewardCredit> rewardCredits;
     private String newDifficulty;
     private boolean isLevelUp;
     private boolean isLevelDown;

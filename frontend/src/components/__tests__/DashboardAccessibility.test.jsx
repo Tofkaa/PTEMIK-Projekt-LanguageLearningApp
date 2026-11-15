@@ -23,7 +23,13 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({
     user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseId: 'course-en', activeCourseCode: 'en' },
     changeLanguage: vi.fn(), logout: vi.fn(),
 }) }));
-vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
+vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: { rewardBalance: 42 } }) }));
+
+it('announces the current RP balance on the link that opens the shop', () => {
+    render(<MemoryRouter><NavigationBar /></MemoryRouter>);
+    expect(screen.getByRole('link', { name: 'Profilbolt, egyenleg 42 jutalompont' }))
+        .toHaveAttribute('href', '/profile/shop');
+});
 
 const lessons = [
     { lessonId: 'intro', title: 'Bemutatkozás', description: 'Köszönés és bemutatkozás.', topicName: 'Alapok', completed: true, completedDifficulty: 'EASY' },

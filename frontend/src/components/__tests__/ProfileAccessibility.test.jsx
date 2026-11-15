@@ -14,7 +14,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: {
 }, setUser: vi.fn(), logout: vi.fn() }) }));
 vi.mock('../profile/AchievementSection', () => ({ default: () => null }));
 vi.mock('../profile/RecentResultsSection', () => ({ default: () => null }));
-vi.mock('../../services/api', () => ({ default: { post: vi.fn() } }));
+vi.mock('../../services/api', () => ({ default: { post: vi.fn(), get: vi.fn().mockResolvedValue({ data: {} }) } }));
 vi.mock('../../utils/cropImage', () => ({ default: vi.fn() }));
 vi.mock('react-easy-crop', () => ({ default: function MockCropper({ onCropComplete, onMediaLoaded, onCropSizeChange, crop }) {
     useEffect(() => {

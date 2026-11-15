@@ -56,6 +56,15 @@ const SystemLogs = () => {
             case 'ACHIEVEMENT_RESTORED':
                 return <Badge bg="success" className="shadow-sm">KITÜNTETÉS VISSZAÁLLÍTVA <span aria-hidden="true">♻️</span></Badge>;
 
+            case 'REWARD_ITEM_CREATED':
+                return <Badge bg="info" text="dark">Bolti elem létrehozva</Badge>;
+            case 'REWARD_ITEM_UPDATED':
+                return <Badge bg="info" text="dark">Bolti elem módosítva</Badge>;
+            case 'REWARD_ITEM_SUSPENDED':
+                return <Badge bg="danger">Bolti elem felfüggesztve</Badge>;
+            case 'REWARD_ITEM_RESTORED':
+                return <Badge bg="success">Bolti elem visszaállítva</Badge>;
+
             // Osztálytermek
             case 'CLASSROOM_BANNED':
                 return <Badge bg="danger" className="shadow-sm">OSZTÁLY FELFÜGGESZTVE <span aria-hidden="true">🛑</span></Badge>;

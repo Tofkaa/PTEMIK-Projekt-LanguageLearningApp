@@ -1,3 +1,4 @@
+import { ProfileBackdrop } from '../components/profile/ProfileBackdrop';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Row, Spinner, Table } from 'react-bootstrap';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -75,7 +76,7 @@ function ProfileComparison({ endpoint, otherName }) {
         course={course} otherName={otherName} />) : <p className="text-body-secondary">Még egyikőtök sem kezdett el kurzust.</p>;
 }
 
-function LoadedProfile({ userId }) {
+function LoadedProfile({ userId, back }) {
     const endpoint = '/users/' + userId + '/profile';
     const { refreshNotifications, notifications } = useNotifications();
     const [profile, setProfile] = useState(null);
@@ -119,23 +120,26 @@ function LoadedProfile({ userId }) {
         }
     }
 
-    if (error) return <Alert variant="danger">{error}{' '}
+    if (error) return <Container className="py-4">{back}<Alert variant="danger">{error}{' '}
         <Button size="sm" variant="outline-danger" onClick={() => { setError(''); setAttempt(value => value + 1); }}>Újra</Button>
-    </Alert>;
-    if (!profile) return <div role="status"><Spinner size="sm" aria-hidden="true" /> Profil betöltése…</div>;
+    </Alert></Container>;
+    if (!profile) return <Container className="py-4">{back}<div role="status"><Spinner size="sm" aria-hidden="true" /> Profil betöltése…</div></Container>;
 
     const { person, relationship, commonClassrooms, mutualFriends, achievements } = profile;
     const requestPath = '/friendships/requests/' + relationship.incomingRequestId;
     const actionPending = busy || attempt !== settledAttempt;
 
-    return <>
+    return <ProfileBackdrop appearance={profile.cosmetics?.background} className="profile-page">
+        <Container className="pt-4 text-light pb-5">
+        {back}
         <Row className="g-4">
             <Col lg={4}>
                 <Card className="bg-dark border-secondary">
                     <Card.Body className="text-center">
-                        <ProfileAvatar url={person.profilePictureUrl} size={104} />
+                            <ProfileAvatar url={person.profilePictureUrl} userId={person.userId} frame={profile.cosmetics?.frame} size={104} />
                         <h1 className="h3 mt-3">{person.name}{person.userTag &&
                             <span className="text-info ms-2 fs-5">#{person.userTag}</span>}</h1>
+                        {profile.cosmetics?.biography && <p className="profile-biography">{profile.cosmetics.biography}</p>}
                         {profile.registeredEmail && <p>E-mail: {profile.registeredEmail}</p>}
                         {profile.friendCode && <p>Barátkód: <AccessibleCode code={profile.friendCode} /></p>}
                         <dl className="row text-start mt-4">
@@ -198,7 +202,8 @@ function LoadedProfile({ userId }) {
                 </>}
             </Col>
         </Row>
-    </>;
+        </Container>
+    </ProfileBackdrop>;
 }
 
 export default function OtherProfile() {
@@ -207,11 +212,9 @@ export default function OtherProfile() {
     const { state } = useLocation();
     const navigate = useNavigate();
     if (user?.userId === userId) return <Navigate to="/profile" replace />;
-    return <Container className="mt-5 pt-4 text-light pb-5">
-        <Button variant="outline-info" className="mobile-touch-target mb-3" onClick={() => {
+    const back = <Button variant="outline-info" className="mobile-touch-target mb-3" onClick={() => {
             if (state?.fromProfileLink) navigate(-1);
             else navigate('/friends', { replace: true });
-        }}><span aria-hidden="true">← </span>Vissza</Button>
-        <LoadedProfile key={user?.userId + ':' + userId} userId={userId} />
-    </Container>;
+        }}><span aria-hidden="true">← </span>Vissza</Button>;
+    return <LoadedProfile key={user?.userId + ':' + userId} userId={userId} back={back} />;
 }

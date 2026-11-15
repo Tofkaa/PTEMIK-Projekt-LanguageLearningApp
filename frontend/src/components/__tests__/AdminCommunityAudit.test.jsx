@@ -237,11 +237,14 @@ describe('admin user operations preserve the working context', () => {
 
 describe('community background updates and log semantics', () => {
     it('navigates the real vertical admin tabs with arrow keys and connects each tab to its panel', async () => {
+        const baseGet = api.get.getMockImplementation();
+        api.get.mockImplementation((path, ...args) => path === '/admin/reward-catalog'
+            ? Promise.resolve({ data: [] }) : baseGet(path, ...args));
         const { container } = render(<AdminDashboard />);
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Szótár és SRS', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
+        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {

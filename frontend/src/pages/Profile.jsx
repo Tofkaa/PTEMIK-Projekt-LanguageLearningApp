@@ -1,7 +1,9 @@
-import { safeImageUrl } from '../utils/contentUrl';
+import BiographyEditor from '../components/profile/BiographyEditor';
+import { ProfileAvatar } from '../components/profile/ProfileLink';
+import { ProfileBackdrop } from '../components/profile/ProfileBackdrop';
 import InvitationShare from '../components/InvitationShare';
 import api from '../services/api';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Container, Row, Col, Card, Badge, Button } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
 import StreakIndicator from '../components/StreakIndicator';
@@ -13,6 +15,16 @@ import { HiddenIdentifierLabel } from '../components/profile/ProfileVisibilitySe
 
 const Profile = () => {
     const { user, streak, syncXp } = useAuth();
+    const [presentation, setPresentation] = useState(null);
+    const cosmetics = presentation?.userId === user?.userId ? presentation?.cosmetics : null;
+    useEffect(() => {
+        if (!user?.userId) return;
+        let active = true;
+        api.get('/rewards/profile', { skipGlobalError: true }).then(response => {
+            if (active) setPresentation({ userId: user.userId, cosmetics: response.data });
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [user?.userId]);
     const navigate = useNavigate();
     const { hash } = useLocation();
     const achievementsHeading = useRef(null);
@@ -41,12 +53,16 @@ const Profile = () => {
     if (!user) return null;
 
     return (
-        <Container className="mt-5 pt-4 text-light pb-5">
+        <ProfileBackdrop appearance={cosmetics?.background} className="profile-page">
+        <Container className="pt-4 text-light pb-5">
             <div className="d-flex flex-wrap gap-3 justify-content-between align-items-center mb-4">
                 <h1 className="h2 fw-bold text-info mb-0">Felhasználói Profil</h1>
+                <div className="d-flex flex-wrap gap-2">
+                <Link className="btn btn-info fw-bold rounded-pill px-4" to="/profile/shop">Profilbolt</Link>
                 <Button variant="outline-info" className="fw-bold rounded-pill px-4" onClick={() => navigate('/settings')}>
                     <span aria-hidden="true">⚙️ </span>Fiók beállításai
                 </Button>
+                </div>
             </div>
 
             <Row className="g-4">
@@ -58,26 +74,17 @@ const Profile = () => {
                                 
                                 {/* Clickable Avatar (Redirects to the settings page) */}
                                 <Link to="/settings" state={{ settingsTab: 'account' }} aria-label="Profilkép módosítása"
-                                    className="position-relative mx-auto mb-3" 
+                                    className="position-relative d-inline-block mx-auto mb-3"
                                     style={{ width: '120px', height: '120px', cursor: 'pointer' }}
                                 >
-                                    {safeImageUrl(user.profilePictureUrl) ? (
-                                        <img 
-                                            referrerPolicy="no-referrer" src={safeImageUrl(user.profilePictureUrl)}
-                                            alt=""
-                                            className="w-100 h-100 rounded-circle object-fit-cover border border-2 border-info shadow"
-                                        />
-                                    ) : (
-                                        <div className="w-100 h-100 rounded-circle bg-secondary bg-opacity-50 d-flex justify-content-center align-items-center border border-2 border-secondary shadow">
-                                            <span aria-hidden="true" style={{ fontSize: '4rem' }}>👤</span>
-                                        </div>
-                                    )}
+                                    <ProfileAvatar url={user.profilePictureUrl} userId={user.userId} frame={cosmetics?.frame} size={120} />
                                     <Badge aria-hidden="true" bg="info" pill className="position-absolute bottom-0 end-0 p-2 shadow">
                                         ✏️
                                     </Badge>
                                 </Link>
                                 
-                                <h2 className="h4 fw-bold text-light mb-1">{user.name}</h2>
+                                <h2 className="h4 fw-bold text-light mt-2 mb-1">{user.name}</h2>
+                                {cosmetics?.biographySettings && <BiographyEditor biography={cosmetics.biographySettings} />}
                                 <p className="text-light mb-3">{user.email}</p>
                                 <div className="text-center mt-3 mb-4">
                                     <p className="h3 text-light fw-bold mb-1">
@@ -131,6 +138,7 @@ const Profile = () => {
                 </Col>
             </Row>
         </Container>
+        </ProfileBackdrop>
     );
 };
 

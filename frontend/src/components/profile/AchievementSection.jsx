@@ -147,6 +147,7 @@ const AchievementsSection = () => {
                             </h3>
                             <p className="text-body-secondary mb-0" style={{ fontSize: '0.8rem' }}>
                                 {ach.description}
+                                {!ach.isUnlocked && ach.rewardPoints > 0 && <span className="badge text-bg-info ms-2">+{ach.rewardPoints} RP</span>}
                             </p>
                             
                             {/* Timestamp for earned achievements */}

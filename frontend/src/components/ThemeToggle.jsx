@@ -1,22 +1,30 @@
 import { useId } from 'react';
-import { Form } from 'react-bootstrap';
+import { Dropdown } from 'react-bootstrap';
 import { useTheme } from '../context/ThemeContext';
 
-const ThemeToggle = () => {
-    const { themePreference, setThemePreference } = useTheme();
-    const id = useId();
-
-    return (
-        <div className="theme-picker">
-            <Form.Label htmlFor={id} className="visually-hidden">Megjelenési téma</Form.Label>
-            <Form.Select id={id} size="sm" value={themePreference}
-                onChange={event => setThemePreference(event.target.value)}>
-                <option value="system">Téma: Rendszer</option>
-                <option value="light">Téma: Világos</option>
-                <option value="dark">Téma: Sötét</option>
-            </Form.Select>
-        </div>
-    );
+const themes = {
+    system: { label: 'Rendszer', icon: '◐' },
+    light: { label: 'Világos', icon: '☀' },
+    dark: { label: 'Sötét', icon: '☾' },
 };
 
-export default ThemeToggle;
+export default function ThemeToggle() {
+    const { themePreference, setThemePreference } = useTheme();
+    const id = useId();
+    const selected = themes[themePreference];
+
+    return <Dropdown align="end" className="theme-picker flex-shrink-0">
+        <Dropdown.Toggle id={id} variant="outline-info" size="sm"
+            aria-label={`Megjelenési téma, jelenleg ${selected.label}`}>
+            <span aria-hidden="true">{selected.icon}</span>
+        </Dropdown.Toggle>
+        <Dropdown.Menu aria-labelledby={id}>
+            {Object.entries(themes).map(([value, item]) =>
+                <Dropdown.Item key={value} as="button" active={value === themePreference}
+                    aria-pressed={value === themePreference} onClick={() => setThemePreference(value)}>
+                    {item.label}
+                </Dropdown.Item>
+            )}
+        </Dropdown.Menu>
+    </Dropdown>;
+}

@@ -35,6 +35,7 @@ public class OtherProfileService {
     private final MasteryService mastery;
     private final JdbcTemplate jdbc;
     private final Clock clock;
+    private final RewardShop rewardShop;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 10)
     public OtherProfileResponse profile(String email, UUID targetId) {
@@ -52,7 +53,8 @@ public class OtherProfileService {
                 commonClassrooms(viewer.getUserId(), targetId), relationship,
                 friends ? mutualFriends(viewer, other) : null,
                 friends ? new ViewerStats(viewer.getXp(), StreakService.status(viewer, now).days()) : null,
-                viewer.getRole() == Role.ADMIN ? other.getEmail() : null);
+                viewer.getRole() == Role.ADMIN ? other.getEmail() : null,
+                rewardShop.presentation(targetId, viewer.getUserId().equals(targetId), friends));
     }
 
     @Transactional
