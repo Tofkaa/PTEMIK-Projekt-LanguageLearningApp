@@ -6,6 +6,10 @@ import com.languageapp.backend.entity.User;
 import com.languageapp.backend.enums.AccountChangeReason;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.ResourceNotFoundException;
+import com.languageapp.backend.exception.BadRequestException;
+import com.languageapp.backend.exception.ConflictException;
+import com.languageapp.backend.validation.CurriculumRules;
+import com.languageapp.backend.dto.request.ExerciseImportRequest;
 import com.languageapp.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -305,5 +309,28 @@ public class AdminService {
         var e=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
         return new com.languageapp.backend.dto.response.AdminExercisePreview(e.getExerciseId(),e.getType(),e.getDifficulty(),
                 e.getContent(),e.getCorrectAnswer(),e.getImageUrl(),e.getAudioUrl(),e.isActive());
+    }
+    public record TranslationAnswers(String answer,List<String> previousAcceptedAnswers,List<String> acceptedAnswers) { }
+    @Transactional
+    public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(UUID id,TranslationAnswers request,String adminEmail) {
+        if(request==null || request.answer()==null || request.previousAcceptedAnswers()==null || request.acceptedAnswers()==null)
+            throw new BadRequestException("Hiányzó fordítási válaszlista.");
+        topicRepository.lockBootstrapImports();
+        User admin=userRepository.findByEmail(adminEmail).orElseThrow();
+        var exercise=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
+        if(!"TRANSLATION".equals(exercise.getType()))throw new BadRequestException("Csak fordítási feladat további válaszai szerkeszthetők.");
+        var current=exercise.getCorrectAnswer();
+        var previous=current.get("acceptedAnswers") instanceof List<?> values?values:List.of();
+        if(!request.answer().equals(current.get("answer")) || !request.previousAcceptedAnswers().equals(previous))
+            throw new ConflictException("A feladat megoldása időközben megváltozott. Nyisd meg újra.");
+        var next=new java.util.HashMap<String,Object>(current);next.put("acceptedAnswers",request.acceptedAnswers());
+        var candidate=new ExerciseImportRequest();candidate.setType(exercise.getType());candidate.setDifficulty(exercise.getDifficulty());
+        candidate.setContent(exercise.getContent());candidate.setCorrectAnswer(next);candidate.setImageUrl(exercise.getImageUrl());candidate.setAudioUrl(exercise.getAudioUrl());
+        CurriculumRules.exercise(candidate);
+        if(previous.equals(request.acceptedAnswers()))return getExercisePreview(id);
+        exercise.setCorrectAnswer(next);exerciseRepository.saveAndFlush(exercise);
+        auditTrail.success(admin.getUserId(),"EXERCISE_ANSWERS_UPDATED","EXERCISE",id,
+                Map.of("acceptedCount",previous.size()),Map.of("acceptedCount",request.acceptedAnswers().size()),null);
+        return getExercisePreview(id);
     }
 }

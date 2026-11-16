@@ -29,7 +29,7 @@ class JwtDiagnosticRedactionTest {
         var service=new JwtService(java.time.Clock.fixed(at,java.time.ZoneOffset.UTC));
         byte[] bytes=new byte[64];if(otherKey)java.util.Arrays.fill(bytes,(byte)7);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"secretKey",java.util.Base64.getEncoder().encodeToString(bytes));
-        org.springframework.test.util.ReflectionTestUtils.setField(service,"jwtExpiration",1000L);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"configuredExpiration","1000");
         service.initializeSigningKey();return service;
     }
     private org.springframework.security.core.userdetails.UserDetails user(String email) {

@@ -58,7 +58,7 @@ public class PersonalDataLifecycle {
     public void appendExport(UUID id,Map<String,Object> data) {
         data.put("exportVersion",2);
         data.put("courseEnrollments",rows("course_id,joined_at","course_enrollments","user_id=?","course_id",id));
-        data.put("vocabulary",rows("vocabulary_id,course_id,word,translation,source,shared_translation_id,shared_translation_version,manually_added,personal_meaning,content_version,srs_level,first_seen_at,last_practiced_at,next_practice_at","student_vocabulary","user_id=?","vocabulary_id",id));
+        data.put("vocabulary",rows("vocabulary_id,course_id,word,translation,personal_accepted_meanings,source,shared_translation_id,shared_translation_version,manually_added,personal_meaning,content_version,srs_level,first_seen_at,last_practiced_at,next_practice_at","student_vocabulary","user_id=?","vocabulary_id",id));
         data.put("vocabularyDailyBudgets",rows("budget_day,cards_created,personal_xp","vocabulary_daily_budgets","user_id=?","budget_day",id));
         data.put("dailyStreakCredits",rows("activity_day","daily_streak_credits","user_id=?","activity_day",id));
         data.put("relationships",rows("friendship_id,user_id,friend_id,status,created_at","friendships","user_id=? or friend_id=?","friendship_id",id));

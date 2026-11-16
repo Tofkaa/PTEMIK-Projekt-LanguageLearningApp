@@ -14,6 +14,7 @@ const pageTitles = [
     ['/dashboard', 'Áttekintés'],
     ['/oauth-link/confirm', 'Belépési mód összekapcsolása'],
     ['/settings', 'Beállítások'],
+    ['/reports', 'Visszajelzés küldése'],
     ['/classrooms', 'Osztálytermeim'],
     ['/classrooms/:id', 'Osztályterem'],
     ['/assignment/:id/start', 'Feladat indítása'],

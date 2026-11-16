@@ -72,6 +72,20 @@ public class AuditReadService {
                 .orElseThrow(() -> new ResourceNotFoundException("Az auditesemény nem található."));
     }
 
+    public record FilterOptions(List<String> actorSystem, List<String> action, List<String> objectType) {}
+
+    @Transactional(readOnly = true, timeout = 10)
+    public FilterOptions filterOptions() {
+        return new FilterOptions(distinctCodes("actor_system"), distinctCodes("action"), distinctCodes("object_type"));
+    }
+
+    private List<String> distinctCodes(String column) {
+        // Each column is a fixed identifier with a leading audit_events B-tree index.
+        String sql = "select distinct " + column + " from public.audit_events where " + column
+                + " is not null and " + column + " <> '' order by " + column + " limit 100";
+        return jdbc.getJdbcTemplate().queryForList(sql, String.class);
+    }
+
     public boolean canExport(String email) {
         return users.findByEmail(email).filter(this::hasExportAccess).isPresent();
     }

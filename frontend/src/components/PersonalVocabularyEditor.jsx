@@ -5,6 +5,7 @@ import api from '../services/api';
 export default function PersonalVocabularyEditor({ courseId, card, notice = '', onClose, onSaved }) {
     const [word, setWord] = useState(card?.word || '');
     const [translation, setTranslation] = useState(card?.translation || '');
+    const [acceptedMeanings, setAcceptedMeanings] = useState(card?.personalMeaning ? card.acceptedMeanings || [] : []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [hint, setHint] = useState('');
@@ -33,13 +34,13 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
     const save = async event => {
         event.preventDefault(); setBusy(true); setError('');
         try {
-            const payload = { courseId, word, translation, version: card?.version };
+            const payload = { courseId, word, translation, acceptedMeanings, version: card?.version };
             const { data } = card ? await api.put(`/vocabulary/cards/${card.vocabularyId}`, payload) : await api.post('/vocabulary/cards', payload);
             if (active.current) {
                 const result = data.existing
                     ? 'Ez a szó már szerepel a kurzusod szótárában. A meglévő kártyát nyitottuk meg, új példány és új felvételi keret felhasználása nélkül.'
                     : data.personalMeaning === false
-                        ? 'A kártya mentése sikeres. Közös jelentésű: teljes XP-t ér, nem fogyasztja a napi saját XP-keretet.'
+                        ? `A kártya mentése sikeres. Közös jelentésű: teljes XP-t ér, nem fogyasztja a napi saját XP-keretet.${data.translation !== translation.trim() ? ` A megadott változat elfogadott közös jelentés; a kártyán a fő jelentés jelenik meg: ${data.translation}.` : ''}`
                         : 'A kártya mentése sikeres.';
                 onSaved(result, data.existing ? data : null);
             }
@@ -70,6 +71,18 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                 </p>
                 <Form.Group className="mb-3" controlId="personal-translation"><Form.Label>Magyar jelentés</Form.Label>
                     <Form.Control required maxLength={200} value={translation} disabled={busy} onChange={e => setTranslation(e.target.value)} /></Form.Group>
+                <Form.Group className="mb-3"><Form.Label>További saját magyar jelentések (legfeljebb 10)</Form.Label>
+                    {acceptedMeanings.map((value, index) => <div key={index} className="d-flex gap-2 mb-2 align-items-start">
+                        <Form.Control style={{ minWidth: 0 }} aria-label={`Saját alternatív jelentés ${index + 1}`} required maxLength={200} value={value} disabled={busy}
+                            onChange={e => setAcceptedMeanings(previous => previous.map((item, i) => i === index ? e.target.value : item))} />
+                        <Button type="button" variant="outline-danger" className="flex-shrink-0 text-nowrap" disabled={busy}
+                            aria-label={`Saját alternatív jelentés ${index + 1} törlése`}
+                            onClick={() => setAcceptedMeanings(previous => previous.filter((_, i) => i !== index))}>Törlés</Button>
+                    </div>)}
+                    <Button type="button" variant="outline-info" disabled={busy || acceptedMeanings.length >= 10}
+                        onClick={() => setAcceptedMeanings(previous => [...previous, ''])}>Saját jelentés hozzáadása</Button>
+                    <Form.Text className="d-block text-body-secondary">Ezek csak a te kártyádhoz tartoznak. Ha saját változatot adsz meg, a kártya saját jelentésűvé válik; a közös fordítástár nem módosul.</Form.Text>
+                </Form.Group>
                 <div className="d-flex gap-2 flex-wrap">
                     <Button type="button" variant="outline-info" disabled={busy || !word.trim()} onClick={() => suggest(false)}>Eltárolt jelentés</Button>
                     <Button type="button" variant="outline-info" disabled={busy || !word.trim()} onClick={() => suggest(true)}>Szótári segítség</Button>

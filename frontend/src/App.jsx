@@ -41,6 +41,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import OAuth2RedirectHandler from './components/OAuth2RedirectHandler.jsx';
 import Terms from './pages/Terms.jsx';
 import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
+import UserReports from './pages/UserReports.jsx';
 import AppLayout from './components/AppLayout.jsx';
 
 /**
@@ -98,6 +99,7 @@ function App() {
                     
                         <Route path="/oauth-link/confirm" element={<PrivateRoute><OAuthLinkConfirmation /></PrivateRoute>} />
                         <Route path="/settings" element={<PrivateRoute><Settings/></PrivateRoute>} />
+                        <Route path="/reports" element={<PrivateRoute><UserReports /></PrivateRoute>} />
                         
                         {/* Classrooms pages  */}
                         <Route path="/classrooms" element={<VerifiedRoute><ClassroomsPage /></VerifiedRoute>} />

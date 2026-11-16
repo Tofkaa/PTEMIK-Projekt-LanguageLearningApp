@@ -141,7 +141,8 @@ const FlashcardSession = () => {
 
                         <div id={`${id}-translation`} role="status" aria-atomic="true" className="w-100">
                             {isFlipped && <div className="flashcard-translation mt-2 p-3 rounded-3">
-                                <h2 lang="hu" className="h3 fw-bold text-capitalize mb-0">{currentWord.translation}</h2>
+                                <h2 lang="hu" className="h3 fw-bold text-capitalize mb-0">{currentWord.acceptedMeanings?.length > 0 && 'Fő jelentés: '}{currentWord.translation}</h2>
+                                {currentWord.acceptedMeanings?.length > 0 && <p lang="hu" className="small mb-0 mt-2">További elfogadott jelentések: {currentWord.acceptedMeanings.join(', ')}</p>}
                             </div>}
                         </div>
                     </Card.Body>

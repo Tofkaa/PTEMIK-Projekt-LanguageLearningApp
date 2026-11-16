@@ -95,7 +95,7 @@ class MigrationBootstrapPersistenceTest {
         assertEquals(json.readTree(new ClassPathResource("data/achievements-seed.json").getContentAsByteArray()).size(),count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 15;
+    private static final int CURRENT_MIGRATION_COUNT = 18;
 
     @Test void rewardMigrationRetainsPriorIndependentAndMasteryHistoryWithoutCreditingIt() throws Exception {
         var source = copy();
@@ -254,6 +254,26 @@ class MigrationBootstrapPersistenceTest {
             db.execute("alter table bootstrap_seed_history drop constraint bootstrap_seed_history_outcome_check");
             db.execute("alter table bootstrap_seed_history add constraint bootstrap_seed_history_outcome_check "+alteration);
             assertThrows(IllegalStateException.class,()->migrate(source));assertEquals(before,userHash(db,id));
+        }
+    }
+    @Test void restoredRewardChecksAcceptOnlyReviewedEquivalentPredicates() throws Exception {
+        var source=copy();migrate(source);var db=new JdbcTemplate(source);
+        var variants=json.readTree(new org.springframework.core.io.ClassPathResource("db/schema/current-deparse-variants.json").getContentAsByteArray()).path("constraints");
+        for(var item:java.util.List.of(
+                "reward_accounts.reward_accounts_biography_visibility_check",
+                "reward_catalog.reward_catalog_check",
+                "reward_catalog.reward_catalog_kind_check",
+                "reward_equipment.reward_equipment_kind_check")) {
+            String table=item.substring(0,item.indexOf('.')),name=item.substring(item.indexOf('.')+1);
+            String restored=variants.path(item).get(0).asText();
+            db.execute("alter table "+table+" drop constraint "+name);
+            db.execute("alter table "+table+" add constraint "+name+" "+restored);
+            assertEquals(restored,db.queryForObject("select pg_get_constraintdef(oid) from pg_constraint where conrelid='"+table+"'::regclass and conname='"+name+"'",String.class));
+            migrate(source);
+            db.execute("alter table "+table+" drop constraint "+name);
+            db.execute("alter table "+table+" add constraint "+name+" "+restored+" NOT VALID");
+            assertThrows(IllegalStateException.class,()->migrate(source));
+            db.execute("alter table "+table+" validate constraint "+name);
         }
     }
     @Test void metadataVerificationRestoresTheCallersTimezoneAndSearchPath() throws Exception {

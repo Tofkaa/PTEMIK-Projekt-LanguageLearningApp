@@ -27,7 +27,7 @@ public final class ChallengeRules {
         return rows.stream().findFirst();
     }
     public static int elapsedSeconds(Instant start,Instant end) {
-        if(start==null || end.isBefore(start))throw new ConflictException("A kihívás kezdési ideje nem érvényes.");
+          if(start==null || end.isBefore(start))throw new ConflictException("A próba kezdési ideje nem érvényes.");
         Duration elapsed=Duration.between(start,end);
         return (int)Math.min(Integer.MAX_VALUE,elapsed.getSeconds()+(elapsed.getNano()>0?1L:0L));
     }

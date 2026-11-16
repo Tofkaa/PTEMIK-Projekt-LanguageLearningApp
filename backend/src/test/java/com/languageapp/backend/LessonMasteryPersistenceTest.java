@@ -85,6 +85,19 @@ class LessonMasteryPersistenceTest {
         assertEquals(response.getResultId(),repeated.getResultId()); assertEquals(30,repeated.getXpEarned());
         assertEquals(30,users.findById(f.userId()).orElseThrow().getXp());
     }
+    @Test void ordinaryLessonRecordsServerTimeAndIgnoresClientDuration() {
+        Fixture f = fixture();
+        var start = lessons.startAttempt(f.lessonId(), f.email(), null, null);
+        var submitted = answers(start, false);
+        submitted.setTimeTakenSeconds(999999);
+        var response = evaluation.evaluateLesson(f.userId(), f.lessonId(), null, submitted);
+        assertTrue(response.getTimeTakenSeconds() >= 0);
+        assertTrue(response.getTimeTakenSeconds() < 120);
+        assertEquals(response.getTimeTakenSeconds(), results.findByUserUserId(f.userId()).getFirst().getTimeTaken());
+        submitted.setTimeTakenSeconds(0);
+        assertEquals(response.getTimeTakenSeconds(),
+                evaluation.evaluateLesson(f.userId(), f.lessonId(), null, submitted).getTimeTakenSeconds());
+    }
     @Test void imperfectManualReplayCountsForMasteryButNeverForAdaptiveHistory() {
         Fixture f=fixture(); var start=lessons.startAttempt(f.lessonId(),f.email(),null,"EASY");
         var response=evaluation.evaluateLesson(f.userId(),f.lessonId(),null,answers(start,true));

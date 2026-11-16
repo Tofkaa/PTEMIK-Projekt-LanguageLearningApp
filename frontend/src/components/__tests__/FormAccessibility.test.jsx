@@ -68,7 +68,7 @@ describe('form and classroom accessibility', () => {
         expect(await screen.findByRole('combobox', { name: 'Jogosultság: Admin (admin@example.test)' })).toBeDisabled();
         expect(screen.getByRole('combobox', { name: 'Jogosultság: Diák (student@example.test)' })).toBeEnabled();
         expect(screen.getByRole('button', { name: 'Felfüggesztés: Diák (student@example.test)' })).toBeEnabled();
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Felhasználók keresése név vagy e-mail alapján' }), { target: { value: 'student@' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Felhasználók keresése név, e-mail vagy teljes UUID alapján' }), { target: { value: 'student@' } });
         expect(screen.queryByRole('combobox', { name: /Jogosultság: Admin/ })).not.toBeInTheDocument();
         expect(adminApi.updateUserRole).not.toHaveBeenCalled();
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();

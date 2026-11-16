@@ -21,7 +21,7 @@ public final class ListViews {
     public record LessonRow(UUID lessonId, String title, Integer orderIndex, boolean active) { }
     public record ExerciseRow(UUID exerciseId, String type, String difficulty, String question,
             String questionLang, JsonNode questionParts, boolean active) { }
-    public record VocabularyRow(UUID vocabularyId, String word, String translation, Integer srsLevel,
+    public record VocabularyRow(UUID vocabularyId, String word, String translation, java.util.List<String> acceptedMeanings, Integer srsLevel,
             String nextPracticeAt, Boolean mastered,Boolean manuallyAdded,Boolean personalMeaning,Long version,Boolean suspended) { }
     public record ChallengeRow(UUID challengeId, UUID lessonId, String challengerName, String opponentName,
             String lessonTitle, String difficulty, ChallengeStatus status,

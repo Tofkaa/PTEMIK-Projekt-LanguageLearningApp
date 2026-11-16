@@ -25,9 +25,12 @@ public class DynamicPracticeAttempt {
 
     public record Question(UUID vocabularyId, DynamicExerciseDTO exercise, String expectedAnswer,
                            Boolean personalMeaning, Long contentVersion, List<MatchingCard> matchingCards,
-                           WordMatching.Progress matchingProgress) {
+                           WordMatching.Progress matchingProgress, List<String> acceptedAnswers) {
         public Question(UUID id, DynamicExerciseDTO exercise, String answer, Boolean personalMeaning, Long contentVersion) {
-            this(id, exercise, answer, personalMeaning, contentVersion, null, null);
+            this(id, exercise, answer, personalMeaning, contentVersion, null, null, null);
+        }
+        public Question(UUID id, DynamicExerciseDTO exercise, String answer, Boolean personalMeaning, Long contentVersion, List<String> alternatives) {
+            this(id, exercise, answer, personalMeaning, contentVersion, null, null, alternatives);
         }
         public Question(UUID id,DynamicExerciseDTO exercise,String answer){this(id,exercise,answer,null,null);}
         @com.fasterxml.jackson.annotation.JsonIgnore
@@ -36,7 +39,7 @@ public class DynamicPracticeAttempt {
             return isMatching() ? matchingCards : List.of(new MatchingCard(null, vocabularyId, Boolean.TRUE.equals(personalMeaning), contentVersion));
         }
         public Question withMatchingProgress(WordMatching.Progress progress) {
-            return new Question(vocabularyId, exercise, expectedAnswer, personalMeaning, contentVersion, matchingCards, progress);
+            return new Question(vocabularyId, exercise, expectedAnswer, personalMeaning, contentVersion, matchingCards, progress, acceptedAnswers);
         }
     }
 }

@@ -14,7 +14,17 @@ it('saves a manually entered meaning without making a dictionary call', async ()
     render(<PersonalVocabularyEditor courseId="course" onSaved={saved} onClose={vi.fn()} />);
     fill(); fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
     await waitFor(() => expect(saved).toHaveBeenCalled());
-    expect(api.post).toHaveBeenCalledExactlyOnceWith('/vocabulary/cards', { courseId: 'course', word: 'apple', translation: 'alma', version: undefined });
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/vocabulary/cards', { courseId: 'course', word: 'apple', translation: 'alma', acceptedMeanings: [], version: undefined });
+});
+it('saves additional personal meanings on the owned card', async () => {
+    const saved = vi.fn(); api.post.mockResolvedValue({ data: { existing: false, personalMeaning: true } });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={saved} onClose={vi.fn()} />);
+    fill(); fireEvent.click(screen.getByRole('button', { name: 'Saját jelentés hozzáadása' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Saját alternatív jelentés 1' }), { target: { value: 'gyümölcs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/vocabulary/cards', {
+        courseId: 'course', word: 'apple', translation: 'alma', acceptedMeanings: ['gyümölcs'], version: undefined,
+    }));
 });
 it('distinguishes cache-only suggestions from explicitly requested external help', async () => {
     api.post.mockResolvedValueOnce({ data: {} }).mockResolvedValueOnce({ data: { translation: 'alma' } });

@@ -23,7 +23,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @EnabledIfEnvironmentVariable(named="DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_dynamic_courses_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","spring.datasource.hikari.maximum-pool-size=2","spring.datasource.hikari.connection-timeout=1000","jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
+@SpringBootTest(properties={"spring.datasource.url=${DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","spring.datasource.hikari.maximum-pool-size=2","spring.datasource.hikari.connection-timeout=1000","app.support.contact-email=help@example.test","jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class DynamicCourseWorkflowPersistenceTest {
     @Autowired org.springframework.web.context.WebApplicationContext context;
     @Autowired com.languageapp.backend.security.RefreshTokenService sessions;
@@ -34,6 +34,7 @@ class DynamicCourseWorkflowPersistenceTest {
     @Autowired AdminDictionaryStore dictionaryAdmin;
     @Autowired AdminDictionaryService dictionaryAdminService;
     @Autowired DynamicPracticeService dynamicPractice;
+    @Autowired UserReportService userReports;
     @Autowired PersonalVocabularyService personalCards;
     @Autowired ListReadService lists;
     @Autowired SharedDictionaryStore dictionaryStore;
@@ -62,6 +63,21 @@ class DynamicCourseWorkflowPersistenceTest {
     UUID course(String language){return tx.execute(s->{var c=new Course();c.setLanguageCode(language);c.setLanguageName("Test");em.persist(c);em.flush();return c.getCourseId();});}
     User account(UUID course){return tx.execute(s->{var u=new User();u.setEmail(UUID.randomUUID()+"@example.test");u.setName("Learner");u.setVerified(true);u.setActiveCourse(em.getReference(Course.class,course));em.persist(u);em.flush();return u;});}
     UUID shared(String language,String word){return jdbc.queryForObject("select translation_id from dictionary_translations where source_language=? and word_key=?",UUID.class,language,word);}
+    @Test void adminCanEditOnlyTranslationAlternativesWithConflictAndAudit() {
+        UUID courseId=course("en"),exerciseId=tx.execute(status->{
+            var topic=new LessonTopic();topic.setCourse(em.getReference(Course.class,courseId));topic.setName("Alternatív válaszok");em.persist(topic);
+            var lesson=new Lesson();lesson.setTopic(topic);lesson.setTitle("Fordítás");lesson.setLanguage("en");em.persist(lesson);
+            var exercise=new Exercise();exercise.setLesson(lesson);exercise.setType("TRANSLATION");exercise.setDifficulty("EASY");
+            exercise.setContent(Map.of("question","Fordítsd le: alma","questionLang","hu","answerLang","en"));
+            exercise.setCorrectAnswer(Map.of("answer","apple"));em.persist(exercise);em.flush();return exercise.getExerciseId();
+        });
+        String admin=actor();
+        var saved=audit.updateTranslationAnswers(exerciseId,new AdminService.TranslationAnswers("apple",List.of(),List.of("an apple")),admin);
+        assertEquals(List.of("an apple"),saved.correctAnswer().get("acceptedAnswers"));
+        assertThrows(ConflictException.class,()->audit.updateTranslationAnswers(exerciseId,new AdminService.TranslationAnswers("apple",List.of(),List.of("the apple")),admin));
+        assertThrows(BadRequestException.class,()->audit.updateTranslationAnswers(exerciseId,new AdminService.TranslationAnswers("apple",List.of("an apple"),List.of("APPLE")),admin));
+        assertEquals(1,jdbc.queryForObject("select count(*) from audit_events where object_type='EXERCISE' and object_id=? and action='EXERCISE_ANSWERS_UPDATED'",Integer.class,exerciseId));
+    }
     @Test void storedSuggestionReusesOwnedLegacyCardWithoutSharedCacheOrProviderCall() {
         UUID course = course("en");
         var user = account(course);
@@ -130,6 +146,66 @@ class DynamicCourseWorkflowPersistenceTest {
         verifyNoInteractions(provider);
     }
     AdminDictionaryStore.Mutation mutation(long version,String value){return new AdminDictionaryStore.Mutation(version,value,"Hibabejelentés alapján javítva");}
+    @Test void userReportsStayPrivateAndAdminUpdatesAreVersionedAndAudited() {
+        UUID course=course("t"+UUID.randomUUID().toString().substring(0,7));var owner=account(course);var stranger=account(course);String admin=actor();
+        long openBefore=userReports.openCount(admin);
+        assertEquals("help@example.test",userReports.contact().email());
+        var saved=userReports.create(owner.getEmail(),new UserReportService.Create("BUG","Hibás gomb","A mentés után üres képernyő látszik.",true));
+        assertEquals("LA-"+saved.reportId(),saved.reference());assertEquals("LanguageApp bejelentés ["+saved.reference()+"]",saved.emailSubject());
+        assertEquals("DUE",saved.status());assertTrue(saved.emailExpected());
+        assertEquals(1,userReports.mine(owner.getEmail(),com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"DESC")).items().size());
+        assertThrows(BadRequestException.class,()->userReports.create(stranger.getEmail(),new UserReportService.Create("BUG"," ","Leírás",false)));
+        assertThrows(BadRequestException.class,()->userReports.create(stranger.getEmail(),new UserReportService.Create(null,"Cím","Leírás",false)));
+        assertThrows(TooManyRequestsException.class,()->userReports.create(owner.getEmail(),new UserReportService.Create("OTHER","Újabb","Második",false)));
+        assertTrue(userReports.mine(stranger.getEmail(),com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"DESC")).items().isEmpty());
+        assertThrows(ResourceNotFoundException.class,()->userReports.mine(stranger.getEmail(),saved.reportId()));
+        assertEquals(1,userReports.adminList(admin,com.languageapp.backend.dto.request.ListQuery.of(Map.of("q",saved.reference()),"DESC"),"BUG").items().size());
+        assertEquals(openBefore+1,userReports.openCount(admin));
+        assertThrows(ForbiddenException.class,()->userReports.adminGet(stranger.getEmail(),saved.reportId()));
+        var updated=userReports.update(admin,saved.reportId(),new UserReportService.Update(saved.version(),"IN_PROGRESS",true));
+        assertNotNull(updated.emailReceivedAt());assertEquals(1,updated.version());
+        assertThrows(ConflictException.class,()->userReports.update(admin,saved.reportId(),new UserReportService.Update(saved.version(),"DONE",true)));
+        assertEquals(1,userReports.export(owner.getUserId()).size());
+        assertEquals(2,jdbc.queryForObject("select count(*) from audit_events where object_type='USER_REPORT' and object_id=?",Integer.class,saved.reportId()));
+        userReports.update(admin,saved.reportId(),new UserReportService.Update(updated.version(),"DONE",true));
+        assertEquals(openBefore,userReports.openCount(admin));
+        userReports.erase(owner.getUserId());assertTrue(userReports.export(owner.getUserId()).isEmpty());
+    }
+    @Test void reportHttpBoundaryRejectsAnonymousAndNonAdminAccess() throws Exception {
+        UUID course=course("t"+UUID.randomUUID().toString().substring(0,7));var owner=account(course);var stranger=account(course);String admin=actor();
+        var saved=userReports.create(owner.getEmail(),new UserReportService.Create("OTHER","Ellenőrzés","Tesztbejelentés",false));
+        assertThrows(BadRequestException.class,()->userReports.update(admin,saved.reportId(),new UserReportService.Update(0,null,false)));
+        assertThrows(BadRequestException.class,()->userReports.update(admin,saved.reportId(),new UserReportService.Update(0,"DUE",true)));
+        var mvc=org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
+                .apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        var student=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(stranger.getEmail()).roles("STUDENT");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/reports"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/reports").with(student))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/reports/"+saved.reportId()).with(student))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNotFound());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/reports/"+saved.reportId()).with(student)
+                .contentType("application/json").content("{\"version\":0,\"status\":\"DONE\",\"emailReceived\":false}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/reports/"+saved.reportId())
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(admin).roles("ADMIN")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+    }
+    @Test void approvedSharedAlternativesKeepSrsAndCanonicalizeManualCards() {
+        String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var owner=account(course);var other=account(course);String admin=actor();
+        var original=vocabulary.lookupAndSaveWord(owner.getEmail(),"apple","LESSON",course);
+        var before=words.findById(original.getVocabularyId()).orElseThrow();UUID id=shared(language,"apple");var state=dictionaryAdmin.get(id,admin);
+        var saved=dictionaryAdmin.save(id,new AdminDictionaryStore.Mutation(state.version(),state.translation(),List.of("alma","gyümölcs"),"Elfogadott jelentések jóváhagyása"),admin);
+        assertEquals(List.of("alma","gyümölcs"),saved.acceptedMeanings());
+        var after=words.findById(original.getVocabularyId()).orElseThrow();assertEquals(before.getSrsLevel(),after.getSrsLevel());assertEquals(before.getNextPracticeAt(),after.getNextPracticeAt());
+        assertTrue(after.getContentVersion()>before.getContentVersion());
+        var manual=personalCards.create(other.getEmail(),new PersonalVocabularyService.Save(course,"apple","gyümölcs",null));
+        assertFalse(manual.personalMeaning());assertEquals(state.translation(),manual.translation());
+        assertEquals(List.of("alma","gyümölcs"),lists.vocabulary(other.getEmail(),course,com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"ASC")).items().getFirst().acceptedMeanings());
+        assertThrows(BadRequestException.class,()->dictionaryAdmin.save(id,new AdminDictionaryStore.Mutation(saved.version(),"alma",List.of("ALMA"),"Duplikáció"),admin));
+        assertEquals(List.of("alma","gyümölcs"),dictionaryAdmin.get(id,admin).acceptedMeanings());
+    }
     @Test void sharedCorrectionUpdatesOnlyLinkedCommonCardsAcrossCoursesAndKeepsSrs(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);UUID a=course(language),b=course(language);var first=account(a);var second=account(b);var own=account(a);var legacy=account(a);String admin=actor();
         var x=vocabulary.lookupAndSaveWord(first.getEmail(),"apple","LESSON",a);var y=vocabulary.lookupAndSaveWord(second.getEmail(),"apple","LESSON",b);
@@ -275,6 +351,30 @@ class DynamicCourseWorkflowPersistenceTest {
                 .withUsername(email).password("").roles("ADMIN").build(), session.id());
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
                 .apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity()).build();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/filter-options"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/filter-options")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                                .user("student@example.test").roles("STUDENT")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/filter-options")
+                        .header("Authorization", token))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.actorSystem[?(@ == 'TEST_PROCESS')]").exists())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.action[?(@ == 'AUDIT_TEST_CHANGE')]").exists())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.objectType[?(@ == 'COURSE')]").exists());
+        for (int index = 0; index < 101; index++) {
+            jdbc.update("insert into audit_events(actor_system, action, object_type, outcome) values (?, 'AUDIT_OPTION_TEST', 'COURSE', 'SUCCEEDED')",
+                    "SYSTEM_%03d".formatted(index));
+        }
+        jdbc.update("insert into audit_events(actor_system, action, object_type, outcome) values ('', 'AUDIT_OPTION_TEST', 'COURSE', 'SUCCEEDED')");
+        jdbc.update("insert into audit_events(actor_system, action, object_type, outcome) values ('SYSTEM_000', 'AUDIT_OPTION_TEST', 'COURSE', 'SUCCEEDED')");
+        var readOptions = new AuditReadService(cursorLists, namedJdbc, json, users, auditTrail, "");
+        var options = readOptions.filterOptions();
+        assertEquals(100, options.actorSystem().size());
+        assertEquals(options.actorSystem().stream().sorted().toList(), options.actorSystem());
+        assertFalse(options.actorSystem().contains(""));
+        assertEquals(1, readOptions.events(Map.of("actorSystem", "SYSTEM_100")).items().size());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/audit/events")
                         .header("Authorization", token).param("actorId", admin.toString()).param("objectId", object.toString()))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())

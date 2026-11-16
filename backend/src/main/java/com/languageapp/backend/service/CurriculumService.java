@@ -223,7 +223,7 @@ public class CurriculumService {
         var content = request.getContent();
         if (content == null) throw new BadRequestException("A feladat content mezője kötelező.");
         requireLanguage(content.get("questionLang"));
-        requireLanguage(content.get("answerLang"));
+        if (!"IMAGE_SELECT".equals(request.getType())) requireLanguage(content.get("answerLang"));
         if (content.get("hint") instanceof String hint && !hint.isBlank()) {
             if (!"hu-to-target".equals(content.get("hintDirection")) || !content.containsKey("hintParts")) {
                 throw new BadRequestException("Tipphez hintDirection: hu-to-target és nyelvjelölt hintParts szükséges.");
@@ -278,6 +278,8 @@ public class CurriculumService {
             if(option instanceof String text)com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
         if(exercise.getCorrectAnswer().get("answer") instanceof String text)
             com.languageapp.backend.validation.CourseSettingsRules.requireLatin(text);
+        if(exercise.getCorrectAnswer().get("acceptedAnswers") instanceof List<?> accepted)
+            for(var value:accepted) com.languageapp.backend.validation.CourseSettingsRules.requireLatin((String)value);
     }
     private void requireCourseLanguage(Object value,String target) {
         com.languageapp.backend.validation.CurriculumRules.language(value);

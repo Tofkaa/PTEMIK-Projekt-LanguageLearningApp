@@ -8,6 +8,18 @@
     ],
     "mail_outbox.mail_outbox_kind_check": [
       "CHECK (((kind)::text = ANY (ARRAY[('VERIFICATION'::character varying)::text, ('PASSWORD_RESET'::character varying)::text, ('ACCOUNT_DELETION'::character varying)::text, ('EMAIL_CHANGE_OTP'::character varying)::text, ('EMAIL_CHANGE_NOTICE'::character varying)::text, ('OAUTH_LINK_OTP'::character varying)::text, ('OAUTH_LINK_NOTICE'::character varying)::text, ('TOTP_NOTICE'::character varying)::text])))"
+    ],
+    "reward_accounts.reward_accounts_biography_visibility_check": [
+      "CHECK (((biography_visibility)::text = ANY (ARRAY[('HIDDEN'::character varying)::text, ('FRIENDS'::character varying)::text, ('PROFILE'::character varying)::text])))"
+    ],
+    "reward_catalog.reward_catalog_check": [
+      "CHECK (\nCASE kind\n    WHEN 'BIOGRAPHY'::text THEN ((color IS NULL) AND (accent IS NULL) AND (pattern IS NULL))\n    ELSE ((color IS NOT NULL) AND ((color)::text ~ '^#[0-9a-fA-F]{6}$'::text) AND (accent IS NOT NULL) AND ((accent)::text ~ '^#[0-9a-fA-F]{6}$'::text) AND (pattern IS NOT NULL) AND ((((kind)::text = 'FRAME'::text) AND ((pattern)::text = ANY (ARRAY[('SOLID'::character varying)::text, ('BOTANICAL'::character varying)::text, ('STARS'::character varying)::text]))) OR (((kind)::text = 'BACKGROUND'::text) AND ((pattern)::text = ANY (ARRAY[('SOLID'::character varying)::text, ('PAPER'::character varying)::text, ('WAVES'::character varying)::text, ('STARS'::character varying)::text])))))\nEND)"
+    ],
+    "reward_catalog.reward_catalog_kind_check": [
+      "CHECK (((kind)::text = ANY (ARRAY[('FRAME'::character varying)::text, ('BACKGROUND'::character varying)::text, ('BIOGRAPHY'::character varying)::text])))"
+    ],
+    "reward_equipment.reward_equipment_kind_check": [
+      "CHECK (((kind)::text = ANY (ARRAY[('FRAME'::character varying)::text, ('BACKGROUND'::character varying)::text])))"
     ]
   }
 }

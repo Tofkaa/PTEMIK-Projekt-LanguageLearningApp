@@ -14,7 +14,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications }) }));
 vi.mock('../../services/adminApi', () => ({ adminApi: {
     getAllUsers: vi.fn(), updateUserRole: vi.fn(), toggleUserStatus: vi.fn(), getSystemLogs: vi.fn(),
-    getAuditEvents: vi.fn(), getAuditExportAccess: vi.fn(),
+    getAuditEvents: vi.fn(), getAuditFilterOptions: vi.fn(), getAuditExportAccess: vi.fn(),
     getAllTopics: vi.fn(), getAllAchievements: vi.fn(), getAllClassrooms: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
@@ -36,6 +36,7 @@ beforeEach(() => {
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
     adminApi.getAuditEvents.mockResolvedValue({ data: { items: [] } });
+    adminApi.getAuditFilterOptions.mockResolvedValue({ data: {} });
     adminApi.getAuditExportAccess.mockResolvedValue({ data: { allowed: false } });
     adminApi.getAllTopics.mockResolvedValue({ data: [] });
     adminApi.getAllAchievements.mockResolvedValue({ data: [] });
@@ -218,7 +219,7 @@ describe('admin user operations preserve the working context', () => {
 
     it('announces filtered counts without moving focus and exposes named table relationships', async () => {
         render(<UserManagement />);
-        const search = await screen.findByRole('searchbox', { name: 'Felhasználók keresése név vagy e-mail alapján' });
+        const search = await screen.findByRole('searchbox', { name: 'Felhasználók keresése név, e-mail vagy teljes UUID alapján' });
         const table = screen.getByRole('table', { name: 'Felhasználók, fiókstátuszok és jogosultságok kezelése' });
         expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
         within(table).getAllByRole('columnheader').forEach(header => expect(header).toHaveAttribute('scope', 'col'));
@@ -244,7 +245,7 @@ describe('community background updates and log semantics', () => {
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
+        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Bejelentések', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {

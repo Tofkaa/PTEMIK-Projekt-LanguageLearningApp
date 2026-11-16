@@ -61,6 +61,7 @@ class TokenTimeTest {
     private void configureJwt(JwtService service) {
         ReflectionTestUtils.setField(service, "secretKey",
                 java.util.Base64.getEncoder().encodeToString(new byte[32]));
-        ReflectionTestUtils.setField(service, "jwtExpiration", 60_000L);
+        ReflectionTestUtils.setField(service, "configuredExpiration", "60000");
+        service.initializeSigningKey();
     }
 }

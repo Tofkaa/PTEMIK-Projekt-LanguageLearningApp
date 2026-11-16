@@ -8,6 +8,7 @@ import WordMatchingExercise from './exercises/WordMatchingExercise';
 import { matchingDescription } from '../utils/wordMatching';
 import MultipleChoiceExercise from './exercises/MultipleChoiceExercise';
 import ImageChoiceExercise from './exercises/ImageChoiceExercise';
+import ImageSelectExercise from './exercises/ImageSelectExercise';
 import LearningFeedback from './LearningFeedback';
 
 /** An answer change handler enables draft editing during review. */
@@ -69,6 +70,8 @@ export default function AssignmentReview({ exercises, answers, onAnswerChange, s
                     {editing.type === 'MULTIPLE_CHOICE' && <MultipleChoiceExercise data={editing.content}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
                     {editing.type === 'IMAGE_CHOICE' && <ImageChoiceExercise exercise={editing}
+                        currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
+                    {editing.type === 'IMAGE_SELECT' && <ImageSelectExercise exercise={editing}
                         currentAnswer={answerFor(editingId)} onAnswer={change} disabled={submitting} />}
                     {editing.type === 'TRANSLATION' && <Form.Group controlId={`${id}-answer`}>
                         <Form.Label id={`${id}-answer-label`} lang="hu">Válaszod</Form.Label>

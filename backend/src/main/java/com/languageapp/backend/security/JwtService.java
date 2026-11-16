@@ -38,11 +38,24 @@ public class JwtService {
     private SecretKey signingKey;
 
     @Value("${jwt.expiration}")
+    private String configuredExpiration;
+
     private long jwtExpiration;
 
     /** Validate once at startup; never include the supplied secret in an exception. */
     @PostConstruct
     void initializeSigningKey() {
+        if (configuredExpiration == null || !configuredExpiration.matches("[0-9]+")) {
+            throw new IllegalStateException("JWT_ACCESS_TOKEN_TTL_MS must be a positive integer in milliseconds.");
+        }
+        try {
+            jwtExpiration = Long.parseLong(configuredExpiration);
+        } catch (NumberFormatException invalid) {
+            throw new IllegalStateException("JWT_ACCESS_TOKEN_TTL_MS must be a positive integer in milliseconds.");
+        }
+        if (jwtExpiration <= 0) {
+            throw new IllegalStateException("JWT_ACCESS_TOKEN_TTL_MS must be a positive integer in milliseconds.");
+        }
         if (secretKey == null || secretKey.isBlank()) {
             throw new IllegalStateException("JWT_SECRET is required: provide a Base64-encoded random key of at least 32 bytes.");
         }

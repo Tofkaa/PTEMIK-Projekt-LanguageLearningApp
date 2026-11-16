@@ -70,6 +70,28 @@ class ListPagingPersistenceTest {
         person(prefix+" aaa",Role.STUDENT);
         var page=lists.users(q(null,25,"%_!","INACTIVE","DESC"));assertEquals(1,page.items().size());assertEquals(u.getUserId().toString(),field(page.items().getFirst(),"userId"));
     }
+    @Test void adminListsFindFullUuidsBeyondTextSearchWithoutChangingParentScope(){
+        var f=fixture();
+        UUID topic=UUID.randomUUID(),lesson=UUID.randomUUID(),exercise=UUID.randomUUID();
+        UUID logId=UUID.randomUUID();
+        jdbc.update("insert into admin_logs(log_id,admin_id,target_user_id,action_type,details,logged_at) values(?,?,?,'UUID_SEARCH','{}',current_timestamp)",
+                logId,f.teacher.getUserId(),f.student.getUserId());
+        jdbc.update("insert into lesson_topics(topic_id,course_id,name,is_active) values(?,?,?,true)",topic,f.course,"UUID topic");
+        jdbc.update("insert into lessons(lesson_id,topic_id,title,order_index,is_active) values(?,?,?,1,true)",lesson,topic,"UUID lesson");
+        jdbc.update("insert into exercises(exercise_id,lesson_id,difficulty,type,content,correct_answer,is_active) values(?,?,'EASY','MULTIPLE_CHOICE','{\"question\":\"UUID question\"}','{\"answer\":\"a\"}',true)",exercise,lesson);
+        assertEquals(f.student.getUserId().toString(),field(lists.users(q(null,25,f.student.getUserId().toString(),"ALL","ASC")).items().getFirst(),"userId"));
+        assertEquals(f.room.toString(),field(lists.classrooms(q(null,25,f.room.toString(),"ALL","ASC")).items().getFirst(),"classroomId"));
+        assertEquals(f.room.toString(),field(lists.classrooms(q(null,25,f.teacher.getUserId().toString(),"ALL","ASC")).items().getFirst(),"classroomId"));
+        assertEquals(f.course.toString(),field(lists.adminCourses(q(null,25,f.course.toString(),"ALL","ASC")).items().getFirst(),"courseId"));
+        assertEquals(topic.toString(),field(lists.topics(q(null,25,topic.toString(),"ALL","ASC")).items().getFirst(),"topicId"));
+        assertEquals(topic.toString(),field(lists.topics(q(null,25,f.course.toString(),"ALL","ASC")).items().getFirst(),"topicId"));
+        assertEquals(lesson.toString(),field(lists.lessons(topic,q(null,25,lesson.toString(),"ALL","ASC")).items().getFirst(),"lessonId"));
+        assertEquals(exercise.toString(),field(lists.exercises(lesson,q(null,25,exercise.toString(),"ALL","ASC")).items().getFirst(),"exerciseId"));
+        assertEquals(logId.toString(),field(lists.logs(q(null,25,logId.toString(),"ALL","DESC")).items().getFirst(),"logId"));
+        assertEquals(logId.toString(),field(lists.logs(q(null,25,f.student.getUserId().toString(),"ALL","DESC")).items().getFirst(),"logId"));
+        assertTrue(lists.lessons(UUID.randomUUID(),q(null,25,lesson.toString(),"ALL","ASC")).items().isEmpty());
+        assertTrue(lists.users(q(null,25,f.student.getUserId().toString().substring(0,8),"ALL","ASC")).items().isEmpty());
+    }
     @Test void cursorsAreQueryBoundAndValidateTheirShapeAndTypedPositions(){
         for(int i=0;i<3;i++)person(prefix+i,Role.STUDENT);
         String cursor=lists.users(q(null)).nextCursor();

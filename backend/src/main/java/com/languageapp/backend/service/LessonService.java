@@ -294,6 +294,7 @@ public class LessonService {
         String hash = null;
 
         if (localPracticeFeedback && exercise.getAudioUrl() == null && !"TRANSLATION".equals(exercise.getType()) &&
+                !"IMAGE_SELECT".equals(exercise.getType()) &&
                 !WordMatching.TYPE.equals(exercise.getType()) &&
                 exercise.getCorrectAnswer() != null &&
                 exercise.getCorrectAnswer().containsKey("answer")) {

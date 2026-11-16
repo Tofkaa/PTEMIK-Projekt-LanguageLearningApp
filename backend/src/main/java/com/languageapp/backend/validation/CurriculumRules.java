@@ -7,8 +7,12 @@ import java.util.*;
 /** Schema checks for the exercise types implemented by the learning UI. */
 public final class CurriculumRules {
     public static final int MAX_ITEMS = 1000;
-    private static final Set<String> TYPES = Set.of("TRANSLATION", "MULTIPLE_CHOICE", "WORD_BANK", "IMAGE_CHOICE", WordMatching.TYPE);
+    private static final Set<String> TYPES = Set.of("TRANSLATION", "MULTIPLE_CHOICE", "WORD_BANK", "IMAGE_CHOICE", "IMAGE_SELECT", WordMatching.TYPE);
     private static final Set<String> LEVELS = Set.of("EASY", "MEDIUM", "HARD");
+    private static final Set<String> IMAGE_HOSTS = Set.of("res.cloudinary.com", "cdn.discordapp.com",
+            "lh3.googleusercontent.com", "lh4.googleusercontent.com", "lh5.googleusercontent.com",
+            "lh6.googleusercontent.com", "placehold.co", "upload.wikimedia.org",
+            "assets-global.website-files.com");
     private CurriculumRules() { }
     public static void list(List<?> items, int maximum) {
         if (items == null || items.size() > maximum || items.stream().anyMatch(Objects::isNull))
@@ -36,13 +40,32 @@ public final class CurriculumRules {
         AudioRules.validate(exercise);
         text(content.get("question"),AnswerLimits.MAX_CHARACTERS,"question");
         optional(exercise.getImageUrl(),4096,"imageUrl");
+        if (solution.containsKey("acceptedAnswers") && !"TRANSLATION".equals(exercise.getType()))
+            fail("Alternatív válasz csak fordítási feladathoz adható meg.");
         if (WordMatching.TYPE.equals(exercise.getType())) {
             WordMatching.authored(solution.get("pairs"));
+            return;
+        }
+        if ("IMAGE_SELECT".equals(exercise.getType())) {
+            imageSelection(content, solution);
             return;
         }
         String answer=text(solution.get("answer"),AnswerLimits.MAX_CHARACTERS,"correctAnswer.answer");
         String normalized=AnswerText.normalize(answer);
         if (normalized.isEmpty()) fail("A mintamegoldás nem állhat csak írásjelekből vagy szóközökből.");
+        if (solution.containsKey("acceptedAnswers")) {
+            if (!"TRANSLATION".equals(exercise.getType()) || !(solution.get("acceptedAnswers") instanceof List<?> alternatives)
+                    || alternatives.size() > 10) {
+                fail("Elfogadott alternatív válasz csak fordításhoz, legfeljebb tíz elemként adható meg.");
+                return;
+            }
+            Set<String> seen = new HashSet<>();
+            seen.add(normalized);
+            for (Object alternative : alternatives) {
+                String value = AnswerText.normalize(text(alternative, AnswerLimits.MAX_CHARACTERS, "correctAnswer.acceptedAnswers"));
+                if (value.isEmpty() || !seen.add(value)) fail("Üres vagy ismétlődő alternatív válasz.");
+            }
+        }
         if (!"TRANSLATION".equals(exercise.getType())) {
             if (!(content.get("options") instanceof List<?> options)) { fail("A feladathoz options lista szükséges."); return; }
             int minimum="WORD_BANK".equals(exercise.getType())?1:2;
@@ -64,6 +87,38 @@ public final class CurriculumRules {
                 if(!normalizedOptions.contains(normalized)) fail("A helyes válasz nem szerepel a válaszlehetőségek között.");
             }
         }
+    }
+    private static void imageSelection(Map<String,Object> content, Map<String,Object> solution) {
+        if (!(content.get("imageOptions") instanceof List<?> options)) {
+            fail("A képkiválasztáshoz pontosan négy kép szükséges.");
+            return;
+        }
+        if (options.size() != 4) fail("A képkiválasztáshoz pontosan négy kép szükséges.");
+        Set<String> ids = new HashSet<>();
+        Set<String> urls = new HashSet<>();
+        for (Object option : options) {
+            if (!(option instanceof Map<?,?> image)) { fail("Érvénytelen képkártya."); return; }
+            if (image.size() != 3 || !image.keySet().containsAll(Set.of("id","url","alt")))
+                fail("A képkártyához id, url és alt szükséges.");
+            String id = text(image.get("id"),32,"imageOptions.id");
+            if (!id.matches("[1-4]")) fail("A képkártya azonosítója 1 és 4 között lehet.");
+            String url = text(image.get("url"),4096,"imageOptions.url");
+            if (!imageUrl(url)) fail("A képkártya képforrása nem támogatott.");
+            text(image.get("alt"),500,"imageOptions.alt");
+            if (!ids.add(id) || !urls.add(url)) fail("Ismétlődő képkártya vagy kép.");
+        }
+        if (!ids.equals(Set.of("1","2","3","4"))) fail("A négy képkártya azonosítója 1, 2, 3 és 4 legyen.");
+        if (!(solution.get("answer") instanceof String answer) || !ids.contains(answer))
+            fail("A helyes képkártya azonosítója hiányzik vagy érvénytelen.");
+    }
+    private static boolean imageUrl(String value) {
+        if (value.chars().anyMatch(c -> c <= 32 || c == 127 || c == '\\')) return false;
+        if (value.startsWith("/") && !value.startsWith("//")) return true;
+        try {
+            var url = java.net.URI.create(value);
+            return "https".equals(url.getScheme()) && url.getRawUserInfo() == null && url.getPort() == -1
+                    && url.getHost() != null && IMAGE_HOSTS.contains(url.getHost()) && url.getRawFragment() == null;
+        } catch (IllegalArgumentException invalid) { return false; }
     }
     public static void language(Object value) {
         String tag=text(value,64,"lang");

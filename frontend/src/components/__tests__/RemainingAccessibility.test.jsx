@@ -45,6 +45,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('remaining admin operations', () => {
+    it('finds an achievement by its full UUID while retaining name search', async () => {
+        adminApi.getAllAchievements.mockResolvedValue({ data: [
+            { achievementId: '11eb8d06-2316-4f7e-91ea-93e30c4b3e02', name: 'Első lecke', active: true },
+            { achievementId: '65fb2df2-1738-40ed-bf34-ebfa89b9df1f', name: 'Második lecke', active: true },
+        ] });
+        render(<AchievementManager />);
+        await screen.findByRole('button', { name: 'Felfüggesztés: Első lecke' });
+        const search = screen.getByRole('searchbox', { name: 'Keresés név vagy teljes UUID szerint' });
+        fireEvent.change(search, { target: { value: '11EB8D06-2316-4F7E-91EA-93E30C4B3E02' } });
+        expect(screen.getByRole('button', { name: 'Felfüggesztés: Első lecke' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Felfüggesztés: Második lecke' })).not.toBeInTheDocument();
+        fireEvent.change(search, { target: { value: 'Második' } });
+        expect(screen.getByRole('button', { name: 'Felfüggesztés: Második lecke' })).toBeInTheDocument();
+    });
     it('labels achievement imports and preserves focus during a single status update', async () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
         let finish;

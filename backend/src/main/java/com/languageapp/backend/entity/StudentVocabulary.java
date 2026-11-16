@@ -2,11 +2,14 @@ package com.languageapp.backend.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Entity representing a vocabulary word saved by a student.
@@ -46,6 +49,10 @@ public class StudentVocabulary {
      */
     @Column(nullable = false, length = 200)
     private String translation;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "personal_accepted_meanings", columnDefinition = "jsonb", nullable = false)
+    private List<String> personalAcceptedMeanings = List.of();
 
     @Column(name = "shared_translation_id")
     private UUID sharedTranslationId;

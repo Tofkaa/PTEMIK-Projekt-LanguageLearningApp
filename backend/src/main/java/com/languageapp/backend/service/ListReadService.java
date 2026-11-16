@@ -29,15 +29,28 @@ public class ListReadService {
     private String search(String... columns) {
         return "(" + Arrays.stream(columns).map(c->"lower(coalesce("+c+",'')) like :q escape '!' ").collect(java.util.stream.Collectors.joining(" or ")) + ")";
     }
+    private String searchWithIds(ListQuery query, Map<String,Object> parameters, String textSearch, String... idColumns) {
+        UUID id;
+        try {
+            id = UUID.fromString(query.q());
+            if (!id.toString().equalsIgnoreCase(query.q())) return textSearch;
+        } catch (IllegalArgumentException invalid) {
+            return textSearch;
+        }
+        parameters.put("searchId", id);
+        return "(" + Arrays.stream(idColumns)
+                .map(column -> column + "=:searchId").collect(java.util.stream.Collectors.joining(" or ")) + ")";
+    }
     private String active(String column,ListQuery q) {
         q.states("ALL","ACTIVE","INACTIVE");
         return " and (:state='ALL' or "+column+"=(:state='ACTIVE'))";
     }
     public CursorPage<UserRow> users(ListQuery q) {
-        return read("users u",search("u.name","u.email")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
+        var parameters = args(q);
+        return read("users u",searchWithIds(q,parameters,search("u.name","u.email"),"u.user_id")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
                 "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role,"
                         + "'verified',u.is_verified,'totpEnabled',exists(select 1 from totp_factors f where f.user_id=u.user_id)",
-                args(q),q,UserRow.class);
+                parameters,q,UserRow.class);
     }
     public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail) {
         q.states("ALL");
@@ -51,35 +64,39 @@ public class ListReadService {
     }
     public CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> adminCourses(ListQuery q) {
         q.states("ALL","DRAFT","PUBLISHED","ARCHIVED","DISABLED");
-        return read("courses c",search("c.title","c.language_name","c.language_code")+" and (:state='ALL' or c.status=:state)",
+        var parameters = args(q);
+        return read("courses c",searchWithIds(q,parameters,search("c.title","c.language_name","c.language_code"),"c.course_id")+" and (:state='ALL' or c.status=:state)",
                 "c.course_id","case when c.is_default then '0' else '1' end || lower(c.title)","text",
                 "'courseId',c.course_id,'version',c.row_version,'title',c.title,'languageCode',c.language_code,'languageName',c.language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c.status,'dictionaryEnabled',c.dictionary_enabled,'dictionaryLanguageCode',coalesce(c.dictionary_language_code,c.language_code),'dictionaryProbeWord',c.dictionary_probe_word,'languageLocked',(exists(select 1 from lesson_topics t where t.course_id=c.course_id) or exists(select 1 from course_enrollments e where e.course_id=c.course_id))",
-                args(q),q,com.languageapp.backend.dto.response.CourseAdminResponse.class);
+                parameters,q,com.languageapp.backend.dto.response.CourseAdminResponse.class);
     }
     public CursorPage<LogRow> logs(ListQuery q) {
         q.states("ALL");
-        return read("admin_logs l join users u on u.user_id=l.admin_id",search("u.name","u.email","l.action_type","l.details"),
-                "l.log_id","l.logged_at","timestamptz","'logId',l.log_id,'actionType',l.action_type,'details',l.details,'loggedAt',l.logged_at,'admin',jsonb_build_object('name',u.name,'email',u.email)",args(q),q,LogRow.class);
+        var parameters = args(q);
+        return read("admin_logs l join users u on u.user_id=l.admin_id",searchWithIds(q,parameters,search("u.name","u.email","l.action_type","l.details"),"l.log_id","l.admin_id","l.target_user_id"),
+                "l.log_id","l.logged_at","timestamptz","'logId',l.log_id,'actionType',l.action_type,'details',l.details,'loggedAt',l.logged_at,'admin',jsonb_build_object('name',u.name,'email',u.email)",parameters,q,LogRow.class);
     }
     public CursorPage<ClassroomRow> classrooms(ListQuery q) {
-        return read("classrooms c join users u on u.user_id=c.teacher_id",search("c.name","u.name","u.email","c.invite_code")+active("c.is_active",q),
+        var parameters = args(q);
+        return read("classrooms c join users u on u.user_id=c.teacher_id",searchWithIds(q,parameters,search("c.name","u.name","u.email","c.invite_code"),"c.classroom_id","c.teacher_id")+active("c.is_active",q),
                 "c.classroom_id","lower(c.name)","text",
                 "'classroomId',c.classroom_id,'name',c.name,'description',c.description,'inviteCode',c.invite_code,'createdAt',c.created_at,'active',c.is_active,'teacherName',u.name,'teacherEmail',u.email,"
                         + "'teacherId',u.user_id,'teacherPictureUrl',u.profile_picture_url,'teacherAvailable',u.is_active and u.is_verified and u.role<>'DELETED'",
-                args(q),q,ClassroomRow.class);
+                parameters,q,ClassroomRow.class);
     }
     public CursorPage<TopicRow> topics(ListQuery q) {
-        return read("lesson_topics t join courses c on c.course_id=t.course_id",search("t.name","c.language_code")+active("t.is_active",q),
-                "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseId',c.course_id,'courseName',c.title,'courseCode',c.language_code,'active',t.is_active",args(q),q,TopicRow.class);
+        var parameters = args(q);
+        return read("lesson_topics t join courses c on c.course_id=t.course_id",searchWithIds(q,parameters,search("t.name","c.language_code"),"t.topic_id","t.course_id")+active("t.is_active",q),
+                "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseId',c.course_id,'courseName',c.title,'courseCode',c.language_code,'active',t.is_active",parameters,q,TopicRow.class);
     }
     public CursorPage<LessonRow> lessons(UUID topic,ListQuery q) {
         var args=args(q);args.put("topic",topic);
-        return read("lessons l","l.topic_id=:topic and "+search("l.title")+active("l.is_active",q),"l.lesson_id","coalesce(l.order_index,0)","integer",
+        return read("lessons l","l.topic_id=:topic and "+searchWithIds(q,args,search("l.title"),"l.lesson_id")+active("l.is_active",q),"l.lesson_id","coalesce(l.order_index,0)","integer",
                 "'lessonId',l.lesson_id,'title',l.title,'orderIndex',l.order_index,'active',l.is_active",args,q,LessonRow.class);
     }
     public CursorPage<ExerciseRow> exercises(UUID lesson,ListQuery q) {
         var args=args(q);args.put("lesson",lesson);
-        return read("exercises e","e.lesson_id=:lesson and "+search("e.type","e.difficulty","e.content->>'question'")+active("e.is_active",q),"e.exercise_id","e.exercise_id","uuid",
+        return read("exercises e","e.lesson_id=:lesson and "+searchWithIds(q,args,search("e.type","e.difficulty","e.content->>'question'"),"e.exercise_id")+active("e.is_active",q),"e.exercise_id","e.exercise_id","uuid",
                 "'exerciseId',e.exercise_id,'type',e.type,'difficulty',e.difficulty,'question',e.content->>'question','questionLang',e.content->>'questionLang','questionParts',e.content->'questionParts','active',e.is_active",args,q,ExerciseRow.class);
     }
     public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q) {
@@ -97,7 +114,7 @@ public class ListReadService {
                         +" and (:practice=false or v.personal_meaning or not exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))"
                         +" and (:origin='ALL' or (:origin='MANUAL' and v.manually_added) or (:origin='PERSONAL' and v.personal_meaning) or (:origin='AUTOMATIC' and not v.personal_meaning))",
                 "v.vocabulary_id","coalesce(v.next_practice_at,'epoch'::timestamptz)","timestamptz",
-                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
+                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'acceptedMeanings',case when v.personal_meaning then v.personal_accepted_meanings else coalesce((select d.accepted_meanings from dictionary_translations d where d.translation_id=v.shared_translation_id and not d.invalidated),'[]'::jsonb) end,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
     }
     public List<String> dictionarySourceLanguages() {
         return jdbc.queryForList("""
@@ -111,16 +128,16 @@ public class ListReadService {
         q.states("ALL","ACTIVE","INVALID","MISSING");
         if(language.length()>64)throw new com.languageapp.backend.exception.BadRequestException("Túl hosszú nyelvkód.");
         var parameters=args(q);parameters.put("language",language.strip().toLowerCase(Locale.ROOT));
-        return read("dictionary_translations d",search("d.word_key","d.translation","d.source_language")
+        return read("dictionary_translations d",searchWithIds(q,parameters,search("d.word_key","d.translation","d.source_language"),"d.translation_id")
                         +" and (:language='' or d.source_language=:language) and (:state='ALL' or (:state='ACTIVE' and not d.invalidated and d.translation is not null) or (:state='INVALID' and d.invalidated) or (:state='MISSING' and d.translation is null and not d.invalidated))",
                 "d.translation_id","d.source_language || ':' || d.word_key","text",
-                "'translationId',d.translation_id,'sourceLanguage',d.source_language,'targetLanguage',d.target_language,'word',d.word_key,'translation',d.translation,'version',d.translation_version,'origin',d.origin,'invalidated',d.invalidated,'linkedCards',(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning)",parameters,q,AdminDictionaryStore.Translation.class);
+                "'translationId',d.translation_id,'sourceLanguage',d.source_language,'targetLanguage',d.target_language,'word',d.word_key,'translation',d.translation,'acceptedMeanings',d.accepted_meanings,'version',d.translation_version,'origin',d.origin,'invalidated',d.invalidated,'linkedCards',(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning)",parameters,q,AdminDictionaryStore.Translation.class);
     }
     public CursorPage<AdminDictionaryStore.Card> supportVocabulary(UUID owner,ListQuery q) {
         q.states("ALL");
         users.findById(owner).filter(u->u.getRole()!=com.languageapp.backend.enums.Role.DELETED).orElseThrow(()->new ResourceNotFoundException("A felhasználó nem található vagy törölt."));
         var parameters=args(q);parameters.put("owner",owner);
-        return read("student_vocabulary v join courses c on c.course_id=v.course_id","v.user_id=:owner and "+search("v.word","v.translation","c.title"),"v.vocabulary_id","v.word","text",
+        return read("student_vocabulary v join courses c on c.course_id=v.course_id","v.user_id=:owner and "+searchWithIds(q,parameters,search("v.word","v.translation","c.title"),"v.vocabulary_id","v.course_id"),"v.vocabulary_id","v.word","text",
                 "'vocabularyId',v.vocabulary_id,'userId',v.user_id,'courseId',v.course_id,'courseTitle',c.title,'word',v.word,'translation',v.translation,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",parameters,q,AdminDictionaryStore.Card.class);
     }
     public CursorPage<ChallengeRow> challenges(String email,boolean history,ListQuery q) {

@@ -10,6 +10,7 @@ import com.languageapp.backend.repository.*;
 import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
@@ -30,6 +31,7 @@ public class DynamicPracticeService {
     private final VocabularyBudgets budgets;
     private final LearningRewards learningRewards;
     private final tools.jackson.databind.ObjectMapper json;
+    private final JdbcTemplate jdbc;
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
 
@@ -58,15 +60,17 @@ public class DynamicPracticeService {
                 user.getUserId(),courseId,clock.instant(),PageRequest.of(0,MAX_QUESTIONS));
         if(dueWords.isEmpty())return new Start(null,List.of());
         var allCourseWords=vocabularyRepository.findAllByUserAndCourse(user,user.getActiveCourse(),PageRequest.of(0,DISTRACTOR_POOL_SIZE));
+        var meanings=acceptedMeanings(dueWords,allCourseWords);
         var allocation=new ArrayList<DynamicPracticeAttempt.Question>();
-        var matching = selectMatchingCards(dueWords);
-        if (!matching.isEmpty()) allocation.add(matchingQuestion(user, matching));
-        var generated = generate(user, dueWords.stream().filter(word -> !matching.contains(word)).toList(), allCourseWords);
+        var matching = selectMatchingCards(dueWords,meanings);
+        if (!matching.isEmpty()) allocation.add(matchingQuestion(user, matching,meanings));
+        var generated = generate(user, dueWords.stream().filter(word -> !matching.contains(word)).toList(), allCourseWords,meanings);
         for(var exercise:generated){
             var word=dueWords.stream().filter(v->v.getWord().equals(exercise.getTargetWord())).findFirst().orElseThrow();
             String expected=exercise.getCorrectAnswer();
             exercise.setCorrectAnswer(null);exercise.setTargetWord(null);exercise.setHint(null);
-            allocation.add(new DynamicPracticeAttempt.Question(word.getVocabularyId(),exercise,expected,word.isPersonalMeaning(),word.getContentVersion()));
+            allocation.add(new DynamicPracticeAttempt.Question(word.getVocabularyId(),exercise,expected,word.isPersonalMeaning(),word.getContentVersion(),
+                    "TRANSLATION".equals(exercise.getType())?meanings.getOrDefault(word.getVocabularyId(),List.of()):List.of()));
         }
         var attempt=new DynamicPracticeAttempt();attempt.setUser(user);attempt.setCourse(user.getActiveCourse());
         attempt.setStartedAt(clock.instant());attempt.setQuestions(allocation);attempts.saveAndFlush(attempt);
@@ -83,12 +87,12 @@ public class DynamicPracticeService {
             // A second browser tab may still be stepping through a completed attempt: replay only its frozen feedback.
             String accepted = attempt.getAcceptedAnswers().get(request.exerciseId());
             if (accepted == null) throw invalid();
-            return new Checked(accepted, equal(accepted, question.expectedAnswer()), question.expectedAnswer());
+            return new Checked(accepted, correct(accepted, question), question.expectedAnswer());
         }
         var current=vocabularyRepository.findById(question.vocabularyId()).orElseThrow(()->new ConflictException("A kártyát közben törölték. Indítsd újra a gyakorlást."));
         if(current.isSuspended() || question.contentVersion()!=null && question.contentVersion()!=current.getContentVersion())throw new ConflictException("A fordítás megváltozott vagy felülvizsgálat alatt áll. Indítsd újra a gyakorlást.");
         var answers=new LinkedHashMap<>(attempt.getAcceptedAnswers());answers.putIfAbsent(request.exerciseId(),request.answer());attempt.setAcceptedAnswers(answers);
-        String accepted=answers.get(request.exerciseId());return new Checked(accepted,equal(accepted,question.expectedAnswer()),question.expectedAnswer());
+        String accepted=answers.get(request.exerciseId());return new Checked(accepted,correct(accepted,question),question.expectedAnswer());
     }
 
     @Transactional
@@ -140,7 +144,7 @@ public class DynamicPracticeService {
                 if (!status.finished() || !WordMatching.encode(progress.pairs()).equals(answer.getAnswer())) throw invalid();
                 right = status.correct();
             } else {
-                right = equal(answer.getAnswer(), question.expectedAnswer());
+                right = correct(answer.getAnswer(), question);
             }
             // A revealed first answer is final. Final submission cannot replace it with the exposed solution.
             if (accepted.containsKey(answer.getExerciseId())
@@ -252,24 +256,25 @@ public class DynamicPracticeService {
         return true;
     }
 
-    private List<StudentVocabulary> selectMatchingCards(List<StudentVocabulary> dueWords) {
+    private List<StudentVocabulary> selectMatchingCards(List<StudentVocabulary> dueWords,Map<UUID,List<String>> alternatives) {
         var selected = new ArrayList<StudentVocabulary>();
         var words = new HashSet<String>();
         var meanings = new HashSet<String>();
         for (var card : dueWords) {
             String word = WordMatching.normalizeLabel(card.getWord());
             String meaning = WordMatching.normalizeLabel(card.getTranslation());
-            if (word.isEmpty() || meaning.isEmpty() || words.contains(word) || meanings.contains(meaning)) continue;
+            var all=allMeanings(card,alternatives);
+            if (word.isEmpty() || meaning.isEmpty() || words.contains(word) || all.stream().map(WordMatching::normalizeLabel).anyMatch(meanings::contains)) continue;
             words.add(word);
-            meanings.add(meaning);
+            all.stream().map(WordMatching::normalizeLabel).forEach(meanings::add);
             selected.add(card);
             if (selected.size() == WordMatching.MIN_PAIRS) return selected;
         }
         return List.of();
     }
 
-    private DynamicPracticeAttempt.Question matchingQuestion(User user, List<StudentVocabulary> words) {
-        var definition = WordMatching.create(words.stream().map(card -> new WordMatching.Labels(card.getWord(), card.getTranslation())).toList(),
+    private DynamicPracticeAttempt.Question matchingQuestion(User user, List<StudentVocabulary> words,Map<UUID,List<String>> alternatives) {
+        var definition = WordMatching.create(words.stream().map(card -> new WordMatching.Labels(card.getWord(), displayMeaning(card,alternatives))).toList(),
                 user.getActiveCourse().getLanguageCode());
         var byWord = words.stream().collect(Collectors.toMap(StudentVocabulary::getWord, card -> card));
         var cards = definition.board().words().stream().map(tile -> {
@@ -278,40 +283,58 @@ public class DynamicPracticeService {
         }).toList();
         var exercise = DynamicExerciseDTO.builder().exerciseId(UUID.randomUUID()).type(WordMatching.TYPE)
                 .question(WordMatching.QUESTION).questionLang("hu").answerLang("hu").matching(definition.board()).build();
-        return new DynamicPracticeAttempt.Question(null, exercise, WordMatching.encode(definition.key()), null, null, cards, null);
+        return new DynamicPracticeAttempt.Question(null, exercise, WordMatching.encode(definition.key()), null, null, cards, null, null);
     }
 
     private boolean equal(String answer, String expected) {
         return Normalizer.normalize(answer.trim(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT)
                 .equals(Normalizer.normalize(expected.trim(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT));
     }
+    private boolean correct(String answer,DynamicPracticeAttempt.Question question) {
+        return equal(answer,question.expectedAnswer()) || ("TRANSLATION".equals(question.exercise().getType())
+                && question.acceptedAnswers()!=null && question.acceptedAnswers().stream().anyMatch(value->equal(answer,value)));
+    }
+    private Map<UUID,List<String>> acceptedMeanings(List<StudentVocabulary> due,List<StudentVocabulary> pool) {
+        var ids=java.util.stream.Stream.concat(due.stream(),pool.stream()).filter(card->!card.isPersonalMeaning())
+                .map(StudentVocabulary::getSharedTranslationId).filter(Objects::nonNull).distinct().toList();
+        var byShared=new HashMap<UUID,List<String>>();
+        if(!ids.isEmpty())jdbc.query("select translation_id,accepted_meanings::text from dictionary_translations where not invalidated and translation_id in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+")",
+                (org.springframework.jdbc.core.RowCallbackHandler) row->byShared.put(row.getObject(1,UUID.class),json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {})),ids.toArray());
+        var result=new HashMap<UUID,List<String>>();
+        java.util.stream.Stream.concat(due.stream(),pool.stream()).forEach(card->result.put(card.getVocabularyId(),
+                card.isPersonalMeaning()?card.getPersonalAcceptedMeanings():byShared.getOrDefault(card.getSharedTranslationId(),List.of())));
+        return result;
+    }
+    private List<String> allMeanings(StudentVocabulary card,Map<UUID,List<String>> alternatives) {
+        var values=new ArrayList<String>();values.add(card.getTranslation());values.addAll(alternatives.getOrDefault(card.getVocabularyId(),List.of()));return values;
+    }
+    private String displayMeaning(StudentVocabulary card,Map<UUID,List<String>> alternatives) {
+        var list=alternatives.getOrDefault(card.getVocabularyId(),List.of());
+        return list.isEmpty() || new Random().nextBoolean()?card.getTranslation():list.get(new Random().nextInt(list.size()));
+    }
 
     private void requireAnswer(String answer) { if (answer == null || answer.length() > 10000) throw invalid(); }
     private BadRequestException invalid() { return new BadRequestException("Érvénytelen gyakorlási válasz vagy kiosztás."); }
 
-    private List<DynamicExerciseDTO> generate(User user,List<StudentVocabulary> dueWords,List<StudentVocabulary> allCourseWords){
+    private List<DynamicExerciseDTO> generate(User user,List<StudentVocabulary> dueWords,List<StudentVocabulary> allCourseWords,Map<UUID,List<String>> alternatives){
         List<DynamicExerciseDTO> dynamicExercises=new ArrayList<>();
         for (StudentVocabulary item : dueWords) {
             int exerciseTypeSelector = new Random().nextInt(3);
 
             if (exerciseTypeSelector == 0) {
 
+                var accepted=allMeanings(item,alternatives).stream().map(AdminDictionaryStore::normalized).collect(Collectors.toSet());
                 List<String> wrongOptions = allCourseWords.stream()
                         .filter(w -> !w.getWord().equalsIgnoreCase(item.getWord()))
-                        .map(StudentVocabulary::getTranslation)
-                        .filter(translation -> !translation.isBlank() && !translation.equalsIgnoreCase(item.getTranslation()))
-                        .distinct()
+                        .map(w -> displayMeaning(w,alternatives))
+                        .filter(translation -> !translation.isBlank() && !accepted.contains(AdminDictionaryStore.normalized(translation)))
+                        .collect(Collectors.toMap(AdminDictionaryStore::normalized,value->value,(first,second)->first))
+                        .values().stream()
                         .collect(Collectors.toList());
                 Collections.shuffle(wrongOptions);
-
-                List<String> options = new ArrayList<>();
-                options.add(item.getTranslation());
-                if (wrongOptions.size() >= 3) {
-                    options.addAll(wrongOptions.subList(0, 3));
-                } else {
-                    options.addAll(wrongOptions);
-                    options.add("alternatív jelentés");
-                }
+                if(wrongOptions.size()<3) { dynamicExercises.add(translation(user,item));continue; }
+                String selected=displayMeaning(item,alternatives);
+                List<String> options = new ArrayList<>();options.add(selected);options.addAll(wrongOptions.subList(0,3));
                 Collections.shuffle(options);
 
                 dynamicExercises.add(DynamicExerciseDTO.builder()
@@ -323,7 +346,7 @@ public class DynamicPracticeService {
                                 new DynamicExerciseDTO.LanguagePart(item.getWord(), user.getActiveCourse().getLanguageCode()),
                                 new DynamicExerciseDTO.LanguagePart("?", "hu")))
                         .targetWord(item.getWord())
-                        .correctAnswer(item.getTranslation())
+                        .correctAnswer(selected)
                         .options(options)
                         .build());
 
@@ -332,10 +355,14 @@ public class DynamicPracticeService {
                 List<String> shuffledWords = new ArrayList<>(words);
                 Collections.shuffle(shuffledWords);
 
+                String selected=displayMeaning(item,alternatives);
+                boolean ambiguous=allCourseWords.stream().filter(w->!w.getVocabularyId().equals(item.getVocabularyId()))
+                        .anyMatch(w->allMeanings(w,alternatives).stream().anyMatch(value->equal(value,selected)));
+                if(ambiguous) {dynamicExercises.add(translation(user,item));continue;}
                 dynamicExercises.add(DynamicExerciseDTO.builder()
                         .exerciseId(UUID.randomUUID())
                         .type("WORD_BANK")
-                        .question("Rakd sorba a kifejezés szavait: " + item.getTranslation())
+                        .question("Rakd sorba a kifejezés szavait: " + selected)
                         .questionLang("hu").answerLang(user.getActiveCourse().getLanguageCode())
                         .targetWord(item.getWord())
                         .correctAnswer(item.getWord())
@@ -343,20 +370,18 @@ public class DynamicPracticeService {
                         .build());
 
             } else {
-                dynamicExercises.add(DynamicExerciseDTO.builder()
-                        .exerciseId(UUID.randomUUID())
-                        .type("TRANSLATION")
-                        .question("Fordítsd le magyarra: " + item.getWord())
-                        .questionLang("hu").answerLang("hu")
-                        .questionParts(List.of(new DynamicExerciseDTO.LanguagePart("Fordítsd le magyarra: ", "hu"),
-                                new DynamicExerciseDTO.LanguagePart(item.getWord(), user.getActiveCourse().getLanguageCode())))
-                        .targetWord(item.getWord())
-                        .correctAnswer(item.getTranslation())
-                        .hint(item.getWord() + " = " + item.getTranslation())
-                        .build());
+                dynamicExercises.add(translation(user,item));
             }
         }
 
         return dynamicExercises;
+    }
+    private DynamicExerciseDTO translation(User user,StudentVocabulary item) {
+        return DynamicExerciseDTO.builder().exerciseId(UUID.randomUUID()).type("TRANSLATION")
+                .question("Fordítsd le magyarra: " + item.getWord()).questionLang("hu").answerLang("hu")
+                .questionParts(List.of(new DynamicExerciseDTO.LanguagePart("Fordítsd le magyarra: ", "hu"),
+                        new DynamicExerciseDTO.LanguagePart(item.getWord(), user.getActiveCourse().getLanguageCode())))
+                .targetWord(item.getWord()).correctAnswer(item.getTranslation())
+                .hint(item.getWord() + " = " + item.getTranslation()).build();
     }
 }

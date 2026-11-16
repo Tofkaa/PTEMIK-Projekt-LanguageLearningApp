@@ -38,6 +38,9 @@ it.each([false, true])('filters and reads an audit event and respects export acc
     api.get.mockImplementation(async path => {
         if (path === '/admin/audit/events') return { data: { items: [event] } };
         if (path === '/admin/audit/export-access') return { data: { allowed } };
+        if (path === '/admin/audit/filter-options') return { data: {
+            actorSystem: ['SYSTEM_JOB'], action: ['ROLE_CHANGED'], objectType: ['ACCOUNT'],
+        } };
         if (path === `/admin/audit/events/${event.eventId}`) {
             return { data: { ...event, before: { role: 'STUDENT' }, after: { role: 'TEACHER' }, reason: 'Ellenőrzött kérelem' } };
         }
@@ -45,6 +48,9 @@ it.each([false, true])('filters and reads an audit event and respects export acc
     });
     render(<AuditEvents />);
     await screen.findByRole('row', { name: /ROLE_CHANGED/ });
+    expect(screen.getByRole('navigation', { name: 'Auditesemények lapozása felül' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Auditesemények lapozása' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Műveletkód').list.options[0].value).toBe('ROLE_CHANGED');
     expect(api.get).toHaveBeenCalledWith('/admin/audit/export-access', { signal: expect.any(AbortSignal) });
     if (allowed) expect(screen.getByRole('button', { name: exportName })).toBeDisabled();
 
@@ -97,4 +103,31 @@ it.each([false, true])('filters and reads an audit event and respects export acc
     expect(api.post).toHaveBeenCalledExactlyOnceWith('/admin/audit/export', null, { params: filters });
     await waitFor(() => expect(create).toHaveBeenCalledWith(expect.any(Blob)));
     await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:audit-export'), { timeout: 2000 });
+});
+
+it('uses one page state for both pagers and keeps manual search when suggestions fail', async () => {
+    api.get.mockImplementation(async (path, config) => {
+        if (path === '/admin/audit/filter-options') throw new Error('unavailable');
+        if (path === '/admin/audit/export-access') return { data: { allowed: false } };
+        if (path === '/admin/audit/events') return { data: config.params.cursor
+            ? { items: [{ ...event, eventId: 'second', action: 'SECOND_ACTION' }] }
+            : { items: [event], nextCursor: 'page-2' } };
+        throw new Error('Unexpected audit request');
+    });
+    render(<AuditEvents />);
+    await screen.findByRole('row', { name: /ROLE_CHANGED/ });
+    const top = screen.getByRole('navigation', { name: 'Auditesemények lapozása felül' });
+    const bottom = screen.getByRole('navigation', { name: 'Auditesemények lapozása' });
+    fireEvent.click(within(top).getByRole('button', { name: 'Következő oldal' }));
+    await screen.findByRole('row', { name: /SECOND_ACTION/ });
+    expect(within(top).getByText(/2. oldal/)).toBeInTheDocument();
+    expect(within(bottom).getByText(/2. oldal/)).toBeInTheDocument();
+    fireEvent.click(within(bottom).getByRole('button', { name: 'Előző oldal' }));
+    await screen.findByRole('row', { name: /ROLE_CHANGED/ });
+    change('Műveletkód', 'ROLE');
+    fireEvent.click(screen.getByRole('button', { name: 'Szűrés' }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/admin/audit/events', {
+        params: { action: 'ROLE', cursor: undefined, limit: 25 }, signal: expect.any(AbortSignal),
+    }));
+    expect(within(top).getByText(/1. oldal/)).toBeInTheDocument();
 });

@@ -4,6 +4,7 @@ const labels = {
     WORD_MATCHING: 'Szópárosítás',
     TRANSLATION: 'Fordítás',
     IMAGE_CHOICE: 'Képes választás',
+    IMAGE_SELECT: 'Kép kiválasztása',
 };
 
 export const exerciseTypeLabel = type => labels[type] || 'Ismeretlen feladattípus';

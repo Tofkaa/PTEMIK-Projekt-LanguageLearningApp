@@ -25,7 +25,8 @@ export default function CurriculumChildren({ kind, id, revision, value, selected
         if (changed) list.setItems(previous => previous.map(row => (exercises ? row.exerciseId : row.lessonId) === itemId ? { ...row, active: !row.active } : row));
     };
     return <div className={picker ? 'cms-picker' : 'cms-children'}>
-        <ListToolbar list={list} label={label} query={query} setQuery={setQuery} disabled={disabled} />
+        <ListToolbar list={list} label={label} query={query} setQuery={setQuery} disabled={disabled}
+            searchLabel={`${label} keresése név, tartalom vagy teljes UUID alapján`} placeholder="Név, tartalom vagy teljes UUID…" />
         {picker ? <Form.Select id={topicPicker ? 'curriculum-import-topic' : 'curriculum-import-lesson'} aria-label={topicPicker ? 'Cél Témakör' : 'Cél Lecke'} value={value}
             disabled={disabled} onChange={e => onSelect(e.target.value, e.target.selectedOptions[0]?.textContent || '')}>
             <option value="">{topicPicker ? '-- Válassz Témakört --' : '-- Válassz Leckét --'}</option>

@@ -25,6 +25,8 @@ def check():
         assert int(services['db']['mem_limit'])==768*1024*1024 and int(services['frontend']['mem_limit'])==256*1024*1024
         assert services['backend']['environment']['SPRING_DATASOURCE_USERNAME']!=services['db']['environment']['POSTGRES_USER']
         assert services['backend']['environment']['SPRING_DATASOURCE_PASSWORD']!=services['db']['environment']['POSTGRES_PASSWORD']
+        assert services['backend']['environment']['JWT_ACCESS_TOKEN_TTL_MS']=='900000'
+        assert dev['services']['backend']['environment']['JWT_ACCESS_TOKEN_TTL_MS']=='900000'
         assert int(services['backend']['environment']['APP_DB_POOL_MAX'])+3<=int(services['db-bootstrap']['environment']['POSTGRES_APP_CONNECTION_LIMIT'])
         for name,target in [('db',5432),('backend',8080)]:
             ports=dev['services'][name]['ports'];assert len(ports)==1 and ports[0]['host_ip']=='127.0.0.1' and ports[0]['target']==target
@@ -32,6 +34,12 @@ def check():
         assert dev['services']['backend']['environment']['OAUTH_AUTHORIZATION_BASE_URL']=='http://localhost:8080'
         assert services['frontend']['build']['args']['VITE_OAUTH_AUTHORIZATION_BASE_URL']=='https://localhost'
         assert dev['services']['frontend']['build']['args']['VITE_OAUTH_AUTHORIZATION_BASE_URL']=='http://localhost:8080'
+        values['JWT_ACCESS_TOKEN_TTL_MS']='60000'
+        envfile.write_text(''.join(k+'='+v+'\n' for k,v in values.items()),encoding='utf-8')
+        assert config()['services']['backend']['environment']['JWT_ACCESS_TOKEN_TTL_MS']=='60000'
+        values['JWT_ACCESS_TOKEN_TTL_MS']=''
+        envfile.write_text(''.join(k+'='+v+'\n' for k,v in values.items()),encoding='utf-8')
+        assert config()['services']['backend']['environment']['JWT_ACCESS_TOKEN_TTL_MS']==''
     return {'base':'only HTTP redirect/HTTPS ports published','dev':'database/backend on loopback only','databaseNetwork':'internal, inaccessible to the edge service','bootstrapDependency':'completion required before backend; readiness required before frontend','backendBudget':{'memoryBytes':1536*1024*1024,'cpus':2,'pids':256,'pool':12,'roleConnections':16},'checks':'passed'}
 
 if __name__=='__main__':

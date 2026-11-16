@@ -81,7 +81,7 @@ export default function CourseManager() {
         <LearningFeedback feedback={notice ? { type: 'success', msg: notice } : null} onDismiss={() => setNotice('')} />
         {!editor && !action && errors}
         <Row className="mb-3 g-2">
-            <Col md={8}><Form.Control type="search" aria-label="Kurzusok keresése" value={query} onChange={event => setQuery(event.target.value)} /></Col>
+            <Col md={8}><Form.Control type="search" aria-label="Kurzusok keresése" placeholder="Név vagy teljes UUID…" value={query} onChange={event => setQuery(event.target.value)} /></Col>
             <Col md={4}><Form.Select aria-label="Kurzusállapot szűrése" value={state} onChange={event => setState(event.target.value)}>
                 <option value="ALL">Minden állapot</option>
                 {Object.entries(COURSE_STATUS_NAMES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}

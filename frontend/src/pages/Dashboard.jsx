@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import Leaderboard from '../components/Leaderboard.jsx';
 import TutorialTour from '../components/TutorialTour.jsx';
 import LessonMastery from '../components/LessonMastery.jsx';
-import { getMasteryRecommendation, LEVEL_NAMES } from '../utils/mastery';
+import { getMasteryRecommendation, LEVEL_NAMES, MASTERY_LEVELS } from '../utils/mastery';
 
 /**
  * Dashboard Component
@@ -35,6 +35,10 @@ const Dashboard = () => {
     const totalLessonsCount = lessons.length;
     const completedLessonsCount = lessons.filter(lesson => lesson.completed).length;
     const courseProgressPercentage = totalLessonsCount === 0 ? 0 : (completedLessonsCount / totalLessonsCount) * 100;
+    const availableStars = lessons.reduce((total, lesson) => total + MASTERY_LEVELS
+        .filter(level => lesson.availableDifficulties?.includes(level)).length, 0);
+    const earnedStars = lessons.reduce((total, lesson) => total + MASTERY_LEVELS
+        .filter(level => lesson.availableDifficulties?.includes(level) && lesson.completedDifficulties?.includes(level)).length, 0);
 
     // --- DERIVED STATE: HERO WIDGET LOGIC ---
     let heroState = null;
@@ -303,6 +307,10 @@ const Dashboard = () => {
                                             {/* We use the variable here to show a subtle progress bar */}
                                             <ProgressBar className="rounded-pill" style={{ height: '4px' }}><ProgressBar aria-label="Elvégzett leckék aránya" now={courseProgressPercentage} variant="success" /></ProgressBar>
                                         </div>
+                                        {availableStars > 0 && <div className="d-flex justify-content-between align-items-center p-3 bg-black bg-opacity-25 rounded-3">
+                                            <span className="fw-bold text-light"><span aria-hidden="true">⭐</span> Mastery-csillagok</span>
+                                            <span className="text-info fw-bold fs-5">{earnedStars} / {availableStars}</span>
+                                        </div>}
                                     </div>
                                 </Card.Body>
                             </Card>

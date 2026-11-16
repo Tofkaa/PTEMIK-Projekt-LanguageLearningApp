@@ -90,7 +90,7 @@ const UserManagement = () => {
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
 
             <ListToolbar list={list} label="Felhasználók" query={searchTerm} setQuery={setSearchTerm}
-                searchLabel="Felhasználók keresése név vagy e-mail alapján" placeholder="Keresés név vagy email alapján…"
+                searchLabel="Felhasználók keresése név, e-mail vagy teljes UUID alapján" placeholder="Név, e-mail vagy teljes UUID…"
                 direction={direction} setDirection={setDirection} disabled={busyUserId !== null || change !== null} />
             <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" aria-busy={isRefreshing} className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">

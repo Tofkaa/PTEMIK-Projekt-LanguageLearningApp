@@ -22,6 +22,7 @@ public class VocabularyLookupStore {
     private final CourseRepository courses;
     private final AchievementService achievements;
     private final Clock clock;
+    private final tools.jackson.databind.ObjectMapper json;
     public record Snapshot(UUID userId,UUID courseId,String language,Map<String,VocabularyResponse> existing,boolean explicitCourse,boolean dictionaryEnabled,long courseVersion) {
         public Snapshot(UUID user,UUID course,String language,Map<String,VocabularyResponse> existing,boolean explicit){this(user,course,language,existing,explicit,true,0);}
         public Snapshot(UUID user,UUID course,String language,Map<String,VocabularyResponse> existing,boolean explicit,boolean dictionary){this(user,course,language,existing,explicit,dictionary,0);}
@@ -40,6 +41,13 @@ public class VocabularyLookupStore {
         vocabulary.findLookupWordSnapshots(context.userId(),selected,words).stream().filter(v->v.personalMeaning() || usableTranslation(v.translation()))
                 .forEach(v->existing.put(VocabularyWordKey.of(v.word()),VocabularyResponse.builder().vocabularyId(v.id()).word(v.word())
                         .translation(v.translation()).srsLevel(v.level()).nextPracticeAt(v.nextPractice()).isNewAddition(false).build()));
+        if(!existing.isEmpty()) {
+            var ids=existing.values().stream().map(VocabularyResponse::getVocabularyId).toList();
+            var accepted=new HashMap<UUID,List<String>>();
+            jdbc.query("select v.vocabulary_id,case when v.personal_meaning then v.personal_accepted_meanings::text else d.accepted_meanings::text end from student_vocabulary v left join dictionary_translations d on d.translation_id=v.shared_translation_id and not d.invalidated where v.vocabulary_id in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+") and (v.personal_meaning or d.translation_id is not null)",
+                    (org.springframework.jdbc.core.RowCallbackHandler) row->accepted.put(row.getObject(1,UUID.class),json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {})),ids.toArray());
+            existing.values().forEach(value->value.setAcceptedMeanings(accepted.getOrDefault(value.getVocabularyId(),List.of())));
+        }
         return new Snapshot(context.userId(),selected,language,Map.copyOf(existing),courseId!=null,course.isDictionaryEnabled(),course.getVersion());
     }
     @Transactional
@@ -101,5 +109,11 @@ public class VocabularyLookupStore {
         }
     }
     private VocabularyResponse response(StudentVocabulary v,boolean added){return VocabularyResponse.builder().vocabularyId(v.getVocabularyId()).word(v.getWord())
-            .translation(v.getTranslation()).srsLevel(v.getSrsLevel()).nextPracticeAt(v.getNextPracticeAt()).isNewAddition(added).build();}
+            .translation(v.getTranslation()).acceptedMeanings(accepted(v)).srsLevel(v.getSrsLevel()).nextPracticeAt(v.getNextPracticeAt()).isNewAddition(added).build();}
+    private List<String> accepted(StudentVocabulary v) {
+        if(v.isPersonalMeaning())return v.getPersonalAcceptedMeanings();
+        if(v.getSharedTranslationId()==null)return List.of();
+        var rows=jdbc.queryForList("select accepted_meanings::text from dictionary_translations where translation_id=? and not invalidated",String.class,v.getSharedTranslationId());
+        return rows.isEmpty()?List.of():json.readValue(rows.getFirst(),new tools.jackson.core.type.TypeReference<List<String>>() {});
+    }
 }

@@ -19,6 +19,7 @@ import WordMatchingExercise from '../components/exercises/WordMatchingExercise';
 import { matchingComplete } from '../utils/wordMatching';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
+import ImageSelectExercise from '../components/exercises/ImageSelectExercise.jsx';
 import ClickableText from '../components/ClickableText.jsx';
 import { parseServerDate } from '../utils/dateUtils.js';
 import LearningFeedback from '../components/LearningFeedback.jsx';
@@ -470,7 +471,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
                 <Card className="shadow-lg border-0 bg-dark text-light">
                     <Card.Body className="learning-player-body p-4 p-md-5 text-center">
                         <TaskHeading id="assignment-task-instruction" lang="hu" ref={headingRef} tabIndex={0} className="h4 mb-4 text-body fw-bold d-flex justify-content-center align-items-center gap-2">
-                            {isMatching ? 'Párosítsd a szavakat' : currentExercise.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : currentExercise.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentExercise.type === 'IMAGE_CHOICE' ? 'Válaszd ki a képhez illő szót' : 'Fordítás'}
+                            {isMatching ? 'Párosítsd a szavakat' : currentExercise.type === 'WORD_BANK' ? 'Rakd sorba a szavakat' : currentExercise.type === 'MULTIPLE_CHOICE' ? 'Válaszd ki a helyes opciót' : currentExercise.type === 'IMAGE_CHOICE' ? 'Válaszd ki a képhez illő szót' : currentExercise.type === 'IMAGE_SELECT' ? 'Válaszd ki a kérdéshez illő képet' : 'Fordítás'}
                             <span className="visually-hidden">. {currentIndex + 1}. feladat, összesen {exercises.length}.</span>
                         </TaskHeading>
 
@@ -516,6 +517,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
 
                         {/* DYNAMIC EXERCISE RENDERING */}
                         {currentExercise.type === 'IMAGE_CHOICE' && <ImageChoiceExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
+                        {currentExercise.type === 'IMAGE_SELECT' && <ImageSelectExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {currentExercise.type === 'WORD_BANK' && <WordBankExercise key={currentExercise.exerciseId} data={currentExercise.content} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}
                         {isMatching && <WordMatchingExercise key={currentExercise.exerciseId} board={currentExercise.content.matching}
                             currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />}

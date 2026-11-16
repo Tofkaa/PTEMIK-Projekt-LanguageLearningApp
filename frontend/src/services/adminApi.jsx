@@ -9,6 +9,7 @@ export const adminApi = {
     // --- RENDSZERNAPLÓ ---
     getSystemLogs: (params, signal) => api.get('/admin/logs', { params, signal }),
     getAuditEvents: (params, signal) => api.get('/admin/audit/events', { params, signal }),
+    getAuditFilterOptions: signal => api.get('/admin/audit/filter-options', { signal }),
     getAuditDetail: (id, signal) => api.get(`/admin/audit/events/${id}`, { signal }),
     getAuditExportAccess: signal => api.get('/admin/audit/export-access', { signal }),
     exportAudit: params => api.post('/admin/audit/export', null, { params }),
@@ -24,6 +25,7 @@ export const adminApi = {
     getLessons: (id, params, signal) => api.get(`/admin/curriculum/topic/${id}/lessons`, { params, signal }),
     getExercises: (id, params, signal) => api.get(`/admin/curriculum/lesson/${id}/exercises`, { params, signal }),
     getExercise: id => api.get(`/admin/curriculum/exercise/${id}`),
+    updateTranslationAnswers: (id, data) => api.put(`/admin/curriculum/exercise/${id}/accepted-answers`, data),
     toggleTopicStatus: (id, isActive) => api.put(`/admin/curriculum/topic/${id}/status?isActive=${isActive}`),
     toggleLessonStatus: (id, isActive) => api.put(`/admin/curriculum/lesson/${id}/status?isActive=${isActive}`),
     toggleExerciseStatus: (id, isActive) => api.put(`/admin/curriculum/exercise/${id}/status?isActive=${isActive}`),

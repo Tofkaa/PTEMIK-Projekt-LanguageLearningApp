@@ -6,7 +6,7 @@ import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
 import CurriculumChildren from './CurriculumChildren';
 import React, { useState } from 'react';
-import { Button, Badge, Modal } from 'react-bootstrap';
+import { Button, Badge, Form, Modal } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import LanguageText from '../LanguageText';
 import ExerciseImage from '../ExerciseImage';
@@ -28,6 +28,9 @@ const CurriculumManager = () => {
     const [expandedTopic, setExpandedTopic] = useState(null);
     const [treeRevision, setTreeRevision] = useState(0);
     const [previewModal, setPreviewModal] = useState({ show: false, exercise: null });
+    const [acceptedAnswers, setAcceptedAnswers] = useState([]);
+    const [answerBusy, setAnswerBusy] = useState(false);
+    const [answerError, setAnswerError] = useState('');
 
     const fetchTopics = () => { list.reload(); setTreeRevision(value => value + 1); };
 
@@ -56,7 +59,28 @@ const CurriculumManager = () => {
         try {
             const response = await adminApi.getExercise(exercise.exerciseId);
             setPreviewModal({ show: true, exercise: response.data });
+            setAcceptedAnswers(response.data.correctAnswer?.acceptedAnswers || []);
+            setAnswerError('');
         } catch { setMessage({ text: 'Nem sikerült betölteni az előnézetet. Próbáld újra!', type: 'danger' }); }
+    };
+    const saveAnswers = async event => {
+        event.preventDefault();
+        if (answerBusy || !previewModal.exercise) return;
+        setAnswerBusy(true); setAnswerError('');
+        try {
+            const current = previewModal.exercise;
+            const { data } = await adminApi.updateTranslationAnswers(current.exerciseId, {
+                answer: current.correctAnswer.answer,
+                previousAcceptedAnswers: current.correctAnswer.acceptedAnswers || [],
+                acceptedAnswers,
+            });
+            setPreviewModal({ show: true, exercise: data });
+            setAcceptedAnswers(data.correctAnswer?.acceptedAnswers || []);
+            window.dispatchEvent(new Event('adminActionOccurred'));
+            setMessage({ text: 'A feladat további elfogadott válaszait mentettük.', type: 'success' });
+        } catch (error) {
+            setAnswerError(error.response?.data?.message || 'A válaszok mentése nem sikerült. Nyisd meg újra a feladatot.');
+        } finally { setAnswerBusy(false); }
     };
 
     return (
@@ -73,7 +97,8 @@ const CurriculumManager = () => {
             <section id="curriculum-import-panel" hidden={!showImport} aria-label="Tananyag importálása">
             <CurriculumImporter onImported={fetchTopics} />
             </section>
-            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} disabled={statusBusy} />
+            <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} disabled={statusBusy}
+                searchLabel="Témakörök keresése név vagy teljes UUID alapján" placeholder="Név vagy teljes UUID…" />
             {isLoadingTopics && <p role="status">Tananyagok betöltése…</p>}
             {!list.pending && topics.length === 0 && <p className="cms-empty">Nincs a keresésnek megfelelő témakör.</p>}
             {Object.entries(topics.reduce((groups, topic) => {
@@ -141,8 +166,27 @@ const CurriculumManager = () => {
                                     <span lang={previewModal.exercise.content?.answerLang} className="fs-5 fw-bold text-light">
                                         {previewModal.exercise.correctAnswer?.answer || JSON.stringify(previewModal.exercise.correctAnswer)}
                                     </span>
+                                    {previewModal.exercise.type === 'TRANSLATION' && previewModal.exercise.correctAnswer?.acceptedAnswers?.length > 0 &&
+                                        <div className="small mt-2">További elfogadott válaszok: {previewModal.exercise.correctAnswer.acceptedAnswers.join(', ')}</div>}
                                 </div>
                             )}
+                            {previewModal.exercise.type === 'TRANSLATION' && <Form onSubmit={saveAnswers} className="mt-4 border-top border-secondary pt-3">
+                                <h4 className="h6">További elfogadott válaszok szerkesztése</h4>
+                                <p className="small text-secondary">Csak ehhez a feladathoz érvényesek. A fő megoldás változatlan marad; a már megkezdett próbák a korábbi feladatsort használják.</p>
+                                {answerError && <p role="alert" className="text-danger">{answerError}</p>}
+                                {acceptedAnswers.map((value, index) => <div key={index} className="d-flex gap-2 mb-2 align-items-start">
+                                    <Form.Control style={{ minWidth: 0 }} aria-label={`Elfogadott válasz ${index + 1}`} required maxLength={10000}
+                                        value={value} disabled={answerBusy} onChange={event => setAcceptedAnswers(previous => previous.map((item, i) => i === index ? event.target.value : item))} />
+                                    <Button type="button" variant="outline-danger" className="flex-shrink-0 text-nowrap" disabled={answerBusy}
+                                        aria-label={`Elfogadott válasz ${index + 1} törlése`}
+                                        onClick={() => setAcceptedAnswers(previous => previous.filter((_, i) => i !== index))}>Törlés</Button>
+                                </div>)}
+                                <div className="d-flex flex-wrap gap-2">
+                                    <Button type="button" variant="outline-info" disabled={answerBusy || acceptedAnswers.length >= 10}
+                                        onClick={() => setAcceptedAnswers(previous => [...previous, ''])}>Válasz hozzáadása</Button>
+                                    <Button type="submit" variant="info" disabled={answerBusy}>Elfogadott válaszok mentése</Button>
+                                </div>
+                            </Form>}
                         </div>
                     )}
                 </Modal.Body>

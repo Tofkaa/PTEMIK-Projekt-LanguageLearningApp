@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,6 +54,46 @@ class CurriculumServiceTest {
         var request=new ExerciseImportRequest();request.setType("MULTIPLE_CHOICE");request.setDifficulty("EASY");
         request.setContent(new java.util.HashMap<>(java.util.Map.of("question","Kérdés","questionLang","hu","answerLang","en","options",List.of("Apple","Banana"))));
         request.setCorrectAnswer(java.util.Map.of("answer","Apple"));return request;
+    }
+    @Test void translationAcceptsOnlyDistinctAuthorApprovedAlternatives() {
+        var valid = validChoice(); valid.setType("TRANSLATION");
+        valid.setCorrectAnswer(Map.of("answer", "Apple", "acceptedAnswers", List.of("an apple", "the apple")));
+        assertDoesNotThrow(() -> com.languageapp.backend.validation.CurriculumRules.exercise(valid));
+        var duplicate = validChoice(); duplicate.setType("TRANSLATION");
+        duplicate.setCorrectAnswer(Map.of("answer", "Apple", "acceptedAnswers", List.of("apple!")));
+        assertThrows(BadRequestException.class, () -> com.languageapp.backend.validation.CurriculumRules.exercise(duplicate));
+        var otherType = validChoice();
+        otherType.setCorrectAnswer(Map.of("answer", "Apple", "acceptedAnswers", List.of("an apple")));
+        assertThrows(BadRequestException.class, () -> com.languageapp.backend.validation.CurriculumRules.exercise(otherType));
+    }
+    private ExerciseImportRequest validImageSelection() {
+        var request = validChoice();
+        request.setType("IMAGE_SELECT");
+        request.getContent().remove("options");
+        request.getContent().remove("answerLang");
+        request.getContent().put("imageOptions", java.util.stream.IntStream.rangeClosed(1, 4)
+                .mapToObj(index -> java.util.Map.of("id", String.valueOf(index),
+                        "url", "/images/choice-" + index + ".png", "alt", index + ". képleírás"))
+                .toList());
+        request.setCorrectAnswer(java.util.Map.of("answer", "2"));
+        return request;
+    }
+    @Test void imageSelectionRequiresFourDistinctAccessibleImagesAndOneMatchingAnswer() {
+        when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));
+        var valid = validImageSelection();
+        curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(valid));
+        verify(exerciseRepository).save(argThat(exercise -> "IMAGE_SELECT".equals(exercise.getType())));
+
+        var tooFew = validImageSelection();
+        tooFew.getContent().put("imageOptions", ((List<?>) tooFew.getContent().get("imageOptions")).subList(0, 3));
+        var wrongAnswer = validImageSelection(); wrongAnswer.setCorrectAnswer(java.util.Map.of("answer", "5"));
+        var unsupportedUrl = validImageSelection();
+        var images = new java.util.ArrayList<Object>((List<?>) unsupportedUrl.getContent().get("imageOptions"));
+        images.set(0, java.util.Map.of("id", "1", "url", "https://evil.test/pixel", "alt", "Első kép"));
+        unsupportedUrl.getContent().put("imageOptions", images);
+        for (var invalid : List.of(tooFew, wrongAnswer, unsupportedUrl))
+            assertThrows(BadRequestException.class,
+                    () -> curriculumService.importExercisesToExistingLesson(mockLesson.getLessonId(), List.of(invalid)));
     }
     @Test void audioImportPersistsIndependentMediaForExistingAnswerTypes() {
         when(lessonRepository.findById(mockLesson.getLessonId())).thenReturn(Optional.of(mockLesson));

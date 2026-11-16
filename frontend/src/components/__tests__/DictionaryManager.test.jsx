@@ -4,7 +4,7 @@ import DictionaryManager from '../admin/DictionaryManager';
 import api from '../../services/api';
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 'admin' } }) }));
-const common = { translationId: 'shared', sourceLanguage: 'en', targetLanguage: 'hu', word: 'apple', translation: 'alma', version: 2, linkedCards: 3, origin: 'API', invalidated: false };
+const common = { translationId: 'shared', sourceLanguage: 'en', targetLanguage: 'hu', word: 'apple', translation: 'alma', acceptedMeanings: ['almatermés'], version: 2, linkedCards: 3, origin: 'API', invalidated: false };
 const card = { vocabularyId: 'card', userId: 'learner', courseId: 'course', courseTitle: 'Angol', word: 'apple', translation: 'saját alma', version: 4, srsLevel: 3, nextPracticeAt: '2026-11-10T00:00:00Z', personalMeaning: true, manuallyAdded: true };
 beforeEach(() => {
     vi.resetAllMocks();
@@ -35,7 +35,17 @@ it('sends a versioned shared correction with a required reason and no SRS mutati
     fireEvent.change(screen.getByLabelText('Adminisztrátori indoklás'), { target: { value: 'Hibabejelentés' } });
     fireEvent.change(screen.getByLabelText('Javított magyar jelentés'), { target: { value: 'javított alma' } });
     fireEvent.click(screen.getByRole('button', { name: 'Közös javítás mentése' }));
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/dictionary/shared', { version: 2, translation: 'javított alma', reason: 'Hibabejelentés' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/dictionary/shared', { version: 2, translation: 'javított alma', acceptedMeanings: ['almatermés'], reason: 'Hibabejelentés' }));
+});
+it('adds and removes approved meanings in the versioned shared edit', async () => {
+    await sharedEditor();
+    expect(screen.getByText(/További elfogadott jelentések: almatermés/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Jelentés hozzáadása' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Alternatív jelentés 2' }), { target: { value: 'gyümölcs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Közös javítás mentése' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/admin/dictionary/shared', {
+        version: 2, translation: 'alma', acceptedMeanings: ['almatermés', 'gyümölcs'], reason: 'Hibabejelentés',
+    }));
 });
 it('keeps a provider suggestion as a preview until explicitly accepted', async () => {
     api.post.mockResolvedValueOnce({ data: { translation: 'új javaslat', previewToken: 'proof' } });
@@ -50,7 +60,7 @@ it('requires separate confirmation before invalidating all linked common cards',
     await sharedEditor(); fireEvent.click(screen.getByRole('button', { name: 'Érvénytelenítés' }));
     expect(api.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Érvénytelenítés megerősítése' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/dictionary/shared/invalidate', { version: 2, translation: 'alma', reason: 'Hibabejelentés' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/dictionary/shared/invalidate', { version: 2, translation: 'alma', acceptedMeanings: ['almatermés'], reason: 'Hibabejelentés' }));
 });
 it('requires a support reason and targets the selected owner and card only', async () => {
     await supportEditor(); expect(screen.getByRole('button', { name: 'Egyéni javítás mentése' })).toBeDisabled();

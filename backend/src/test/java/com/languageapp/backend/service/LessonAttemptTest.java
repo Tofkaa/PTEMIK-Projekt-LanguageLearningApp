@@ -53,10 +53,12 @@ class LessonAttemptTest {
             e.setDifficulty(i == 3 ? "MEDIUM" : "EASY"); e.setType("TRANSLATION");
             e.setContent(Map.of("question", "Alma")); e.setCorrectAnswer(Map.of("answer", "apple")); items.add(e);
         }
+        items.getFirst().setCorrectAnswer(Map.of("answer", "apple", "acceptedAnswers", List.of("fruit")));
         lesson.setExercises(items);
         user = new User(); user.setUserId(UUID.randomUUID()); user.setEmail("learner@test.local");
         user.setRole(Role.STUDENT); user.setActiveCourse(course); user.setPreferredDifficulty(DifficultyLevel.HARD); user.setXp(0);
         attempt = new LessonAttempt(); attempt.setAttemptId(UUID.randomUUID()); attempt.setUser(user); attempt.setLesson(lesson);
+        attempt.setStartedAt(Instant.parse("2026-10-24T10:00:00Z"));
         attempt.setDifficulty("EASY"); attempt.setExerciseIds(items.subList(0,3).stream().map(Exercise::getExerciseId).toList());
         attempt.setExerciseSnapshot(items.subList(0,3).stream().map(LessonAttempt.AllocatedExercise::capture).toList());
         passes = new ArrayList<>();
@@ -89,7 +91,8 @@ class LessonAttemptTest {
     @Test void changedProfileAndNewExercisesDoNotChangeAllocatedEvaluation() {
         attempt.setManualPractice(true);
         lesson.getExercises().getFirst().setCorrectAnswer(Map.of("answer", "changed after start"));
-        var response = evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, answers());
+        var request=answers();request.getAnswers().getFirst().setAnswer("fruit");
+        var response = evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, request);
         assertEquals(3, response.getTotalQuestionsCount()); assertEquals(100, response.getScore());
         assertEquals("EASY", passes.getFirst().getCompletedDifficulty());
         verifyNoInteractions(calculator);

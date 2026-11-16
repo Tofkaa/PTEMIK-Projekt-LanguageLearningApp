@@ -57,7 +57,7 @@ public class EvaluationService {
      * @param userId   The ID of the user submitting the lesson.
      * @param lessonId The ID of the lesson being submitted.
      * @param challengeId Optional challenge ID.
-     * @param request  The payload containing time taken and all answers.
+     * @param request  The payload containing the answers and a legacy, ignored client duration.
      * @return LessonSubmitResponse containing the evaluation results for the frontend.
      */
     @Transactional
@@ -188,7 +188,8 @@ public class EvaluationService {
         }
 
 
-        int timeTaken=challenge==null ? request.getTimeTakenSeconds() : ChallengeRules.elapsedSeconds(attempt.getStartedAt(),receivedAt);
+        // The browser clock is only a live display. Persist elapsed time from the server-owned allocation.
+        int timeTaken = ChallengeRules.elapsedSeconds(attempt.getStartedAt(), receivedAt);
         Result savedResult = saveResult(user, lesson, timeTaken, correctAnswersCount, totalQuestions, score, challenge, currentAttemptDifficulty);
         savedResult.setManualPractice(attempt.isManualPractice());
         updateProgress(progress, score, passed);
@@ -276,12 +277,11 @@ public class EvaluationService {
                 continue;
             }
             String rawExpected = expectedAnswer(exercise);
-            String cleanExpected = normalizeText(rawExpected);
             List<ExerciseSubmission> subs = subsByExercise.getOrDefault(exercise.getExerciseId(), List.of());
             ExerciseSubmission first = subs.stream().filter(s -> !s.isRetry()).findFirst().orElse(null);
             ExerciseSubmission retry = subs.stream().filter(ExerciseSubmission::isRetry).findFirst().orElse(null);
             String firstAnswer = first == null ? "" : (String) first.getAnswer();
-            if (cleanExpected.equals(normalizeText(firstAnswer))) {
+            if (matchesAnswer(exercise, rawExpected, firstAnswer)) {
                 correctCount++;
                 potentialXp += XP_PER_CORRECT_ANSWER;
             } else {
@@ -290,13 +290,23 @@ public class EvaluationService {
                 var mistake = new MistakeDTO(exercise.getExerciseId(),question,firstAnswer,rawExpected);
                 if(exercise.getAudioUrl()!=null) mistake.setExercise(com.languageapp.backend.dto.response.ExerciseSnapshot.from(exercise));
                 mistakes.add(mistake);
-                if (retry != null && cleanExpected.equals(normalizeText((String)retry.getAnswer()))) {
+                if (retry != null && matchesAnswer(exercise, rawExpected, (String) retry.getAnswer())) {
                     correctCount++;
                     potentialXp += XP_PER_CORRECT_ANSWER / 2;
                 }
             }
         }
         return new EvaluationDetails(correctCount, potentialXp);
+    }
+
+    private boolean matchesAnswer(Exercise exercise, String expected, String submitted) {
+        if ("IMAGE_SELECT".equals(exercise.getType())) return expected.equals(submitted);
+        String normalized = normalizeText(submitted);
+        if (normalizeText(expected).equals(normalized)) return true;
+        if (!"TRANSLATION".equals(exercise.getType())) return false;
+        if (exercise.getCorrectAnswer().get("acceptedAnswers") instanceof List<?> alternatives)
+            return alternatives.stream().anyMatch(value -> value instanceof String text && normalizeText(text).equals(normalized));
+        return false;
     }
 
     @lombok.Data
@@ -426,7 +436,13 @@ public class EvaluationService {
         String normExpected = normalizeText(rawExpected);
         String normUser = normalizeText(userAnswer);
 
-        if (normExpected.equals(normUser)) {
+        if ("IMAGE_SELECT".equals(exercise.getType())) {
+            boolean correct = rawExpected.equals(userAnswer);
+            return ExerciseCheckResponse.builder().isCorrect(correct).isAlmostCorrect(false)
+                    .feedbackMessage(correct ? "Helyes válasz!" : "Helytelen válasz. Folytasd a gyakorlást!").build();
+        }
+
+        if (matchesAnswer(exercise, rawExpected, userAnswer)) {
             return ExerciseCheckResponse.builder()
                     .isCorrect(true).isAlmostCorrect(false)
                     .feedbackMessage("Helyes válasz!").audioTranscript(audioTranscript(exercise)).build();
@@ -450,7 +466,12 @@ public class EvaluationService {
                 }
             }
         } else {
-            if (normExpected.length() > 4 && TypoTolerance.withinTwoEdits(normExpected, normUser)) {
+            boolean nearExpected = normExpected.length() > 4 && TypoTolerance.withinTwoEdits(normExpected, normUser);
+            if ("TRANSLATION".equals(exercise.getType())
+                    && exercise.getCorrectAnswer().get("acceptedAnswers") instanceof List<?> alternatives)
+                nearExpected |= alternatives.stream().anyMatch(value -> value instanceof String text
+                        && normalizeText(text).length() > 4 && TypoTolerance.withinTwoEdits(normalizeText(text), normUser));
+            if (nearExpected) {
                 isAlmostCorrect = true;
                 feedbackMsg = "Majdnem jó! Ellenőrizd az elgépelést!";
             }

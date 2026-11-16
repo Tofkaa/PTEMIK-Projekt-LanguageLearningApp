@@ -9,6 +9,7 @@ import ClassroomManager from '../components/admin/ClassroomManager';
 import CourseManager from '../components/admin/CourseManager';
 import DictionaryManager from '../components/admin/DictionaryManager';
 import RewardCatalogManager from '../components/admin/RewardCatalogManager';
+import UserReportManager from '../components/admin/UserReportManager';
 
 const AdminDashboard = () => {
     return (
@@ -28,6 +29,7 @@ const AdminDashboard = () => {
                             </Nav.Item>
                             <Nav.Item><Nav.Link eventKey="reward-catalog" className="fw-bold text-light">Profilbolt</Nav.Link></Nav.Item>
                             <Nav.Item><Nav.Link eventKey="dictionary" className="fw-bold text-light">Szótár és SRS</Nav.Link></Nav.Item>
+                            <Nav.Item><Nav.Link eventKey="reports" className="fw-bold text-light">Bejelentések</Nav.Link></Nav.Item>
                             <Nav.Item><Nav.Link eventKey="courses" className="fw-bold text-light">Kurzusok</Nav.Link></Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="content" className="fw-bold text-light"><span aria-hidden="true">📚 </span>Tananyag CMS</Nav.Link>
@@ -63,6 +65,9 @@ const AdminDashboard = () => {
                             </div></Tab.Pane>
                             <Tab.Pane eventKey="dictionary"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                 <h2 className="h4 text-info fw-bold mb-4">Szótár és SRS-kezelés</h2><DictionaryManager />
+                            </div></Tab.Pane>
+                            <Tab.Pane eventKey="reports"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                <h2 className="h4 text-info fw-bold mb-4">Felhasználói bejelentések</h2><UserReportManager />
                             </div></Tab.Pane>
                             <Tab.Pane eventKey="courses"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                 <h2 className="h4 text-info fw-bold mb-4">Kurzuskezelő</h2><CourseManager />

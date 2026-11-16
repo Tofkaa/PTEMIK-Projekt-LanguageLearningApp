@@ -91,6 +91,21 @@ class LessonServiceTest {
         assertNotNull(response.getAnswerHash());
         assertNotEquals("alma", response.getAnswerHash());
     }
+    @Test void imageSelectionDoesNotExposeAnEasyToReverseAnswerHash() {
+        exercise.setType("IMAGE_SELECT");
+        exercise.setContent(Map.of("question", "Melyik kép az alma?", "imageOptions", List.of(
+                Map.of("id", "1", "url", "/images/apple.png", "alt", "Alma"),
+                Map.of("id", "2", "url", "/images/pear.png", "alt", "Körte"),
+                Map.of("id", "3", "url", "/images/peach.png", "alt", "Barack"),
+                Map.of("id", "4", "url", "/images/plum.png", "alt", "Szilva"))));
+        exercise.setCorrectAnswer(Map.of("answer", "1"));
+        when(userDifficultyCalculator.determineTargetDifficulty(any())).thenReturn("EASY");
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(lessonRepository.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
+        var response = lessonService.getExercisesByLessonId(lesson.getLessonId(), student.getEmail(), null).getFirst();
+        assertNull(response.getAnswerHash());
+        assertEquals(4, ((List<?>) response.getContent().get("imageOptions")).size());
+    }
 
     @Test void challengeExercisePreviewRequiresARecordedStart() {
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));

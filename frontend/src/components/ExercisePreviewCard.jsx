@@ -4,6 +4,7 @@ import ExerciseAudio from './ExerciseAudio';
 import ExerciseImage from './ExerciseImage';
 import LanguageText from './LanguageText';
 import TranslationHint from './TranslationHint';
+import ImageSelectExercise from './exercises/ImageSelectExercise';
 import { exerciseTypeLabel } from '../utils/exerciseTypeLabel';
 
 const ExercisePreviewCard = ({ exercise, serverCorrectAnswer }) => {
@@ -38,6 +39,7 @@ const ExercisePreviewCard = ({ exercise, serverCorrectAnswer }) => {
                     ) : <span className="text-light">{content.options}</span>}
                 </div>
             )}
+            {exercise.type === 'IMAGE_SELECT' && <ImageSelectExercise exercise={exercise} currentAnswer="" onAnswer={() => {}} disabled />}
             
             {content.words && (
                 <div className="mt-2 mb-2">
@@ -52,10 +54,15 @@ const ExercisePreviewCard = ({ exercise, serverCorrectAnswer }) => {
             {serverCorrectAnswer && (
                 <div className="mt-3 pt-2 border-top border-secondary">
                     <div className="text-success fw-bold fs-6">
-                        <span aria-hidden="true">✓ </span>Helyes megoldás: <span lang={content.answerLang} className="fw-normal">{serverCorrectAnswer}</span>
+                        <span aria-hidden="true">✓ </span>Helyes megoldás: <span lang={content.answerLang} className="fw-normal">{exercise.type === 'IMAGE_SELECT' ? `${serverCorrectAnswer}. kép` : serverCorrectAnswer}</span>
                     </div>
                 </div>
             )}
+            {exercise.type === 'TRANSLATION' && Array.isArray(exercise.correctAnswer?.acceptedAnswers)
+                && exercise.correctAnswer.acceptedAnswers.length > 0 &&
+                <div className="mt-2"><strong>További elfogadott válaszok:</strong>
+                    <ul>{exercise.correctAnswer.acceptedAnswers.map((answer, index) => <li key={index} lang={content.answerLang}>{answer}</li>)}</ul>
+                </div>}
             
         </div>
     );

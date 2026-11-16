@@ -22,7 +22,8 @@ const AchievementManager = () => {
     const [category, setCategory] = useState('');
     const categories = [...new Set(achievements.map(award => award.criteria?.type).filter(Boolean))];
     const visibleAchievements = achievements.filter(award => (!category || award.criteria?.type === category)
-        && award.name.toLocaleLowerCase('hu').includes(query.trim().toLocaleLowerCase('hu')));
+        && (award.name.toLocaleLowerCase('hu').includes(query.trim().toLocaleLowerCase('hu'))
+            || award.achievementId?.toLowerCase() === query.trim().toLowerCase()));
 
     useEffect(() => {
         fetchAchievements();
@@ -120,7 +121,7 @@ const AchievementManager = () => {
             <h3 className="h5 text-light fw-bold mb-3">Menedzselt Kitüntetések</h3>
             <div className="d-flex flex-wrap gap-3 mb-3">
                 <Form.Group controlId="achievement-search">
-                    <Form.Label>Keresés név szerint</Form.Label>
+                    <Form.Label>Keresés név vagy teljes UUID szerint</Form.Label>
                     <Form.Control type="search" value={query} onChange={event => setQuery(event.target.value)} />
                 </Form.Group>
                 <Form.Group controlId="achievement-category">

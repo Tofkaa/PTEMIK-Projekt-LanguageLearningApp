@@ -53,4 +53,29 @@ class JwtSecretConfigurationTest {
             assertThat(service.isTokenValid(service.generateToken(user), user)).isTrue();
         });
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0", "-1", "1.5", "abc", "9223372036854775808"})
+    void invalidAccessTokenLifetimeFailsAtStartup(String value) {
+        String testKey = Base64.getEncoder().encodeToString(new byte[64]);
+        runner.withPropertyValues("jwt.secret=" + testKey, "jwt.expiration=" + value).run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("JWT_ACCESS_TOKEN_TTL_MS");
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {900000L, 60000L})
+    void issuedTokenUsesConfiguredLifetime(long lifetime) {
+        String testKey = Base64.getEncoder().encodeToString(new byte[64]);
+        runner.withPropertyValues("jwt.secret=" + testKey, "jwt.expiration=" + lifetime).run(context -> {
+            assertThat(context).hasNotFailed();
+            var service = context.getBean(JwtService.class);
+            var user = org.springframework.security.core.userdetails.User.withUsername("test@example.test")
+                    .password("unused").roles("STUDENT").build();
+            long remaining = service.expiresAt(service.generateToken(user)).toEpochMilli()
+                    - Clock.systemUTC().instant().toEpochMilli();
+            assertThat(remaining).isBetween(lifetime - 2000, lifetime);
+        });
+    }
 }

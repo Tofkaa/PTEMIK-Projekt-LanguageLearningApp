@@ -35,6 +35,30 @@ class EvaluationServiceTest {
         assertNull(evaluationService.checkSingleExercise(testExercise.getExerciseId(),"appl").getAudioTranscript());
         assertEquals("apple",evaluationService.checkSingleExercise(testExercise.getExerciseId(),"completely wrong").getAudioTranscript());
     }
+    @Test void imageSelectionUsesTheSelectedCardIdWithoutTypoTolerance() {
+        testExercise.setType("IMAGE_SELECT");
+        testExercise.setCorrectAnswer(Map.of("answer", "2"));
+        when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
+        assertTrue(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "2").isCorrect());
+        var incorrect = evaluationService.checkSingleExercise(testExercise.getExerciseId(), "3");
+        assertFalse(incorrect.isCorrect());
+        assertFalse(incorrect.isAlmostCorrect());
+        var answer = new ExerciseSubmission(); answer.setExerciseId(testExercise.getExerciseId()); answer.setAnswer("3");
+        var request = new LessonSubmitRequest(); request.setAnswers(List.of(answer));
+        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+        answer.setAnswer("2 ");
+        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+    }
+    @Test void authorApprovedTranslationAlternativesScoreCorrectly() {
+        testExercise.setType("TRANSLATION");
+        testExercise.setCorrectAnswer(Map.of("answer", "apple", "acceptedAnswers", List.of("an apple")));
+        when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
+        assertTrue(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "An apple!").isCorrect());
+        assertFalse(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "a pear").isCorrect());
+        var answer = new ExerciseSubmission(); answer.setExerciseId(testExercise.getExerciseId()); answer.setAnswer("An apple!");
+        var request = new LessonSubmitRequest(); request.setAnswers(List.of(answer));
+        assertEquals(1, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+    }
 
     @Test void missingOrMalformedSolutionsCannotBeReportedAsCorrectOrGrantXp() {
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));

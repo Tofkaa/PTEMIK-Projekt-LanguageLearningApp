@@ -156,4 +156,9 @@ public class AdminController {
     }
     @GetMapping("/curriculum/exercise/{id}")
     public com.languageapp.backend.dto.response.AdminExercisePreview preview(@PathVariable UUID id) { return adminService.getExercisePreview(id); }
+    @PutMapping("/curriculum/exercise/{id}/accepted-answers")
+    public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(@PathVariable UUID id,
+            @RequestBody AdminService.TranslationAnswers request,Authentication auth) {
+        return adminService.updateTranslationAnswers(id,request,auth.getName());
+    }
 }

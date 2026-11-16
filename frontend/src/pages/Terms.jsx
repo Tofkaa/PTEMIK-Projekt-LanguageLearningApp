@@ -19,7 +19,7 @@ return (
         <Card className="bg-dark text-light border-secondary shadow-lg rounded-4">
             <Card.Body className="p-4 p-md-5">
                 <h1 className="fw-bold text-info mb-4">Általános Szerződési Feltételek (ÁSZF)</h1>
-                <p className="text-secondary mb-4">Utolsó frissítés: 2026. október 12.</p>
+                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 16.</p>
 
                 <h2 className="h4 fw-bold text-light mt-4">1. A szolgáltatás célja</h2>
                 <p className="opacity-75">
@@ -46,14 +46,13 @@ return (
 
                 <h2 className="h4 fw-bold text-light mt-4">4. Szolgáltatás elérhetősége</h2>
                 <p className="opacity-75">
-                    Mivel a szoftver kísérleti / szakdolgozati jelleggel üzemel, a szolgáltató fenntartja a jogot, hogy a szolgáltatást 
-                    előzetes értesítés nélkül szüneteltesse, módosítsa, vagy az adatbázist karbantartás céljából törölje. 
-                    Az adatvesztésből (pl. XP vagy sorozat elvesztése) eredő károkért felelősséget nem vállalunk.
+                    A kísérleti, szakdolgozati jellegű szolgáltatás karbantartás vagy hiba miatt átmenetileg elérhetetlenné válhat.
+                    A személyes adatok kezeléséről az adatkezelési tájékoztató szól.
                 </p>
 
                 <h2 className="h4 fw-bold text-light mt-4">5. Fiók törlése</h2>
                 <p className="opacity-75">
-                    A Beállítások menüpontban bármikor jogodban áll a fiókod végleges törlését (anonimizálását) kezdeményezni.
+                    A Beállításokban kezdeményezheted a fiókod törlését. A közvetlen profilazonosítók és a privát tanulási adatok eltávolítása mellett egyes közös eredmények belső azonosítóval megmaradnak. A megőrzés részleteit az adatkezelési tájékoztató ismerteti.
                 </p>
 
             </Card.Body>

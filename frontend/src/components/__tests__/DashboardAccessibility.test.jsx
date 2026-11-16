@@ -54,6 +54,22 @@ function LessonDestination() {
 }
 
 describe('dashboard screen reader context', () => {
+    it('counts only available completed levels and hides the row when none are available', async () => {
+        api.get.mockResolvedValueOnce({ data: [
+            { ...lessons[0], availableDifficulties: ['EASY', 'MEDIUM'], completedDifficulties: ['EASY', 'HARD'] },
+            { ...lessons[1], availableDifficulties: ['HARD'], completedDifficulties: ['HARD'] },
+        ] });
+        openDashboard();
+        expect(await screen.findByText('Mastery-csillagok')).toBeInTheDocument();
+        expect(screen.getByText('2 / 3')).toBeInTheDocument();
+    });
+
+    it('omits the mastery total when the course has no available levels', async () => {
+        api.get.mockResolvedValueOnce({ data: lessons });
+        openDashboard();
+        await screen.findByRole('button', { name: 'Indítás: Ételek' });
+        expect(screen.queryByText('Mastery-csillagok')).not.toBeInTheDocument();
+    });
     it('provides one shared, initially collapsed explanation instead of repeating the rules on cards', async () => {
         api.get.mockResolvedValue({ data: lessons.map(lesson => ({ ...lesson, difficulty: 'MEDIUM',
             availableDifficulties: ['EASY', 'MEDIUM', 'HARD'], completedDifficulties: lesson.completed ? ['EASY'] : [] })) });

@@ -14,6 +14,7 @@ import WordMatchingExercise from '../components/exercises/WordMatchingExercise';
 import { encodeMatching, matchingComplete } from '../utils/wordMatching';
 import MultipleChoiceExercise from '../components/exercises/MultipleChoiceExercise.jsx';
 import ImageChoiceExercise from '../components/exercises/ImageChoiceExercise.jsx';
+import ImageSelectExercise from '../components/exercises/ImageSelectExercise.jsx';
 import { useNotifications } from '../context/NotificationContext.jsx';
 import CryptoJS from 'crypto-js';
 import ClickableText from '../components/ClickableText.jsx';
@@ -93,7 +94,7 @@ const LessonPlayer = () => {
                     setAttempt(response.data);
                     setMatchingByExercise(response.data.matching || {});
                     setExercises(response.data.exercises);
-                    const serverElapsed = challengeId && response.data.startedAt && response.data.serverNow
+                    const serverElapsed = response.data.startedAt && response.data.serverNow
                         ? Math.max(0, (Date.parse(response.data.serverNow) - Date.parse(response.data.startedAt)) / 1000) : 0;
                     setElapsedTime(Math.floor(serverElapsed));
                     setStartTime(Date.now() - serverElapsed * 1000);
@@ -436,17 +437,19 @@ const LessonPlayer = () => {
                             <div className="mt-4 text-start">
                                 <h2 className="h5 text-warning fw-bold mb-3 border-bottom border-secondary pb-2">Hibák áttekintése:</h2>
                                 {lessonResult.mistakes.map((mistake, idx) => {
-                                    const mistakeContent = exercises.find(exercise => exercise.exerciseId === mistake.exerciseId)?.content || {};
+                                    const mistakeExercise = exercises.find(exercise => exercise.exerciseId === mistake.exerciseId);
+                                    const mistakeContent = mistakeExercise?.content || {};
+                                    const imageAnswer = mistakeExercise?.type === 'IMAGE_SELECT';
                                     return (
                                         <div key={idx} className="bg-black bg-opacity-50 p-3 rounded-3 mb-3 border border-secondary">
                                             <ExerciseAudio exercise={mistake.exercise} transcript={mistake.exercise?.content?.audioTranscript} />
                                             <p className="mb-2 text-light fw-bold"><LanguageText text={mistake.question}
                                                 lang={mistakeContent.questionLang} parts={mistakeContent.questionParts} /></p>
                                             <p className="mb-1 text-danger small fw-bold">
-                                                <span aria-hidden="true">❌</span> Te válaszod: <span lang={mistake.submittedAnswer ? mistakeContent.answerLang : 'hu'} className="fw-normal">{mistake.submittedAnswer ? mistake.submittedAnswer.replace(/[[\]]/g, '') : '(Üresen hagyva)'}</span>
+                                                <span aria-hidden="true">❌</span> Te válaszod: <span lang={mistake.submittedAnswer ? mistakeContent.answerLang : 'hu'} className="fw-normal">{mistake.submittedAnswer ? imageAnswer ? `${mistake.submittedAnswer}. kép` : mistake.submittedAnswer.replace(/[[\]]/g, '') : '(Üresen hagyva)'}</span>
                                             </p>
                                             <p className="mb-0 text-success small fw-bold">
-                                                <span aria-hidden="true">✅</span> Helyes válasz: <span lang={mistakeContent.answerLang} className="fw-normal">{mistake.correctAnswer}</span>
+                                                <span aria-hidden="true">✅</span> Helyes válasz: <span lang={mistakeContent.answerLang} className="fw-normal">{imageAnswer ? `${mistake.correctAnswer}. kép` : mistake.correctAnswer}</span>
                                             </p>
                                         </div>
                                     );
@@ -504,6 +507,7 @@ const LessonPlayer = () => {
                 case 'WORD_BANK': return 'Rakd sorba a szavakat';
                 case 'WORD_MATCHING': return 'Párosítsd a szavakat';
                 case 'IMAGE_CHOICE': return 'Válaszd ki a képhez illő szót';
+                case 'IMAGE_SELECT': return 'Válaszd ki a kérdéshez illő képet';
                 default: return 'Feladat';
             }
         };
@@ -565,6 +569,9 @@ const LessonPlayer = () => {
                 <div className="w-100" style={{ maxWidth: '700px' }}>
                     {type === 'IMAGE_CHOICE' && (
                         <ImageChoiceExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />
+                    )}
+                    {type === 'IMAGE_SELECT' && (
+                        <ImageSelectExercise exercise={currentExercise} currentAnswer={currentAnswer} onAnswer={setCurrentAnswer} disabled={isInputDisabled} />
                     )}
 
                     {type === 'WORD_BANK' && (

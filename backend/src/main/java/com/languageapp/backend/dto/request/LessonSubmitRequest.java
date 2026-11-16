@@ -8,7 +8,8 @@ import java.util.List;
 
 /**
  * DTO for evaluating the whole lesson (request from frontend)
- * Contains all answers by the student, and the time spent as well.
+ * Contains all answers by the student. The legacy time field is accepted for
+ * compatibility, but the server derives the recorded duration from the attempt.
  */
 @Data
 public class LessonSubmitRequest {

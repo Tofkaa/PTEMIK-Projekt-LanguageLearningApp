@@ -26,6 +26,11 @@ public class AdminAuditController {
         return audit.events(params);
     }
 
+    @GetMapping("/filter-options")
+    public ResponseEntity<AuditReadService.FilterOptions> filterOptions() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(audit.filterOptions());
+    }
+
     @GetMapping("/events/{id}")
     public ResponseEntity<JsonNode> detail(@PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(audit.detail(id));

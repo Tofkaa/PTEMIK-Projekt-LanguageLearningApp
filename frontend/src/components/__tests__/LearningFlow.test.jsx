@@ -195,6 +195,20 @@ describe('lesson focus and feedback', () => {
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Tökéletes!'));
         expect(api.post).not.toHaveBeenCalled();
     });
+    it('checks a selected image on the server for an ordinary lesson', async () => {
+        const imageOptions = [1, 2, 3, 4].map(number => ({ id: String(number),
+            url: `/images/${number}.png`, alt: `${number}. képleírás` }));
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'image-attempt', exercises: [{ exerciseId: 'image',
+            type: 'IMAGE_SELECT', content: { question: 'Melyik képen van alma?', questionLang: 'hu', imageOptions } }] } });
+        render(<MemoryRouter initialEntries={['/lesson/example']}>
+            <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>
+        </MemoryRouter>);
+        fireEvent.click(await screen.findByRole('radio', { name: /2\. képleírás/ }));
+        api.post.mockResolvedValueOnce({ data: { correct: true, feedbackMessage: 'Helyes válasz!' } });
+        activate('Ellenőrzés');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Helyes válasz!'));
+        expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts/image-attempt/exercises/image/check', { answer: '2' });
+    });
     it('checks challenge choices on the server even if a client hash suggests success', async () => {
         const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
         api.post.mockResolvedValueOnce({ data: { attemptId: 'duel-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
@@ -226,6 +240,19 @@ describe('lesson focus and feedback', () => {
         expect(clock).toHaveTextContent('02:08');
         expect(clock).toHaveAccessibleName('Eltelt idő lekérése');
         expect(document.getElementById(clock.getAttribute('aria-controls'))).toBeEmptyDOMElement();
+    });
+    it('resumes an ordinary lesson timer from the server allocation', async () => {
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'ordinary-attempt', difficulty: 'EASY', exercises: questions,
+            startedAt: '2026-11-02T12:00:00Z', serverNow: '2026-11-02T12:02:05Z' } });
+        vi.useFakeTimers();
+        await act(async () => { render(<MemoryRouter initialEntries={['/lesson/example']}>
+            <Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes>
+        </MemoryRouter>); });
+        const clock = screen.getByRole('button', { name: 'Eltelt idő lekérése' });
+        expect(clock).toHaveTextContent('02:05');
+        act(() => vi.advanceTimersByTime(3000));
+        expect(clock).toHaveTextContent('02:08');
+        expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts');
     });
     it('explains a server-rejected expired challenge on the loading screen', async () => {
         api.post.mockRejectedValueOnce({ response: { status: 409, data: { message: 'A kihívás lejárt. Új eredmény már nem adható be.' } } });

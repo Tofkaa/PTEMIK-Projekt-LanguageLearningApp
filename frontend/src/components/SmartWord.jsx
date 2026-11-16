@@ -84,7 +84,8 @@ const WordTranslation = ({ word, queryWord, disabled = false, source = 'LESSON',
                     <Spinner animation="border" size="sm" className="me-2" aria-hidden="true" />
                     <span>Keresés...</span>
                 </div> : error ? <span>{error}</span> : translationData ? <>
-                    <div className="fw-bold fs-6 mb-2">{translationData.translation}</div>
+                    <div className="fw-bold fs-6 mb-2">{translationData.acceptedMeanings?.length > 0 && 'Fő jelentés: '}{translationData.translation}</div>
+                    {translationData.acceptedMeanings?.length > 0 && <div className="small mb-2">További elfogadott jelentések: {translationData.acceptedMeanings.join(', ')}</div>}
                     {translationData.newAddition && <Badge bg="success" className="mb-2">Új szótári bejegyzés</Badge>}
                     <div className="pt-2 mt-2 border-top small text-body-secondary">
                         <div>Szint: {translationData.srsLevel}{translationData.isHint ? '' : '/6'}</div>

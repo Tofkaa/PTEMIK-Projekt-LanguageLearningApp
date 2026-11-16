@@ -436,7 +436,9 @@ const AssignmentSubmissions = () => {
                                                 <div>
                                                     <span className="text-secondary fw-bold">Diák válasza: </span> 
                                                     <span lang={ans.exercise?.content?.answerLang} className="ms-1 text-light">
-                                                        {typeof ans.studentAnswer === 'object' ? JSON.stringify(ans.studentAnswer) : ans.studentAnswer}
+                                                        {ans.exercise?.type === 'IMAGE_SELECT' && ans.studentAnswer
+                                                            ? `${ans.studentAnswer}. kép`
+                                                            : typeof ans.studentAnswer === 'object' ? JSON.stringify(ans.studentAnswer) : ans.studentAnswer}
                                                     </span>
                                                 </div>
                                                 <div className="d-flex flex-wrap gap-2">

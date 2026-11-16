@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { getAuthEpoch } from '../services/authSession';
 const EMPTY = [];
+const UUID_QUERY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Bounded pages; optionally reuse a complete catalog for local text searches.
 export default function useCursorList(fetchPage, params = {}, scope = '', searchValues) {
@@ -19,7 +20,8 @@ export default function useCursorList(fetchPage, params = {}, scope = '', search
     const [settled, setSettled] = useState(false);
     const [revision, setRevision] = useState(0);
     const supportsLocal = Boolean(searchValues);
-    const local = supportsLocal && complete?.key === baseKey && complete.revision === revision;
+    const local = supportsLocal && !UUID_QUERY.test((params.q || '').trim())
+        && complete?.key === baseKey && complete.revision === revision;
     const topRef = useRef(null);
     const attachTop = useCallback(node => { topRef.current = node; }, []);
     const navigation = useRef(null);

@@ -56,6 +56,7 @@ public class UserService {
     private final com.languageapp.backend.security.TotpService totp;
     private final AuditTrail auditTrail;
     private final RewardLedger rewardLedger;
+    private final UserReportService userReports;
 
     /**
      * Retrieves the profile information of the authenticated user.
@@ -453,6 +454,7 @@ public class UserService {
             entry.put("createdAt",mail.getCreatedAt());entry.put("sendBefore",mail.getExpiresAt());entry.put("attempts",mail.getAttempts());
             entry.put("completedAt",mail.getCompletedAt());entry.put("failureCategory",mail.getLastFailure());return entry;
         }).toList());
+        exportData.put("userReports",userReports.export(user.getUserId()));
         personalData.appendExport(user.getUserId(),exportData);
         return exportData;
     }
@@ -485,6 +487,7 @@ public class UserService {
                 "Adminisztrátori fiók törléséhez előbb egy másik admin módosítsa a jogosultságodat.");
         var previous = Map.of("role", user.getRole().name(), "active", user.isActive(), "verified", user.isVerified());
         mediaCleanup.enqueue(user.getProfilePictureUrl());
+        userReports.erase(user.getUserId());
         personalData.erasePrivateData(user);
         mailOutboxRepository.purgeOwned(user.getUserId());
         oauthLinkIntentRepository.deleteById(user.getUserId());

@@ -203,6 +203,8 @@ const NavigationBar = () => {
                             menuVariant="dark"
                         >
                             <NavDropdown.Item as={Link} to="/profile" className="text-light">Profilom</NavDropdown.Item>
+                            {user.role !== 'ADMIN' && user.role !== 'ROLE_ADMIN' &&
+                                <NavDropdown.Item as={Link} to="/reports" className="text-light">Visszajelzés küldése</NavDropdown.Item>}
                             <NavDropdown.Divider />
                             <NavDropdown.Item as="button" onClick={handleLogout} className="text-danger fw-bold">Kijelentkezés</NavDropdown.Item>
                         </NavDropdown>

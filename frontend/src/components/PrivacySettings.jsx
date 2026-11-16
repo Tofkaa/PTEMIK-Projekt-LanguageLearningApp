@@ -97,7 +97,7 @@ export default function PrivacySettings() {
         <LearningFeedback error={exportError} onDismiss={() => setExportError('')} />
                          <h2 className="h5 fw-bold text-info mb-3"><span aria-hidden="true">🛡️ </span>Adatvédelmi Beállítások</h2>
                          <p className="text-secondary small mb-4">
-                             Itt kezelheted a GDPR-hoz kapcsolódó jogaidat: letöltheted a rendszerben tárolt adataidat, vagy véglegesen törölheted a fiókodat.
+                             Itt letöltheted a saját adataid másolatát, vagy kezdeményezheted a fiókod törlését. További adatvédelmi kérelmekhez az adatkezelési tájékoztató ad útmutatást.
                          </p>
 
                         {/* Legal docs */}

@@ -20,7 +20,7 @@ vi.mock('../../services/courseApi', () => ({ courseApi: {
     ] } }),
 } }));
 vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllTopics: vi.fn(), getLessons: vi.fn(), getExercises: vi.fn(), getExercise: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
+    getAllTopics: vi.fn(), getLessons: vi.fn(), getExercises: vi.fn(), getExercise: vi.fn(), updateTranslationAnswers: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
     toggleExerciseStatus: vi.fn(), previewImport: vi.fn(), commitImport: vi.fn(), importTemplate: vi.fn(), importCurriculum: vi.fn(), importLessons: vi.fn(), importExercises: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
@@ -70,16 +70,16 @@ describe('CMS controls', () => {
     it('searches import targets independently of the topic browser and keeps a selected target on another picker page', async () => {
         adminApi.getAllTopics.mockImplementation(async params => ({ data: { items: params?.q === 'nincs' ? [] : [topic] } }));
         render(<CurriculumManager />); await screen.findByRole('button', { name: 'Alapszavak', exact: true });
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Témakörök keresése' }), { target: { value: 'nincs' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Témakörök keresése név vagy teljes UUID alapján' }), { target: { value: 'nincs' } });
         await screen.findByText('Nincs a keresésnek megfelelő témakör.');
         fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
         fireEvent.change(screen.getByRole('combobox', { name: 'Mit szeretnél importálni?' }), { target: { value: 'LESSON' } });
         await screen.findByRole('option', { name: '[en] Alapszavak' });
         fireEvent.change(screen.getByRole('combobox', { name: 'Cél Témakör' }), { target: { value: 'topic' } });
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Importtémakörök keresése' }), { target: { value: 'nincs' } });
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Importtémakörök keresése név, tartalom vagy teljes UUID alapján' }), { target: { value: 'nincs' } });
         await screen.findByRole('option', { name: '[en] Alapszavak (másik oldalon)' });
         expect(screen.getByRole('combobox', { name: 'Cél Témakör' })).toHaveValue('topic');
-        expect(screen.getByRole('searchbox', { name: 'Témakörök keresése' })).toHaveValue('nincs');
+        expect(screen.getByRole('searchbox', { name: 'Témakörök keresése név vagy teljes UUID alapján' })).toHaveValue('nincs');
     });
 
     it('preserves the current import mode and course when the select reports no valid option', async () => {
@@ -217,6 +217,28 @@ describe('CMS controls', () => {
         expect(row).toHaveFocus();
         for (const option of options) expect(within(row).getByText(option)).toHaveAttribute('lang', answerLang);
         expect(within(dialog).getByRole('heading', { name: 'Feleletválasztás – Előnézet' }).closest('[lang]')).not.toHaveAttribute('lang', answerLang);
+    });
+
+    it('adds alternatives to an existing translation exercise from its admin preview', async () => {
+        const data = structuredClone(topic);
+        Object.assign(data.lessons[0].exercises[0], { type: 'TRANSLATION',
+            content: { question: 'Fordítsd le: alma', questionLang: 'hu', answerLang: 'en' },
+            correctAnswer: { answer: 'apple' } });
+        adminApi.getAllTopics.mockResolvedValue({ data: [data] });
+        adminApi.updateTranslationAnswers.mockResolvedValue({ data: {
+            ...data.lessons[0].exercises[0], correctAnswer: { answer: 'apple', acceptedAnswers: ['an apple'] },
+        } });
+        render(<CurriculumManager />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Fordítás – Előnézet' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Válasz hozzáadása' }));
+        fireEvent.change(within(dialog).getByRole('textbox', { name: 'Elfogadott válasz 1' }), { target: { value: 'an apple' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Elfogadott válaszok mentése' }));
+        await waitFor(() => expect(adminApi.updateTranslationAnswers).toHaveBeenCalledWith('exercise', {
+            answer: 'apple', previousAcceptedAnswers: [], acceptedAnswers: ['an apple'],
+        }));
     });
 
     it('announces an import validation error and retains the file for retry', async () => {

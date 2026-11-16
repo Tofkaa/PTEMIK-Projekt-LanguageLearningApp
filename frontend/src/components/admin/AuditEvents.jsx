@@ -98,6 +98,7 @@ export default function AuditEvents() {
     const [canExport, setCanExport] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [feedback, setFeedback] = useState('');
+    const [filterOptions, setFilterOptions] = useState({});
     const { filters } = applied;
     const list = useCursorList(adminApi.getAuditEvents, filters);
     const filtersChanged = fields.some(([name]) => (draft[name] ?? '').trim() !== (applied.input[name] ?? '').trim());
@@ -105,6 +106,9 @@ export default function AuditEvents() {
 
     useEffect(() => {
         const controller = new AbortController();
+        adminApi.getAuditFilterOptions(controller.signal).then(({ data }) => {
+            if (!controller.signal.aborted) setFilterOptions(data ?? {});
+        }).catch(() => {});
         adminApi.getAuditExportAccess(controller.signal).then(({ data }) => {
             if (!controller.signal.aborted) setCanExport(data?.allowed === true);
         }).catch(() => {});
@@ -162,10 +166,15 @@ export default function AuditEvents() {
                             <Form.Group controlId={`audit-filter-${name}`}>
                                 <Form.Label>{label}</Form.Label>
                                 <Form.Control type={type} aria-describedby={filterHelp[name] ? 'audit-help-' + name : undefined} value={draft[name] ?? ''} maxLength={type === 'text' ? 100 : undefined}
+                                    list={['actorSystem', 'action', 'objectType'].includes(name) ? `audit-options-${name}` : undefined}
                                     onChange={event => {
                                         const value = event.target.value;
                                         setDraft(previous => ({ ...previous, [name]: value }));
                                     }} />
+                                {['actorSystem', 'action', 'objectType'].includes(name) &&
+                                    <datalist id={`audit-options-${name}`}>
+                                        {(filterOptions[name] ?? []).map(value => <option key={value} value={value} />)}
+                                    </datalist>}
                                 {filterHelp[name] && <Form.Text id={'audit-help-' + name}>{filterHelp[name]}</Form.Text>}
                             </Form.Group>
                         </Col>
@@ -188,6 +197,7 @@ export default function AuditEvents() {
                 {canExport && completePeriod && filtersChanged && <Form.Text>Exportálás előtt alkalmazd a módosított szűrőket.</Form.Text>}
             </Form>
             {feedback && <Alert variant="warning" dismissible onClose={() => setFeedback('')} closeLabel="Üzenet bezárása">{feedback}</Alert>}
+            <ListNavigation list={list} label="Auditesemények" position="top" />
             <div className="table-responsive" role="region" tabIndex={0} aria-label="Auditesemények táblázata" aria-busy={list.pending}>
                     <Table variant="dark" hover className="align-middle audit-events-table">
                         <caption className="visually-hidden">Auditesemények és eredményük</caption>

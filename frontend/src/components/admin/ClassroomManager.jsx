@@ -39,7 +39,8 @@ const ClassroomManager = () => {
         <div>
             <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
                 feedback={message.type === 'success' ? { type: 'success', msg: message.text } : null} />
-            <ListToolbar list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy} />
+            <ListToolbar list={list} label="Osztálytermek" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} disabled={statusBusy}
+                searchLabel="Osztálytermek keresése név, kód vagy teljes UUID alapján" placeholder="Név, kód vagy teljes UUID…" />
             <div role="region" tabIndex={0} aria-label="Osztálytermek, görgethető táblázat" aria-busy={list.pending} className="table-responsive">
             <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                 <caption className="visually-hidden">Osztálytermek moderációja</caption>

@@ -86,6 +86,7 @@ class UserServiceTest {
     private AuditTrail auditTrail;
 
     @Mock private RewardLedger rewardLedger;
+    @Mock private UserReportService userReports;
     @InjectMocks
     private UserService userService;
 
@@ -129,6 +130,7 @@ class UserServiceTest {
         verify(refreshTokenRepository).deleteByUserUserId(user.getUserId());
         verify(lessonAttemptRepository).deleteByUserUserId(user.getUserId());
         verify(dynamicPracticeAttemptRepository).deleteByUserUserId(user.getUserId());
+        verify(userReports).erase(user.getUserId());
         verify(emailChangeTokenRepository).deleteByUser_UserId(user.getUserId());
         verify(friendshipRepository).deleteByUserUserIdOrFriendUserId(user.getUserId(), user.getUserId());
         verify(userRepository).save(user);
@@ -147,7 +149,9 @@ class UserServiceTest {
         attempt.setAttemptId(UUID.randomUUID()); attempt.setUser(user); attempt.setLesson(lesson);
         attempt.setDifficulty("EASY"); attempt.setManualPractice(true);
         when(lessonAttemptRepository.findByUserUserId(user.getUserId())).thenReturn(java.util.List.of(attempt));
+        when(userReports.export(user.getUserId())).thenReturn(java.util.List.of());
         var exported = userService.exportUserData(user.getEmail());
+        assertEquals(java.util.List.of(), exported.get("userReports"));
         var records = assertInstanceOf(java.util.List.class, exported.get("lessonAttempts"));
         assertEquals(1, records.size());
         var record = assertInstanceOf(java.util.Map.class, records.getFirst());

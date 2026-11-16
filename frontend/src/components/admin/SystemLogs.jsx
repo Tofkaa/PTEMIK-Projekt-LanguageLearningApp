@@ -83,7 +83,8 @@ const SystemLogs = () => {
     return (
         <Card className="bg-dark border-secondary shadow-lg">
             <Card.Body className="p-3">
-                <ListToolbar list={list} label="Rendszernapló" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+                <ListToolbar list={list} label="Rendszernapló" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection}
+                    searchLabel="Rendszernapló keresése szöveg vagy teljes UUID alapján" placeholder="Szöveg vagy teljes UUID…" />
                 
                 <div role="region" aria-label="Rendszernapló, görgethető táblázat" tabIndex={0} className="table-responsive custom-scrollbar" style={{ maxHeight: '600px' }}>
                     <Table hover variant="dark" className="admin-data-table m-0 align-middle border-secondary" style={{ borderCollapse: 'separate', borderSpacing: 0 }}>

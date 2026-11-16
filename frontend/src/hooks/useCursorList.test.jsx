@@ -141,6 +141,15 @@ it('keeps server search for incomplete pages and legacy arrays', async () => {
     await screen.findByText('Remote');
     expect(fetchPage).toHaveBeenCalledTimes(3);
 });
+it('uses server search for a full UUID even when a complete page is cached', async () => {
+    const id = '11eb8d06-2316-4f7e-91ea-93e30c4b3e02';
+    const fetchPage = vi.fn().mockResolvedValueOnce(catalog).mockResolvedValueOnce(response('UUID match'));
+    render(<View fetchPage={fetchPage} searchValues={labelValues} />);
+    await screen.findByText('Beta');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: id } });
+    await screen.findByText('UUID match');
+    expect(fetchPage).toHaveBeenLastCalledWith(expect.objectContaining({ q: id }), expect.any(AbortSignal));
+});
 it('invalidates local search on refresh, ordering and account changes', async () => {
     const fetchPage = vi.fn().mockResolvedValue(catalog);
     const view = render(<View fetchPage={fetchPage} searchValues={labelValues} />);
