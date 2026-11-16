@@ -219,7 +219,7 @@ Teljes témakör importjának előnézeti kérése:
                   "questionLang": "hu",
                   "answerLang": "it"
                 },
-                "correctAnswer": { "answer": "mela" }
+                "correctAnswer": { "answer": "mela", "acceptedAnswers": ["la mela"] }
               }
             ]
           }
@@ -233,7 +233,17 @@ Teljes témakör importjának előnézeti kérése:
 A célkurzusnak ebben a példában olasz célnyelvűnek kell lennie. `LESSON`
 szinthez `topicId`, `EXERCISE` szinthez `lessonId` szükséges; a fájl szintje
 egyezzen a kéréssel. A támogatott feladattípusok: `TRANSLATION`,
-`MULTIPLE_CHOICE`, `WORD_BANK`, `IMAGE_CHOICE`, `WORD_MATCHING`.
+`MULTIPLE_CHOICE`, `WORD_BANK`, `IMAGE_CHOICE`, `IMAGE_SELECT`, `WORD_MATCHING`.
+Fordítási feladathoz legfeljebb 10, a fő megoldástól és egymástól különböző
+`acceptedAnswers` adható meg. A lista feladathoz kötött, szerző által
+jóváhagyott változatokat tartalmaz; más feladattípusnál nem használható.
+Az `IMAGE_CHOICE` egy képhez szöveges válaszokat ad. Az `IMAGE_SELECT` fordított
+feladat: szöveges kérdéshez pontosan négy képkártya tartozik. A
+`content.imageOptions` elemei `id`, `url` és nem üres `alt` mezőt kapnak;
+az azonosítók `"1"`–`"4"`, és a `correctAnswer.answer` a helyes kép
+azonosítója. A négy URL-nek különböznie kell, és a frontend által támogatott
+helyi vagy HTTPS-képforrásra kell mutatnia. A képleírás a képernyőolvasó számára
+is értelmezhetővé teszi a választást; a kérdés ne a kártya sorszámára hivatkozzon.
 A `WORD_MATCHING` feladatnál a `correctAnswer.pairs` lista 4–20
 `{"word":"apple","meaning":"alma"}` alakú elemet tartalmaz. A két oszlop
 feliratainak az adott oszlopon belül egyedinek kell lenniük. A `content` mezőbe
@@ -270,6 +280,27 @@ Az alábbi `EXERCISE` szintű csomag egy angol leckébe importálható.
 }
 ```
 
+A következő példa a fordított képkiválasztós feladat minimális importformátuma.
+Az `/images/...` URL-eket importálás előtt ténylegesen kiszolgált képekre cseréld:
+
+```json
+{
+  "type": "IMAGE_SELECT",
+  "difficulty": "EASY",
+  "content": {
+    "question": "Melyik képen van alma?",
+    "questionLang": "hu",
+    "imageOptions": [
+      {"id": "1", "url": "/images/apple.png", "alt": "Alma"},
+      {"id": "2", "url": "/images/pear.png", "alt": "Körte"},
+      {"id": "3", "url": "/images/peach.png", "alt": "Barack"},
+      {"id": "4", "url": "/images/plum.png", "alt": "Szilva"}
+    ]
+  },
+  "correctAnswer": {"answer": "1"}
+}
+```
+
 A commit törzse `{"request": <az-eredeti-keres>, "previewToken": "<token>"}`.
 A token 15 perces, adminhoz, célhoz és tartalomhoz kötött; egyszer használható.
 Az import hozzáad, nem cseréli le a meglévő tananyagot. Az adat, a bizonylat és
@@ -283,6 +314,8 @@ A válasz `attemptId`, `exercises`, nehézség-, kurzus- és időadatokat tartal
 Feladatonként a próbához tartozó `/attempts/{attemptId}/exercises/{exerciseId}/check`
 útvonalat használd; a teljes beadás `/api/lessons/{id}/submit`.
 A `LessonSubmitRequest` mezői `attemptId`, `timeTakenSeconds`, `answers`.
+A `timeTakenSeconds` régi kompatibilitási mező; az eredménybe mentett normál
+leckeidőt a szerver a kiosztott próba kezdete és a beadás ideje alapján számolja.
 A nyers válaszokat a szerver értékeli, nem kliens által küldött pontszámot.
 
 Normál lecke szópárosításánál az ellenőrzés útvonala
@@ -394,3 +427,13 @@ A pontos DTO-kat, kötelező querymezőket és válaszokat a
 [végpontjegyzékből](endpoints.md) elérhető controllerforrások adják meg.
 Az összes JSON-alak nem következtethető ki egy Java `Object` vagy `Map` típusból;
 ilyen esetben az ott meghívott szolgáltatás rekordja/vetülete a mérvadó.
+
+## Felhasználói bejelentések
+
+- `GET /api/reports/contact` – nyilvánosan megjeleníthető kapcsolattartó e-mail-cím, ha konfigurálták.
+- `POST /api/reports` – aktív diák vagy tanár ügyet küld be (`category`, `title`, `description`, `emailExpected`); a szerver adja az azonosítót, dátumot és induló állapotot. Felhasználónként két beküldés között legalább 30 másodperc.
+- `GET /api/reports`, `GET /api/reports/{id}` – csak a saját ügyek, legújabb előre és kurzoros lapozással.
+- `GET /api/admin/reports`, `GET /api/admin/reports/open-count`, `GET /api/admin/reports/{id}` – adminlista állapot-, kategória- és azonosítószűréssel, illetve részletek.
+- `PUT /api/admin/reports/{id}` – admin állapot- és igazolt e-mail-beérkezés-váltás (`version`, `status`, `emailReceived`); ütköző verzióra 409, sikeres változás auditesemény.
+
+Az e-mail tárgya `LanguageApp bejelentés [LA-<teljes UUID>]`. A `mailto:` megnyitása nem jelenti a levél elküldését vagy beérkezését. A kapcsolattartó címet a `SUPPORT_CONTACT_EMAIL` üzemeltetési változó állítja be.

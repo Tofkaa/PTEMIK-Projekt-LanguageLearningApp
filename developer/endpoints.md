@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-28 controller, 174 explicit HTTP-végpont.
+30 controller, 184 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -22,6 +22,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [AdminAuditController](#adminauditcontroller)
 - [AdminController](#admincontroller)
 - [AdminDictionaryController](#admindictionarycontroller)
+- [AdminReportController](#adminreportcontroller)
 - [AssignmentController](#assignmentcontroller)
 - [AuthController](#authcontroller)
 - [ChallengeController](#challengecontroller)
@@ -43,6 +44,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [RewardShopController](#rewardshopcontroller)
 - [TotpController](#totpcontroller)
 - [UserController](#usercontroller)
+- [UserReportController](#userreportcontroller)
 - [VerificationEmailController](#verificationemailcontroller)
 - [VocabularyController](#vocabularycontroller)
 
@@ -126,6 +128,15 @@ public ResponseEntity<Void> acknowledge(
 @GetMapping("/events")
 public CursorPage<JsonNode> events(
         @RequestParam Map<String, String> params
+);
+```
+
+### GET `/api/admin/audit/filter-options`
+
+```java
+@GetMapping("/filter-options")
+public ResponseEntity<AuditReadService.FilterOptions> filterOptions(
+
 );
 ```
 
@@ -366,6 +377,17 @@ public com.languageapp.backend.dto.response.AdminExercisePreview preview(
 );
 ```
 
+### PUT `/api/admin/curriculum/exercise/{id}/accepted-answers`
+
+```java
+@PutMapping("/curriculum/exercise/{id}/accepted-answers")
+public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(
+        @PathVariable UUID id,
+        @RequestBody AdminService.TranslationAnswers request,
+        Authentication auth
+);
+```
+
 
 ## AdminDictionaryController
 
@@ -474,6 +496,51 @@ public void supportDelete(
         @PathVariable UUID id,
         @RequestBody AdminDictionaryStore.Support request,
         Principal actor
+);
+```
+
+
+## AdminReportController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/AdminReportController.java)
+
+### GET `/api/admin/reports`
+
+```java
+@GetMapping
+public Object list(
+        Principal principal,
+        @RequestParam Map<String,String> params
+);
+```
+
+### GET `/api/admin/reports/open-count`
+
+```java
+@GetMapping("/open-count")
+public Map<String,Long> count(
+        Principal principal
+);
+```
+
+### GET `/api/admin/reports/{id}`
+
+```java
+@GetMapping("/{id}")
+public Object detail(
+        Principal principal,
+        @PathVariable UUID id
+);
+```
+
+### PUT `/api/admin/reports/{id}`
+
+```java
+@PutMapping("/{id}")
+public Object update(
+        Principal principal,
+        @PathVariable UUID id,
+        @RequestBody UserReportService.Update request
 );
 ```
 
@@ -1797,6 +1864,50 @@ public ResponseEntity<Map<String, Object>> exportMyData(
 public ResponseEntity<Void> deleteMyAccount(
         @RequestBody DeleteAccountRequest request,
         Authentication authentication
+);
+```
+
+
+## UserReportController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/UserReportController.java)
+
+### GET `/api/reports/contact`
+
+```java
+@GetMapping("/contact")
+public UserReportService.Contact contact(
+
+);
+```
+
+### POST `/api/reports`
+
+```java
+@PostMapping
+public UserReportService.Report create(
+        Principal principal,
+        @RequestBody UserReportService.Create request
+);
+```
+
+### GET `/api/reports`
+
+```java
+@GetMapping
+public Object mine(
+        Principal principal,
+        @RequestParam Map<String,String> params
+);
+```
+
+### GET `/api/reports/{id}`
+
+```java
+@GetMapping("/{id}")
+public Object mine(
+        Principal principal,
+        @PathVariable UUID id
 );
 ```
 
