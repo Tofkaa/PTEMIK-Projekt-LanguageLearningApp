@@ -7,6 +7,7 @@ import Leaderboard from '../components/Leaderboard.jsx';
 import TutorialTour from '../components/TutorialTour.jsx';
 import LessonMastery from '../components/LessonMastery.jsx';
 import { getMasteryRecommendation, LEVEL_NAMES, MASTERY_LEVELS } from '../utils/mastery';
+import { useNotifications } from '../context/NotificationContext.jsx';
 
 /**
  * Dashboard Component
@@ -16,6 +17,7 @@ import { getMasteryRecommendation, LEVEL_NAMES, MASTERY_LEVELS } from '../utils/
 const Dashboard = () => {
     // --- CONTEXT & ROUTING ---
     const { user, streak } = useAuth();
+    const { notifications } = useNotifications();
     const hasUser = Boolean(user);
     const navigate = useNavigate();
 
@@ -146,10 +148,10 @@ const Dashboard = () => {
                 </Row>
 
                 {/* --- 2-COLUMN MAIN GRID --- */}
-                <Row className="g-4">
+                <Row className="g-4 dashboard-main-grid">
                     
                     {/* --- LEFT COLUMN: FOCUS ON LEARNING (lg=8) --- */}
-                    <Col lg={8}>
+                    <Col lg={8} className="dashboard-left">
                         <div className="d-flex flex-column gap-4">
                             
                             {/* HERO WIDGET */}
@@ -181,7 +183,7 @@ const Dashboard = () => {
                             )}
 
                            {/* LEARNING PATH (LESSONS GRID) */}
-                            <Card className="shadow-sm border-0 bg-transparent text-light">
+                            <Card className="dashboard-learning-path shadow-sm border-0 bg-transparent text-light">
                                 <Card.Body className="p-0">
                                     <h2 className="h4 tour-learning-path fw-bold border-bottom border-secondary pb-3 mb-4 d-flex align-items-center gap-2">
                                         <span aria-hidden="true">📚</span> Tanulási Útvonal
@@ -267,7 +269,7 @@ const Dashboard = () => {
                     </Col>
 
                     {/* --- RIGHT COLUMN: SIDEBAR (META DATA) (lg=4) --- */}
-                    <Col lg={4}>
+                    <Col lg={4} className="dashboard-right">
                         <div className="d-flex flex-column gap-4" style={{ top: '20px' }}>
                             
                           {/* STATISTICS */}
@@ -295,6 +297,12 @@ const Dashboard = () => {
                                             </span>
                                             <StreakIndicator streak={streak} />
                                         </div>
+
+                                        <Button variant="outline-info" className="d-flex justify-content-between align-items-center p-3 rounded-3 text-start"
+                                            onClick={() => navigate('/profile/shop')} aria-label={`Profilbolt, egyenleg ${notifications?.rewardBalance ?? user?.rewardBalance ?? 0} jutalompont`}>
+                                            <span className="fw-bold">◆ Jutalompontok</span>
+                                            <strong>{notifications?.rewardBalance ?? user?.rewardBalance ?? 0} RP</strong>
+                                        </Button>
 
                                         {/* 3. Course Progress - NOW FIXING THE UNUSED VARIABLE ISSUE */}
                                         <div className="p-3 bg-black bg-opacity-25 rounded-3 d-flex flex-column gap-2">

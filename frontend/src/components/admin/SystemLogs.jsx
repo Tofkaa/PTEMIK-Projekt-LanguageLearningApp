@@ -72,7 +72,7 @@ const SystemLogs = () => {
                 return <Badge bg="success" className="shadow-sm">OSZTÁLY VISSZAÁLLÍTVA <span aria-hidden="true">♻️</span></Badge>;
 
             default:
-                return <Badge bg="secondary" className="shadow-sm">{actionType}</Badge>;
+                return <Badge bg="secondary" className="shadow-sm system-action-badge">{String(actionType || '').split('_').map((part, index) => <span key={index}>{index > 0 && <>_<wbr /></>}{part}</span>)}</Badge>;
         }
     };
 

@@ -51,12 +51,12 @@ export default function UserReportManager() {
         </div>
         {list.error && <Alert variant="danger">A lista nem tölthető be. <Button onClick={refresh}>Újrapróbálás</Button></Alert>}
         <ListNavigation list={list} label="Bejelentések" position="top" />
-        <Table responsive variant="dark" aria-busy={list.pending}><thead><tr><th scope="col">Azonosító</th><th scope="col">Beküldő</th><th scope="col">Kategória és cím</th><th scope="col">Beküldve</th><th scope="col">E-mail</th><th scope="col">Állapot</th><th scope="col">Művelet</th></tr></thead>
+        <Table responsive variant="dark" className="admin-reports-table" aria-busy={list.pending}><thead><tr><th scope="col">Azonosító</th><th scope="col" className="report-sender">Beküldő</th><th scope="col">Kategória és cím</th><th scope="col">Beküldve</th><th scope="col">E-mail</th><th scope="col" className="report-status">Állapot</th><th scope="col" className="report-action">Művelet</th></tr></thead>
             <tbody>{list.visibleItems.map(report => <tr key={report.reportId}><th scope="row"><code className="text-break" style={{ overflowWrap: 'anywhere' }}>{report.reference}</code></th>
-                <td className="text-break" style={{ overflowWrap: 'anywhere' }}>{report.reporterName}</td><td className="text-break" style={{ overflowWrap: 'anywhere' }}>{reportCategories[report.category]}<div>{report.title}</div></td>
+                <td className="report-sender text-break" style={{ overflowWrap: 'anywhere' }}>{report.reporterName}</td><td className="text-break" style={{ overflowWrap: 'anywhere' }}>{reportCategories[report.category]}<div>{report.title}</div></td>
                 <td>{formatToLocalTimestamp(report.createdAt)}</td>
                 <td>{report.emailExpected ? report.emailReceivedAt ? 'E-mail beérkezett' : 'E-mailes kiegészítés várható' : 'Nem jelzett e-mailt'}</td>
-                <td><Badge bg={reportStatusColors[report.status]} text={['DUE', 'IN_PROGRESS'].includes(report.status) ? 'dark' : undefined}>{reportStatuses[report.status]}</Badge></td><td><Button size="sm" variant="outline-info" disabled={busy || list.pending}
+                <td className="report-status"><Badge bg={reportStatusColors[report.status]} text={['DUE', 'IN_PROGRESS'].includes(report.status) ? 'dark' : undefined}>{reportStatuses[report.status]}</Badge></td><td className="report-action"><Button size="sm" variant="outline-info" disabled={busy || list.pending}
                     onClick={() => void open(report.reportId)} aria-label={`${report.reference} megnyitása`}>Megnyitás</Button></td></tr>)}</tbody></Table>
         {!list.pending && !list.error && list.items.length === 0 && <p>Nincs a szűrésnek megfelelő bejelentés.</p>}
         <ListNavigation list={list} label="Bejelentések" />

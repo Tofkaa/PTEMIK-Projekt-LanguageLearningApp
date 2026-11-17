@@ -17,8 +17,10 @@ beforeEach(() => {
     api.get.mockImplementation(async (_url, { params }) => {
         const time = item => item.nextPracticeAt ? Date.parse(item.nextPracticeAt) : -Infinity;
         const items = entries.filter(item => (!params.q || (item.word + item.translation).includes(params.q))
-            && (params.state === 'ALL' || (params.state === 'MASTERED' ? item.mastered : !item.mastered)))
-            .sort((a,b) => (params.direction === 'DESC' ? -1 : 1) * (time(a) - time(b)));
+            && (params.state === 'ALL' || (params.state === 'MASTERED' ? item.mastered : !item.mastered))
+            && (params.srsLevel === 'ALL' || item.srsLevel === Number(params.srsLevel)))
+            .sort((a,b) => (params.direction === 'DESC' ? -1 : 1) *
+                (params.orderBy === 'SRS_LEVEL' ? a.srsLevel - b.srsLevel : time(a) - time(b)));
         return { data: { items, hasMore: false, nextCursor: null } };
     });
 });
@@ -26,7 +28,7 @@ afterEach(cleanup);
 const order = () => screen.getAllByRole('rowheader').map(cell => cell.textContent);
 async function setup() {
     render(<MemoryRouter><VocabularyHub /></MemoryRouter>);
-    return screen.findByRole('combobox', { name: 'Következő ismétlés sorrendje' });
+    return screen.findByRole('combobox', { name: 'Sorrend' });
 }
 it('orders actual instants ascending and descending, preserving ties and selector focus', async () => {
     const select = await setup();
@@ -50,4 +52,15 @@ it('keeps immediately due fallback rows first ascending and last descending', as
     entries.push({ word: 'now', translation: 'most', srsLevel: 0, nextPracticeAt: null });
     const select = await setup(); expect(order()[0]).toBe('now');
     fireEvent.change(select, { target: { value: 'DESC' } }); await waitFor(() => expect(order().at(-1)).toBe('now'));
+});
+it('filters and sorts by SRS level across the server query', async () => {
+    await setup();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Rendezés alapja' }), { target: { value: 'SRS_LEVEL' } });
+    await waitFor(() => expect(order()).toEqual(['early', 'same-time', 'late']));
+    expect(screen.getByRole('columnheader', { name: 'SRS Szint' })).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sorrend' }), { target: { value: 'DESC' } });
+    await waitFor(() => expect(order()).toEqual(['late', 'same-time', 'early']));
+    fireEvent.change(screen.getByRole('combobox', { name: 'SRS-szint' }), { target: { value: '2' } });
+    await waitFor(() => expect(order()).toEqual(['same-time']));
+    expect(api.get).toHaveBeenLastCalledWith('/vocabulary/hub', expect.objectContaining({ params: expect.objectContaining({ srsLevel: '2', orderBy: 'SRS_LEVEL', direction: 'DESC' }) }));
 });

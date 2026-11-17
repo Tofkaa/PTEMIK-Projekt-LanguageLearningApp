@@ -141,6 +141,26 @@ body { overflow-wrap: anywhere; }
 .modal-header .btn-close { flex-shrink: 0; }
 .grading-score-input { width: 8rem; flex: 0 1 8rem; }
 .invite-code-entry .form-control { flex: 1 1 14rem; }
+.classroom-link-card {
+    border: 1px solid var(--app-accent-text);
+    box-shadow: 0 0 0 .08rem color-mix(in srgb, var(--app-accent-text) 30%, transparent), 0 0 1.25rem color-mix(in srgb, var(--app-accent-text) 13%, transparent) !important;
+    transition: box-shadow .18s ease, border-color .18s ease;
+}
+.classroom-link-card:hover,
+.classroom-link-card:focus-within {
+    box-shadow: 0 0 0 .13rem var(--app-accent-text), 0 0 1.65rem color-mix(in srgb, var(--app-accent-text) 28%, transparent) !important;
+}
+.community-search-entry { display: flex; flex-wrap: wrap; gap: .75rem; }
+.community-search-entry .form-control { flex: 1 1 16rem; min-width: 0; }
+.community-search-entry .btn { flex: 0 0 auto; min-height: 2.75rem; white-space: nowrap; }
+.admin-reports-table { min-width: 68rem; }
+.admin-reports-table .report-sender { min-width: 8rem; }
+.admin-reports-table .report-status, .admin-reports-table .report-action { min-width: 7.5rem; white-space: nowrap; }
+.admin-reports-table .report-status .badge, .admin-reports-table .report-action .btn { white-space: nowrap; }
+.admin-dictionary-table { min-width: 50rem; }
+.admin-dictionary-table .dictionary-action { min-width: 7rem; white-space: nowrap; }
+.admin-dictionary-table .dictionary-action .btn { white-space: nowrap; }
+.system-action-badge { white-space: normal; overflow-wrap: normal; word-break: normal; text-align: start; }
 .heatmap-assignment-title { min-width: 8rem; max-width: 14rem; overflow-wrap: anywhere; }
 
 @media (min-width: 768px) {

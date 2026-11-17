@@ -62,12 +62,12 @@ function SharedTranslations() {
         </div>
         <ReadStatus list={list} />
         <ListNavigation list={list} label="Közös fordítások" position="top" />
-        <Table responsive variant="dark" aria-busy={list.pending}><caption className="visually-hidden">Közös fordítások és kapcsolt kártyák</caption><thead><tr>
-            <th scope="col">Szó / nyelv</th><th scope="col">Magyar jelentés</th><th scope="col">Állapot</th><th scope="col">Kapcsolt kártyák</th><th scope="col">Művelet</th>
+        <Table responsive variant="dark" className="admin-dictionary-table" aria-busy={list.pending}><caption className="visually-hidden">Közös fordítások és kapcsolt kártyák</caption><thead><tr>
+            <th scope="col">Szó / nyelv</th><th scope="col">Magyar jelentés</th><th scope="col">Állapot</th><th scope="col">Kapcsolt kártyák</th><th scope="col" className="dictionary-action">Művelet</th>
         </tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.translationId}>
             <th scope="row">{row.word} ({row.sourceLanguage})</th><td>{row.acceptedMeanings?.length > 0 && <span className="small">Fő jelentés: </span>}{row.translation || 'Nincs jelentés'}{!row.invalidated && row.acceptedMeanings?.length > 0 && <div className="small text-secondary">További elfogadott jelentések: {row.acceptedMeanings.join(', ')}</div>}</td>
             <td><Badge bg={row.invalidated ? 'warning' : row.translation ? 'success' : 'secondary'}>{row.invalidated ? 'Felülvizsgálat alatt' : row.translation ? 'Használható' : 'Hiányzó'}</Badge> {row.origin}</td>
-            <td>{row.linkedCards}</td><td><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} közös fordításának kezelése`}>Kezelés</Button></td>
+            <td>{row.linkedCards}</td><td className="dictionary-action"><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} közös fordításának kezelése`}>Kezelés</Button></td>
         </tr>)}</tbody></Table>
         {!list.pending && !list.items.length && !list.error && <p>Nincs a szűrésnek megfelelő közös fordítás.</p>}
         <ListNavigation list={list} label="Közös fordítások" />
@@ -157,10 +157,10 @@ function UserCards({ owner }) {
         <LearningFeedback feedback={notice ? { type: 'success', msg: notice } : null} onDismiss={() => setNotice('')} />
         <Form.Label htmlFor="support-card-query">Keresés szó, jelentés, kurzus vagy teljes UUID alapján</Form.Label><Form.Control id="support-card-query" maxLength={100} value={q} onChange={e => setQ(e.target.value)} className="mb-3" />
         <ReadStatus list={list} /><ListNavigation list={list} label="Tanulói kártyák" position="top" />
-        <Table responsive variant="dark" aria-busy={list.pending}><thead><tr><th scope="col">Szó / kurzus</th><th scope="col">Jelentés</th><th scope="col">SRS</th><th scope="col">Művelet</th></tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.vocabularyId}>
+        <Table responsive variant="dark" className="admin-dictionary-table" aria-busy={list.pending}><thead><tr><th scope="col">Szó / kurzus</th><th scope="col">Jelentés</th><th scope="col">SRS</th><th scope="col" className="dictionary-action">Művelet</th></tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.vocabularyId}>
             <th scope="row">{row.word}<div className="small fw-normal">{row.courseTitle}</div></th><td>{row.translation}
                 {row.manuallyAdded && <Badge bg="secondary" className="ms-2">Kézzel felvett</Badge>}{row.personalMeaning && <Badge bg="info" className="ms-2">Saját jelentés</Badge>}{row.suspended && <Badge bg="warning" className="ms-2">Felülvizsgálat alatt</Badge>}</td>
-            <td>Szint {row.srsLevel}<div className="small">{formatToLocalTimestamp(row.nextPracticeAt)}</div></td><td><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} tanulói kártyájának kezelése`}>Kezelés</Button></td>
+            <td>Szint {row.srsLevel}<div className="small">{formatToLocalTimestamp(row.nextPracticeAt)}</div></td><td className="dictionary-action"><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} tanulói kártyájának kezelése`}>Kezelés</Button></td>
         </tr>)}</tbody></Table>
         {!list.pending && !list.items.length && !list.error && <p>A felhasználónak nincs a keresésnek megfelelő kártyája.</p>}
         <ListNavigation list={list} label="Tanulói kártyák" />

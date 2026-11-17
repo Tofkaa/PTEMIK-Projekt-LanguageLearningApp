@@ -214,7 +214,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
      */
     const renderAssignmentCard = (a, status) => (
         <Col md={6} lg={4} key={a.assignmentId}>
-            <Card className="h-100 bg-dark text-light border-secondary shadow-sm">
+            <Card className="classroom-link-card h-100 bg-dark text-light shadow-sm">
                 <Card.Body className="d-flex flex-column">
                     <div className="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-2">
                         <Card.Title as="h2" className="h5 fw-bold text-primary m-0">{a.title}</Card.Title>

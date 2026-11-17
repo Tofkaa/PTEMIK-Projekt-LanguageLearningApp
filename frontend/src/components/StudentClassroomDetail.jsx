@@ -235,7 +235,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                                 ) : (
                                     activeAssignments.map(a => (
                                         <Col md={6} lg={4} key={a.assignmentId}>
-                                            <Card className="h-100 bg-dark text-light border-info shadow-lg hover-border-primary transition-all">
+                                            <Card className="classroom-link-card h-100 bg-dark text-light shadow-lg transition-all">
                                                 <Card.Body className="d-flex flex-column">
                                                     <div className="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-2">
                                                         <Card.Title as="h2" className="h5 fw-bold m-0">{a.title}</Card.Title>
@@ -299,7 +299,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                            <Row className="g-4 mt-1">
                                 {completedAssignments.map(a => (
                                     <Col md={6} lg={4} key={a.assignmentId}>
-                                        <Card className="h-100 bg-dark text-secondary border-secondary shadow-sm">
+                                            <Card className="classroom-link-card h-100 bg-dark text-secondary shadow-sm">
                                             <Card.Body className="d-flex flex-column">
                                                 <div className="d-flex flex-wrap gap-2 justify-content-between align-items-start mb-2">
                                                     <Card.Title as="h2" className="h5 fw-bold m-0 text-light">{a.title}</Card.Title>

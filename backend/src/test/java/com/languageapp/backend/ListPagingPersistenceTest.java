@@ -112,6 +112,22 @@ class ListPagingPersistenceTest {
         assertTrue(lists.vocabulary(f.student.getEmail(),UUID.randomUUID(),q(null,25,"","ALL","ASC")).items().isEmpty());
         assertThrows(BadRequestException.class,()->lists.vocabulary(f.other.getEmail(),f.course,q(first.nextCursor(),2,"","ALL","ASC")));
     }
+    @Test void roleAndSrsFiltersApplyBeforeCursorPaging(){
+        var f=fixture();
+        person(prefix+" extra student",Role.STUDENT);
+        assertEquals(3,lists.users(q(null,25,prefix,"ALL","ASC"),"STUDENT").items().size());
+        assertEquals(1,lists.users(q(null,25,prefix,"ALL","ASC"),"TEACHER").items().size());
+        assertThrows(BadRequestException.class,()->lists.users(q(null,25,prefix,"ALL","ASC"),"OWNER"));
+        word(f,f.student.getUserId(),"zero",0,60);
+        word(f,f.student.getUserId(),"one",1,0);
+        word(f,f.student.getUserId(),"six",6,-60);
+        var ascending=lists.vocabulary(f.student.getEmail(),f.course,q(null,2,"","ALL","ASC"),"ALL",false,"ALL","SRS_LEVEL");
+        assertEquals(List.of("zero","one"),ascending.items().stream().map(row->field(row,"word")).toList());
+        assertEquals("six",field(lists.vocabulary(f.student.getEmail(),f.course,q(ascending.nextCursor(),2,"","ALL","ASC"),"ALL",false,"ALL","SRS_LEVEL").items().getFirst(),"word"));
+        assertEquals("six",field(lists.vocabulary(f.student.getEmail(),f.course,q(null,25,"","ALL","DESC"),"ALL",false,"ALL","SRS_LEVEL").items().getFirst(),"word"));
+        assertEquals("one",field(lists.vocabulary(f.student.getEmail(),f.course,q(null,25,"","ALL","ASC"),"ALL",false,"1","NEXT_PRACTICE").items().getFirst(),"word"));
+        assertThrows(BadRequestException.class,()->lists.vocabulary(f.student.getEmail(),f.course,q(null,25,"","ALL","ASC"),"ALL",false,"7","SRS_LEVEL"));
+    }
     @Test void curriculumReturnsBoundedSummariesAndFetchesFullPreviewSeparately(){
         var f=fixture();UUID topic=UUID.randomUUID(),lesson=UUID.randomUUID(),exercise=UUID.randomUUID();
         jdbc.update("insert into lesson_topics(topic_id,course_id,name,is_active) values(?,?,?,true)",topic,f.course,prefix+" topic");

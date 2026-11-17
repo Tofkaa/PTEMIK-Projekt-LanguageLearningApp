@@ -82,7 +82,7 @@ public class AdminController {
 
     @GetMapping("/users")
     public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.UserRow>> getAllUsers(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
+        return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"),params.getOrDefault("role","ALL")));
     }
 
     @PutMapping("/users/{userId}/role")

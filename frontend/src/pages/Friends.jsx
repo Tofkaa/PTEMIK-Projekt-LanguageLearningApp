@@ -81,7 +81,7 @@ const Friends = () => {
                                 
                                 {/* FRIENDS SEARCH TAB */}
                                 <Tab eventKey="search" title={<><span aria-hidden="true">🔍 </span>Keresés</>}>
-                                    <div className="p-4">
+                                    <div className="p-2 p-md-4">
                                         <FriendSearch /> 
                                     </div>
                                 </Tab>

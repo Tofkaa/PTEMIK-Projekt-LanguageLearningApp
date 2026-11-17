@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import UserReports from '../../pages/UserReports';
 import UserReportManager from '../admin/UserReportManager';
@@ -17,7 +17,7 @@ beforeEach(() => {
     api.post.mockResolvedValue({ data: report });
     api.put.mockResolvedValue({ data: { ...report, status: 'IN_PROGRESS', emailReceivedAt: '2026-11-16T11:00:00Z', version: 1 } });
 });
-afterEach(cleanup);
+afterEach(() => { vi.useRealTimers(); cleanup(); });
 
 it('shows the saved reference and mailto subject only after report creation', async () => {
     render(<UserReports />);
@@ -45,6 +45,28 @@ it('works without a configured contact and does not offer email sending', async 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/reports', expect.objectContaining({ emailExpected: false })));
     expect(await screen.findByText(/pontosan ez legyen a tárgy/)).toHaveTextContent(report.emailSubject);
     expect(screen.queryByRole('link', { name: 'E-mail írása' })).not.toBeInTheDocument();
+});
+it('confirms copied identifiers and subjects, with dismiss and automatic expiry', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    render(<UserReports />);
+    await screen.findByRole('button', { name: 'LA-123 e-mail-tárgyának másolása' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Rövid cím' }), { target: { value: 'Cím' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Leírás' }), { target: { value: 'Leírás' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bejelentés küldése' }));
+    const identifier = await screen.findByRole('button', { name: 'Azonosító másolása' });
+    fireEvent.click(identifier);
+    expect(await screen.findByText('Azonosító vágólapra másolva.')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(report.reference);
+    fireEvent.click(screen.getByRole('button', { name: 'Close alert' }));
+    expect(screen.queryByText('Azonosító vágólapra másolva.')).not.toBeInTheDocument();
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tárgy másolása' })); });
+    expect(screen.getByText('E-mail tárgya vágólapra másolva.')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(report.emailSubject);
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.queryByText('E-mail tárgya vágólapra másolva.')).not.toBeInTheDocument();
+    vi.useRealTimers();
 });
 it('lets an admin inspect the sender and update status and verified email receipt', async () => {
     render(<UserReportManager />);

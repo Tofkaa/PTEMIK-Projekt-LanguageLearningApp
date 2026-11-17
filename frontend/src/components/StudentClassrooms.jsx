@@ -146,7 +146,7 @@ const StudentClassrooms = () => {
                         return (
                             <Col md={6} lg={4} key={room.classroomId}>
                                 <Card 
-                                    className="h-100 bg-dark text-light border-secondary shadow-sm"
+                                    className="classroom-link-card h-100 bg-dark text-light shadow-sm"
                                 >
                                     <Card.Body className="d-flex flex-column">
                                         <Card.Title as="h3" className="h5 fw-bold d-flex justify-content-between align-items-start">

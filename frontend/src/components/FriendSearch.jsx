@@ -1,6 +1,6 @@
 import InvitationShare from './InvitationShare';
 import { useId, useState } from 'react';
-import { Form, Button, InputGroup, Badge } from 'react-bootstrap';
+import { Form, Button, Badge } from 'react-bootstrap';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import LearningFeedback from './LearningFeedback';
@@ -35,7 +35,7 @@ const FriendSearch = () => {
     };
 
     return (
-        <div className="p-4 bg-dark bg-opacity-50 rounded border border-secondary shadow-sm">
+        <div className="p-3 p-md-4 bg-dark bg-opacity-50 rounded border border-secondary shadow-sm">
             {/* ÚJ RÉSZ: Saját azonosítók kijelzése */}
             {user && (
                 <div className="mb-4 p-3 bg-secondary bg-opacity-25 rounded border border-secondary d-flex flex-wrap gap-3 justify-content-between align-items-center">
@@ -46,7 +46,7 @@ const FriendSearch = () => {
                             <span className="text-info">#{user.userTag}</span>
                         </div>
                     </div>
-                    <div className="text-end">
+                    <div>
                         <small className="text-light d-block fw-bold mb-1">Barátkód:</small>
                         <Badge bg="warning" text="dark" className="community-code fs-6 font-monospace px-3 py-2 shadow-sm">
                             <AccessibleCode code={user.friendCode} />
@@ -66,7 +66,7 @@ const FriendSearch = () => {
 
             <Form onSubmit={handleSearch}>
                 <Form.Label htmlFor={identifierId}>Név és azonosító vagy barátkód</Form.Label>
-                <InputGroup className="mb-3 shadow-sm">
+                <div className="community-search-entry mb-3">
                     <Form.Control
                         id={identifierId}
                         aria-describedby={`${identifierId}-help`}
@@ -76,10 +76,10 @@ const FriendSearch = () => {
                         className="bg-secondary text-light border-secondary"
                         readOnly={loading}
                     />
-                    <Button variant="primary" type="submit" aria-disabled={loading || !identifier.trim()} aria-busy={loading} className="px-4 fw-bold">
+                    <Button variant="primary" type="submit" disabled={loading || !identifier.trim()} aria-busy={loading} className="px-4 fw-bold">
                         Kérelem Küldése
                     </Button>
-                </InputGroup>
+                </div>
             </Form>
         </div>
     );

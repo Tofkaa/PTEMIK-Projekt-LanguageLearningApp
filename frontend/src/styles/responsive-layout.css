@@ -147,6 +147,8 @@
     .nav-tabs[role="tablist"] {
         flex-wrap: nowrap;
         overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: thin;
         padding: 0.25rem 0.25rem 0;
         scroll-padding-inline: 0.25rem;
     }
@@ -157,6 +159,17 @@
         min-block-size: 2.75rem;
     }
     .nav-tabs[role="tablist"] .nav-link:focus-visible { outline-offset: -3px; }
+
+    .dashboard-main-grid { display: grid; grid-template-columns: minmax(0, 1fr); margin-inline: 0; }
+    .dashboard-main-grid > .dashboard-left,
+    .dashboard-main-grid > .dashboard-right,
+    .dashboard-main-grid > .dashboard-left > .d-flex,
+    .dashboard-main-grid > .dashboard-right > .d-flex { display: contents !important; }
+    .dashboard-main-grid .tour-hero-widget { order: 1; }
+    .dashboard-main-grid .tour-performance { order: 2; }
+    .dashboard-main-grid .dashboard-learning-path { order: 3; }
+    .dashboard-main-grid .tour-leaderboard { order: 4; }
+    .community-search-entry .btn { width: 100%; }
 
     /* Keep normal text and inputs readable; scale oversized display text only. */
     #main-content :is(.display-1, .display-2, .display-3, .display-4, .display-5, .display-6, .fs-1) {

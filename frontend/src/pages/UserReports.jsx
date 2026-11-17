@@ -18,6 +18,7 @@ export default function UserReports() {
     const [created, setCreated] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [copyNotice, setCopyNotice] = useState('');
     const list = useCursorList((params, signal) => api.get('/reports', { params, signal }));
     useEffect(() => {
         const controller = new AbortController();
@@ -26,6 +27,11 @@ export default function UserReports() {
         }).catch(() => { if (!controller.signal.aborted) setContactError(true); });
         return () => controller.abort();
     }, []);
+    useEffect(() => {
+        if (!copyNotice) return undefined;
+        const timer = window.setTimeout(() => setCopyNotice(''), 4000);
+        return () => window.clearTimeout(timer);
+    }, [copyNotice]);
     const submit = async event => {
         event.preventDefault();if (busy) return;
         setBusy(true);setError('');
@@ -35,19 +41,21 @@ export default function UserReports() {
         } catch (failure) { setError(errorMessage(failure)); }
         finally { setBusy(false); }
     };
-    const copy = async value => {
-        try { await navigator.clipboard.writeText(value); } catch { setError('A másolás nem sikerült. Jelöld ki és másold ki a szöveget.'); }
+    const copy = async (value, label) => {
+        try { await navigator.clipboard.writeText(value); setCopyNotice(`${label} vágólapra másolva.`); }
+        catch { setError('A másolás nem sikerült. Jelöld ki és másold ki a szöveget.'); }
     };
     return <div className="container py-4 text-light" style={{ maxWidth: 900 }}>
         <h1 className="h2 mb-3">Visszajelzés küldése</h1>
         <p>Hibát, tananyaggal kapcsolatos észrevételt vagy javaslatot itt küldhetsz az adminisztrátoroknak.</p>
         <p className="small text-secondary">Jelszót és belépési kódot ne írj a bejelentésbe.</p>
         {error && <Alert variant="danger" role="alert">{error}</Alert>}
+        {copyNotice && <Alert variant="success" role="status" dismissible onClose={() => setCopyNotice('')}>{copyNotice}</Alert>}
         {created && <Alert variant="success" role="status">
             <strong>Bejelentés rögzítve.</strong> Azonosító: <code>{created.reference}</code>{' '}
-            <Button size="sm" variant="outline-success" onClick={() => void copy(created.reference)}>Azonosító másolása</Button>
+            <Button size="sm" variant="outline-success" onClick={() => void copy(created.reference, 'Azonosító')}>Azonosító másolása</Button>
             <div className="mt-2 text-break">Ha e-mailben hivatkozol erre az ügyre, pontosan ez legyen a tárgy: <code>{created.emailSubject}</code>{' '}
-                <Button size="sm" variant="outline-success" onClick={() => void copy(created.emailSubject)}>Tárgy másolása</Button></div>
+                <Button size="sm" variant="outline-success" onClick={() => void copy(created.emailSubject, 'E-mail tárgya')}>Tárgy másolása</Button></div>
             {created.emailExpected && contact && <div className="mt-2"><a href={`mailto:${contact}?subject=${encodeURIComponent(created.emailSubject)}`}>E-mail írása</a>
                 <p className="mb-0 small">A levélküldő alkalmazásban külön küldd el az e-mailt; innen nem látjuk, hogy megérkezett-e.</p></div>}
         </Alert>}
@@ -78,7 +86,7 @@ export default function UserReports() {
         <Table responsive variant="dark" aria-busy={list.pending}><thead><tr><th scope="col">Azonosító</th><th scope="col">Cím és kategória</th><th scope="col">Beküldve</th><th scope="col">Állapot</th></tr></thead>
             <tbody>{list.visibleItems.map(report => <tr key={report.reportId}><th scope="row"><code className="text-break" style={{ overflowWrap: 'anywhere' }}>{report.reference}</code>
                 <div className="small fw-normal mt-1 text-break" style={{ overflowWrap: 'anywhere' }}>E-mail tárgya: <code>{report.emailSubject}</code></div>
-                <Button size="sm" variant="outline-info" className="mt-1" onClick={() => void copy(report.emailSubject)} aria-label={`${report.reference} e-mail-tárgyának másolása`}>Tárgy másolása</Button></th>
+                <Button size="sm" variant="outline-info" className="mt-1" onClick={() => void copy(report.emailSubject, 'E-mail tárgya')} aria-label={`${report.reference} e-mail-tárgyának másolása`}>Tárgy másolása</Button></th>
                 <td>{report.title}<div className="small text-secondary">{reportCategories[report.category]}</div></td>
                 <td>{formatToLocalTimestamp(report.createdAt)}</td><td><Badge bg={reportStatusColors[report.status]} text={['DUE', 'IN_PROGRESS'].includes(report.status) ? 'dark' : undefined}>{reportStatuses[report.status]}</Badge></td></tr>)}</tbody></Table>
         {!list.pending && !list.error && list.items.length === 0 && <p>Még nincs bejelentésed.</p>}

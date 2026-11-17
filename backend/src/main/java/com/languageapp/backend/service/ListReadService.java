@@ -46,8 +46,15 @@ public class ListReadService {
         return " and (:state='ALL' or "+column+"=(:state='ACTIVE'))";
     }
     public CursorPage<UserRow> users(ListQuery q) {
+        return users(q,"ALL");
+    }
+    public CursorPage<UserRow> users(ListQuery q,String role) {
+        if (!Set.of("ALL","STUDENT","TEACHER","ADMIN","DELETED").contains(role))
+            throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen rangszűrő.");
         var parameters = args(q);
-        return read("users u",searchWithIds(q,parameters,search("u.name","u.email"),"u.user_id")+active("u.is_active",q),"u.user_id","lower(u.name)","text",
+        parameters.put("role",role);
+        return read("users u",searchWithIds(q,parameters,search("u.name","u.email"),"u.user_id")+active("u.is_active",q)
+                        +" and (:role='ALL' or u.role=:role or u.role='ROLE_' || :role)","u.user_id","lower(u.name)","text",
                 "'userId',u.user_id,'name',u.name,'userTag',coalesce(u.user_tag,'0000'),'email',u.email,'createdAt',u.created_at,'active',u.is_active,'role',u.role,"
                         + "'verified',u.is_verified,'totpEnabled',exists(select 1 from totp_factors f where f.user_id=u.user_id)",
                 parameters,q,UserRow.class);
@@ -104,16 +111,22 @@ public class ListReadService {
     }
     public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q,String origin) {return vocabulary(email,course,q,origin,false);}
     public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q,String origin,boolean practice) {
+        return vocabulary(email,course,q,origin,practice,"ALL","NEXT_PRACTICE");
+    }
+    public CursorPage<VocabularyRow> vocabulary(String email,UUID course,ListQuery q,String origin,boolean practice,String srsLevel,String orderBy) {
         q.states("ALL","LEARNING","MASTERED");
         if(!Set.of("ALL","MANUAL","PERSONAL","AUTOMATIC").contains(origin))throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen eredetszűrő.");
+        if(!Set.of("ALL","0","1","2","3","4","5","6").contains(srsLevel))throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen SRS-szűrő.");
+        if(!Set.of("NEXT_PRACTICE","SRS_LEVEL").contains(orderBy))throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen rendezés.");
         var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));
         var args=args(q);args.put("owner",user.getUserId());args.put("course",course==null?user.getActiveCourse().getCourseId():course);
-        args.put("origin",origin);args.put("practice",practice);
+        args.put("origin",origin);args.put("practice",practice);args.put("srsLevel",srsLevel);
         return read("student_vocabulary v","v.user_id=:owner and v.course_id=:course and "+search("v.word","v.translation")
                         +" and (:state='ALL' or (:state='MASTERED' and v.srs_level>=4) or (:state='LEARNING' and v.srs_level<4))"
                         +" and (:practice=false or v.personal_meaning or not exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))"
+                        +" and (:srsLevel='ALL' or v.srs_level=cast(nullif(:srsLevel,'ALL') as integer))"
                         +" and (:origin='ALL' or (:origin='MANUAL' and v.manually_added) or (:origin='PERSONAL' and v.personal_meaning) or (:origin='AUTOMATIC' and not v.personal_meaning))",
-                "v.vocabulary_id","coalesce(v.next_practice_at,'epoch'::timestamptz)","timestamptz",
+                "v.vocabulary_id",orderBy.equals("SRS_LEVEL")?"v.srs_level":"coalesce(v.next_practice_at,'epoch'::timestamptz)",orderBy.equals("SRS_LEVEL")?"integer":"timestamptz",
                 "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'acceptedMeanings',case when v.personal_meaning then v.personal_accepted_meanings else coalesce((select d.accepted_meanings from dictionary_translations d where d.translation_id=v.shared_translation_id and not d.invalidated),'[]'::jsonb) end,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
     }
     public List<String> dictionarySourceLanguages() {

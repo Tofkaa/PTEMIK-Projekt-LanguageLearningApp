@@ -56,7 +56,7 @@ const StudentAssignmentList = () => {
                 ) : (
                     activeAssignments.map(a => (
                         <Col md={6} key={a.assignmentId}>
-                            <Card className="h-100 bg-dark text-light border-secondary shadow-sm hover-border-primary transition">
+                            <Card className="classroom-link-card h-100 bg-dark text-light shadow-sm transition">
                                 <Card.Body className="d-flex flex-column">
                                     <div className="d-flex justify-content-between align-items-start mb-3">
                                         <div>

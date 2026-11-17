@@ -31,7 +31,8 @@ beforeEach(() => {
     vi.resetAllMocks();
     courseApi.adminList.mockResolvedValue({ data: { items: [] } });
     notifications.totalHistory = 0;
-    adminApi.getAllUsers.mockImplementation(async params => ({ data: { items: structuredClone(users).filter(u => (u.name + u.email).toLowerCase().includes(params.q || '')) } }));
+    adminApi.getAllUsers.mockImplementation(async params => ({ data: { items: structuredClone(users).filter(u => (u.name + u.email).toLowerCase().includes(params.q || '')
+        && (params.role === 'ALL' || u.role.replace('ROLE_', '') === params.role)) } }));
     adminApi.updateUserRole.mockResolvedValue({});
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
@@ -57,6 +58,17 @@ function confirmAccountChange(reason = 'ACCESS_REVIEW') {
 }
 
 describe('admin user operations preserve the working context', () => {
+    it('filters the paged user list by role and displays color-coded role badges', async () => {
+        render(<UserManagement />);
+        expect(await screen.findByRole('combobox', { name: 'Rang szerinti szűrés' })).toHaveValue('ALL');
+        expect(screen.getByText('Anna')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), { target: { value: 'TEACHER' } });
+        await waitFor(() => expect(adminApi.getAllUsers).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'TEACHER' }), expect.anything()));
+        expect(screen.queryByText('Anna')).not.toBeInTheDocument();
+        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), { target: { value: 'STUDENT' } });
+        expect(await screen.findByText('Anna')).toBeInTheDocument();
+        expect(screen.getByText('Diák', { selector: '.badge' })).toHaveClass('bg-info');
+    });
     it('ignores empty, unsupported and unchanged role selections without sending a request', async () => {
         render(<UserManagement />);
         const select = await screen.findByRole('combobox', { name: roleName });

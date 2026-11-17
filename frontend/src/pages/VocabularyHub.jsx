@@ -17,6 +17,8 @@ const VocabularyHub = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterLevel, setFilterLevel] = useState('ALL');
     const [dateOrder, setDateOrder] = useState('ASC');
+    const [srsLevel, setSrsLevel] = useState('ALL');
+    const [orderBy, setOrderBy] = useState('NEXT_PRACTICE');
     const [origin, setOrigin] = useState('ALL');
     const [editor, setEditor] = useState(null);
     const [notice, setNotice] = useState('');
@@ -25,7 +27,7 @@ const VocabularyHub = () => {
     const { user, refreshVocabulary } = useAuth();
     const scope = JSON.stringify([user?.userId, user?.activeCourseCode, user?.activeCourseId, user?.activeCourseRevision]);
     const list = useCursorList((params, signal) => api.get('/vocabulary/hub', { params, signal }),
-        { courseId: user?.activeCourseId, q: searchTerm, state: filterLevel, direction: dateOrder, origin }, scope);
+        { courseId: user?.activeCourseId, q: searchTerm, state: filterLevel, direction: dateOrder, origin, srsLevel, orderBy }, scope);
     const { items: vocabulary, isLoading, error } = list;
     const { notifications, refreshNotifications } = useNotifications();
     useEffect(() => {
@@ -118,7 +120,7 @@ const VocabularyHub = () => {
                     <option value="ALL">Minden eredet</option><option value="MANUAL">Kézzel felvett</option><option value="PERSONAL">Saját jelentésű</option><option value="AUTOMATIC">Automatikus jutalmazású</option>
                 </Form.Select>
                 <Row className="g-3 align-items-end">
-                    <Col md={6}>
+                    <Col md={4}>
                         <Form.Label htmlFor="vocabulary-search">Keresés szó vagy jelentés alapján</Form.Label>
                         <Form.Control 
                             id="vocabulary-search"
@@ -129,7 +131,7 @@ const VocabularyHub = () => {
                             className="bg-black text-light border-secondary shadow-none"
                         />
                     </Col>
-                    <Col md={3}>
+                    <Col md={2}>
                         <Form.Label htmlFor="vocabulary-filter">Tanulási állapot</Form.Label>
                         <Form.Select 
                             id="vocabulary-filter"
@@ -142,13 +144,25 @@ const VocabularyHub = () => {
                             <option value="MASTERED">Mesteri szintű</option>
                         </Form.Select>
                     </Col>
-                    <Col md={3}>
-                        <Form.Label htmlFor="vocabulary-date-order">Következő ismétlés sorrendje</Form.Label>
+                    <Col md={2}>
+                        <Form.Label htmlFor="vocabulary-srs-level">SRS-szint</Form.Label>
+                        <Form.Select id="vocabulary-srs-level" value={srsLevel} onChange={event => setSrsLevel(event.target.value)} className="bg-black text-light border-secondary shadow-none">
+                            <option value="ALL">Összes szint</option>{Array.from({ length: 7 }, (_, level) => <option key={level} value={String(level)}>Szint {level}</option>)}
+                        </Form.Select>
+                    </Col>
+                    <Col md={2}>
+                        <Form.Label htmlFor="vocabulary-order-by">Rendezés alapja</Form.Label>
+                        <Form.Select id="vocabulary-order-by" value={orderBy} onChange={event => setOrderBy(event.target.value)} className="bg-black text-light border-secondary shadow-none">
+                            <option value="NEXT_PRACTICE">Következő ismétlés</option><option value="SRS_LEVEL">SRS-szint</option>
+                        </Form.Select>
+                    </Col>
+                    <Col md={2}>
+                        <Form.Label htmlFor="vocabulary-date-order">Sorrend</Form.Label>
                         <Form.Select id="vocabulary-date-order" value={dateOrder}
                             onChange={event => setDateOrder(event.target.value)}
                             className="bg-black text-light border-secondary shadow-none">
-                            <option value="ASC">Növekvő (korábbi elöl)</option>
-                            <option value="DESC">Csökkenő (későbbi elöl)</option>
+                            <option value="ASC">Növekvő</option>
+                            <option value="DESC">Csökkenő</option>
                         </Form.Select>
                     </Col>
                 </Row>
@@ -164,8 +178,8 @@ const VocabularyHub = () => {
                         <tr role="row" className="text-secondary text-uppercase fs-7" style={{ letterSpacing: '1px' }}>
                             <th role="columnheader" scope="col" className="py-3 text-start ps-4">Célszó (Idegen nyelv)</th>
                             <th role="columnheader" scope="col" className="py-3 text-start">Jelentés (Magyar)</th>
-                            <th role="columnheader" scope="col" className="py-3">SRS Szint</th><th role="columnheader" scope="col">Kártya</th>
-                            <th role="columnheader" scope="col" aria-sort={dateOrder === 'ASC' ? 'ascending' : 'descending'} className="py-3 pe-4">Következő Ismétlés</th>
+                            <th role="columnheader" scope="col" aria-sort={orderBy === 'SRS_LEVEL' ? dateOrder === 'ASC' ? 'ascending' : 'descending' : undefined} className="py-3">SRS Szint</th><th role="columnheader" scope="col">Kártya</th>
+                            <th role="columnheader" scope="col" aria-sort={orderBy === 'NEXT_PRACTICE' ? dateOrder === 'ASC' ? 'ascending' : 'descending' : undefined} className="py-3 pe-4">Következő Ismétlés</th>
                         </tr>
                     </thead>
                     <tbody role="rowgroup">

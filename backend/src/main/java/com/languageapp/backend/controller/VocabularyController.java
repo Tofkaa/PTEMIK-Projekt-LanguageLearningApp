@@ -96,7 +96,7 @@ public class VocabularyController {
 
     @GetMapping("/hub")
     public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.VocabularyRow>> getVocabularyHub(Principal principal, @RequestParam(required=false) UUID courseId,@RequestParam Map<String,String> params) {
-        return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"),params.getOrDefault("origin","ALL"),Boolean.parseBoolean(params.getOrDefault("practice","false"))));
+        return ResponseEntity.ok(lists.vocabulary(principal.getName(), courseId,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"),params.getOrDefault("origin","ALL"),Boolean.parseBoolean(params.getOrDefault("practice","false")),params.getOrDefault("srsLevel","ALL"),params.getOrDefault("orderBy","NEXT_PRACTICE")));
     }
 
     public record StartRequest(@jakarta.validation.constraints.NotNull UUID courseId) { }

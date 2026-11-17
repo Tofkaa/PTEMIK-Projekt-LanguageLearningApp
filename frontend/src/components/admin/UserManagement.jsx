@@ -12,7 +12,8 @@ import TotpRecoveryDialog from './TotpRecoveryDialog';
 import { Link } from 'react-router-dom';
 
 const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
-const ROLE_LABELS = { STUDENT: 'Diák', TEACHER: 'Tanár', ADMIN: 'Admin' };
+const ROLE_LABELS = { STUDENT: 'Diák', TEACHER: 'Tanár', ADMIN: 'Admin', DELETED: 'Törölt' };
+const ROLE_COLORS = { STUDENT: 'info', TEACHER: 'success', ADMIN: 'warning', DELETED: 'secondary' };
 const CHANGE_REASONS = {
     ACCESS_REVIEW: 'Hozzáférés felülvizsgálata',
     VERIFIED_REQUEST: 'Ellenőrzött kérés',
@@ -24,7 +25,8 @@ const UserManagement = () => {
     const { user: currentUser } = useAuth(); 
     const [searchTerm, setSearchTerm] = useState('');
     const [direction, setDirection] = useState('ASC');
-    const list = useCursorList(adminApi.getAllUsers, { q: searchTerm, direction });
+    const [roleFilter, setRoleFilter] = useState('ALL');
+    const list = useCursorList(adminApi.getAllUsers, { q: searchTerm, direction, role: roleFilter });
     const { items: users, setItems: setUsers, isLoading, pending: isRefreshing } = list;
     const [message, setMessage] = useState({ text: '', type: '' });
     const [busyUserId, setBusyUserId] = useState(null);
@@ -92,6 +94,13 @@ const UserManagement = () => {
             <ListToolbar list={list} label="Felhasználók" query={searchTerm} setQuery={setSearchTerm}
                 searchLabel="Felhasználók keresése név, e-mail vagy teljes UUID alapján" placeholder="Név, e-mail vagy teljes UUID…"
                 direction={direction} setDirection={setDirection} disabled={busyUserId !== null || change !== null} />
+            <Form.Group controlId="users-role-filter" className="mb-3" style={{ maxWidth: '14rem' }}>
+                <Form.Label>Rang szerinti szűrés</Form.Label>
+                <Form.Select value={roleFilter} onChange={event => setRoleFilter(event.target.value)} disabled={rowActionsDisabled}>
+                    <option value="ALL">Összes rang</option>
+                    {Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </Form.Select>
+            </Form.Group>
             <div role="region" tabIndex={0} aria-label="Felhasználók, görgethető táblázat" aria-busy={isRefreshing} className="table-responsive">
                 <Table hover variant="dark" className="admin-data-table border-secondary align-middle">
                     <caption className="visually-hidden">Felhasználók, fiókstátuszok és jogosultságok kezelése</caption>
@@ -138,6 +147,7 @@ const UserManagement = () => {
                                         )}
                                     </td>
                                     <td className="text-center">
+                                        {!isDeleted && <Badge bg={ROLE_COLORS[u.role.replace('ROLE_', '')] || 'secondary'} text={u.role.replace('ROLE_', '') === 'ADMIN' ? 'dark' : undefined} className="d-inline-block mb-1">{ROLE_LABELS[u.role.replace('ROLE_', '')] || u.role}</Badge>}
                                         <Form.Select 
                                             aria-label={`Jogosultság: ${u.name} (${u.email})`}
                                             size="sm" 
