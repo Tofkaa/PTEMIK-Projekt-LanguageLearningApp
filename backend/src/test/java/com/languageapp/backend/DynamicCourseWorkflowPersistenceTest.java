@@ -148,18 +148,23 @@ class DynamicCourseWorkflowPersistenceTest {
     AdminDictionaryStore.Mutation mutation(long version,String value){return new AdminDictionaryStore.Mutation(version,value,"Hibabejelentés alapján javítva");}
     @Test void userReportsStayPrivateAndAdminUpdatesAreVersionedAndAudited() {
         UUID course=course("t"+UUID.randomUUID().toString().substring(0,7));var owner=account(course);var stranger=account(course);String admin=actor();
+        jdbc.update("update users set user_tag='1234' where user_id=?",owner.getUserId());
         long openBefore=userReports.openCount(admin);
         assertEquals("help@example.test",userReports.contact().email());
         var saved=userReports.create(owner.getEmail(),new UserReportService.Create("BUG","Hibás gomb","A mentés után üres képernyő látszik.",true));
         assertEquals("LA-"+saved.reportId(),saved.reference());assertEquals("LanguageApp bejelentés ["+saved.reference()+"]",saved.emailSubject());
         assertEquals("DUE",saved.status());assertTrue(saved.emailExpected());
+        assertNull(saved.reporterEmail());assertNull(saved.reporterTag());
         assertEquals(1,userReports.mine(owner.getEmail(),com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"DESC")).items().size());
         assertThrows(BadRequestException.class,()->userReports.create(stranger.getEmail(),new UserReportService.Create("BUG"," ","Leírás",false)));
         assertThrows(BadRequestException.class,()->userReports.create(stranger.getEmail(),new UserReportService.Create(null,"Cím","Leírás",false)));
         assertThrows(TooManyRequestsException.class,()->userReports.create(owner.getEmail(),new UserReportService.Create("OTHER","Újabb","Második",false)));
         assertTrue(userReports.mine(stranger.getEmail(),com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"DESC")).items().isEmpty());
         assertThrows(ResourceNotFoundException.class,()->userReports.mine(stranger.getEmail(),saved.reportId()));
-        assertEquals(1,userReports.adminList(admin,com.languageapp.backend.dto.request.ListQuery.of(Map.of("q",saved.reference()),"DESC"),"BUG").items().size());
+        var listed=userReports.adminList(admin,com.languageapp.backend.dto.request.ListQuery.of(Map.of("q",saved.reference()),"DESC"),"BUG").items();
+        assertEquals(1,listed.size());assertEquals("1234",listed.getFirst().reporterTag());assertEquals(owner.getEmail(),listed.getFirst().reporterEmail());
+        assertEquals(1,userReports.adminList(admin,com.languageapp.backend.dto.request.ListQuery.of(Map.of("q","Learner#1234"),"DESC"),"BUG").items().size());
+        assertEquals(1,userReports.adminList(admin,com.languageapp.backend.dto.request.ListQuery.of(Map.of("q",owner.getEmail()),"DESC"),"BUG").items().size());
         assertEquals(openBefore+1,userReports.openCount(admin));
         assertThrows(ForbiddenException.class,()->userReports.adminGet(stranger.getEmail(),saved.reportId()));
         var updated=userReports.update(admin,saved.reportId(),new UserReportService.Update(saved.version(),"IN_PROGRESS",true));

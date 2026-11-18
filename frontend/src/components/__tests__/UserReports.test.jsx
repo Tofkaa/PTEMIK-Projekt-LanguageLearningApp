@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import UserReports from '../../pages/UserReports';
 import UserReportManager from '../admin/UserReportManager';
@@ -8,7 +9,7 @@ vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), p
 const report = { reportId: '123', reference: 'LA-123', emailSubject: 'LanguageApp bejelentés [LA-123]',
     category: 'BUG', title: 'Nem ment', description: 'Nem ment a gomb.', status: 'DUE', emailExpected: true,
     createdAt: '2026-11-16T10:00:00Z', updatedAt: '2026-11-16T10:00:00Z', version: 0,
-    reporterName: 'Tanuló', reporterEmail: 'learner@example.test', reporterId: 'learner' };
+    reporterName: 'Tanuló', reporterTag: '1234', reporterEmail: 'learner@example.test', reporterId: 'learner' };
 beforeEach(() => {
     vi.resetAllMocks();
     api.get.mockImplementation(async url => ({ data: url === '/reports/contact' ? { email: 'help@example.test' }
@@ -69,10 +70,15 @@ it('confirms copied identifiers and subjects, with dismiss and automatic expiry'
     vi.useRealTimers();
 });
 it('lets an admin inspect the sender and update status and verified email receipt', async () => {
-    render(<UserReportManager />);
+    render(<MemoryRouter><UserReportManager /></MemoryRouter>);
     expect(await screen.findByText('E-mailes kiegészítés várható')).toBeInTheDocument();
+    expect(screen.getByText('learner@example.test')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tanuló#1234' })).toHaveAttribute('href', '/profile/learner');
     fireEvent.click(screen.getByRole('button', { name: 'LA-123 megnyitása' }));
     expect(await screen.findByText('Nem ment a gomb.')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Tanuló#1234' }))
+        .toHaveAttribute('href', '/profile/learner');
+    expect(screen.getByText(/Fiókazonosító:/)).toHaveTextContent('learner');
     fireEvent.change(screen.getByRole('combobox', { name: 'Ügy állapota' }), { target: { value: 'IN_PROGRESS' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'E-mail beérkezett (postaládában ellenőrizve)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Badge, Button, Form, Modal, Spinner, Table } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
@@ -7,6 +8,16 @@ import { formatToLocalTimestamp } from '../../utils/dateUtils';
 import { reportCategories, reportStatuses, reportStatusColors } from '../../utils/reportLabels';
 
 const failure = error => error.response?.data?.message || 'A művelet nem sikerült. Próbáld újra.';
+
+function ReporterProfileLink({ report }) {
+    const name = report.reporterTag ? `${report.reporterName}#${report.reporterTag}` : report.reporterName;
+    if (!report.reporterId) return name;
+
+    return <Link className="link-info" to={`/profile/${report.reporterId}`} state={{ fromProfileLink: true }}>
+        {name}
+    </Link>;
+}
+
 export default function UserReportManager() {
     const [q, setQ] = useState(''), [state, setState] = useState('ALL'), [category, setCategory] = useState('ALL');
     const [selected, setSelected] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
@@ -53,7 +64,10 @@ export default function UserReportManager() {
         <ListNavigation list={list} label="Bejelentések" position="top" />
         <Table responsive variant="dark" className="admin-reports-table" aria-busy={list.pending}><thead><tr><th scope="col">Azonosító</th><th scope="col" className="report-sender">Beküldő</th><th scope="col">Kategória és cím</th><th scope="col">Beküldve</th><th scope="col">E-mail</th><th scope="col" className="report-status">Állapot</th><th scope="col" className="report-action">Művelet</th></tr></thead>
             <tbody>{list.visibleItems.map(report => <tr key={report.reportId}><th scope="row"><code className="text-break" style={{ overflowWrap: 'anywhere' }}>{report.reference}</code></th>
-                <td className="report-sender text-break" style={{ overflowWrap: 'anywhere' }}>{report.reporterName}</td><td className="text-break" style={{ overflowWrap: 'anywhere' }}>{reportCategories[report.category]}<div>{report.title}</div></td>
+                <td className="report-sender text-break" style={{ overflowWrap: 'anywhere' }}>
+                    <strong><ReporterProfileLink report={report} /></strong>
+                    <div className="small">{report.reporterEmail}</div>
+                </td><td className="text-break" style={{ overflowWrap: 'anywhere' }}>{reportCategories[report.category]}<div>{report.title}</div></td>
                 <td>{formatToLocalTimestamp(report.createdAt)}</td>
                 <td>{report.emailExpected ? report.emailReceivedAt ? 'E-mail beérkezett' : 'E-mailes kiegészítés várható' : 'Nem jelzett e-mailt'}</td>
                 <td className="report-status"><Badge bg={reportStatusColors[report.status]} text={['DUE', 'IN_PROGRESS'].includes(report.status) ? 'dark' : undefined}>{reportStatuses[report.status]}</Badge></td><td className="report-action"><Button size="sm" variant="outline-info" disabled={busy || list.pending}
@@ -65,7 +79,12 @@ export default function UserReportManager() {
                 <Modal.Body>
                     {error && <Alert variant="danger" role="alert">{error} <Button size="sm" onClick={reloadDetail}>Újratöltés</Button></Alert>}
                     <p><strong>{selected.title}</strong> · {reportCategories[selected.category]}</p>
-                    <p className="text-break" style={{ overflowWrap: 'anywhere' }}>Beküldő: {selected.reporterName} ({selected.reporterEmail})<br />Fiókazonosító: <code>{selected.reporterId}</code><br />Beküldve: {formatToLocalTimestamp(selected.createdAt)}</p>
+                    <p className="text-break" style={{ overflowWrap: 'anywhere' }}>
+                        Beküldő: <ReporterProfileLink report={selected} /><br />
+                        E-mail: {selected.reporterEmail}<br />
+                        Fiókazonosító: <code>{selected.reporterId}</code><br />
+                        Beküldve: {formatToLocalTimestamp(selected.createdAt)}
+                    </p>
                     <p className="text-break" style={{ whiteSpace: 'pre-wrap' }}>{selected.description}</p>
                     <p className="text-break" style={{ overflowWrap: 'anywhere' }}>E-mail tárgya: <code>{selected.emailSubject}</code>{' '}
                         <Button type="button" size="sm" variant="outline-info" onClick={() => void copySubject()}>Tárgy másolása</Button></p>

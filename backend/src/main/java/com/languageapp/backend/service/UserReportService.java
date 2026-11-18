@@ -36,7 +36,7 @@ public class UserReportService {
     public record Contact(String email) { }
     public record Report(UUID reportId,String reference,String emailSubject,String category,String title,String description,
                          String status,boolean emailExpected,Instant emailReceivedAt,Instant createdAt,Instant updatedAt,
-                         long version,UUID reporterId,String reporterName,String reporterEmail) { }
+                         long version,UUID reporterId,String reporterName,String reporterTag,String reporterEmail) { }
 
     public Contact contact() {
         String value=contactEmail==null?"":contactEmail.strip();
@@ -106,7 +106,7 @@ public class UserReportService {
         try {id=UUID.fromString(q.toUpperCase(Locale.ROOT).startsWith("LA-")?q.substring(3):q);}catch(IllegalArgumentException ignored) { }
         args.put("idSearch",id!=null);args.put("reportId",id==null?new UUID(0,0):id);
         return lists.page("user_reports r join users u on u.user_id=r.reporter_id",
-                "(:state='ALL' or r.status=:state) and (:category='ALL' or r.category=:category) and ((:idSearch=true and r.report_id=:reportId) or (:idSearch=false and (lower(r.title) like :search escape '!' or lower(u.name) like :search escape '!')))",
+                "(:state='ALL' or r.status=:state) and (:category='ALL' or r.category=:category) and ((:idSearch=true and r.report_id=:reportId) or (:idSearch=false and (lower(r.title) like :search escape '!' or lower(u.name) like :search escape '!' or lower(u.email) like :search escape '!' or lower(u.name||'#'||coalesce(u.user_tag,'')) like :search escape '!')))",
                 "r.report_id","r.created_at","timestamptz",payload(true),args,query,row->json.readValue(row.payload(),Report.class));
     }
     @Transactional(readOnly=true,timeout=10)
@@ -137,7 +137,7 @@ public class UserReportService {
         return "jsonb_build_object('reportId',r.report_id,'reference','LA-'||r.report_id,'emailSubject','LanguageApp bejelentés [LA-'||r.report_id||']',"
                 +"'category',r.category,'title',r.title,'description',r.description,'status',r.status,'emailExpected',r.email_expected,"
                 +"'emailReceivedAt',r.email_received_at,'createdAt',r.created_at,'updatedAt',r.updated_at,'version',r.version,"
-                +"'reporterId',"+(admin?"u.user_id":"null")+",'reporterName',"+(admin?"u.name":"null")+",'reporterEmail',"+(admin?"u.email":"null")+")::text";
+                +"'reporterId',"+(admin?"u.user_id":"null")+",'reporterName',"+(admin?"u.name":"null")+",'reporterTag',"+(admin?"u.user_tag":"null")+",'reporterEmail',"+(admin?"u.email":"null")+")::text";
     }
     private Report get(UUID owner,UUID id,boolean admin) {
         String from=admin?"user_reports r join users u on u.user_id=r.reporter_id":"user_reports r";
