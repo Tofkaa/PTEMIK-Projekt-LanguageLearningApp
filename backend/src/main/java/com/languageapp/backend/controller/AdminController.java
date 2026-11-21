@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.UUID;
@@ -56,7 +57,16 @@ public class AdminController {
 
     @GetMapping("/curriculum/topics")
     public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.TopicRow>> getAllTopics(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
+        return ResponseEntity.ok(lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"), courseFilter(params)));
+    }
+
+    private UUID courseFilter(java.util.Map<String, String> params) {
+        String raw = params.get("courseId");
+        if (raw == null) return null;
+        try { return UUID.fromString(raw); }
+        catch (IllegalArgumentException invalid) {
+            throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen kurzusazonosító.");
+        }
     }
 
     @PostMapping("/curriculum/topic/{topicId}/lesson/import")
@@ -108,9 +118,14 @@ public class AdminController {
     }
 
     // --- ACHIEVEMENT MANAGEMENT ---
+    @PostMapping("/achievements/import/preview")
+    public List<AdminImportService.AchievementPreview> previewAchievements(@RequestBody JsonNode document) {
+        return imports.previewAchievements(document);
+    }
+
     @PostMapping("/achievements/import")
-    public ResponseEntity<String> importAchievements(@RequestBody java.util.List<com.languageapp.backend.entity.Achievement> achievements, Authentication auth) {
-        imports.achievements(achievements,auth.getName());
+    public ResponseEntity<String> importAchievements(@RequestBody JsonNode document, Authentication auth) {
+        imports.achievements(document, auth.getName());
         return ResponseEntity.ok("Achievements imported successfully!");
     }
 
@@ -118,6 +133,12 @@ public class AdminController {
     public ResponseEntity<String> toggleAchievementStatus(@PathVariable UUID id, @RequestParam boolean isActive, Authentication auth) {
         adminService.toggleAchievementStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Achievement status updated.");
+    }
+
+    @PutMapping("/achievements/{id}")
+    public com.languageapp.backend.dto.response.AchievementAdminView editAchievement(@PathVariable UUID id,
+            @RequestBody AdminImportService.AchievementEdit request, Authentication auth) {
+        return imports.editAchievement(id, request, auth.getName());
     }
 
     @GetMapping("/achievements")

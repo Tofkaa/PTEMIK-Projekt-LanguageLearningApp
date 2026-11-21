@@ -1,3 +1,4 @@
+import AchievementIcon from '../AchievementIcon';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
 
 function AwardStatus({ label, date, first }) {
@@ -19,7 +20,7 @@ export default function AchievementComparison({ achievements, otherName }) {
         </p>
         <ul className="list-unstyled mb-0">
             {achievements.map(award => <li key={award.achievementId} className="border-top border-secondary py-3">
-                <h3 className="h6 mb-1"><span aria-hidden="true">{award.iconUrl} </span>{award.name}</h3>
+                <h3 className="h6 mb-1"><AchievementIcon value={award.iconUrl} className="me-1" />{award.name}</h3>
                 <p className="small text-body-secondary mb-2">{award.description}</p>
                 <div className="row g-2">
                     <div className="col-6">

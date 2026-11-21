@@ -1,29 +1,28 @@
 import { topicSearchValues } from '../../utils/listSearchValues';
-import CurriculumImporter from './CurriculumImporter';
-import { courseDisplayName } from '../../utils/courseDisplay';
+import CurriculumWorkDialog from './CurriculumWorkDialog';
+import AdminContentFeedback from './AdminContentFeedback';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
 import CurriculumChildren from './CurriculumChildren';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Button, Badge, Form, Modal } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import LanguageText from '../LanguageText';
 import ExerciseImage from '../ExerciseImage';
-import LearningFeedback from '../LearningFeedback';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
 import WordMatchingPreview from '../exercises/WordMatchingPreview';
 import './CurriculumManager.css';
 
 
 
-const CurriculumManager = () => {
-    const [showImport, setShowImport] = useState(false);
+const CurriculumManager = ({ course }) => {
+    const [scope, setScope] = useState(null);
     const [statusBusy, setStatusBusy] = useState(false);
     const [message, setMessage] = useState({ text: '', type: '' });
     
     const [query, setQuery] = useState('');
-    const list = useCursorList(adminApi.getAllTopics, { q: query }, '', topicSearchValues);
+    const list = useCursorList(adminApi.getAllTopics, { q: query, courseId: course.courseId }, course.courseId, topicSearchValues);
     const { visibleItems: topics, setItems: setTopics, isLoading: isLoadingTopics } = list;
     const [expandedTopic, setExpandedTopic] = useState(null);
     const [treeRevision, setTreeRevision] = useState(0);
@@ -31,8 +30,51 @@ const CurriculumManager = () => {
     const [acceptedAnswers, setAcceptedAnswers] = useState([]);
     const [answerBusy, setAnswerBusy] = useState(false);
     const [answerError, setAnswerError] = useState('');
+    const [clipboard, setClipboard] = useState(null);
+    const [clipboardBusy, setClipboardBusy] = useState(false);
 
     const fetchTopics = () => { list.reload(); setTreeRevision(value => value + 1); };
+    const dismiss = useCallback(() => setMessage({ text: '', type: '' }), []);
+    const open = ({ level, id, path = [], topicId, lessonId }) => {
+        setScope({ level, id, path: [course.title, ...path], courseId: course.courseId, topicId, lessonId, languageCode: course.languageCode });
+    };
+    const saved = () => {
+        setScope(null);
+        fetchTopics();
+        setMessage({ text: 'A tananyag módosításait mentettük.', type: 'success' });
+        window.dispatchEvent(new Event('adminActionOccurred'));
+        window.dispatchEvent(new Event('course-catalog-updated'));
+    };
+    const copyOrCut = async (item, mode, lessonId, path) => {
+        if (clipboardBusy) return;
+        setClipboardBusy(true); dismiss();
+        try {
+            const { data } = await adminApi.getCurriculumEditor('EXERCISE', item.exerciseId);
+            if (mode === 'MOVE' && data.referenced) {
+                setMessage({ type: 'danger', text: 'A feladathoz már tartozik kiosztás vagy próba. Másolással teheted át másik leckébe.' });
+                return;
+            }
+            setClipboard({ exerciseId: item.exerciseId, mode, version: data.version, sourceLessonId: lessonId,
+                title: item.question, path: path.join(' › ') });
+        } catch (err) {
+            setMessage({ type: 'danger', text: err.response?.data?.message || 'Nem sikerült előkészíteni a feladatot.' });
+        } finally { setClipboardBusy(false); }
+    };
+    const paste = async (targetLessonId, title) => {
+        if (!clipboard || clipboardBusy) return;
+        setClipboardBusy(true); dismiss();
+        try {
+            await adminApi.transferExercise(clipboard.exerciseId, { version: clipboard.version, mode: clipboard.mode,
+                sourceLessonId: clipboard.sourceLessonId, targetLessonId });
+            setClipboard(null);
+            setMessage({ type: 'success', text: clipboard.mode === 'MOVE' ? `A feladat átkerült ide: ${title}` : `A feladat másolata elkészült itt: ${title}` });
+            fetchTopics();
+            window.dispatchEvent(new Event('adminActionOccurred'));
+            window.dispatchEvent(new Event('course-catalog-updated'));
+        } catch (err) {
+            setMessage({ type: 'danger', text: err.response?.data?.message || 'A beillesztés nem sikerült.' });
+        } finally { setClipboardBusy(false); }
+    };
 
     const handleStatusToggle = async (id, type, name, currentStatus) => {
         if (statusBusy || list.pending) return;
@@ -85,46 +127,54 @@ const CurriculumManager = () => {
 
     return (
         <div className="cms-manager">
-            <LearningFeedback onDismiss={() => setMessage({ text: '', type: '' })} error={message.type === 'danger' ? message.text : ''}
-                feedback={message.type !== 'danger' && message.text ? { type: message.type, msg: message.text } : null} />
+            <AdminContentFeedback onDismiss={dismiss} error={message.type === 'danger' ? message.text : ''}
+                success={message.type === 'success' ? message.text : ''} />
 
             <div className="cms-heading">
-                <div><h3 className="h4 fw-bold mb-1">Tananyagok</h3>
-                    <p className="text-secondary mb-0">Kurzusok, témakörök és leckék kezelése.</p></div>
-                <Button variant="outline-info" size="sm" aria-expanded={showImport} aria-controls="curriculum-import-panel"
-                    onClick={() => setShowImport(value => !value)}>Tananyag importálása</Button>
+                <div><h3 className="h5 fw-bold mb-1">Témakörök</h3>
+                    <p className="text-body-secondary mb-0">Kurzus › {course.title}</p></div>
+                <div className="admin-editor-actions">
+                    <Button variant="info" size="sm" onClick={() => open({ level: 'FULL_TOPIC' })}>Új témakör ebbe a kurzusba</Button>
+                </div>
             </div>
-            <section id="curriculum-import-panel" hidden={!showImport} aria-label="Tananyag importálása">
-            <CurriculumImporter onImported={fetchTopics} />
-            </section>
+            {clipboard && <div className="border border-info rounded p-3 mb-3 admin-editor-actions">
+                <p className="mb-0 me-auto"><strong>{clipboard.mode === 'MOVE' ? 'Kivágásra kijelölve' : 'Másolásra kijelölve'}</strong>
+                    {clipboard.title && ` · ${clipboard.title}`}<br /><small>{clipboard.path} · A művelethez nyisd meg a célleckét.</small></p>
+                <Button size="sm" variant="outline-secondary" disabled={clipboardBusy} onClick={() => setClipboard(null)}>Kijelölés törlése</Button>
+            </div>}
+            {scope && <CurriculumWorkDialog scope={scope} onClose={() => setScope(null)} onSaved={saved} onImported={fetchTopics} />}
             <ListToolbar list={list} label="Témakörök" query={query} setQuery={setQuery} disabled={statusBusy}
                 searchLabel="Témakörök keresése név vagy teljes UUID alapján" placeholder="Név vagy teljes UUID…" />
             {isLoadingTopics && <p role="status">Tananyagok betöltése…</p>}
-            {!list.pending && topics.length === 0 && <p className="cms-empty">Nincs a keresésnek megfelelő témakör.</p>}
-            {Object.entries(topics.reduce((groups, topic) => {
-                (groups[topic.courseId || topic.courseCode] ||= []).push(topic); return groups;
-            }, {})).map(([code, courseTopics]) => <section key={code} className="cms-course" aria-label={`${courseDisplayName(courseTopics[0])} kurzus`}>
-                <div className="cms-course-heading"><h4 className="h5 mb-0">
-                    {courseDisplayName(courseTopics[0])}</h4>
-                    <span className="text-secondary small">{courseTopics.length} témakör ezen az oldalon</span></div>
-                <div className="cms-topics">
-                    {courseTopics.map(topic => <div key={topic.topicId} className={`cms-topic ${!topic.active ? 'cms-inactive' : ''}`}>
+            {!list.pending && topics.length === 0 && <p className="cms-empty">{query ? 'Nincs a keresésnek megfelelő témakör.' : 'Ehhez a kurzushoz még nincs témakör.'}</p>}
+            <div className="cms-topics">
+                    {topics.map(topic => <div key={topic.topicId} className={`cms-topic ${!topic.active ? 'cms-inactive' : ''}`}>
                         <div className="cms-topic-heading">
                             <h5 className="cms-title"><Button variant="link" className="cms-expand" aria-label={topic.topicName}
                                 aria-expanded={expandedTopic === topic.topicId} aria-controls={`topic-${topic.topicId}`}
                                 onClick={() => setExpandedTopic(expandedTopic === topic.topicId ? null : topic.topicId)}>
                                 <span className="cms-chevron" aria-hidden="true">{expandedTopic === topic.topicId ? '⌄' : '›'}</span>{topic.topicName}</Button></h5>
                             <div className="cms-actions"><Badge bg={topic.active ? 'success' : 'danger'}>{topic.active ? 'Aktív' : 'Felfüggesztve'}</Badge>
+                                <Button variant="outline-info" size="sm" onClick={() => open({ level: 'FULL_TOPIC', id: topic.topicId, path: [topic.topicName] })}>
+                                    Témakör szerkesztése
+                                </Button>
                                 <Button variant={topic.active ? 'outline-danger' : 'outline-success'} size="sm" aria-disabled={statusBusy || list.pending}
                                     aria-label={`${topic.active ? 'Témakör Felfüggesztése' : 'Témakör Visszaállítása'}: ${topic.topicName}`}
                                     onClick={() => handleStatusToggle(topic.topicId, 'Témakör', topic.topicName, topic.active)}>{topic.active ? 'Felfüggesztés' : 'Visszaállítás'}</Button></div>
                         </div>
                         {expandedTopic === topic.topicId && <div id={`topic-${topic.topicId}`} className="cms-topic-body">
-                            <CurriculumChildren kind="lessons" id={topic.topicId} revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy || list.pending} />
+                            <div className="admin-editor-actions my-3">
+                                <h6 className="mb-0 me-auto">Leckék · {topic.topicName}</h6>
+                                <Button variant="info" size="sm" onClick={() => open({ level: 'LESSON', topicId: topic.topicId, path: [topic.topicName] })}>
+                                    Új lecke ebbe a témakörbe
+                                </Button>
+                            </div>
+                            <CurriculumChildren kind="lessons" id={topic.topicId} path={[topic.topicName]} onWork={open}
+                                clipboard={clipboard} clipboardBusy={clipboardBusy} onCopyOrCut={copyOrCut} onPaste={paste}
+                                revision={treeRevision} onStatus={handleStatusToggle} onPreview={handleShowPreview} disabled={statusBusy || list.pending} />
                         </div>}
                     </div>)}
-                </div>
-            </section>)}
+            </div>
             <ListNavigation list={list} label="Témakörök" disabled={statusBusy} />
             {/* FELADAT ELŐNÉZET MODAL */}
             <Modal show={previewModal.show} onHide={() => setPreviewModal({ show: false, exercise: null })} aria-labelledby="curriculum-preview-title" centered size="lg">

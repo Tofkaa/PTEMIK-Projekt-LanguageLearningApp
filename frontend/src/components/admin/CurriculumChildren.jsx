@@ -1,6 +1,6 @@
-import { topicSearchValues, lessonSearchValues, exerciseSearchValues } from '../../utils/listSearchValues';
+import { lessonSearchValues, exerciseSearchValues } from '../../utils/listSearchValues';
 import { useState } from 'react';
-import { Badge, Button, Form } from 'react-bootstrap';
+import { Badge, Button } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
@@ -8,31 +8,23 @@ import ListToolbar from '../ListToolbar';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
 import LanguageText from '../LanguageText';
 
-export default function CurriculumChildren({ kind, id, revision, value, selectedLabel, onSelect, onStatus, onPreview, disabled, parentTitle }) {
+export default function CurriculumChildren({ kind, id, revision, onStatus, onPreview, disabled, parentTitle, path = [], onWork,
+    clipboard, clipboardBusy, onCopyOrCut, onPaste }) {
     const [query, setQuery] = useState('');
     const [expanded, setExpanded] = useState(null);
     const exercises = kind === 'exercises';
-    const topicPicker = kind === 'topic-picker';
-    const picker = topicPicker || kind === 'lesson-picker';
-    const list = useCursorList((params, signal) => topicPicker ? adminApi.getAllTopics(params, signal) : !id ? Promise.resolve({ data: { items: [] } })
-        : (exercises ? adminApi.getExercises : adminApi.getLessons)(id, params, signal),
-    { q: query }, [kind, id, revision], topicPicker ? topicSearchValues : exercises ? exerciseSearchValues : lessonSearchValues);
-    const label = topicPicker ? 'Importtémakörök' : exercises ? 'Feladatok' : 'Leckék';
-    if (kind === 'lesson-picker' && !id) return <Form.Select id="curriculum-import-lesson" aria-label="Cél Lecke" disabled><option>Előbb válassz témakört</option></Form.Select>;
+    const list = useCursorList((params, signal) => (exercises ? adminApi.getExercises : adminApi.getLessons)(id, params, signal),
+        { q: query }, [kind, id, revision], exercises ? exerciseSearchValues : lessonSearchValues);
+    const label = exercises ? 'Feladatok' : 'Leckék';
     const changeStatus = async (itemId, title, active) => {
         if (disabled) return;
         const changed = await onStatus(itemId, exercises ? 'Feladat' : 'Lecke', title, active);
         if (changed) list.setItems(previous => previous.map(row => (exercises ? row.exerciseId : row.lessonId) === itemId ? { ...row, active: !row.active } : row));
     };
-    return <div className={picker ? 'cms-picker' : 'cms-children'}>
+    return <div className="cms-children">
         <ListToolbar list={list} label={label} query={query} setQuery={setQuery} disabled={disabled}
             searchLabel={`${label} keresése név, tartalom vagy teljes UUID alapján`} placeholder="Név, tartalom vagy teljes UUID…" />
-        {picker ? <Form.Select id={topicPicker ? 'curriculum-import-topic' : 'curriculum-import-lesson'} aria-label={topicPicker ? 'Cél Témakör' : 'Cél Lecke'} value={value}
-            disabled={disabled} onChange={e => onSelect(e.target.value, e.target.selectedOptions[0]?.textContent || '')}>
-            <option value="">{topicPicker ? '-- Válassz Témakört --' : '-- Válassz Leckét --'}</option>
-            {value && !list.items.some(l => (topicPicker ? l.topicId : l.lessonId) === value) && <option value={value}>{selectedLabel || 'Kiválasztott lecke'} (másik oldalon)</option>}
-            {list.items.map(l => <option key={topicPicker ? l.topicId : l.lessonId} value={topicPicker ? l.topicId : l.lessonId}>{topicPicker ? `[${l.courseCode}] ${l.topicName}` : l.title}</option>)}
-        </Form.Select> : list.items.map((item, index) => {
+        {list.items.map((item, index) => {
             const itemId = exercises ? item.exerciseId : item.lessonId;
             const title = exercises ? `${parentTitle}, ${(list.page - 1) * 25 + index + 1}. feladat` : item.title;
             return <div key={itemId} className={`${exercises ? 'cms-exercise' : 'cms-lesson'} ${!item.active ? 'cms-inactive' : ''}`}>
@@ -49,16 +41,40 @@ export default function CurriculumChildren({ kind, id, revision, value, selected
                     <div className="cms-actions">
                         {!item.active && <Badge bg="danger">Felfüggesztve</Badge>}
                         {exercises && <Button variant="outline-info" size="sm" aria-label={`Megtekintés: ${title}`} onClick={() => onPreview(item)}>Megtekintés</Button>}
+                        {onWork && <Button variant="outline-info" size="sm" disabled={disabled}
+                            onClick={() => onWork({ level: exercises ? 'EXERCISE' : 'LESSON', id: itemId,
+                                ...(exercises ? { lessonId: id } : { topicId: id }),
+                                path: [...path, exercises ? `${(list.page - 1) * 25 + index + 1}. feladat` : title] })}>
+                            {exercises ? 'Feladat szerkesztése' : 'Lecke szerkesztése'}
+                        </Button>}
+                        {exercises && onCopyOrCut && <>
+                            <Button variant="outline-secondary" size="sm" disabled={disabled || clipboardBusy}
+                                aria-label={`Feladat másolása: ${title}`} onClick={() => onCopyOrCut(item, 'COPY', id, path)}>Másolás</Button>
+                            <Button variant="outline-secondary" size="sm" disabled={disabled || clipboardBusy}
+                                aria-label={`Feladat kivágása: ${title}`} onClick={() => onCopyOrCut(item, 'MOVE', id, path)}>Kivágás</Button>
+                        </>}
                         <Button variant={item.active ? 'outline-danger' : 'outline-success'} size="sm" aria-disabled={disabled}
                             aria-label={`${item.active ? 'Felfüggesztés' : 'Visszaállítás'}: ${title}`}
                             onClick={() => changeStatus(itemId, title, item.active)}>{item.active ? 'Felfüggesztés' : 'Visszaállítás'}</Button>
                     </div>
                 </div>
-                {!exercises && expanded === itemId && <div id={`lesson-${itemId}`} className="cms-lesson-body"><CurriculumChildren kind="exercises" id={itemId} revision={revision}
-                    parentTitle={item.title} onStatus={onStatus} onPreview={onPreview} disabled={disabled} /></div>}
+                {!exercises && expanded === itemId && <div id={`lesson-${itemId}`} className="cms-lesson-body">
+                    {onWork && <div className="admin-editor-actions my-3">
+                        <h6 className="mb-0 me-auto">Feladatok · {item.title}</h6>
+                        <Button size="sm" variant="info" onClick={() => onWork({ level: 'EXERCISE', lessonId: itemId, path: [...path, item.title] })}>
+                            Új feladat ebbe a leckébe
+                        </Button>
+                        {clipboard && (clipboard.mode === 'COPY' || clipboard.sourceLessonId !== itemId)
+                            && <Button size="sm" variant="outline-info" disabled={disabled || clipboardBusy}
+                                onClick={() => onPaste(itemId, item.title)}>Beillesztés ebbe a leckébe</Button>}
+                    </div>}
+                    <CurriculumChildren kind="exercises" id={itemId} revision={revision} path={[...path, item.title]} onWork={onWork}
+                        clipboardBusy={clipboardBusy} onCopyOrCut={onCopyOrCut}
+                        parentTitle={item.title} onStatus={onStatus} onPreview={onPreview} disabled={disabled} />
+                </div>}
             </div>;
         })}
-        {!picker && !list.pending && list.items.length === 0 && <p className="cms-empty">{exercises ? 'Nincs megjeleníthető feladat.' : 'Nincs megjeleníthető lecke.'}</p>}
+        {!list.pending && list.items.length === 0 && <p className="cms-empty">{exercises ? 'Nincs megjeleníthető feladat.' : 'Nincs megjeleníthető lecke.'}</p>}
         <ListNavigation list={list} label={label} disabled={disabled} />
     </div>;
 }

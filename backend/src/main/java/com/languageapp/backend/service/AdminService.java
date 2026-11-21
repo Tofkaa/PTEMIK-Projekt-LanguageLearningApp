@@ -161,12 +161,6 @@ public class AdminService {
     }
 
     @Transactional
-    public void importAchievements(List<Achievement> achievements) {
-        achievementRepository.lockBootstrapImports();
-        achievementRepository.saveAll(achievements);
-    }
-
-    @Transactional
     public void toggleTopicStatus(UUID topicId, boolean isActive, String adminEmail) {
         topicRepository.lockBootstrapImports();
         User admin = userRepository.findByEmail(adminEmail).orElseThrow();

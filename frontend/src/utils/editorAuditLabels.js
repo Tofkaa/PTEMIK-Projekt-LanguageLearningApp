@@ -1,0 +1,15 @@
+export const editorAuditLabels = {
+    TOPIC_UPDATED: 'Témakör módosítva',
+    LESSON_UPDATED: 'Lecke módosítva',
+    EXERCISE_UPDATED: 'Feladat módosítva',
+    EXERCISE_DIFFICULTY_CHANGED: 'Feladat nehézsége módosítva',
+    EXERCISE_REPLACED: 'Feladat új verziója mentve',
+    EXERCISE_COPIED: 'Feladat másolva',
+    EXERCISE_MOVED: 'Feladat áthelyezve',
+    EXERCISE_ANSWERS_UPDATED: 'Elfogadott válaszok módosítva',
+    COURSE_CREATED: 'Kurzus létrehozva',
+    COURSE_UPDATED: 'Kurzusbeállítások mentve',
+    COURSE_STATUS_CHANGED: 'Kurzusállapot módosítva',
+    COURSE_DEFAULT_CHANGED: 'Alapértelmezett kurzus módosítva',
+    ACHIEVEMENT_UPDATED: 'Kitüntetés módosítva',
+};

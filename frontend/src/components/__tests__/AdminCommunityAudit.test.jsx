@@ -257,7 +257,7 @@ describe('community background updates and log semantics', () => {
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Bejelentések', 'Kurzusok', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
+        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Bejelentések', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {

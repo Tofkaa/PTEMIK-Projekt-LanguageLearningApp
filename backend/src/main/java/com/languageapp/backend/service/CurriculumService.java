@@ -168,35 +168,42 @@ public class CurriculumService {
 
     private void importExercisesInternal(Lesson parentLesson, List<ExerciseImportRequest> exerciseRequests, UUID actor) {
         for (ExerciseImportRequest exerciseReq : exerciseRequests) {
-            Exercise exercise = new Exercise();
-            exercise.setLesson(parentLesson);
-            exercise.setType(exerciseReq.getType());
-            exercise.setDifficulty(exerciseReq.getDifficulty());
-            var content = new LinkedHashMap<>(exerciseReq.getContent());
-            content.remove("audioAlternativeInAssignments");
-            exercise.setCorrectAnswer(exerciseReq.getCorrectAnswer());
-            if (com.languageapp.backend.validation.WordMatching.TYPE.equals(exercise.getType())) {
-                var matching = com.languageapp.backend.validation.WordMatching.create(
-                        com.languageapp.backend.validation.WordMatching.authored(exerciseReq.getCorrectAnswer().get("pairs")),
-                        parentLesson.getTopic().getCourse().getLanguageCode());
-                content.put("matching", matching.board());
-                var solution = new java.util.LinkedHashMap<>(exercise.getCorrectAnswer());
-                solution.put("key", matching.key());
-                exercise.setCorrectAnswer(solution);
-            }
-            exercise.setContent(content);
-            exercise.setAudioUrl(exerciseReq.getAudioUrl());
-
-            if (exerciseReq.getImageUrl() != null) {
-                exercise.setImageUrl(exerciseReq.getImageUrl());
-            }
-
-            Exercise savedExercise = exerciseRepository.save(exercise);
-            if (actor != null) {
-                auditTrail.success(actor, "EXERCISE_IMPORTED", "EXERCISE", savedExercise.getExerciseId(),
-                        null, CurriculumAudit.exercise(savedExercise), null);
-            }
+            createExercise(parentLesson, exerciseReq, actor, true);
         }
+    }
+
+    Exercise createExercise(Lesson parentLesson, ExerciseImportRequest exerciseReq, UUID actor, boolean active) {
+        Exercise exercise = new Exercise();
+        exercise.setLesson(parentLesson);
+        exercise.setActive(active);
+        applyExerciseDefinition(exercise, exerciseReq);
+        Exercise savedExercise = exerciseRepository.save(exercise);
+        if (actor != null) {
+            auditTrail.success(actor, "EXERCISE_IMPORTED", "EXERCISE", savedExercise.getExerciseId(),
+                    null, CurriculumAudit.exercise(savedExercise), null);
+        }
+        return savedExercise;
+    }
+
+    void applyExerciseDefinition(Exercise exercise, ExerciseImportRequest exerciseReq) {
+        exercise.setType(exerciseReq.getType());
+        exercise.setDifficulty(exerciseReq.getDifficulty());
+        var content = new LinkedHashMap<>(exerciseReq.getContent());
+        content.remove("audioAlternativeInAssignments");
+        exercise.setCorrectAnswer(exerciseReq.getCorrectAnswer());
+        if (com.languageapp.backend.validation.WordMatching.TYPE.equals(exercise.getType())) {
+            var matching = com.languageapp.backend.validation.WordMatching.create(
+                    com.languageapp.backend.validation.WordMatching.authored(exerciseReq.getCorrectAnswer().get("pairs")),
+                    exercise.getLesson().getTopic().getCourse().getLanguageCode());
+            content.put("matching", matching.board());
+            var solution = new java.util.LinkedHashMap<>(exercise.getCorrectAnswer());
+            solution.put("key", matching.key());
+            exercise.setCorrectAnswer(solution);
+        }
+        exercise.setContent(content);
+        exercise.setAudioUrl(exerciseReq.getAudioUrl());
+
+        exercise.setImageUrl(exerciseReq.getImageUrl());
     }
 
     public void validateTopic(TopicImportRequest request) {

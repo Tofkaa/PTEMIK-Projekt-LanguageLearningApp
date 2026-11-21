@@ -33,7 +33,7 @@ public final class CurriculumRules {
     }
     public static void exercise(ExerciseImportRequest exercise) {
         if (exercise == null || !TYPES.contains(exercise.getType() == null ? "" : exercise.getType())) fail("Ismeretlen feladattípus.");
-        if (!LEVELS.contains(exercise.getDifficulty() == null ? "" : exercise.getDifficulty())) fail("Érvénytelen feladatnehézség.");
+        difficulty(exercise.getDifficulty());
         var content=exercise.getContent();var solution=exercise.getCorrectAnswer();
         if (content == null || solution == null) fail("A content és correctAnswer mező kötelező.");
         json(content,0,new int[]{0});json(solution,0,new int[]{0});
@@ -87,6 +87,9 @@ public final class CurriculumRules {
                 if(!normalizedOptions.contains(normalized)) fail("A helyes válasz nem szerepel a válaszlehetőségek között.");
             }
         }
+    }
+    public static void difficulty(String value) {
+        if (value == null || !LEVELS.contains(value)) fail("Érvénytelen feladatnehézség.");
     }
     private static void imageSelection(Map<String,Object> content, Map<String,Object> solution) {
         if (!(content.get("imageOptions") instanceof List<?> options)) {

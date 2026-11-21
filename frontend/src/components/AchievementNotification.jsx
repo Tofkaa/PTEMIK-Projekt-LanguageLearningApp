@@ -1,3 +1,4 @@
+import AchievementIcon from './AchievementIcon';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -48,7 +49,7 @@ export default function AchievementNotification({ awards, onClose, onPresented }
         <div className="reward-reveal border border-info rounded-4 p-3 bg-body text-body shadow-sm">
             <p className="fw-bold mb-2"><span aria-hidden="true">🏆 </span>{summary}</p>
             <ul className="list-unstyled mb-2">{awards.map(award => <li key={award.userAchievementId}>
-                <span aria-hidden="true">{award.iconUrl} </span>
+                <AchievementIcon value={award.iconUrl} className="me-1" />
                 {awards.length > 1 && <strong>{award.name}: </strong>}{award.description}
                 {award.rewardPoints > 0 && <span className="badge text-bg-info ms-2">+{award.rewardPoints} RP</span>}
             </li>)}</ul>

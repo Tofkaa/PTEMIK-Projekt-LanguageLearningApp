@@ -4,6 +4,7 @@ import ListNavigation from '../ListNavigation';
 import useCursorList from '../../hooks/useCursorList';
 import { adminApi } from '../../services/adminApi';
 import { formatToLocalTimestamp, formatToUtcForServer } from '../../utils/dateUtils';
+import { editorAuditLabels } from '../../utils/editorAuditLabels';
 
 const fields = [
     ['from', 'Időszak kezdete', 'datetime-local'],
@@ -39,8 +40,11 @@ const actionGroups = [
 function AuditAction({ action }) {
     const [, label, variant] = actionGroups.find(([pattern]) => pattern.test(action)) ?? [null, 'Egyéb', 'secondary'];
     return <><Badge bg={variant} text={['info', 'warning'].includes(variant) ? 'dark' : undefined}>{label}</Badge>
+        {editorAuditLabels[action] && <div className="mt-1 fw-semibold">{editorAuditLabels[action]}</div>}
         <div className="small mt-1">{action}</div></>;
 }
+
+const difficulties = { EASY: 'Könnyű', MEDIUM: 'Közepes', HARD: 'Nehéz' };
 
 function AuditDetail({ event, close }) {
     const [result, setResult] = useState(null);
@@ -61,7 +65,7 @@ function AuditDetail({ event, close }) {
     return (
         <Modal show onHide={close} size="lg" aria-labelledby="audit-detail-title" contentClassName="bg-dark text-light">
             <Modal.Header closeButton closeLabel="Bezárás" closeVariant="white">
-                <Modal.Title id="audit-detail-title">{event.action}</Modal.Title>
+                <Modal.Title id="audit-detail-title">{editorAuditLabels[event.action] || event.action}</Modal.Title>
             </Modal.Header>
             <Modal.Body>
                 {result?.error && <Alert variant="danger">{result.error}</Alert>}
@@ -73,9 +77,14 @@ function AuditDetail({ event, close }) {
                         <dt>Érintett objektum</dt><dd>{detail.objectType} {detail.objectId}</dd>
                         <dt>Eredmény</dt><dd>{outcome(detail)}</dd>
                         <dt>Eseményazonosító</dt><dd>{detail.eventId}</dd>
+                        {editorAuditLabels[detail.action] && <><dt>Műveletkód</dt><dd>{detail.action}</dd></>}
                         {detail.subjectId && <><dt>Érintett fiók</dt><dd>{detail.subjectId}</dd></>}
                         {detail.reason && <><dt>Indoklás</dt><dd className="text-break">{detail.reason}</dd></>}
                     </dl>
+                    {detail.action === 'EXERCISE_DIFFICULTY_CHANGED' && detail.before && detail.after &&
+                        <p>Nehézség: <strong>{difficulties[detail.before.difficulty] || detail.before.difficulty} → {difficulties[detail.after.difficulty] || detail.after.difficulty}</strong></p>}
+                    {['EXERCISE_COPIED', 'EXERCISE_MOVED'].includes(detail.action) && detail.before && detail.after &&
+                        <p>Forráslecke: <strong>{detail.before.lessonTitle}</strong><br />Céllecke: <strong>{detail.after.lessonTitle}</strong></p>}
                     <Row>
                         {[['before', 'Korábbi értékek'], ['after', 'Új értékek']].map(([key, label]) => (
                             <Col md={6} key={key}>
@@ -114,6 +123,11 @@ export default function AuditEvents() {
         }).catch(() => {});
         return () => controller.abort();
     }, []);
+
+    useEffect(() => {
+        window.addEventListener('adminActionOccurred', list.reload);
+        return () => window.removeEventListener('adminActionOccurred', list.reload);
+    }, [list.reload]);
 
     function applyFilters(event) {
         event.preventDefault();

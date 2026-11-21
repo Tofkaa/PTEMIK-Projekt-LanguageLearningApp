@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-30 controller, 184 explicit HTTP-végpont.
+31 controller, 192 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -29,6 +29,7 @@ ezeket szintén a kapcsolódó API-leírás tárgyalja.
 - [ClassroomController](#classroomcontroller)
 - [CourseAdminController](#courseadmincontroller)
 - [CourseController](#coursecontroller)
+- [CurriculumEditorController](#curriculumeditorcontroller)
 - [CurriculumImportController](#curriculumimportcontroller)
 - [ExerciseController](#exercisecontroller)
 - [FriendshipController](#friendshipcontroller)
@@ -289,12 +290,21 @@ public ResponseEntity<String> toggleUserStatus(
 );
 ```
 
+### POST `/api/admin/achievements/import/preview`
+
+```java
+@PostMapping("/achievements/import/preview")
+public List<AdminImportService.AchievementPreview> previewAchievements(
+        @RequestBody JsonNode document
+);
+```
+
 ### POST `/api/admin/achievements/import`
 
 ```java
 @PostMapping("/achievements/import")
 public ResponseEntity<String> importAchievements(
-        @RequestBody java.util.List<com.languageapp.backend.entity.Achievement> achievements,
+        @RequestBody JsonNode document,
         Authentication auth
 );
 ```
@@ -306,6 +316,17 @@ public ResponseEntity<String> importAchievements(
 public ResponseEntity<String> toggleAchievementStatus(
         @PathVariable UUID id,
         @RequestParam boolean isActive,
+        Authentication auth
+);
+```
+
+### PUT `/api/admin/achievements/{id}`
+
+```java
+@PutMapping("/achievements/{id}")
+public com.languageapp.backend.dto.response.AchievementAdminView editAchievement(
+        @PathVariable UUID id,
+        @RequestBody AdminImportService.AchievementEdit request,
         Authentication auth
 );
 ```
@@ -1062,6 +1083,72 @@ public CursorPage<CourseResponse> courses(
         @RequestParam Map<String,String> params,
         @RequestParam(defaultValue="false") boolean includeEnrolled,
         org.springframework.security.core.Authentication authentication
+);
+```
+
+
+## CurriculumEditorController
+
+[Forrás](../backend/src/main/java/com/languageapp/backend/controller/CurriculumEditorController.java)
+
+### GET `/api/admin/curriculum/editor/{level}/{id}`
+
+```java
+@GetMapping("/editor/{level}/{id}")
+public Editable get(
+        @PathVariable Level level,
+        @PathVariable UUID id
+);
+```
+
+### PUT `/api/admin/curriculum/editor/{level}/{id}`
+
+```java
+@PutMapping("/editor/{level}/{id}")
+public UUID save(
+        @PathVariable Level level,
+        @PathVariable UUID id,
+        @RequestBody Change change,
+        Authentication actor
+);
+```
+
+### POST `/api/admin/curriculum/exercise/{id}/transfer`
+
+```java
+@PostMapping("/exercise/{id}/transfer")
+public UUID transfer(
+        @PathVariable UUID id,
+        @RequestBody Transfer request,
+        Authentication actor
+);
+```
+
+### GET `/api/admin/curriculum/course/{id}/export`
+
+```java
+@GetMapping("/course/{id}/export")
+public CoursePackage exportCourse(
+        @PathVariable UUID id
+);
+```
+
+### POST `/api/admin/curriculum/course/import/preview`
+
+```java
+@PostMapping("/course/import/preview")
+public CoursePreview previewCourse(
+        @RequestBody CoursePackage document
+);
+```
+
+### POST `/api/admin/curriculum/course/import`
+
+```java
+@PostMapping("/course/import")
+public CourseAdminResponse importCourse(
+        @RequestBody CoursePackage document,
+        Authentication actor
 );
 ```
 

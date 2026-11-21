@@ -26,7 +26,7 @@ vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light'
 vi.mock('../ThemeToggle', () => ({ default: () => null }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllAchievements: vi.fn(), importAchievements: vi.fn(), toggleAchievementStatus: vi.fn(),
+    getAllAchievements: vi.fn(), previewAchievements: vi.fn(), importAchievements: vi.fn(), toggleAchievementStatus: vi.fn(),
     getAllClassrooms: vi.fn(), toggleClassroomStatus: vi.fn(), getSystemLogs: vi.fn(),
 } }));
 vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn(), gradeSession: vi.fn() } }));
@@ -79,16 +79,17 @@ describe('remaining admin operations', () => {
     });
 
     it('keeps an invalid achievement import available for correction and retry', async () => {
-        adminApi.importAchievements.mockRejectedValue({ response: { data: { message: 'Hiányzik a kitüntetés neve.' } } });
+        adminApi.previewAchievements.mockRejectedValue({ response: { data: { message: 'Hiányzik a kitüntetés neve.' } } });
         render(<AchievementManager />);
         await screen.findByRole('button', { name: 'Felfüggesztés: Első lecke' });
         fireEvent.change(screen.getByLabelText('Kitüntetések JSON-fájlja'), { target: { files: [new File(['[]'], 'ach.json', { type: 'application/json' })] } });
-        const submit = screen.getByRole('button', { name: 'Kitüntetések Feltöltése' });
+        const submit = screen.getByRole('button', { name: 'JSON ellenőrzése és előnézet' });
         submit.focus();
         fireEvent.click(submit);
         await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Hiányzik a kitüntetés neve.'));
         expect(submit).toHaveFocus();
         expect(submit).toHaveAttribute('aria-disabled', 'false');
+        expect(adminApi.importAchievements).not.toHaveBeenCalled();
     });
 
     it('updates the classroom in place so the action keeps focus and identifies its target', async () => {

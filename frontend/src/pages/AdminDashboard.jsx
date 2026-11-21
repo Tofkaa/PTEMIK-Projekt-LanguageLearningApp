@@ -3,7 +3,6 @@ import { Container, Row, Col, Nav, Tab } from 'react-bootstrap';
 import UserManagement from '../components/admin/UserManagement';
 import SystemLogs from '../components/admin/SystemLogs';
 import AuditEvents from '../components/admin/AuditEvents';
-import CurriculumManager from '../components/admin/CurriculumManager';
 import AchievementManager from '../components/admin/AchievementManager';
 import ClassroomManager from '../components/admin/ClassroomManager';
 import CourseManager from '../components/admin/CourseManager';
@@ -30,7 +29,6 @@ const AdminDashboard = () => {
                             <Nav.Item><Nav.Link eventKey="reward-catalog" className="fw-bold text-light">Profilbolt</Nav.Link></Nav.Item>
                             <Nav.Item><Nav.Link eventKey="dictionary" className="fw-bold text-light">Szótár és SRS</Nav.Link></Nav.Item>
                             <Nav.Item><Nav.Link eventKey="reports" className="fw-bold text-light">Bejelentések</Nav.Link></Nav.Item>
-                            <Nav.Item><Nav.Link eventKey="courses" className="fw-bold text-light">Kurzusok</Nav.Link></Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="content" className="fw-bold text-light"><span aria-hidden="true">📚 </span>Tananyag CMS</Nav.Link>
                             </Nav.Item>
@@ -69,13 +67,10 @@ const AdminDashboard = () => {
                             <Tab.Pane eventKey="reports"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                 <h2 className="h4 text-info fw-bold mb-4">Felhasználói bejelentések</h2><UserReportManager />
                             </div></Tab.Pane>
-                            <Tab.Pane eventKey="courses"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
-                                <h2 className="h4 text-info fw-bold mb-4">Kurzuskezelő</h2><CourseManager />
-                            </div></Tab.Pane>
                             <Tab.Pane eventKey="content">
-                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
-                                    <h2 className="h4 text-info fw-bold mb-4">Tananyag Kezelő (CMS)</h2>
-                                   <CurriculumManager />
+                                 <div className="p-3 p-lg-4 border border-secondary rounded bg-dark shadow-sm">
+                                    <h2 className="h4 text-info fw-bold mb-4">Tananyag CMS</h2>
+                                    <CourseManager />
                                 </div>
                             </Tab.Pane>
 

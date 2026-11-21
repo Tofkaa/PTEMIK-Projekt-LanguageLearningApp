@@ -174,7 +174,25 @@ forrásában találhatók. A frontend csak akkor keres helyben, ha az első szű
 oldal kifejezetten teljes (`hasMore=false`, nincs következő kurzor), és az adott
 lista ezt támogatja. Részleges listából nem következtethet hiányzó találatra.
 
+## Kitüntetésimport
+
+A `POST /api/admin/achievements/import/preview` és a `POST /api/admin/achievements/import` ugyanazt a kitüntetéslistát fogadja. Egy elem mezői a `name`, `description`, `iconUrl`, `criteria` és az opcionális `active`, amely alapértelmezésben igaz. A `criteria.type` a core ismert feltételeinek egyike. A küszöbös feltételekhez pozitív egész `target` szükséges. A régi fájlok számszövegként megadott küszöbét a szerver számmá alakítja. Az azonosítót a core osztja ki. A validáció mezőhöz köthető hibákat ad, például `$[1].criteria.target`.
+
+Az `iconUrl` mezőben a korábbi emojiértékek és a beépített SVG-ikonok azonosítói használhatók. A támogatott azonosítók `svg:trophy`, `svg:medal`, `svg:star`, `svg:book`, `svg:target`, `svg:flame`, `svg:sprout`, `svg:people` és `svg:diamond`.
+
+A `PUT /api/admin/achievements/{id}` a meglévő kitüntetés nevét, leírását és ikonját frissíti. A kérés `expected` és `value` objektuma ezt a három mezőt tartalmazza. A korábbi értékektől eltérő aktuális állapot ütközést jelez. A megszerzési feltétel és az aktív állapot külön kezelhető, az új feltételhez a felületen másolat készíthető.
+
+Az előnézet a megjelenítendő definíciókat és a jutalomszabályból számolt `rewardPoints` értéket adja vissza. Az adminfelület külön jóváhagyás után küldi mentésre az ellenőrzött listát. A mentés végpontja újra ellenőrzi a listát, és az új kitüntetéseket a naplózással közös tranzakcióban rögzíti. Azonos név a csomagon belül 400-as hibát, a meglévő katalógussal ütköző név 409-es hibát ad. A meglévő katalógus ellenőrzése mentéskor ugyanazt az adatbáziszárat használja, mint a bootstrap.
+
 ## Kurzuskezelés és tananyagimport
+
+A Tananyag CMS kurzusazonosító alapján szűri a témaköröket a `GET /api/admin/curriculum/topics?courseId=…` kérésben. A kurzuson belüli létrehozás a meglévő `FULL_TOPIC`, `LESSON` és `EXERCISE` formátumot használja. Verziózott, leckeszintű importnál az üres sorszám a témakör végére illeszti a leckét.
+
+A `GET /api/admin/curriculum/course/{id}/export` az aktív tananyagot és a beállításokat hordozható `COURSE` csomagként adja vissza. A csomag mezői a `schemaVersion: 1`, `level: "COURSE"`, a kurzusbeállításokat tartalmazó `course` és a v1 témaköröket tartalmazó `topics`. Beállítások önálló importjához `topics: []` használható. A `POST /api/admin/curriculum/course/import/preview` ellenőriz és megszámolja az elemeket. A `POST /api/admin/curriculum/course/import` egy tranzakcióban hoz létre új piszkozatot és hozzá tartozó tananyagot.
+
+A `GET /api/admin/curriculum/editor/{level}/{id}` a vizuális űrlaphoz célnyelvet, verziót és v1 dokumentumot ad. A feladatnál a `referenced` jelzi, hogy kiosztás vagy próba hivatkozik-e rá. A `PUT` a `version`, `item` és opcionális `replace` mezőket fogadja. A témakör, a lecke, a nehézségváltás és a még nem hivatkozott feladat szerkesztése megtartja az azonosítót. Hivatkozott feladat tartalmi módosításakor a `replace: true` a kifejezetten kért új verziót menti, és ugyanabban a tranzakcióban felfüggeszti a korábbit.
+
+A `POST /api/admin/curriculum/exercise/{id}/transfer` a `version`, `sourceLessonId`, `targetLessonId` és `mode` mezőket fogadja. A céllecke ugyanahhoz a kurzushoz tartozik. A `COPY` új azonosítójú feladatot hoz létre, a `MOVE` megtartja az azonosítót és a forrásleckében kiosztáshoz vagy próbához kötött feladatnál ütközést jelez. A mentés a művelet saját auditeseményével együtt fut.
 
 1. `POST /api/admin/courses`: `CourseSettingsRequest`; a kurzus piszkozatként jön létre.
 2. Tananyaghoz a `/api/admin/curriculum/import/template`, `/preview`, `/commit`

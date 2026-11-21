@@ -1,3 +1,4 @@
+import AchievementIcon from '../AchievementIcon';
 import { safeError } from '../../utils/safeError';
 import { useState, useEffect, useRef } from 'react';
 import { Row, Col, Spinner } from 'react-bootstrap';
@@ -137,7 +138,7 @@ const AchievementsSection = () => {
                                 filter: ach.isUnlocked ? 'none' : 'grayscale(100%)' 
                             }}
                         >
-                            {ach.iconUrl}
+                            <AchievementIcon value={ach.iconUrl} />
                         </div>
 
                         {/* Trophy Details */}

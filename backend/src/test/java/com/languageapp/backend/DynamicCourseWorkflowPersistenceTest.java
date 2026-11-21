@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.*;
 import tools.jackson.databind.ObjectMapper;
@@ -21,6 +22,10 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @EnabledIfEnvironmentVariable(named="DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",matches="jdbc:postgresql://[^/]+/languageapp_dynamic_courses_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties={"spring.datasource.url=${DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL}","spring.jpa.hibernate.ddl-auto=validate","spring.jpa.show-sql=false","spring.datasource.hikari.maximum-pool-size=2","spring.datasource.hikari.connection-timeout=1000","app.support.contact-email=help@example.test","jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
@@ -29,6 +34,8 @@ class DynamicCourseWorkflowPersistenceTest {
     @Autowired com.languageapp.backend.security.RefreshTokenService sessions;
     @Autowired com.languageapp.backend.security.JwtService jwt;
     @Autowired CurriculumImportService imports;
+    @Autowired CurriculumEditorService cmsEditor;
+    @Autowired AdminImportService adminImports;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AdminService audit;
     @Autowired SharedDictionaryService dictionary;
     @Autowired AdminDictionaryStore dictionaryAdmin;
@@ -547,7 +554,8 @@ class DynamicCourseWorkflowPersistenceTest {
             }
             default -> {
                 path="/api/admin/achievements/import";changedTable="achievements";
-                body=List.of(Map.of("name","Import "+UUID.randomUUID(),"description","Atomi import próba"));
+                body=List.of(Map.of("name","Import "+UUID.randomUUID(),"description","Atomi import próba",
+                        "criteria", Map.of("type","FIRST_LESSON")));
             }
         }
         Map<String,Integer> before=new HashMap<>();
@@ -571,6 +579,131 @@ class DynamicCourseWorkflowPersistenceTest {
         assertEquals(before.get(changedTable)+1,count(changedTable));
         assertEquals(before.get("admin_logs")+1,count("admin_logs"));
         assertEquals(action,jdbc.queryForObject("select action_type from admin_logs where admin_id=? order by logged_at desc limit 1",String.class,users.findByEmail(actor).orElseThrow().getUserId()));
+    }
+
+    @Test void cmsCoursePackageRoundTripAndVersionedEditing() throws Exception {
+        String admin = actor();
+        var settings = new com.languageapp.backend.dto.request.CourseSettingsRequest(
+                0, "Olasz gyakorlat", "it", "Olasz", null, false, null, null);
+        var topic = new com.languageapp.backend.dto.request.TopicImportRequest();
+        topic.setTopicName("Kezdés");
+        var originalLesson = json.convertValue(lesson("it"), com.languageapp.backend.dto.request.LessonImportRequest.class);
+        topic.setLessons(List.of(originalLesson));
+        var file = new CurriculumEditorService.CoursePackage(1, "COURSE", settings, List.of(topic));
+        int courseCount = count("courses");
+        assertEquals(1, cmsEditor.previewCourse(file).exercises());
+        assertEquals(courseCount, count("courses"));
+        var course = cmsEditor.importCourse(file, admin);
+        assertEquals(com.languageapp.backend.enums.CourseStatus.DRAFT, course.status());
+        assertNull(topic.getCourseId());
+        UUID topicId = jdbc.queryForObject("select topic_id from lesson_topics where course_id=?", UUID.class, course.courseId());
+        UUID lessonId = jdbc.queryForObject("select lesson_id from lessons where topic_id=?", UUID.class, topicId);
+        UUID exerciseId = jdbc.queryForObject("select exercise_id from exercises where lesson_id=?", UUID.class, lessonId);
+
+        var level = CurriculumEditorService.Level.FULL_TOPIC;
+        var read = cmsEditor.get(level, topicId);
+        var rename = new CurriculumEditorService.Change(read.version(), json.valueToTree(Map.of("topicName", "Új cím")));
+        assertEquals(topicId, cmsEditor.save(level, topicId, rename, admin));
+        assertThrows(ConflictException.class, () -> cmsEditor.save(level, topicId, rename, admin));
+
+        var session = sessions.createSession(users.findByEmail(admin).orElseThrow().getUserId());
+        var principal = org.springframework.security.core.userdetails.User.withUsername(admin).password("").roles("ADMIN").build();
+        String bearer = "Bearer " + jwt.generateSessionToken(principal, session.id());
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var lessonState = cmsEditor.get(CurriculumEditorService.Level.LESSON, lessonId);
+        String lessonDescription = "Mentett leírás";
+        var lessonItem = Map.of("title", originalLesson.getTitle(), "description", lessonDescription, "orderIndex", 1);
+        mvc.perform(put("/api/admin/curriculum/editor/LESSON/{id}", lessonId)
+                        .header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("version", lessonState.version(), "item", lessonItem))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(json.writeValueAsString(lessonId)));
+        assertEquals(lessonDescription, jdbc.queryForObject("select description from lessons where lesson_id=?", String.class, lessonId));
+
+        var exerciseLevel = CurriculumEditorService.Level.EXERCISE;
+        var stored = cmsEditor.get(exerciseLevel, exerciseId);
+        var exerciseDefinition = (com.languageapp.backend.dto.request.ExerciseImportRequest) stored.document().items().getFirst();
+        exerciseDefinition.setDifficulty("MEDIUM");
+        mvc.perform(put("/api/admin/curriculum/editor/EXERCISE/{id}", exerciseId)
+                        .header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("version", stored.version(), "item", exerciseDefinition))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(json.writeValueAsString(exerciseId)));
+        assertEquals("MEDIUM", jdbc.queryForObject("select difficulty from exercises where exercise_id=?", String.class, exerciseId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from exercises where lesson_id=?", Integer.class, lessonId));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_events where object_id=? and action='EXERCISE_DIFFICULTY_CHANGED'", Integer.class, exerciseId));
+        stored = cmsEditor.get(exerciseLevel, exerciseId);
+        exerciseDefinition.setCorrectAnswer(Map.of("answer", "la mela"));
+        mvc.perform(put("/api/admin/curriculum/editor/EXERCISE/{id}", exerciseId)
+                        .header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("version", stored.version(), "item", exerciseDefinition))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(json.writeValueAsString(exerciseId)));
+        assertEquals("la mela", jdbc.queryForObject("select correct_answer->>'answer' from exercises where exercise_id=?", String.class, exerciseId));
+
+        UUID targetLessonId = tx.execute(status -> {
+            var other = new Lesson();
+            other.setTopic(em.getReference(LessonTopic.class, topicId));
+            other.setTitle("Céllecke");
+            other.setLanguage("it");
+            em.persist(other); em.flush();
+            return other.getLessonId();
+        });
+        stored = cmsEditor.get(exerciseLevel, exerciseId);
+        UUID copied = cmsEditor.transfer(exerciseId,
+                new CurriculumEditorService.Transfer(stored.version(), lessonId, targetLessonId, CurriculumEditorService.TransferMode.COPY), admin);
+        assertNotEquals(exerciseId, copied);
+        assertEquals(lessonId, jdbc.queryForObject("select lesson_id from exercises where exercise_id=?", UUID.class, exerciseId));
+        var copiedState = cmsEditor.get(exerciseLevel, copied);
+        assertEquals(copied, cmsEditor.transfer(copied,
+                new CurriculumEditorService.Transfer(copiedState.version(), targetLessonId, lessonId, CurriculumEditorService.TransferMode.MOVE), admin));
+        assertEquals(lessonId, jdbc.queryForObject("select lesson_id from exercises where exercise_id=?", UUID.class, copied));
+
+        var learner = account(course.courseId());
+        jdbc.update("""
+                insert into lesson_attempts(attempt_id, lesson_lesson_id, user_user_id, started_at, manual_practice,
+                    difficulty, exercise_ids, exercise_snapshot)
+                values (?, ?, ?, current_timestamp, false, 'MEDIUM', jsonb_build_array(cast(? as text)), '[]'::jsonb)
+                """, UUID.randomUUID(), lessonId, learner.getUserId(), exerciseId);
+        assertTrue(cmsEditor.get(exerciseLevel, exerciseId).referenced());
+        exerciseDefinition.setCorrectAnswer(Map.of("answer", "una mela"));
+        var update = new CurriculumEditorService.Change(stored.version(), json.valueToTree(exerciseDefinition));
+        assertThrows(ConflictException.class, () -> cmsEditor.save(exerciseLevel, exerciseId, update, admin));
+        assertThrows(ConflictException.class, () -> cmsEditor.transfer(exerciseId,
+                new CurriculumEditorService.Transfer(update.version(), lessonId, targetLessonId, CurriculumEditorService.TransferMode.MOVE), admin));
+        var replaced = mvc.perform(put("/api/admin/curriculum/editor/EXERCISE/{id}", exerciseId)
+                        .header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("version", update.version(), "item", update.item(), "replace", true))))
+                .andExpect(status().isOk())
+                .andReturn();
+        UUID replacement = json.readValue(replaced.getResponse().getContentAsString(), UUID.class);
+        assertNotEquals(exerciseId, replacement);
+        assertEquals("la mela", jdbc.queryForObject("select correct_answer->>'answer' from exercises where exercise_id=?", String.class, exerciseId));
+        assertEquals(Boolean.FALSE, jdbc.queryForObject("select is_active from exercises where exercise_id=?", Boolean.class, exerciseId));
+        assertThrows(ConflictException.class, () -> cmsEditor.save(exerciseLevel, exerciseId, update, admin));
+
+        var exported = cmsEditor.exportCourse(course.courseId());
+        assertEquals("Új cím", exported.topics().getFirst().getTopicName());
+        assertEquals(2, cmsEditor.previewCourse(exported).exercises());
+        var reimported = cmsEditor.importCourse(exported, admin);
+        assertNotEquals(course.courseId(), reimported.courseId());
+        assertEquals(1, lists.topics(com.languageapp.backend.dto.request.ListQuery.of(Map.of(), "ASC"), course.courseId()).items().size());
+    }
+    @Test void achievementAppearanceChangesKeepTheOriginalCriteriaAndRejectStaleEdits() {
+        String admin = actor();
+        String name = "Első " + UUID.randomUUID();
+        adminImports.achievements(json.valueToTree(List.of(Map.of("name", name, "description", "Régi",
+                "iconUrl", "🌱", "criteria", Map.of("type", "FIRST_LESSON")))), admin);
+        UUID id = jdbc.queryForObject("select achievement_id from achievements where name=?", UUID.class, name);
+        var before = new com.languageapp.backend.validation.AchievementImportRules.Appearance(name, "Régi", "🌱");
+        var after = new com.languageapp.backend.validation.AchievementImportRules.Appearance(name, "Új", "svg:star");
+        var request = new AdminImportService.AchievementEdit(before, after);
+        var saved = adminImports.editAchievement(id, request, admin);
+        assertEquals(id, saved.achievementId());
+        assertEquals("svg:star", saved.iconUrl());
+        assertEquals(Map.of("type", "FIRST_LESSON"), saved.criteria());
+        assertThrows(ConflictException.class, () -> adminImports.editAchievement(id, request, admin));
+        assertEquals(1, jdbc.queryForObject("select count(*) from audit_events where object_id=? and action='ACHIEVEMENT_UPDATED'", Integer.class, id));
     }
     @Test void cachedSharedMeaningIsUsableWithExternalDictionaryDisabled() {
         String language="x-"+UUID.randomUUID();UUID id=course(language);var user=account(id);dictionary.translateAll(language,List.of("mela"));

@@ -20,13 +20,14 @@ vi.mock('../../services/courseApi', () => ({ courseApi: {
     ] } }),
 } }));
 vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllTopics: vi.fn(), getLessons: vi.fn(), getExercises: vi.fn(), getExercise: vi.fn(), updateTranslationAnswers: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
+    getCurriculumEditor: vi.fn(), saveCurriculumEditor: vi.fn(), transferExercise: vi.fn(), getAllTopics: vi.fn(), getLessons: vi.fn(), getExercises: vi.fn(), getExercise: vi.fn(), updateTranslationAnswers: vi.fn(), toggleTopicStatus: vi.fn(), toggleLessonStatus: vi.fn(),
     toggleExerciseStatus: vi.fn(), previewImport: vi.fn(), commitImport: vi.fn(), importTemplate: vi.fn(), importCurriculum: vi.fn(), importLessons: vi.fn(), importExercises: vi.fn(),
 } }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { name: 'Én', userTag: '1', activeCourseId: 'course-en', activeCourseCode: 'en' } }) }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {}, refreshNotifications: vi.fn() }) }));
 
+const course = { courseId: 'course-en', title: 'Angol', languageCode: 'en' };
 const topic = { topicId: 'topic', topicName: 'Alapszavak', courseId: 'course-en', courseName: 'Angol', courseCode: 'en', active: true, lessons: [
     { lessonId: 'lesson', title: 'Gyümölcsök', orderIndex: 1, active: true, exercises: [
         { exerciseId: 'exercise', type: 'MULTIPLE_CHOICE', difficulty: 'EASY', active: true,
@@ -57,50 +58,64 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('CMS controls', () => {
-    it('starts with course groups and keeps the import form out of the browsing view', async () => {
-        adminApi.getAllTopics.mockResolvedValue({ data: [topic, { ...topic, topicId: 'de-topic', topicName: 'Német alapszavak', courseId: 'course-de', courseName: 'Német', courseCode: 'de' }] });
-        render(<CurriculumManager />);
-        expect(await screen.findByRole('region', { name: 'Angol kurzus' })).toBeInTheDocument();
-        expect(screen.getByRole('region', { name: 'Német kurzus' })).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Tananyag importálása', exact: true })).toHaveAttribute('aria-expanded', 'false');
-        expect(screen.queryByRole('combobox', { name: 'Mit szeretnél importálni?' })).not.toBeInTheDocument();
-        expect(adminApi.getLessons).not.toHaveBeenCalled();
+    it('moves a cut exercise only when it is pasted into the selected lesson', async () => {
+        adminApi.getLessons.mockResolvedValue({ data: { items: [
+            ...topic.lessons, { lessonId: 'other', title: 'Céllecke', active: true },
+        ] } });
+        adminApi.getCurriculumEditor.mockResolvedValue({ data: { version: 'source-revision', referenced: false } });
+        adminApi.transferExercise.mockResolvedValue({ data: 'exercise' });
+        render(<CurriculumManager course={course} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Feladat kivágása: Gyümölcsök, 1. feladat' }));
+        await screen.findByText('Kivágásra kijelölve');
+        expect(adminApi.transferExercise).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: 'Beillesztés ebbe a leckébe' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Céllecke', exact: true }));
+        fireEvent.click(screen.getByRole('button', { name: 'Beillesztés ebbe a leckébe' }));
+        await screen.findByText('A feladat átkerült ide: Céllecke');
+        expect(adminApi.transferExercise).toHaveBeenCalledExactlyOnceWith('exercise', {
+            version: 'source-revision', mode: 'MOVE', sourceLessonId: 'lesson', targetLessonId: 'other',
+        });
+        expect(screen.queryByText('Kivágásra kijelölve')).not.toBeInTheDocument();
+    });
+    it('browses only the selected course topics and offers creation even when the course is empty', async () => {
+        adminApi.getAllTopics.mockResolvedValue({ data: { items: [] } });
+        render(<CurriculumManager course={course} />);
+        expect(await screen.findByText('Ehhez a kurzushoz még nincs témakör.')).toBeInTheDocument();
+        expect(adminApi.getAllTopics).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'course-en' }), expect.anything());
+        fireEvent.click(screen.getByRole('button', { name: 'Új témakör ebbe a kurzusba' }));
+        expect(await screen.findByRole('dialog', { name: 'Új témakör ebbe a kurzusba' })).toHaveTextContent('Cél: Angol');
+        expect(screen.queryByRole('textbox', { name: /célnyelv/ })).not.toBeInTheDocument();
     });
 
-    it('searches import targets independently of the topic browser and keeps a selected target on another picker page', async () => {
-        adminApi.getAllTopics.mockImplementation(async params => ({ data: { items: params?.q === 'nincs' ? [] : [topic] } }));
-        render(<CurriculumManager />); await screen.findByRole('button', { name: 'Alapszavak', exact: true });
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Témakörök keresése név vagy teljes UUID alapján' }), { target: { value: 'nincs' } });
-        await screen.findByText('Nincs a keresésnek megfelelő témakör.');
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
-        fireEvent.change(screen.getByRole('combobox', { name: 'Mit szeretnél importálni?' }), { target: { value: 'LESSON' } });
-        await screen.findByRole('option', { name: '[en] Alapszavak' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Cél Témakör' }), { target: { value: 'topic' } });
-        fireEvent.change(screen.getByRole('searchbox', { name: 'Importtémakörök keresése név, tartalom vagy teljes UUID alapján' }), { target: { value: 'nincs' } });
-        await screen.findByRole('option', { name: '[en] Alapszavak (másik oldalon)' });
-        expect(screen.getByRole('combobox', { name: 'Cél Témakör' })).toHaveValue('topic');
-        expect(screen.getByRole('searchbox', { name: 'Témakörök keresése név vagy teljes UUID alapján' })).toHaveValue('nincs');
+    it('opens a lesson import with the selected topic as a fixed target', async () => {
+        render(<CurriculumManager course={course} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(screen.getByRole('button', { name: 'Új lecke ebbe a témakörbe' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Új lecke ebbe a témakörbe' });
+        expect(dialog).toHaveTextContent('Angol › Alapszavak');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'JSON importálása', exact: true }));
+        expect(within(dialog).getByText('Tananyag JSON-fájlja')).toBeVisible();
+        expect(screen.queryByRole('combobox', { name: 'Cél Témakör' })).not.toBeInTheDocument();
     });
 
-    it('preserves the current import mode and course when the select reports no valid option', async () => {
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
-        const course = await screen.findByRole('combobox', { name: 'Nyelv (Kurzus)' });
-        const level = screen.getByRole('combobox', { name: 'Mit szeretnél importálni?' });
-        await screen.findByRole('option', { name: 'Spanyol (es)' });
-        fireEvent.change(course, { target: { value: 'course-es' } });
-        level.focus();
-        fireEvent.change(level, { target: { value: '' } });
-        expect(level).toHaveValue('FULL_TOPIC');
-        expect(screen.getByRole('combobox', { name: 'Nyelv (Kurzus)' })).toHaveValue('course-es');
-        expect(level).toHaveFocus();
-        fireEvent.change(level, { target: { value: 'FULL_TOPIC' } });
-        expect(screen.getByRole('combobox', { name: 'Nyelv (Kurzus)' })).toHaveValue('course-es');
-        fireEvent.change(level, { target: { value: 'LESSON' } });
-        await screen.findByRole('option', { name: '[en] Alapszavak' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Cél Témakör' }), { target: { value: 'topic' } });
-        fireEvent.change(level, { target: { value: 'LESSON' } });
-        expect(screen.getByRole('combobox', { name: 'Cél Témakör' })).toHaveValue('topic');
+    it('opens an exercise editor containing the stored question and saves against its loaded version', async () => {
+        const item = { type: 'TRANSLATION', difficulty: 'EASY', content: { question: 'Fordítsd le: alma', questionLang: 'hu', answerLang: 'en' },
+            correctAnswer: { answer: 'apple' } };
+        adminApi.getCurriculumEditor.mockResolvedValue({ data: { version: 'revision', languageCode: 'en', document: { items: [item] } } });
+        adminApi.saveCurriculumEditor.mockResolvedValue({ data: 'replacement' });
+        render(<CurriculumManager course={course} />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Feladat szerkesztése' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Feladat szerkesztése' });
+        expect(dialog).toHaveTextContent('Angol › Alapszavak › Gyümölcsök › 1. feladat');
+        expect(await within(dialog).findByLabelText('Kérdés')).toHaveValue('Fordítsd le: alma');
+        fireEvent.change(within(dialog).getByLabelText('Mintamegoldás'), { target: { value: 'an apple' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Módosítások mentése' }));
+        await waitFor(() => expect(adminApi.saveCurriculumEditor).toHaveBeenCalledWith('EXERCISE', 'exercise',
+            { version: 'revision', item: { ...item, correctAnswer: { answer: 'an apple' } } }));
     });
 
     it('separates question language from action names and distinguishes identical questions by position', async () => {
@@ -109,8 +124,7 @@ describe('CMS controls', () => {
         exercise.content = { question: 'Which animal can fly?', questionLang: 'en', answerLang: 'en' };
         data.lessons[0].exercises.push({ ...exercise, exerciseId: 'another-exercise' });
         adminApi.getAllTopics.mockResolvedValue({ data: [data] });
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
         await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
@@ -128,8 +142,7 @@ describe('CMS controls', () => {
             questionParts: [{ text: 'How do you say ', lang: 'en' }, { text: 'Anya', lang: 'hu' }, { text: '?', lang: 'en' }],
         };
         adminApi.getAllTopics.mockResolvedValue({ data: [data] });
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
         expect(await screen.findByText('Anya')).toHaveAttribute('lang', 'hu');
@@ -137,8 +150,7 @@ describe('CMS controls', () => {
     });
 
     it('separates the accordion toggle from its status action and labels every import field', async () => {
-        const { container } = render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        const { container } = render(<CurriculumManager course={course} />);
         const toggle = await screen.findByRole('button', { name: 'Alapszavak', exact: true });
         expect(container.querySelector('button button')).toBeNull();
         expect(screen.getByRole('button', { name: 'Témakör Felfüggesztése: Alapszavak' })).not.toBe(toggle);
@@ -149,24 +161,19 @@ describe('CMS controls', () => {
         expect(adminApi.toggleTopicStatus).not.toHaveBeenCalled();
         expect(screen.getByRole('button', { name: 'Felfüggesztés: Gyümölcsök' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' })).toBeInTheDocument();
-        expect(screen.getByLabelText('Tananyag JSON-fájlja')).toHaveAccessibleDescription(/1-es verziójú JSON/);
-        expect(screen.getByRole('combobox', { name: 'Nyelv (Kurzus)' })).toHaveValue('course-en');
-        expect(screen.getByRole('heading', { name: 'Tananyag importálása', level: 3 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Tananyagok', level: 3 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Alapszavak', level: 5 })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'Gyümölcsök', level: 6 })).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('combobox', { name: 'Mit szeretnél importálni?' }), { target: { value: 'EXERCISE' } });
-        await screen.findByRole('option', { name: '[en] Alapszavak' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Cél Témakör' }), { target: { value: 'topic' } });
-        expect(screen.getByRole('combobox', { name: 'Cél Lecke' })).toBeEnabled();
+        expect(screen.getByRole('heading', { name: 'Témakörök', level: 3 })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Új feladat ebbe a leckébe' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Új feladat ebbe a leckébe' });
+        expect(dialog).toHaveTextContent('Angol › Alapszavak › Gyümölcsök');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'JSON importálása', exact: true }));
+        expect(within(dialog).getByLabelText('Tananyag JSON-fájlja')).toHaveAccessibleDescription(/1-es verziójú JSON/);
     });
 
     it('keeps focus during a status update, prevents duplicates and announces the result', async () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
         let resolveUpdate;
         adminApi.toggleTopicStatus.mockImplementation(() => new Promise(resolve => { resolveUpdate = resolve; }));
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         const button = await screen.findByRole('button', { name: 'Témakör Felfüggesztése: Alapszavak' });
         button.focus();
         fireEvent.click(button);
@@ -180,8 +187,7 @@ describe('CMS controls', () => {
     });
 
     it('opens a named preview and returns focus when it is closed', async () => {
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
         await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
@@ -202,8 +208,7 @@ describe('CMS controls', () => {
             options: answerLang === 'en' ? ['Dog', 'Bird', 'Fish'] : ['Hund', 'Vogel', 'Fisch'],
         };
         adminApi.getAllTopics.mockResolvedValue({ data: [data] });
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
         await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' });
@@ -228,7 +233,7 @@ describe('CMS controls', () => {
         adminApi.updateTranslationAnswers.mockResolvedValue({ data: {
             ...data.lessons[0].exercises[0], correctAnswer: { answer: 'apple', acceptedAnswers: ['an apple'] },
         } });
-        render(<CurriculumManager />);
+        render(<CurriculumManager course={course} />);
         fireEvent.click(await screen.findByRole('button', { name: 'Alapszavak', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Gyümölcsök', exact: true }));
         fireEvent.click(await screen.findByRole('button', { name: 'Megtekintés: Gyümölcsök, 1. feladat' }));
@@ -243,9 +248,11 @@ describe('CMS controls', () => {
 
     it('announces an import validation error and retains the file for retry', async () => {
         adminApi.previewImport.mockRejectedValue({ response: { data: { message: 'A képhez magyar célleírás szükséges.' } } });
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         await screen.findByRole('button', { name: 'Alapszavak', exact: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Új témakör ebbe a kurzusba' }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'JSON importálása', exact: true }));
         const file = new File(['[]'], 'topic.json', { type: 'application/json' });
         fireEvent.change(screen.getByLabelText('Tananyag JSON-fájlja'), { target: { files: [file] } });
         const submit = screen.getByRole('button', { name: 'Import ellenőrzése és előnézet' });
@@ -261,9 +268,11 @@ describe('CMS controls', () => {
     it('announces successful import without dropping focus when the selected file is cleared', async () => {
         adminApi.previewImport.mockResolvedValue({ data: { courseTitle: 'Angol', languageCode: 'en', topics: 1, lessons: 0, exercises: 0, titles: ['Új témakör'], previewToken: 'signed-preview' } });
         adminApi.commitImport.mockResolvedValue({});
-        render(<CurriculumManager />);
-        fireEvent.click(screen.getByRole('button', { name: 'Tananyag importálása', exact: true }));
+        render(<CurriculumManager course={course} />);
         await screen.findByRole('button', { name: 'Alapszavak', exact: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Új témakör ebbe a kurzusba' }));
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: 'JSON importálása', exact: true }));
         const file = new File(['[{"topicName":"Új témakör"}]'], 'topic.json', { type: 'application/json' });
         fireEvent.change(screen.getByLabelText('Tananyag JSON-fájlja'), { target: { files: [file] } });
         const submit = screen.getByRole('button', { name: 'Import ellenőrzése és előnézet' });

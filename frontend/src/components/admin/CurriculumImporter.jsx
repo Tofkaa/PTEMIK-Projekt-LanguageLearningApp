@@ -1,60 +1,85 @@
-import { useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Row, Col } from 'react-bootstrap';
-import CoursePicker from '../CoursePicker';
-import CurriculumChildren from './CurriculumChildren';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Alert, Button, Card, Form } from 'react-bootstrap';
 import LanguageText from '../LanguageText';
 import ExerciseAudio from '../ExerciseAudio';
 import ExerciseImage from '../ExerciseImage';
 import { exerciseTypeLabel } from '../../utils/exerciseTypeLabel';
 import WordMatchingPreview from '../exercises/WordMatchingPreview';
-import LearningFeedback from '../LearningFeedback';
+import AdminContentFeedback from './AdminContentFeedback';
+import CurriculumDraftEditor from './CurriculumDraftEditor';
+import { curriculumDocument, newCurriculumItem } from './curriculumDraft';
+import { describeCurriculumError, validateCurriculumFields } from './curriculumFeedback';
+import { downloadAdminJson, readJsonFile, validateJsonFile } from './adminContentFiles';
 import { adminApi } from '../../services/adminApi';
 
-export default function CurriculumImporter({ onImported }) {
-    const [level, setLevel] = useState('FULL_TOPIC');
-    const [courseId, setCourseId] = useState('');
-    const [topicId, setTopicId] = useState('');
-    const [topicLabel, setTopicLabel] = useState('');
-    const [lessonId, setLessonId] = useState('');
+export default function CurriculumImporter({ onImported, mode = 'file', scope }) {
+    const { level, languageCode } = scope;
+    const visual = mode === 'visual';
+    const [draft, setDraft] = useState(() => [newCurriculumItem(level)]);
+    const [firstOrder, setFirstOrder] = useState('');
     const [file, setFile] = useState(null);
     const [preview, setPreview] = useState(null);
+    const [savedDocument, setSavedDocument] = useState(null);
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
+    const [problem, setProblem] = useState(null);
     const [success, setSuccess] = useState('');
     const input = useRef(null);
+    const formRef = useRef(null);
+    const formId = useId();
     const previewButton = useRef(null);
-    const clearPreview = () => { setPreview(null); setError(''); setSuccess(''); };
-    const target = () => ({ level, courseId: level === 'FULL_TOPIC' ? courseId || null : null,
-        topicId: level === 'LESSON' ? topicId || null : null, lessonId: level === 'EXERCISE' ? lessonId || null : null });
-    const ready = level === 'FULL_TOPIC' ? !!courseId : level === 'LESSON' ? !!topicId : !!lessonId;
-    const failed = err => setError(err.response?.data?.message || err.message || 'A művelet nem sikerült. Próbáld újra.');
+    const dismiss = useCallback(() => { setProblem(null); setSuccess(''); }, []);
+    const clearPreview = () => { setPreview(null); setSavedDocument(null); dismiss(); };
+    const target = () => ({ level, courseId: scope.courseId,
+        topicId: scope.topicId || null, lessonId: scope.lessonId || null });
+    const failed = err => {
+        setSuccess('');
+        const message = err.response?.data?.message || err.message || 'A művelet nem sikerült. Próbáld újra.';
+        setProblem(describeCurriculumError(message, formRef.current));
+    };
+    useEffect(() => {
+        const field = problem?.target;
+        if (busy || !field?.isConnected) return;
+        for (let parent = field.parentElement; parent; parent = parent.parentElement) {
+            if (parent.tagName === 'DETAILS') parent.open = true;
+        }
+        if (field.willValidate) field.setAttribute('aria-invalid', 'true');
+        field.focus();
+        return () => field.removeAttribute('aria-invalid');
+    }, [busy, problem]);
     const selectFile = event => {
         clearPreview(); const next = event.target.files?.[0];
-        if (next && (!next.name.toLowerCase().endsWith('.json') || next.size > 2_000_000)) {
-            setFile(null); setError('Legfeljebb 2 MB méretű .json fájlt válassz.'); return;
-        }
-        setFile(next || null);
-    };
-    const read = selected => new Promise((resolve, reject) => {
-        const reader = new FileReader(); reader.onload = () => {
-            try { resolve(JSON.parse(reader.result)); } catch { reject(new Error('A fájl nem érvényes JSON.')); }
-        }; reader.onerror = () => reject(new Error('Nem sikerült elolvasni a fájlt. Válaszd ki újra.')); reader.readAsText(selected);
-    });
-    const check = async () => {
-        if (busy || !file) return;
-        if (!ready) { setError('Válaszd ki az import célját.'); return; }
-        setBusy(true); clearPreview();
         try {
-            const request = { ...target(), document: await read(file) };
+            if (next) validateJsonFile(next);
+            setFile(next || null);
+        } catch (err) {
+            event.target.value = '';
+            setFile(null);
+            failed(err);
+        }
+    };
+    const check = async () => {
+        if (busy || (!visual && !file)) return;
+        clearPreview();
+        if (visual) {
+            const invalid = validateCurriculumFields(formRef.current);
+            if (invalid) { setProblem(invalid); return; }
+        }
+        setBusy(true);
+        try {
+            const document = visual
+                ? curriculumDocument(level, draft, languageCode, firstOrder)
+                : await readJsonFile(file);
+            const request = { ...target(), document };
             const { data } = await adminApi.previewImport(request); setPreview({ request, data });
         } catch (err) { failed(err); }
         finally { setBusy(false); }
     };
     const save = async () => {
         if (busy || !preview) return;
-        setBusy(true); setError('');
+        setBusy(true); dismiss();
         try {
             await adminApi.commitImport({ request: preview.request, previewToken: preview.data.previewToken });
+            if (visual) setSavedDocument(preview.request.document);
             setSuccess('Tananyag sikeresen importálva!'); setPreview(null); setFile(null); if (input.current) input.current.value = '';
             window.dispatchEvent(new Event('adminActionOccurred')); window.dispatchEvent(new Event('course-catalog-updated')); onImported();
             previewButton.current?.focus();
@@ -62,7 +87,7 @@ export default function CurriculumImporter({ onImported }) {
         finally { setBusy(false); }
     };
     const download = async (audio = false) => {
-        if (busy || !ready) return; setBusy(true); setError('');
+        if (busy) return; setBusy(true); dismiss();
         try {
             const { data } = await adminApi.importTemplate(target());
             if (audio) {
@@ -78,38 +103,44 @@ export default function CurriculumImporter({ onImported }) {
                 };
                 data.items.forEach(addAudio);
             }
-            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-            const link = document.createElement('a'); link.href = url; link.download = audio ? 'hangos-tananyag-v1.json' : 'tananyag-v1.json'; link.click(); URL.revokeObjectURL(url);
+            downloadAdminJson(data, audio ? 'hangos-tananyag-v1.json' : 'tananyag-v1.json');
         } catch (err) { failed(err); } finally { setBusy(false); }
     };
+    const exportDraft = () => {
+        try {
+            downloadAdminJson(preview?.request.document || savedDocument, 'tananyag-v1.json');
+            setProblem(null);
+            setSuccess('Elkészült a tananyag JSON-fájlja.');
+        } catch (err) { failed(err); }
+    };
     return <Card className="bg-dark border-secondary mb-4"><Card.Body>
-        <h3 className="h5">Tananyag importálása</h3>
-        <LearningFeedback error={error} feedback={success ? { type: 'success', msg: success } : null}
-            onDismiss={() => { setError(''); setSuccess(''); }} />
-        <p>Az import új elemeket ad hozzá. A meglévő tananyagot és tanulói eredményeket megőrzi. Előbb ellenőrizd az előnézetet, majd külön mentsd a tananyagot.</p>
-        <Row className="g-3 mb-3"><Col md={4}><Form.Group controlId="curriculum-import-level">
-            <Form.Label>Mit szeretnél importálni?</Form.Label>
-            <Form.Select value={level} disabled={busy} onChange={e => { if (!['FULL_TOPIC', 'LESSON', 'EXERCISE'].includes(e.target.value) || e.target.value === level) return; setLevel(e.target.value); setTopicId(''); setLessonId(''); clearPreview(); }}>
-                <option value="FULL_TOPIC">Új Témakör (Teljes struktúra)</option><option value="LESSON">Új Lecke (Meglévő témakörbe)</option><option value="EXERCISE">Új Feladatok (Meglévő leckéhez)</option>
-            </Form.Select></Form.Group></Col>
-            {level === 'FULL_TOPIC' && <Col md={4}><Form.Label htmlFor="curriculum-import-course">Nyelv (Kurzus)</Form.Label>
-                <CoursePicker id="curriculum-import-course" admin value={courseId} disabled={busy} onChange={id => { setCourseId(id); clearPreview(); }} /></Col>}
-            {level !== 'FULL_TOPIC' && <Col md={4}><Form.Label htmlFor="curriculum-import-topic">Cél Témakör</Form.Label>
-                <CurriculumChildren kind="topic-picker" value={topicId} selectedLabel={topicLabel} disabled={busy}
-                    onSelect={(id, label) => { setTopicId(id); setTopicLabel(label); setLessonId(''); clearPreview(); }} /></Col>}
-            {level === 'EXERCISE' && <Col md={4}><Form.Label htmlFor="curriculum-import-lesson">Cél Lecke</Form.Label>
-                <CurriculumChildren kind="lesson-picker" id={topicId} value={lessonId} disabled={busy} onSelect={id => { setLessonId(id); clearPreview(); }} /></Col>}
-        </Row>
-        <Button variant="outline-info" disabled={busy || !ready} onClick={() => download()} className="mb-3">Verziózott JSON-minta letöltése</Button>
-        <Button variant="outline-info" disabled={busy || !ready} onClick={() => download(true)} className="mb-3 ms-2">Hangos JSON-minta letöltése</Button>
+        <h3 className="h5">{visual ? 'Kitöltés űrlapon' : 'Tananyag importálása'}</h3>
+        <AdminContentFeedback error={problem?.message} success={success} onDismiss={dismiss} />
+        <p>Az ellenőrzött csomag új elemeket ad a kiválasztott célhoz.</p>
+        {visual ? <Form id={formId} ref={formRef} noValidate onSubmit={event => { event.preventDefault(); check(); }}>
+            <fieldset disabled={busy} className="mb-3">
+                <CurriculumDraftEditor level={level} language={languageCode} items={draft}
+                    firstOrder={firstOrder} onFirstOrderChange={next => { setFirstOrder(next); clearPreview(); }}
+                    onItemsChange={next => { setDraft(next); clearPreview(); }} />
+            </fieldset>
+        </Form> : <>
+        <Button variant="outline-info" disabled={busy} onClick={() => download()} className="mb-3">Verziózott JSON-minta letöltése</Button>
+        <Button variant="outline-info" disabled={busy} onClick={() => download(true)} className="mb-3 ms-2">Hangos JSON-minta letöltése</Button>
         <p className="small">Hangos feladathoz saját, a Cloudinary felületén feltöltött hangfájl HTTPS-címét add meg (MP3, WAV, OGG vagy M4A). A szöveges alternatíva önálló kérdés legyen. A dolgozatban a tanár engedélyezheti a segédletek között. A leirat csak ellenőrzés után látható a tanulónak.</p>
         <Form.Group controlId="json-upload-input" className="mb-3"><Form.Label>Tananyag JSON-fájlja</Form.Label>
             <Form.Control ref={input} type="file" accept=".json,application/json" disabled={busy} onChange={selectFile} aria-describedby="curriculum-import-help" />
             <Form.Text id="curriculum-import-help">1-es verziójú JSON vagy korábbi listaformátum, legfeljebb 2 MB. A mintában szereplő szövegeket és megoldásokat írd át valódi tananyagra. Minden szöveg nyelvjelölése legyen pontos.</Form.Text>
         </Form.Group>
-        <Button ref={previewButton} onClick={check} aria-disabled={!file || busy} aria-busy={busy}>Import ellenőrzése és előnézet</Button>
+        </>}
+        <div className="admin-editor-actions">
+            <Button ref={previewButton} type={visual ? 'submit' : 'button'} form={visual ? formId : undefined}
+                onClick={visual ? undefined : check} aria-disabled={(!visual && !file) || busy} aria-busy={busy}>
+                {visual ? 'Tananyag ellenőrzése és előnézet' : 'Import ellenőrzése és előnézet'}
+            </Button>
+            {savedDocument && <Button variant="outline-info" onClick={exportDraft} disabled={busy}>JSON letöltése</Button>}
+        </div>
         {preview && <section aria-label="Import előnézete" className="mt-3" role="region">
-            <h4 className="h6">Cél: {preview.data.courseTitle} ({preview.data.languageCode})</h4>
+            <h4 className="h6">Cél: {scope.path.join(' › ')} ({preview.data.languageCode})</h4>
             {preview.data.legacy && <Alert variant="info">Korábbi listaformátum. Az új tananyagokhoz a verziózott mintát használd. A tartalmat változatlan szöveggel ellenőrizzük.</Alert>}
             <p>{preview.data.topics} témakör, {preview.data.lessons} lecke, {preview.data.exercises} feladat kerül hozzáadásra.</p>
             <ul>{preview.data.titles.map((title, index) => <li key={index}>{preview.request.level === 'EXERCISE'
@@ -120,6 +151,12 @@ export default function CurriculumImporter({ onImported }) {
                     <p><LanguageText text={exercise.content.question} lang={exercise.content.questionLang} parts={exercise.content.questionParts} /></p>
                     <ExerciseAudio exercise={exercise} transcript={exercise.content.audioTranscript} />
                     <ExerciseImage exercise={exercise} />
+                    {exercise.type === 'IMAGE_SELECT' && <div className="admin-editor-fields admin-editor-preview-images mb-3">
+                        {exercise.content.imageOptions?.map(image => <div key={image.id}>
+                            <span>{image.id}. kép</span>
+                            <ExerciseImage exercise={{ imageUrl: image.url, content: { imageAlt: image.alt } }} />
+                        </div>)}
+                    </div>}
                     {Array.isArray(exercise.content.options) && <ul lang={exercise.content.answerLang}>{exercise.content.options.map((option, i) => <li key={i}>{option}</li>)}</ul>}
                     {exercise.type === 'WORD_MATCHING'
                         ? <WordMatchingPreview pairs={exercise.correctAnswer?.pairs} wordLang={preview.data.languageCode} />
@@ -127,8 +164,11 @@ export default function CurriculumImporter({ onImported }) {
                     {exercise.content.hint && <p>Tipp: <LanguageText text={exercise.content.hint} lang="hu" parts={exercise.content.hintParts} /></p>}
                 </article>)}
             </details>}
-            <p>Az előnézet 15 percig érvényes. A fájl vagy az importcél módosítása új ellenőrzést igényel.</p>
-            <Button onClick={save} disabled={busy} aria-busy={busy}>Ellenőrzött tananyag importálása</Button>
+            <p>Az előnézet 15 percig érvényes. Az importcél vagy a tartalom módosítása új ellenőrzést igényel.</p>
+            <div className="admin-editor-actions">
+                <Button onClick={save} disabled={busy} aria-busy={busy}>Ellenőrzött tananyag importálása</Button>
+                {visual && <Button variant="outline-info" onClick={exportDraft} disabled={busy}>JSON letöltése</Button>}
+            </div>
         </section>}
     </Card.Body></Card>;
 }

@@ -92,8 +92,13 @@ public class ListReadService {
                 parameters,q,ClassroomRow.class);
     }
     public CursorPage<TopicRow> topics(ListQuery q) {
+        return topics(q, null);
+    }
+    public CursorPage<TopicRow> topics(ListQuery q, UUID courseId) {
         var parameters = args(q);
-        return read("lesson_topics t join courses c on c.course_id=t.course_id",searchWithIds(q,parameters,search("t.name","c.language_code"),"t.topic_id","t.course_id")+active("t.is_active",q),
+        if (courseId != null) parameters.put("targetCourse", courseId);
+        String scope = courseId == null ? "" : " and t.course_id=:targetCourse";
+        return read("lesson_topics t join courses c on c.course_id=t.course_id",searchWithIds(q,parameters,search("t.name","c.language_code"),"t.topic_id","t.course_id")+active("t.is_active",q)+scope,
                 "t.topic_id","lower(t.name)","text","'topicId',t.topic_id,'topicName',t.name,'courseId',c.course_id,'courseName',c.title,'courseCode',c.language_code,'active',t.is_active",parameters,q,TopicRow.class);
     }
     public CursorPage<LessonRow> lessons(UUID topic,ListQuery q) {

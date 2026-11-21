@@ -1,3 +1,4 @@
+import AchievementIcon from '../components/AchievementIcon';
 import { ProfileBackdrop } from '../components/profile/ProfileBackdrop';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Container, Row, Spinner, Table } from 'react-bootstrap';
@@ -166,7 +167,7 @@ function LoadedProfile({ userId, back }) {
                     {relationship.state === 'FRIENDS' ? <AchievementComparison achievements={achievements} otherName={person.name} />
                         : achievements.length ? <ul className="list-unstyled mb-0">
                         {achievements.map(award => <li key={award.achievementId} className="py-2">
-                            <strong><span aria-hidden="true">{award.iconUrl} </span>{award.name}</strong>
+                            <strong><AchievementIcon value={award.iconUrl} className="me-1" />{award.name}</strong>
                             <div className="text-body-secondary small">{award.description}</div>
                         </li>)}
                     </ul> : <p className="text-body-secondary mb-0">Még nincs megszerzett kitüntetése.</p>}

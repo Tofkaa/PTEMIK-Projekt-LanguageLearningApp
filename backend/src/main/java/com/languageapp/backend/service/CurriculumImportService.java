@@ -55,7 +55,10 @@ public class CurriculumImportService {
         Request request = commit.request();
         switch(request.level()) {
             case "FULL_TOPIC" -> curriculum.importCurriculum(plan.topics(), actor);
-            case "LESSON" -> curriculum.importLessonsToExistingTopic(request.topicId(), plan.lessons(), actor);
+            case "LESSON" -> {
+                if (!plan.preview().legacy()) appendUnnumberedLessons(request.topicId(), plan.lessons());
+                curriculum.importLessonsToExistingTopic(request.topicId(), plan.lessons(), actor);
+            }
             case "EXERCISE" -> curriculum.importExercisesToExistingLesson(request.lessonId(), plan.exercises(), actor);
             default -> throw new BadRequestException("Ismeretlen importszint.");
         }
@@ -67,6 +70,16 @@ public class CurriculumImportService {
         return token(result,null);
     }
     private void lock(){jdbc.queryForObject("select pg_advisory_xact_lock(72426002)::text",String.class);}
+    private void appendUnnumberedLessons(UUID topic, List<LessonImportRequest> lessons) {
+        long unnumbered = lessons.stream().filter(lesson -> lesson.getOrderIndex() == null).count();
+        if (unnumbered == 0) return;
+        int maximum = jdbc.queryForObject("select coalesce(max(order_index),0) from lessons where topic_id=?", Integer.class, topic);
+        for (var lesson : lessons) if (lesson.getOrderIndex() != null) maximum = Math.max(maximum, lesson.getOrderIndex());
+        if ((long) maximum + unnumbered > Integer.MAX_VALUE) {
+            throw new BadRequestException("A témakör végén nincs több használható sorszám. Adj meg sorszámot.");
+        }
+        for (var lesson : lessons) if (lesson.getOrderIndex() == null) lesson.setOrderIndex(++maximum);
+    }
     private Plan plan(Request r) {
         if(r==null || r.level()==null || !Set.of("FULL_TOPIC","LESSON","EXERCISE").contains(r.level()) || r.document()==null)throw new BadRequestException("Hiányzó importadat vagy ismeretlen importszint.");
         if(json.writeValueAsBytes(r.document()).length>2_000_000)throw new BadRequestException("Az import legfeljebb 2 MB lehet.");

@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Table, Badge, Spinner, Card } from 'react-bootstrap';
 import { adminApi } from '../../services/adminApi';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
+import { editorAuditLabels } from '../../utils/editorAuditLabels';
 
 const SystemLogs = () => {
     const [query, setQuery] = useState('');
@@ -19,6 +20,7 @@ const SystemLogs = () => {
 
     // Kibővített színkódolás a különböző akciótípusokhoz
     const getActionBadge = (actionType) => {
+        if (editorAuditLabels[actionType]) return <Badge bg="info" text="dark" className="text-wrap">{editorAuditLabels[actionType]}</Badge>;
         switch (actionType) {
             // Felhasználók
             case 'USER_BANNED':
