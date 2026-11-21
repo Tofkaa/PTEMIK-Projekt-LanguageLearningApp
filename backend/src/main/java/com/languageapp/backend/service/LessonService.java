@@ -1,5 +1,7 @@
 package com.languageapp.backend.service;
 
+import com.languageapp.backend.validation.AnswerLimits;
+import com.languageapp.backend.validation.AnswerText;
 import com.languageapp.backend.validation.WordMatching;
 
 import com.languageapp.backend.dto.response.ExerciseResponse;
@@ -297,11 +299,13 @@ public class LessonService {
                 !"IMAGE_SELECT".equals(exercise.getType()) &&
                 !WordMatching.TYPE.equals(exercise.getType()) &&
                 exercise.getCorrectAnswer() != null &&
-                exercise.getCorrectAnswer().containsKey("answer")) {
+                exercise.getCorrectAnswer().get("answer") instanceof String rawAnswer &&
+                AnswerLimits.isValid(rawAnswer)) {
 
-            String rawAnswer = String.valueOf(exercise.getCorrectAnswer().get("answer"));
-            String normalizedAnswer = rawAnswer.toLowerCase().trim();
-            hash = generateSha256Hash(normalizedAnswer + exerciseSalt);
+            String normalizedAnswer = AnswerText.normalize(rawAnswer);
+            if (!normalizedAnswer.isEmpty()) {
+                hash = generateSha256Hash(normalizedAnswer + exerciseSalt);
+            }
         }
 
         return new ExerciseResponse(

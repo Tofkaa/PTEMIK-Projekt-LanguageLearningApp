@@ -29,10 +29,15 @@ import { hasCourseWords, languageName } from '../utils/courseText';
 
 const SALT = import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT;
 const generateHash = (input) => {
-    if (!input) return "";
-   
-    const normalized = input.toLowerCase().trim();
-   
+    // Match AnswerText on ASCII and Latin letters through U+017F. Other input
+    // goes to the server so differences between Unicode runtimes cannot affect feedback.
+    // eslint-disable-next-line no-control-regex
+    if (input.length > 10_000 || /[^\u0000-\u017f]/u.test(input)) return null;
+    const normalized = input.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, '')
+        .toLowerCase()
+        .replace(/[ \t\n\v\f\r]+/g, ' ')
+        // eslint-disable-next-line no-control-regex
+        .replace(/^[\u0000-\u0020]+|[\u0000-\u0020]+$/g, '');
     return CryptoJS.SHA256(normalized + SALT).toString(CryptoJS.enc.Hex);
 };
 /**
@@ -179,12 +184,15 @@ const LessonPlayer = () => {
         if (!feedback || feedback.type === 'warning') {
             setIsChecking(true);
             
-            // EXERCISE TYPE?
-            if (challengeId || currentExercise.audioUrl || currentExercise.type === 'TRANSLATION' || !currentExercise.answerHash) {
+            const answer = currentAnswer.trim();
+            const expectedHash = currentExercise.normalizedAnswerHash;
+            const localHash = !challengeId && !currentExercise.audioUrl &&
+                currentExercise.type !== 'TRANSLATION' && expectedHash ? generateHash(answer) : null;
+            if (localHash === null) {
                 // Challenge feedback and translation use the allocated server snapshot.
                 try {
                     const response = await api.post(`/lessons/${lessonId}/attempts/${attempt.attemptId}/exercises/${currentExercise.exerciseId}/check`, {
-                        answer: currentAnswer.trim()
+                        answer
                     });
 
                     const { correct, almostCorrect, feedbackMessage, audioTranscript } = response.data;
@@ -210,8 +218,7 @@ const LessonPlayer = () => {
             } else {
                 // Ordinary non-translation practice keeps its public local-feedback optimization.
                 try {
-                    const localHash = generateHash(currentAnswer);
-                    if (localHash === currentExercise.answerHash) {
+                    if (localHash === expectedHash) {
                         // Perfect match
                         setFeedback({ type: 'success', msg: <>Tökéletes! <span aria-hidden="true">✅</span></> });
                        handleAutoAddWords();

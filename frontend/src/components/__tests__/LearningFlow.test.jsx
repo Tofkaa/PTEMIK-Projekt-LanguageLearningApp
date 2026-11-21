@@ -186,14 +186,30 @@ describe('lesson focus and feedback', () => {
         ]);
     });
 
-    it('keeps non-translation practice feedback local without a check request', async () => {
-        const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
+    it.each([
+        ['Mother', 'mother'],
+        ['ÁR-TŰRŐ,   TÜKÖRFÚRÓGÉP!', 'ártűrő tükörfúrógép'],
+    ])('checks %s locally using the server comparison form', async (option, canonical) => {
+        const normalizedAnswerHash = CryptoJS.SHA256(canonical + import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT).toString(CryptoJS.enc.Hex);
         api.post.mockResolvedValueOnce({ data: { attemptId: 'practice-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
-            answerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: ['Mother', 'Father'] } }] } });
+            normalizedAnswerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: [option, 'Father'] } }] } });
         render(<MemoryRouter initialEntries={['/lesson/example']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
-        fireEvent.click(await screen.findByRole('radio', { name: 'Mother' }));api.post.mockClear();activate('Ellenőrzés');
+        fireEvent.click(await screen.findByRole('radio', { name: option.replace(/ +/g, ' ') }));api.post.mockClear();activate('Ellenőrzés');
         await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Tökéletes!'));
         expect(api.post).not.toHaveBeenCalled();
+    });
+    it.each([
+        ['Cafe\u0301', 'normalizedAnswerHash'],
+        ['Mother', 'answerHash'],
+    ])('uses server feedback for %s when the local comparison is unavailable', async (option, hashField) => {
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'practice-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
+            [hashField]: 'unused', content: { question: 'Válassz!', options: [option, 'Father'] } }] } });
+        render(<MemoryRouter initialEntries={['/lesson/example']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
+        fireEvent.click(await screen.findByRole('radio', { name: option }));
+        api.post.mockResolvedValueOnce({ data: { correct: true, feedbackMessage: 'Helyes válasz!' } });
+        activate('Ellenőrzés');
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Helyes válasz!'));
+        expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts/practice-choice/exercises/choice/check', { answer: option });
     });
     it('checks a selected image on the server for an ordinary lesson', async () => {
         const imageOptions = [1, 2, 3, 4].map(number => ({ id: String(number),
@@ -210,9 +226,9 @@ describe('lesson focus and feedback', () => {
         expect(api.post).toHaveBeenCalledWith('/lessons/example/attempts/image-attempt/exercises/image/check', { answer: '2' });
     });
     it('checks challenge choices on the server even if a client hash suggests success', async () => {
-        const answerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
+        const normalizedAnswerHash = CryptoJS.SHA256(`mother${import.meta.env.VITE_APP_SECURITY_EXERCISE_SALT}`).toString(CryptoJS.enc.Hex);
         api.post.mockResolvedValueOnce({ data: { attemptId: 'duel-choice', exercises: [{ exerciseId: 'choice', type: 'MULTIPLE_CHOICE',
-            answerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: ['Mother', 'Father'] } }] } });
+            normalizedAnswerHash, content: { question: 'Anya', questionLang: 'hu', answerLang: 'en', options: ['Mother', 'Father'] } }] } });
         render(<MemoryRouter initialEntries={['/lesson/example?challengeId=duel']}><Routes><Route path="/lesson/:id" element={<LessonPlayer />} /></Routes></MemoryRouter>);
         fireEvent.click(await screen.findByRole('radio', { name: 'Mother' }));api.post.mockClear();
         api.post.mockResolvedValueOnce({ data: { correct: false, almostCorrect: false, feedbackMessage: 'A szerver szerint helytelen.' } });activate('Ellenőrzés');

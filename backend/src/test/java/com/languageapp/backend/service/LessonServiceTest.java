@@ -76,7 +76,8 @@ class LessonServiceTest {
     }
 
     @Test
-    void getExercisesByLessonId_ShouldHashCorrectAnswers() {
+    void getExercisesByLessonId_ShouldHashTheEvaluationForm() throws Exception {
+        exercise.setCorrectAnswer(Map.of("answer", " ÁR-TŰRŐ,   TÜKÖRFÚRÓGÉP! "));
         // Alapértelmezett nehézség (EASY) visszaadása a kalkulátortól
         when(userDifficultyCalculator.determineTargetDifficulty(any())).thenReturn("EASY");
 
@@ -88,8 +89,10 @@ class LessonServiceTest {
         assertEquals(1, responses.size(), "A megfelelő nehézségű feladatnak be kell kerülnie a válaszba.");
         ExerciseResponse response = responses.get(0);
 
-        assertNotNull(response.getAnswerHash());
-        assertNotEquals("alma", response.getAnswerHash());
+        String canonical = "ártűrő tükörfúrógéptitkos_teszt_so";
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(java.util.HexFormat.of().formatHex(digest), response.getAnswerHash());
     }
     @Test void imageSelectionDoesNotExposeAnEasyToReverseAnswerHash() {
         exercise.setType("IMAGE_SELECT");

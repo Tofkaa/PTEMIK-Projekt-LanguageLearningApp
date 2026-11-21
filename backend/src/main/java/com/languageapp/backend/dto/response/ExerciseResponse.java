@@ -1,5 +1,6 @@
 package com.languageapp.backend.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -26,6 +27,7 @@ public class ExerciseResponse {
     private String audioUrl;
     private String imageUrl;
 
-    // Public practice feedback hint only; absent from competitive/assignment allocations.
+    // Older clients ignore this field and fall back to the server check.
+    @JsonProperty("normalizedAnswerHash")
     private String answerHash;
 }
