@@ -9,7 +9,7 @@ COPY src ./src
 RUN mvn clean package -DskipTests
 
 # Stage 2: Run the application
-FROM eclipse-temurin:21-jre-alpine@sha256:b48e02e0ea88d7bfb305335df94923bdef394905f4147dccd52e873cf17b1088
+FROM amazoncorretto:21-alpine-jdk@sha256:600e99e39da14b6a909027a924136c423e9334cb7347a8a77d5908bdaa3011b7
 RUN apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'zlib>=1.4-r0'
 RUN addgroup -S -g 10001 languageapp && adduser -S -D -H -u 10001 -G languageapp languageapp
 WORKDIR /app
