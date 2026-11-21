@@ -87,6 +87,63 @@ class DynamicPracticePersistenceTest {
     }
 
     PersonalVocabularyService.Save save(Fixture f,String word,String translation,Long version){return new PersonalVocabularyService.Save(f.course,word,translation,version);}
+    void addFutureSynonym(Fixture f, String... meanings) {
+        var synonym = personal.create(f.email(), new PersonalVocabularyService.Save(
+                f.course(), "synonym", "rokon értelmű szó", null, List.of(meanings)));
+        jdbc.update("update student_vocabulary set next_practice_at=? where vocabulary_id=?",
+                java.sql.Timestamp.from(NOW.plusSeconds(3600)), synonym.vocabularyId());
+    }
+
+    @Test void reverseTranslationAndChoiceUseTheTargetLanguageAndGradeOnTheServer() {
+        var f = fixture(10, true);
+        var start = service.start(f.email(), f.course());
+        var questions = attempts.findById(start.attemptId()).orElseThrow().getQuestions();
+        var language = jdbc.queryForObject("select language_code from courses where course_id=?", String.class, f.course());
+
+        for (var type : List.of("TRANSLATION", "MULTIPLE_CHOICE")) {
+            var exercise = start.exercises().stream()
+                    .filter(item -> type.equals(item.getType()) && language.equals(item.getAnswerLang()))
+                    .findFirst().orElseThrow();
+            var snapshot = questions.stream().filter(item -> item.exercise().getExerciseId().equals(exercise.getExerciseId()))
+                    .findFirst().orElseThrow();
+            var card = words.findById(snapshot.vocabularyId()).orElseThrow();
+
+            assertEquals("hu", exercise.getQuestionLang());
+            assertTrue(exercise.getQuestion().endsWith(card.getTranslation()));
+            assertNull(exercise.getCorrectAnswer());
+            assertNull(exercise.getTargetWord());
+            assertEquals(card.getWord(), snapshot.expectedAnswer());
+            if (type.equals("MULTIPLE_CHOICE")) {
+                assertEquals(4, new HashSet<>(exercise.getOptions()).size());
+                assertTrue(exercise.getOptions().contains(card.getWord()));
+            }
+            var checked = service.check(f.email(), new DynamicPracticeCheckRequest(
+                    start.attemptId(), exercise.getExerciseId(), card.getWord()));
+            assertTrue(checked.correct());
+        }
+
+        finishMatching(f, start);
+        var result = service.submit(f.email(), submit(start.attemptId(), true));
+        assertEquals(start.exercises().size(), result.correctCount());
+        assertEquals(30, result.earnedXp());
+    }
+
+    @Test void reverseChoiceOmitsSynonymsAndAmbiguousTypedPromptsFallBackToHungarian() {
+        var f = fixture(10, true);
+        var synonym = personal.create(f.email(), new PersonalVocabularyService.Save(f.course(), "synonym",
+                "rokon értelmű szó", null, java.util.stream.IntStream.range(0, 10).mapToObj(i -> "ZÖLD ALMA " + i).toList()));
+        jdbc.update("update student_vocabulary set next_practice_at=? where vocabulary_id=?",
+                java.sql.Timestamp.from(NOW.plusSeconds(3600)), synonym.vocabularyId());
+
+        var start = service.start(f.email(), f.course());
+        assertTrue(start.exercises().stream().filter(exercise -> "TRANSLATION".equals(exercise.getType()))
+                .allMatch(exercise -> "hu".equals(exercise.getAnswerLang())));
+        var choice = start.exercises().stream()
+                .filter(exercise -> "MULTIPLE_CHOICE".equals(exercise.getType()) && !"hu".equals(exercise.getAnswerLang()))
+                .findFirst().orElseThrow();
+        assertFalse(choice.getOptions().contains("synonym"));
+    }
+
     @Test void ownAdditionalMeaningsStayPrivateAndCountInPracticeWithoutChangingSrs() {
         var f=fixture(0,true);
         var card=personal.create(f.email(),new PersonalVocabularyService.Save(f.course(),"custom","egyéni",null,List.of("saját", "másik")));
@@ -95,6 +152,7 @@ class DynamicPracticePersistenceTest {
         assertEquals(List.of("saját","másik"),stored.getPersonalAcceptedMeanings());
         assertEquals(List.of("saját","másik"),lists.vocabulary(f.email(),f.course(),com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"ASC")).items().getFirst().acceptedMeanings());
         assertTrue(json.writeValueAsString(profiles.exportUserData(f.email()).get("vocabulary")).contains("másik"));
+        addFutureSynonym(f, card.translation());
         var start=service.start(f.email(),f.course());
         var question=attempts.findById(start.attemptId()).orElseThrow().getQuestions().getFirst();
         assertEquals("TRANSLATION",question.exercise().getType());assertEquals(List.of("saját","másik"),question.acceptedAnswers());
@@ -215,6 +273,7 @@ class DynamicPracticePersistenceTest {
         jdbc.update("insert into dictionary_translations(translation_id,source_language,target_language,word_key,translation,accepted_meanings) values (?,?,'hu',?,?,'[\"zöld gyümölcs\"]'::jsonb)",
                 shared,language.toLowerCase(Locale.ROOT),card.getWord(),card.getTranslation());
         jdbc.update("update student_vocabulary set shared_translation_id=?,shared_translation_version=0 where vocabulary_id=?",shared,card.getVocabularyId());
+        addFutureSynonym(f, card.getTranslation(), "zöld gyümölcs");
         var start=service.start(f.email(),f.course());
         var question=attempts.findById(start.attemptId()).orElseThrow().getQuestions().getFirst();
         assertEquals("TRANSLATION",question.exercise().getType());
