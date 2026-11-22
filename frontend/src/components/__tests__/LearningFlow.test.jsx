@@ -121,6 +121,25 @@ describe('lesson focus and feedback', () => {
         expect(api.post).toHaveBeenCalledWith('/vocabulary/known-batch', { words: ['äpfel'], courseId: 'course-de' });
     });
 
+    it('collects an unopened target word when the first correct answer comes on the retry', async () => {
+        const content = { question: 'Äpfel', questionLang: 'de', answerLang: 'hu' };
+        api.post.mockResolvedValueOnce({ data: { attemptId: 'retry-attempt', courseId: 'course-de', courseCode: 'de',
+            exercises: [{ ...questions[0], content }] } });
+        await openLesson();
+        api.post.mockResolvedValueOnce({ data: { correct: false, feedbackMessage: 'Hibás válasz.' } });
+        const batches = () => api.post.mock.calls.filter(([url]) => url === '/vocabulary/known-batch');
+        typeAnswer('körték');
+        activate('Ellenőrzés');
+        await screen.findByText('Hibás válasz.');
+        expect(batches()).toHaveLength(0);
+        activate('Tovább');
+        expect(screen.getByRole('button', { name: 'Äpfel' })).toBeInTheDocument();
+        typeAnswer('almák');
+        activate('Ellenőrzés');
+        await screen.findByText('Helyes válasz.');
+        expect(batches()).toEqual([['/vocabulary/known-batch', { words: ['äpfel'], courseId: 'course-de' }]]);
+    });
+
     it('recomputes auto-add candidates for consecutive exercises with identical wording', async () => {
         const content = { question: 'Äpfel', questionLang: 'de', answerLang: 'hu' };
         api.post.mockResolvedValueOnce({ data: { attemptId: 'german-attempt', courseId: 'course-de', courseCode: 'de',

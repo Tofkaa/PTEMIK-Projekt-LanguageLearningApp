@@ -13,6 +13,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -142,6 +143,54 @@ class DynamicPracticePersistenceTest {
                 .filter(exercise -> "MULTIPLE_CHOICE".equals(exercise.getType()) && !"hu".equals(exercise.getAnswerLang()))
                 .findFirst().orElseThrow();
         assertFalse(choice.getOptions().contains("synonym"));
+    }
+
+    @Test void synonymOutsideTheHundredCardSampleChangesTypedTranslationButKeepsTheWordBank() {
+        var f = fixture(101, false);
+        String outsideWord = "alternative expression";
+        var targetLanguage = tx.execute(status -> {
+            var user = em.find(User.class, f.user());
+            var course = user.getActiveCourse();
+            var sample = words.findAllByUserAndCourse(user, course, PageRequest.of(0, 100));
+            assertEquals(100, sample.size());
+            var outsideIds = new HashSet<>(f.words());
+            sample.forEach(card -> outsideIds.remove(card.getVocabularyId()));
+            assertEquals(1, outsideIds.size());
+
+            // Four cards make a matching board; the remaining five exercise every shuffled format.
+            var due = sample.subList(0, 9);
+            due.forEach(card -> card.setNextPracticeAt(NOW.minusSeconds(10)));
+            var outside = em.find(StudentVocabulary.class, outsideIds.iterator().next());
+            outside.setWord(outsideWord);
+            outside.setPersonalMeaning(true);
+            outside.setPersonalAcceptedMeanings(due.stream().map(StudentVocabulary::getTranslation).toList());
+            assertTrue(outside.getNextPracticeAt().isAfter(NOW));
+            return course.getLanguageCode();
+        });
+
+        var start = service.start(f.email(), f.course());
+        var questions = start.exercises();
+        assertEquals(6, questions.size());
+        assertEquals(1, questions.stream().filter(q -> WordMatching.TYPE.equals(q.getType())).count());
+        var translations = questions.stream().filter(q -> "TRANSLATION".equals(q.getType())).toList();
+        assertEquals(2, translations.size());
+        assertTrue(translations.stream().allMatch(q -> "hu".equals(q.getAnswerLang())
+                && q.getQuestion().startsWith("Fordítsd le magyarra: ")));
+
+        var banks = questions.stream().filter(q -> "WORD_BANK".equals(q.getType())).toList();
+        assertEquals(1, banks.size());
+        var bank = banks.getFirst();
+        var question = attempts.findById(start.attemptId()).orElseThrow().getQuestions().stream()
+                .filter(q -> bank.getExerciseId().equals(q.exercise().getExerciseId())).findFirst().orElseThrow();
+        var card = words.findById(question.vocabularyId()).orElseThrow();
+        assertTrue(bank.getQuestion().endsWith(card.getTranslation()));
+        assertEquals("hu", bank.getQuestionLang());
+        assertEquals(targetLanguage, bank.getAnswerLang());
+        assertEquals(Arrays.stream(card.getWord().split(" ")).sorted().toList(),
+                bank.getOptions().stream().sorted().toList());
+        assertTrue(Collections.disjoint(bank.getOptions(), List.of(outsideWord.split(" "))));
+        assertTrue(service.check(f.email(), new DynamicPracticeCheckRequest(
+                start.attemptId(), bank.getExerciseId(), card.getWord())).correct());
     }
 
     @Test void ownAdditionalMeaningsStayPrivateAndCountInPracticeWithoutChangingSrs() {
