@@ -67,7 +67,7 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                         aria-describedby="personal-word-help"
                         onChange={e => { ++suggestion.current; setWord(e.target.value); setHint(''); }} /></Form.Group>
                 <p id="personal-word-help" className="small text-body-secondary">
-                    A kurzus célnyelvén add meg a szót, ne a magyar jelentését.
+                    Szót vagy többszavas kifejezést is megadhatsz a kurzus célnyelvén.
                 </p>
                 <Form.Group className="mb-3" controlId="personal-translation"><Form.Label>Magyar jelentés</Form.Label>
                     <Form.Control required maxLength={200} value={translation} disabled={busy} onChange={e => setTranslation(e.target.value)} /></Form.Group>

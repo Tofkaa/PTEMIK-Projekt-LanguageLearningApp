@@ -17,6 +17,7 @@ import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service @RequiredArgsConstructor
@@ -34,6 +35,7 @@ public class DynamicPracticeService {
     private final JdbcTemplate jdbc;
     private static final int MAX_QUESTIONS = 10;
     private static final int DISTRACTOR_POOL_SIZE = 100;
+    private static final Pattern WORD_SEPARATOR = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private enum Format { TO_HUNGARIAN, CHOOSE_HUNGARIAN, WORD_BANK, FROM_HUNGARIAN, CHOOSE_TARGET }
 
     public record Start(UUID attemptId, List<DynamicExerciseDTO> exercises,
@@ -326,7 +328,7 @@ public class DynamicPracticeService {
             var item = dueWords.get(i);
             var format = formats.get(i % formats.size());
             if (format == Format.FROM_HUNGARIAN) {
-                dynamicExercises.add(reverseTranslation(user, item));
+                dynamicExercises.add(reverseTranslation(user, item, displayMeaning(item, alternatives)));
             } else if (format == Format.CHOOSE_TARGET) {
                 dynamicExercises.add(reverseChoice(user, item, allCourseWords, alternatives));
             } else if (format == Format.CHOOSE_HUNGARIAN) {
@@ -358,8 +360,12 @@ public class DynamicPracticeService {
                         .options(options)
                         .build());
 
-            } else if (format == Format.WORD_BANK && item.getWord().contains(" ")) {
-                List<String> words = Arrays.asList(item.getWord().split(" "));
+            } else if (format == Format.WORD_BANK) {
+                var words = WORD_SEPARATOR.splitAsStream(item.getWord()).filter(word -> !word.isEmpty()).toList();
+                if (words.size() < 2) {
+                    dynamicExercises.add(translation(user, item));
+                    continue;
+                }
                 List<String> shuffledWords = new ArrayList<>(words);
                 Collections.shuffle(shuffledWords);
 
@@ -373,7 +379,7 @@ public class DynamicPracticeService {
                         .question("Rakd sorba a kifejezés szavait: " + selected)
                         .questionLang("hu").answerLang(user.getActiveCourse().getLanguageCode())
                         .targetWord(item.getWord())
-                        .correctAnswer(item.getWord())
+                        .correctAnswer(String.join(" ", words))
                         .options(shuffledWords)
                         .build());
 
@@ -385,7 +391,7 @@ public class DynamicPracticeService {
         return dynamicExercises;
     }
 
-    private DynamicExerciseDTO reverseTranslation(User user, StudentVocabulary item) {
+    private DynamicExerciseDTO reverseTranslation(User user, StudentVocabulary item, String meaning) {
         // Use the entire active course vocabulary for ambiguity, independently of the distractor sample.
         boolean ambiguous = Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (
@@ -402,33 +408,35 @@ public class DynamicPracticeService {
                            ))
                 )
                 """, Boolean.class, user.getUserId(), user.getActiveCourse().getCourseId(), item.getVocabularyId(),
-                item.getTranslation(), item.getTranslation()));
+                meaning, meaning));
         if (ambiguous) return translation(user, item);
-        return reversePrompt(user, item, "TRANSLATION", "Fordítsd le a célnyelvre: ").build();
+        return reversePrompt(user, item, "TRANSLATION", "Fordítsd le a célnyelvre: ", meaning).build();
     }
 
     private DynamicExerciseDTO reverseChoice(User user, StudentVocabulary item, List<StudentVocabulary> pool,
                                              Map<UUID, List<String>> alternatives) {
+        String meaning = displayMeaning(item, alternatives);
         var wrongOptions = pool.stream()
                 .filter(card -> !equal(card.getWord(), item.getWord()))
-                .filter(card -> allMeanings(card, alternatives).stream().noneMatch(meaning -> equal(meaning, item.getTranslation())))
+                .filter(card -> allMeanings(card, alternatives).stream().noneMatch(value -> equal(value, meaning)))
                 .map(StudentVocabulary::getWord)
                 .filter(word -> !word.isBlank())
                 .collect(Collectors.toMap(AdminDictionaryStore::normalized, word -> word, (first, second) -> first));
-        if (wrongOptions.size() < 3) return reverseTranslation(user, item);
+        if (wrongOptions.size() < 3) return reverseTranslation(user, item, meaning);
 
         var options = new ArrayList<>(wrongOptions.values());
         Collections.shuffle(options);
         var selected = new ArrayList<>(options.subList(0, 3));
         selected.add(item.getWord());
         Collections.shuffle(selected);
-        return reversePrompt(user, item, "MULTIPLE_CHOICE", "Válaszd ki a célnyelvi megfelelőt: ")
+        return reversePrompt(user, item, "MULTIPLE_CHOICE", "Válaszd ki a célnyelvi megfelelőt: ", meaning)
                 .options(selected).build();
     }
 
-    private DynamicExerciseDTO.DynamicExerciseDTOBuilder reversePrompt(User user, StudentVocabulary item, String type, String instruction) {
+    private DynamicExerciseDTO.DynamicExerciseDTOBuilder reversePrompt(User user, StudentVocabulary item, String type,
+                                                                      String instruction, String meaning) {
         return DynamicExerciseDTO.builder().exerciseId(UUID.randomUUID()).type(type)
-                .question(instruction + item.getTranslation()).questionLang("hu")
+                .question(instruction + meaning).questionLang("hu")
                 .answerLang(user.getActiveCourse().getLanguageCode())
                 .targetWord(item.getWord()).correctAnswer(item.getWord());
     }

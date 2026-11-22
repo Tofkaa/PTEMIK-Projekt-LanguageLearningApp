@@ -12,9 +12,11 @@ const fill = () => {
 it('saves a manually entered meaning without making a dictionary call', async () => {
     const saved = vi.fn(); api.post.mockResolvedValue({ data: { existing: false } });
     render(<PersonalVocabularyEditor courseId="course" onSaved={saved} onClose={vi.fn()} />);
-    fill(); fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
+    fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'green apple' } });
+    fireEvent.change(screen.getByLabelText('Magyar jelentés'), { target: { value: 'zöld alma' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mentés' }));
     await waitFor(() => expect(saved).toHaveBeenCalled());
-    expect(api.post).toHaveBeenCalledExactlyOnceWith('/vocabulary/cards', { courseId: 'course', word: 'apple', translation: 'alma', acceptedMeanings: [], version: undefined });
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/vocabulary/cards', { courseId: 'course', word: 'green apple', translation: 'zöld alma', acceptedMeanings: [], version: undefined });
 });
 it('saves additional personal meanings on the owned card', async () => {
     const saved = vi.fn(); api.post.mockResolvedValue({ data: { existing: false, personalMeaning: true } });
