@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import BiographyEditor from '../components/profile/BiographyEditor';
 import { ProfileAvatar } from '../components/profile/ProfileLink';
 import { ProfileBackdrop } from '../components/profile/ProfileBackdrop';
@@ -60,7 +61,7 @@ const Profile = () => {
                 <div className="d-flex flex-wrap gap-2">
                 <Link className="btn btn-info fw-bold rounded-pill px-4" to="/profile/shop">Profilbolt</Link>
                 <Button variant="outline-info" className="fw-bold rounded-pill px-4" onClick={() => navigate('/settings')}>
-                    <span aria-hidden="true">⚙️ </span>Fiók beállításai
+                    <UiIcon name="settings" className="me-1" />Fiók beállításai
                 </Button>
                 </div>
             </div>
@@ -78,8 +79,8 @@ const Profile = () => {
                                     style={{ width: '120px', height: '120px', cursor: 'pointer' }}
                                 >
                                     <ProfileAvatar url={user.profilePictureUrl} userId={user.userId} frame={cosmetics?.frame} size={120} />
-                                    <Badge aria-hidden="true" bg="info" pill className="position-absolute bottom-0 end-0 p-2 shadow">
-                                        ✏️
+                                    <Badge aria-hidden="true" bg="info" text="dark" pill className="position-absolute bottom-0 end-0 p-2 shadow">
+                                        <UiIcon name="edit" />
                                     </Badge>
                                 </Link>
                                 
@@ -104,7 +105,7 @@ const Profile = () => {
                                 <dl className="d-flex flex-column gap-3 w-100 mb-2">
                                     <div className="w-100 p-3 bg-black bg-opacity-25 rounded-3 border border-secondary text-start">
                                         <dt className="text-body-secondary small text-uppercase fw-bold">Összes XP</dt>
-                                        <dd className="h3 text-warning fw-bold mb-0"><span aria-hidden="true">⭐ </span>{user.xp}</dd>
+                                        <dd className="h3 text-warning fw-bold mb-0"><UiIcon name="star" className="me-1" />{user.xp}</dd>
                                     </div>
                                     <div className="w-100 p-3 bg-black bg-opacity-25 rounded-3 border border-secondary d-flex flex-wrap gap-2 justify-content-between align-items-center">
                                         <dt className="text-body-secondary small text-uppercase fw-bold">Napi sorozat</dt>
@@ -121,7 +122,7 @@ const Profile = () => {
                     <Card className="bg-dark text-light border-0 shadow-lg mb-4 rounded-4 p-2">
                         <Card.Body>
                             <h2 className="h4 fw-bold text-info mb-3 border-bottom border-secondary pb-2">
-                                <span aria-hidden="true" className="me-2">📊</span> Legutóbbi Eredmények
+                                <UiIcon name="chart" className="me-2" /> Legutóbbi Eredmények
                             </h2>
                             <RecentResultsSection />
                         </Card.Body>
@@ -130,7 +131,7 @@ const Profile = () => {
                     <Card className="bg-dark text-light border-0 shadow-lg rounded-4 p-2">
                         <Card.Body>
                             <h2 id="achievements" ref={achievementsHeading} tabIndex={-1} className="h4 fw-bold text-warning mb-3 border-bottom border-secondary pb-2">
-                                <span aria-hidden="true" className="me-2">🎖️</span> Kitüntetéseim
+                                <UiIcon name="medal" className="me-2" /> Kitüntetéseim
                             </h2>
                             <AchievementsSection />
                         </Card.Body>

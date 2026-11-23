@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState } from 'react';
 import { Form, Button, Spinner, Modal } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -95,7 +96,7 @@ export default function PrivacySettings() {
 
     return (<>
         <LearningFeedback error={exportError} onDismiss={() => setExportError('')} />
-                         <h2 className="h5 fw-bold text-info mb-3"><span aria-hidden="true">🛡️ </span>Adatvédelmi Beállítások</h2>
+                         <h2 className="h5 fw-bold text-info mb-3"><UiIcon name="shield" className="me-1" />Adatvédelmi Beállítások</h2>
                          <p className="text-secondary small mb-4">
                              Itt letöltheted a saját adataid másolatát, vagy kezdeményezheted a fiókod törlését. További adatvédelmi kérelmekhez az adatkezelési tájékoztató ad útmutatást.
                          </p>
@@ -113,7 +114,7 @@ export default function PrivacySettings() {
                                      className="fw-bold text-light"
                                      onClick={() => navigate('/terms')}
                                  >
-                                     📄 Általános Szerződési Feltételek
+                                     <UiIcon name="list" /> Általános Szerződési Feltételek
                                  </Button>
                                  <Button
                                      variant="outline-secondary"
@@ -121,7 +122,7 @@ export default function PrivacySettings() {
                                      className="fw-bold text-light"
                                      onClick={() => navigate('/privacy')}
                                  >
-                                     🔒 Adatkezelési Tájékoztató
+                                     <UiIcon name="lock" /> Adatkezelési Tájékoztató
                                  </Button>
                              </div>
                          </div>
@@ -137,7 +138,7 @@ export default function PrivacySettings() {
                                  onClick={handleExportData}
                                  disabled={isExporting}
                              >
-                                 {isExporting ? <><Spinner size="sm" className="me-2" />Letöltés folyamatban...</> : '📥 Adat letöltése (.json)'}
+                                 {isExporting ? <><Spinner size="sm" className="me-2" />Letöltés folyamatban...</> : <><UiIcon name="download" /> Adat letöltése (.json)</>}
                              </Button>
                          </div>
 
@@ -159,13 +160,13 @@ export default function PrivacySettings() {
                                      setShowDeleteModal(true);
                                  }}
                              >
-                                 🗑️ Fiók végleges törlése
+                                 <UiIcon name="trash" /> Fiók végleges törlése
                              </Button>
                          </div>
          {/* --- GDPR: ACCOUNT DELETION CONFIRMATION  MODAL --- */}
         <Modal show={showDeleteModal} onHide={() => !isDeleting && setShowDeleteModal(false)} aria-labelledby="account-delete-title" centered backdrop="static" contentClassName="bg-dark text-light border-danger">
              <Modal.Header closeButton closeLabel="Ablak bezárása" className="border-secondary bg-danger bg-opacity-25">
-                 <Modal.Title as="h2" id="account-delete-title" className="h4 fw-bold text-danger"><span aria-hidden="true">⚠️</span> Fiók Törlése</Modal.Title>
+                 <Modal.Title as="h2" id="account-delete-title" className="h4 fw-bold text-danger"><UiIcon name="warning" /> Fiók Törlése</Modal.Title>
              </Modal.Header>
              <Modal.Body className="p-4">
                  <LearningFeedback error={deleteMessage.type === 'danger' ? deleteMessage.text : ''}

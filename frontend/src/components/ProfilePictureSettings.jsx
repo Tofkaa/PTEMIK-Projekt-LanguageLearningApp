@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState, useRef, useCallback } from 'react';
 import { Row, Col, Button, Spinner, Modal } from 'react-bootstrap';
 import Cropper from 'react-easy-crop';
@@ -92,7 +93,7 @@ export default function ProfilePictureSettings({ user, setUser }) {
             setUser((prevUser) => ({ ...prevUser, profilePictureUrl: response.data }));
             setShowCropModal(false);
             setImageSrc(null);
-            setImageMessage({ type: 'success', text: 'Profilkép sikeresen frissítve! ✅' });
+            setImageMessage({ type: 'success', text: 'Profilkép sikeresen frissítve!' });
         } catch (error) {
             console.error('Hiba a profilkép feltöltésekor:', safeError(error));
             const backendError = error.response?.data;
@@ -133,7 +134,7 @@ export default function ProfilePictureSettings({ user, setUser }) {
                                 <Spinner aria-hidden="true" animation="border" variant="light" />
                             </span>
                         ) : <ProfileAvatar url={user.profilePictureUrl} userId={user.userId} size={100} />}
-                        {!isUploadingImage && <span aria-hidden="true" className="position-absolute bottom-0 end-0 bg-info rounded-circle p-1" style={{ width: '28px', height: '28px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>✏️</span>}
+                        {!isUploadingImage && <span aria-hidden="true" className="position-absolute bottom-0 end-0 bg-info text-dark rounded-circle p-1" style={{ width: '28px', height: '28px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><UiIcon name="edit" /></span>}
                     </button>
                 </Col>
                 <Col>

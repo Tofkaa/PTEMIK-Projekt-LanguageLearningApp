@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import RewardBreakdown from '../components/RewardBreakdown';
 import { safeError } from '../utils/safeError';
 import { VocabularyCourseProvider } from '../context/VocabularyCourseContext';
@@ -135,7 +136,7 @@ const LessonPlayer = () => {
     const matchingFinished = !!matching?.finished;
     const exerciseFeedback = matchingFinished
         ? (matching.correct ? { type: 'success', msg: 'Minden pár helyes!' }
-            : { type: 'danger', msg: <>Helytelen! Semmi baj, menjünk tovább. <span aria-hidden="true">❌</span></> })
+            : { type: 'danger', msg: <>Helytelen! Semmi baj, menjünk tovább. <UiIcon name="close" /></> })
         : feedback;
 
     useEffect(() => {
@@ -220,11 +221,11 @@ const LessonPlayer = () => {
                 try {
                     if (localHash === expectedHash) {
                         // Perfect match
-                        setFeedback({ type: 'success', msg: <>Tökéletes! <span aria-hidden="true">✅</span></> });
+                        setFeedback({ type: 'success', msg: <>Tökéletes! <UiIcon name="check" /></> });
                        handleAutoAddWords();
                     } else {
                         // Faulty answer
-                        setFeedback({ type: 'danger', msg: <>Helytelen! Semmi baj, menjünk tovább. <span aria-hidden="true">❌</span></> });
+                        setFeedback({ type: 'danger', msg: <>Helytelen! Semmi baj, menjünk tovább. <UiIcon name="close" /></> });
                         
                         if (!currentExercise.isRetry) {
                             setExercises(prev => [...prev, { ...currentExercise, isRetry: true }]);
@@ -332,7 +333,7 @@ const LessonPlayer = () => {
                             border: `4px solid ${isPassed ? '#198754' : '#dc3545'}`
                         }}
                     >
-                        <span aria-hidden="true">{isPassed ? '🏆' : '💔'}</span>
+                        <UiIcon name={isPassed ? 'trophy' : 'warning'} />
                     </div>
                     <h1 ref={headingRef} tabIndex={-1} className="fw-bold display-5 mb-2">{isPassed ? 'Sikeres Lecke!' : 'Gyakorolj még egy kicsit!'}</h1>
                     <p className="text-light opacity-75 fs-5 fst-italic">"{lessonResult.feedback}"</p>
@@ -365,7 +366,7 @@ const LessonPlayer = () => {
                             backgroundColor: 'rgba(255, 193, 7, 0.15)'
                         }}
                     >
-                        <span aria-hidden="true" className="fs-1">🔥</span>
+                        <UiIcon name="flame" className="fs-1" />
                         <div className="text-start">
                             <h2 className="h4 text-warning fw-bold mb-1">Szintet léptél!</h2>
                             <p className="text-light opacity-75 mb-0 small">
@@ -383,7 +384,7 @@ const LessonPlayer = () => {
                             backgroundColor: 'rgba(255, 255, 255, 0.05)'
                         }}
                     >
-                        <span aria-hidden="true" className="fs-1">📉</span>
+                        <UiIcon name="trendDown" className="fs-1" />
                         <div className="text-start">
                             <h2 className="h4 text-secondary fw-bold mb-1">Kicsit visszavettünk a tempóból</h2>
                             <p className="text-light opacity-75 mb-0 small">
@@ -418,12 +419,12 @@ const LessonPlayer = () => {
                                     <dd className="mb-0">
                                     {isAlreadyCompleted ? (
                                         <>
-                                            <p className="h4 text-secondary fw-bold mb-0">0<span aria-hidden="true">⭐</span></p>
+                                            <p className="h4 text-secondary fw-bold mb-0">0<UiIcon name="star" /></p>
                                             <span className="text-info mt-1 d-block" style={{ fontSize: '0.70rem', fontWeight: 'bold' }}>Már teljesítve</span>
                                         </>
                                     ) : (
                                         <>
-                                            <p className="h3 text-warning fw-bold mb-0">+{lessonResult.xpEarned}<span aria-hidden="true">⭐</span></p>
+                                            <p className="h3 text-warning fw-bold mb-0">+{lessonResult.xpEarned}<UiIcon name="star" /></p>
                                             {lostXp > 0 && <span className="text-danger mt-1 d-block" style={{ fontSize: '0.75rem', fontWeight: 'bold' }}>-{lostXp} XP (hibák)</span>}
                                         </>
                                     )}
@@ -453,10 +454,10 @@ const LessonPlayer = () => {
                                             <p className="mb-2 text-light fw-bold"><LanguageText text={mistake.question}
                                                 lang={mistakeContent.questionLang} parts={mistakeContent.questionParts} /></p>
                                             <p className="mb-1 text-danger small fw-bold">
-                                                <span aria-hidden="true">❌</span> Te válaszod: <span lang={mistake.submittedAnswer ? mistakeContent.answerLang : 'hu'} className="fw-normal">{mistake.submittedAnswer ? imageAnswer ? `${mistake.submittedAnswer}. kép` : mistake.submittedAnswer.replace(/[[\]]/g, '') : '(Üresen hagyva)'}</span>
+                                                <UiIcon name="close" /> Te válaszod: <span lang={mistake.submittedAnswer ? mistakeContent.answerLang : 'hu'} className="fw-normal">{mistake.submittedAnswer ? imageAnswer ? `${mistake.submittedAnswer}. kép` : mistake.submittedAnswer.replace(/[[\]]/g, '') : '(Üresen hagyva)'}</span>
                                             </p>
                                             <p className="mb-0 text-success small fw-bold">
-                                                <span aria-hidden="true">✅</span> Helyes válasz: <span lang={mistakeContent.answerLang} className="fw-normal">{imageAnswer ? `${mistake.correctAnswer}. kép` : mistake.correctAnswer}</span>
+                                                <UiIcon name="check" /> Helyes válasz: <span lang={mistakeContent.answerLang} className="fw-normal">{imageAnswer ? `${mistake.correctAnswer}. kép` : mistake.correctAnswer}</span>
                                             </p>
                                         </div>
                                     );

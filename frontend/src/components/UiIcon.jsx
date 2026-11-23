@@ -28,6 +28,13 @@ const paths = {
     download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
     mail: 'M3 6h18v12H3Zm0 1 9 6 9-6',
     play: 'm8 5 12 7-12 7Z',
+    back: 'M20 12H5m6-6-6 6 6 6',
+    lock: 'M5 11h14v10H5Zm3 0V7a4 4 0 0 1 8 0v4m-4 4v2',
+    edit: 'm4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4',
+    person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+    student: 'm2 9 10-5 10 5-10 5L2 9Zm4 2v5c3 3 9 3 12 0v-5m4-2v7',
+    teacher: 'M9 3h12v13h-7M14 8h4m-4 4h2M8 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM2 21v-5a3 3 0 0 1 3-3h1l3 3 3-4',
+    trendDown: 'm3 6 6 6 4-4 7 9m-6 0h6v-6',
 };
 
 export default function UiIcon({ name, className }) {

@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import React from 'react';
 import { Container, Card, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +14,7 @@ return (
         </div>
 
         <Button variant="link" className="text-info text-decoration-none p-0 mb-4 fw-bold" onClick={() => navigate(-1)}>
-            ⬅️ Vissza
+            <UiIcon name="back" /> Vissza
         </Button>
 
         <Card className="bg-dark text-light border-secondary shadow-lg rounded-4">

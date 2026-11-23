@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import React, { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
@@ -54,7 +55,7 @@ const ResetPassword = () => {
         return (
             <Container className="d-flex justify-content-center align-items-center mt-5" style={{ minHeight: '60vh' }}>
                 <Alert variant="danger" className="text-center p-4 rounded-4 shadow-lg">
-                    <h1 ref={headingRef} tabIndex={-1} className="h4"><span aria-hidden="true">⚠️</span> Hiányzó azonosító</h1>
+                    <h1 ref={headingRef} tabIndex={-1} className="h4"><UiIcon name="warning" /> Hiányzó azonosító</h1>
                     <p>Érvénytelen vagy hiányzó visszaállító link.</p>
                     <Link to="/forgot-password" className="app-accent-link d-block">Új visszaállító link kérése</Link>
                     <Link to="/login" className="btn btn-outline-danger mt-2">Vissza a belépéshez</Link>

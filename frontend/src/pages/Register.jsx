@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import CoursePicker from '../components/CoursePicker';
 import { oauthAuthorizationUrl } from '../utils/oauthAuthorization';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
@@ -107,7 +108,7 @@ const Register = () => {
                     <Col md={8} lg={5}>
                         <Card className="bg-dark text-light border-info shadow-lg mt-5 text-center p-4">
                             <Card.Body>
-                                <div aria-hidden="true" className="text-info mb-3" style={{ fontSize: '3rem' }}>✉️</div>
+                                <div aria-hidden="true" className="text-info mb-3" style={{ fontSize: '3rem' }}><UiIcon name="mail" /></div>
                                 <h1 ref={headingRef} tabIndex={-1} className="h3 fw-bold app-accent-text mb-3">Ellenőrizd a postafiókodat!</h1>
                                 <p className="mb-3">
                                     Sikeresen regisztráltál! Küldtünk egy megerősítő linket a(z) <strong className="text-light">{email}</strong> címre.
@@ -180,7 +181,7 @@ const Register = () => {
                                             className="fw-bold"
                                             disabled={isSubmitting}
                                         >
-                                            <span aria-hidden="true">👨‍🎓 </span>Tanuló
+                                            <UiIcon name="student" className="me-1" />Tanuló
                                         </ToggleButton>
                                         <ToggleButton
                                             id="role-teacher"
@@ -193,18 +194,18 @@ const Register = () => {
                                             className="fw-bold"
                                             disabled={isSubmitting}
                                         >
-                                            <span aria-hidden="true">👩‍🏫 </span>Tanár
+                                            <UiIcon name="teacher" className="me-1" />Tanár
                                         </ToggleButton>
                                     </ButtonGroup>
                                 </Form.Group>
 
                                 <Form.Group controlId="registration-course" className="mb-4 p-3 border border-secondary rounded bg-dark bg-opacity-50 shadow-sm">
-                                    <Form.Label className="text-light fw-bold"><span aria-hidden="true">🌍 </span>Melyik nyelvet szeretnéd tanulni?</Form.Label>
+                                    <Form.Label className="text-light fw-bold"><UiIcon name="globe" className="me-1" />Melyik nyelvet szeretnéd tanulni?</Form.Label>
                                     <CoursePicker id="registration-course" value={courseId} onChange={setCourseId} disabled={isSubmitting} />
                                 </Form.Group>
 
                                 <Form.Group controlId="registration-difficulty" className="mb-4 p-3 border border-secondary rounded bg-dark bg-opacity-50 shadow-sm">
-                                    <Form.Label className="text-light fw-bold"><span aria-hidden="true">🧠 </span>Tanulási Mód</Form.Label>
+                                    <Form.Label className="text-light fw-bold"><UiIcon name="book" className="me-1" />Tanulási Mód</Form.Label>
                                     <Form.Select 
                                         value={preferredDifficulty}
                                         onChange={(e) => setPreferredDifficulty(e.target.value)}
@@ -212,10 +213,10 @@ const Register = () => {
                                         style={{ cursor: 'pointer' }}
                                         disabled={isSubmitting}
                                     >
-                                        <option value="DYNAMIC">🚀 Dinamikus (Ajánlott)</option>
-                                        <option value="EASY">🟢 Fix: Kezdő (Csak EASY feladatok)</option>
-                                        <option value="MEDIUM">🟡 Fix: Haladó (Csak MEDIUM feladatok)</option>
-                                        <option value="HARD">🔴 Fix: Profi (Csak HARD feladatok)</option>
+                                        <option value="DYNAMIC">Dinamikus (Ajánlott)</option>
+                                        <option value="EASY">Fix: Kezdő (Csak EASY feladatok)</option>
+                                        <option value="MEDIUM">Fix: Haladó (Csak MEDIUM feladatok)</option>
+                                        <option value="HARD">Fix: Profi (Csak HARD feladatok)</option>
                                     </Form.Select>
                                     <Form.Text className="text-body-secondary small mt-2 d-block">
                                         Ezeket a beállításokat később a profilodban bármikor módosíthatod.

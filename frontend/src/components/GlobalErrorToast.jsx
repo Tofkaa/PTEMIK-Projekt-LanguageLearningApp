@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState, useEffect, useRef } from 'react';
 import { Toast, ToastContainer } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext';
@@ -54,7 +55,7 @@ const SessionErrorToast = () => {
                 className="global-error-toast w-100 mx-auto shadow-lg rounded-4"
             >
                 <Toast.Header closeLabel="Hibaüzenet bezárása" className="rounded-top-4">
-                    <strong className="me-auto"><span aria-hidden="true">⚠️ </span>Rendszerüzenet</strong>
+                    <strong className="me-auto"><UiIcon name="warning" className="me-1" />Rendszerüzenet</strong>
                 </Toast.Header>
                 <Toast.Body className="fw-bold">
                     {message}

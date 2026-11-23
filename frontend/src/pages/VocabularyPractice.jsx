@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import RewardBreakdown from '../components/RewardBreakdown';
 import { safeError } from '../utils/safeError';
 import EarnedAchievements from '../components/EarnedAchievements';
@@ -103,8 +104,8 @@ const VocabularySession = ({ courseId }) => {
             const checked = response.data;
             setCurrentAnswer(checked.answer);
             setFeedback(checked.correct
-                ? { type: 'success', msg: <>Tökéletes! <span aria-hidden="true">✅</span></> }
-                : { type: 'danger', msg: <>Helytelen! A helyes válasz: <span lang={currentEx.answerLang || 'hu'}>{checked.correctAnswer}</span> <span aria-hidden="true">❌</span></> });
+                ? { type: 'success', msg: <>Tökéletes! <UiIcon name="check" /></> }
+                : { type: 'danger', msg: <>Helytelen! A helyes válasz: <span lang={currentEx.answerLang || 'hu'}>{checked.correctAnswer}</span> <UiIcon name="close" /></> });
             setResults(prev => [...prev.filter(item => item.exerciseId !== currentEx.exerciseId),
                 { exerciseId: currentEx.exerciseId, answer: checked.answer }]);
         } catch (err) {
@@ -202,7 +203,7 @@ const VocabularySession = ({ courseId }) => {
     if (exercises.length === 0) {
         return (
             <Container className="min-vh-100 d-flex flex-column justify-content-center align-items-center text-center text-light">
-                <div aria-hidden="true" className="mb-4" style={{ fontSize: '4rem' }}>🎉</div>
+                <div aria-hidden="true" className="mb-4" style={{ fontSize: '4rem' }}><UiIcon name="trophy" /></div>
                 <h1 ref={headingRef} tabIndex={-1} className="h2 fw-bold mb-3">Nincs elég szó a gyakorláshoz!</h1>
                 <p className="text-light opacity-75 mb-4">
                     Gyűjts még szavakat a leckékből vagy a szótárból, hogy indíthass egy dinamikus sessiont.
@@ -217,21 +218,21 @@ const VocabularySession = ({ courseId }) => {
     if (isCompleted) {
         return (
             <Container className="min-vh-100 d-flex flex-column justify-content-center align-items-center text-center text-light">
-                <div aria-hidden="true" className="mb-4" style={{ fontSize: '4rem' }}>🧠</div>
+                <div aria-hidden="true" className="mb-4" style={{ fontSize: '4rem' }}><UiIcon name="book" /></div>
                 <h1 ref={headingRef} tabIndex={-1} className="h2 fw-bold mb-3">Dinamikus gyakorlás teljesítve!</h1>
                 
                 {sessionSummary ? (
                     <div className="bg-dark p-4 rounded-4 border border-secondary mb-4 w-100 shadow-lg" style={{ maxWidth: '400px' }}>
                         <h2 className="h4 text-info fw-bold mb-4">Eredmények</h2>
                         <p className="fs-5 mb-2 d-flex justify-content-between">
-                            <span><span aria-hidden="true">✅</span> Helyes:</span>
+                            <span><UiIcon name="check" /> Helyes:</span>
                             <span className="text-success fw-bold">
                                 <span aria-hidden="true">{sessionSummary.correctCount} / {sessionSummary.totalQuestions}</span>
                                 <span lang="hu" className="visually-hidden">{sessionSummary.totalQuestions} feladatból {sessionSummary.correctCount} helyes válasz</span>
                             </span>
                         </p>
                         <p className="fs-5 mb-2 d-flex justify-content-between">
-                            <span><span aria-hidden="true">⭐</span> Szerzett XP:</span>
+                            <span><UiIcon name="star" /> Szerzett XP:</span>
                             <span className="text-warning fw-bold">+{sessionSummary.earnedXp}</span>
                         </p>
                         {sessionSummary.rewards && <div className="small text-start mb-3" aria-label="XP-jutalom részletei">

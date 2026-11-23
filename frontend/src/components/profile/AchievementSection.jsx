@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import AchievementIcon from '../AchievementIcon';
 import { safeError } from '../../utils/safeError';
 import { useState, useEffect, useRef } from 'react';
@@ -144,7 +145,7 @@ const AchievementsSection = () => {
                         {/* Trophy Details */}
                         <div>
                             <h3 className={`h6 fw-bold mb-1 ${ach.isUnlocked ? 'text-info' : 'text-light'}`}>
-                                {ach.name} {ach.unread && <span className="badge text-bg-info ms-1">Új</span>} {!ach.isUnlocked && <><span aria-hidden="true" className="ms-1 fs-6">🔒</span><span className="visually-hidden"> – még nem szerezted meg</span></>}
+                                {ach.name} {ach.unread && <span className="badge text-bg-info ms-1">Új</span>} {!ach.isUnlocked && <><UiIcon name="lock" className="ms-1 fs-6" /><span className="visually-hidden"> – még nem szerezted meg</span></>}
                             </h3>
                             <p className="text-body-secondary mb-0" style={{ fontSize: '0.8rem' }}>
                                 {ach.description}

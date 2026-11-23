@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import React, { useState } from 'react';
 import { Container, Card, Form, Button, Spinner, Tabs, Tab } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -100,7 +101,7 @@ const Settings = () => {
     return (
         <Container className="mt-5 pt-4 text-light pb-5" style={{ maxWidth: '900px' }}>
             <Button variant="link" className="text-info text-decoration-none p-0 mb-3 fw-bold" onClick={() => navigate('/profile')}>
-                ⬅️ Vissza a profilomra
+                <UiIcon name="back" /> Vissza a profilomra
             </Button>
 
             <h1 className="h2 fw-bold mb-4">Beállítások</h1>
@@ -174,7 +175,7 @@ const Settings = () => {
                                 <Form.Group className="mb-4" controlId="preferred-difficulty">
                                     <Form.Label className="fw-bold text-light opacity-75">Célzott Nehézség</Form.Label>
                                     <Form.Select className="border-secondary p-2" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                                        <option value="DYNAMIC">🔵 Dinamikus (DYNAMIC) - Nehézség a teljesítményed alapján</option>
+                                        <option value="DYNAMIC">Dinamikus (DYNAMIC) - Nehézség a teljesítményed alapján</option>
                                         <option value="EASY">Kezdő (EASY) – Kezdő szintű feladatok</option>
                                         <option value="MEDIUM">Haladó (MEDIUM) – Haladó szintű feladatok</option>
                                         <option value="HARD">Profi (HARD) – Profi szintű feladatok</option>

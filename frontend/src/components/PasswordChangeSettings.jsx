@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState } from 'react';
 import { Form, Button, Spinner } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -54,7 +55,7 @@ export default function PasswordChangeSettings({ secondFactorRequired }) {
 
     return (<>
         {/* --- PASSWORD CHANGE --- */}
-        <h2 className="h5 fw-bold text-info mb-3"><span aria-hidden="true">🔒 </span>Jelszó módosítása</h2>
+        <h2 className="h5 fw-bold text-info mb-3"><UiIcon name="lock" className="me-1" />Jelszó módosítása</h2>
 
         <LearningFeedback label="Jelszó" error={passwordMessage.type === 'danger' ? passwordMessage.text : ''}
             feedback={passwordMessage.type === 'success' ? { type: 'success', msg: passwordMessage.text } : null} />

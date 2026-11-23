@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { safeImageUrl } from '../../utils/contentUrl';
 import { useAvatarFrame } from '../../context/avatarFrames';
@@ -14,7 +15,7 @@ export function ProfileAvatar({ url, userId, frame, size = 28 }) {
         fontSize: size * .55,
     }}>
         {image ? <img src={image} alt="" referrerPolicy="no-referrer" className="object-fit-cover" /> :
-            <span className="cosmetic-avatar-fallback bg-body-secondary">👤</span>}
+            <span className="cosmetic-avatar-fallback bg-body-secondary"><UiIcon name="person" /></span>}
     </span>;
 }
 
