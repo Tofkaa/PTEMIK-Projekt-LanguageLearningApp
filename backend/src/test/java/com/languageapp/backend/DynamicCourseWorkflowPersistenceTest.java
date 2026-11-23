@@ -11,6 +11,8 @@ import com.languageapp.backend.service.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -596,10 +598,13 @@ class DynamicCourseWorkflowPersistenceTest {
         assertEquals(action,jdbc.queryForObject("select action_type from admin_logs where admin_id=? order by logged_at desc limit 1",String.class,users.findByEmail(actor).orElseThrow().getUserId()));
     }
 
-    @Test void starterPilotImportsPublishesAndCanBeMasteredAcrossAllLevels() throws Exception {
-        var pilotPath = Path.of("..", "developer", "curriculum", "en-introductions-pilot.json");
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "de", "es"})
+    void starterPilotImportsPublishesAndCanBeMasteredAcrossAllLevels(String language) throws Exception {
+        var pilotPath = Path.of("..", "developer", "curriculum", language + "-introductions-pilot.json");
         var pilot = json.readValue(Files.readAllBytes(pilotPath), CurriculumEditorService.CoursePackage.class);
         var preview = cmsEditor.previewCourse(pilot);
+        assertEquals(language, preview.languageCode());
         assertEquals(1, preview.topics());
         assertEquals(9, preview.lessons());
         assertEquals(270, preview.exercises());
@@ -658,7 +663,9 @@ class DynamicCourseWorkflowPersistenceTest {
         }
         assertEquals(2700, xp);
         assertTrue(alternateAnswers >= 9);
-        assertEquals("jelentés: hello", vocabulary.lookupAndSaveWord(learner.getEmail(), "hello", "LESSON", courseId).getTranslation());
+        String probeWord = pilot.course().dictionaryProbeWord();
+        assertEquals("jelentés: " + probeWord,
+                vocabulary.lookupAndSaveWord(learner.getEmail(), probeWord, "LESSON", courseId).getTranslation());
     }
 
     @Test void cmsCoursePackageRoundTripAndVersionedEditing() throws Exception {
