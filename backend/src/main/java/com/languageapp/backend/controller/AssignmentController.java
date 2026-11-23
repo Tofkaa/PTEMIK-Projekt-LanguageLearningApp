@@ -32,17 +32,20 @@ public class AssignmentController {
 
     @PutMapping("/sessions/{sessionId}/draft")
     public ResponseEntity<AssignmentDraftResponse> saveDraft(@PathVariable UUID sessionId,
-            @Valid @RequestBody com.languageapp.backend.dto.request.AssignmentDraftRequest request, Authentication auth) {
+            @Valid @RequestBody com.languageapp.backend.dto.request.AssignmentDraftRequest request,
+            Authentication auth) {
         return ResponseEntity.ok().header("Cache-Control", "no-store")
                 .body(assignmentService.saveDraft(sessionId, request, auth.getName()));
     }
 
     @PostMapping("/sessions/{sessionId}/exercises/{exerciseId}/check")
     public ResponseEntity<ExerciseCheckResponse> checkSessionExercise(@PathVariable UUID sessionId,
-            @PathVariable UUID exerciseId, @Valid @RequestBody com.languageapp.backend.dto.request.ExerciseCheckRequest request,
+            @PathVariable UUID exerciseId,
+            @Valid @RequestBody com.languageapp.backend.dto.request.ExerciseCheckRequest request,
             Authentication auth) {
         return ResponseEntity.ok().header("Cache-Control", "no-store")
-                .body(assignmentService.checkSessionExercise(sessionId, exerciseId, auth.getName(), request.getAnswer()));
+                .body(assignmentService.checkSessionExercise(sessionId, exerciseId, auth.getName(),
+                        request.getAnswer()));
     }
 
     @GetMapping("/{id}")
@@ -52,20 +55,23 @@ public class AssignmentController {
 
     @GetMapping("/{id}/accommodations")
     @PreAuthorize("hasRole('TEACHER')")
-    public ResponseEntity<List<AssignmentAccommodationResponse>> getAccommodations(@PathVariable UUID id, Authentication auth) {
+    public ResponseEntity<List<AssignmentAccommodationResponse>> getAccommodations(@PathVariable UUID id,
+            Authentication auth) {
         return ResponseEntity.ok(assignmentService.getAccommodations(id, auth.getName()));
     }
 
     @PutMapping("/{id}/accommodations/{userId}")
     @PreAuthorize("hasRole('TEACHER')")
     public ResponseEntity<Void> updateAccommodation(@PathVariable UUID id, @PathVariable UUID userId,
-            @Valid @RequestBody com.languageapp.backend.dto.request.AssignmentAccommodationRequest request, Authentication auth) {
+            @Valid @RequestBody com.languageapp.backend.dto.request.AssignmentAccommodationRequest request,
+            Authentication auth) {
         assignmentService.updateAccommodation(id, userId, request, auth.getName());
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/sessions/{sessionId}/timing")
-    public ResponseEntity<AssignmentTimingResponse> getSessionTiming(@PathVariable UUID sessionId, Authentication auth) {
+    public ResponseEntity<AssignmentTimingResponse> getSessionTiming(@PathVariable UUID sessionId,
+            Authentication auth) {
         return ResponseEntity.ok(assignmentService.getSessionTiming(sessionId, auth.getName()));
     }
 
@@ -135,8 +141,11 @@ public class AssignmentController {
      */
     @GetMapping("/{id}/sessions")
     @PreAuthorize("hasRole('TEACHER')")
-    public ResponseEntity<CursorPage<AssignmentSessionResponse>> getAssignmentSessions(@PathVariable UUID id,Authentication auth,@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok().header("Cache-Control","no-store").body(assignmentService.sessionPage(id,auth.getName(),true,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
+    public ResponseEntity<CursorPage<AssignmentSessionResponse>> getAssignmentSessions(@PathVariable UUID id,
+            Authentication auth, @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(assignmentService.sessionPage(id, auth.getName(), true,
+                        com.languageapp.backend.dto.request.ListQuery.of(params, "DESC")));
     }
 
     /**
@@ -148,23 +157,28 @@ public class AssignmentController {
             @PathVariable UUID sessionId,
             @Valid @RequestBody TeacherGradeRequest request,
             Authentication auth) {
-        return ResponseEntity.ok(new TeacherGradeResponse(assignmentService.gradeSession(sessionId, request, auth.getName())));
+        return ResponseEntity.ok(
+                new TeacherGradeResponse(assignmentService.gradeSession(sessionId, request, auth.getName())));
     }
 
     @PostMapping("/{id}/grades/publish")
     @PreAuthorize("hasRole('TEACHER')")
     public Map<String, Integer> publishGrades(@PathVariable UUID id, @RequestParam GradePublicationMode mode,
-                                             Authentication auth) {
+            Authentication auth) {
         return Map.of("published", assignmentService.publishGrades(id, mode, auth.getName()));
     }
 
     @GetMapping("/{id}/my-sessions")
-    public ResponseEntity<CursorPage<AssignmentSessionResponse>> getMyAssignmentSessions(@PathVariable UUID id,Authentication auth,@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok().header("Cache-Control","no-store").body(assignmentService.sessionPage(id,auth.getName(),false,com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
+    public ResponseEntity<CursorPage<AssignmentSessionResponse>> getMyAssignmentSessions(@PathVariable UUID id,
+            Authentication auth, @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(assignmentService.sessionPage(id, auth.getName(), false,
+                        com.languageapp.backend.dto.request.ListQuery.of(params, "DESC")));
     }
 
     @GetMapping("/classroom/{classroomId}/statistics")
-    public ResponseEntity<ClassroomStatisticsResponse> getClassroomStatistics(@PathVariable UUID classroomId, Authentication auth) {
+    public ResponseEntity<ClassroomStatisticsResponse> getClassroomStatistics(@PathVariable UUID classroomId,
+            Authentication auth) {
         return ResponseEntity.ok(assignmentService.getClassroomStatistics(classroomId, auth.getName()));
     }
 
@@ -188,10 +202,14 @@ public class AssignmentController {
     }
 
     @GetMapping("/sessions/{id}/published")
-    public ResponseEntity<AssignmentSessionResponse> published(@PathVariable UUID id,Authentication auth) {
-        return ResponseEntity.ok().header("Cache-Control","no-store").body(assignmentService.publishedSession(id,auth.getName()));
+    public ResponseEntity<AssignmentSessionResponse> published(@PathVariable UUID id, Authentication auth) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(assignmentService.publishedSession(id, auth.getName()));
     }
+
     @GetMapping("/{id}/submission-summary")
     @PreAuthorize("hasRole('TEACHER')")
-    public AssignmentSubmissionSummary submissionSummary(@PathVariable UUID id,Authentication auth) { return assignmentService.submissionSummary(id,auth.getName()); }
+    public AssignmentSubmissionSummary submissionSummary(@PathVariable UUID id, Authentication auth) {
+        return assignmentService.submissionSummary(id, auth.getName());
+    }
 }

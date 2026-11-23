@@ -44,26 +44,50 @@ public class TotpService {
     private final EmailService mail;
     private final AuditTrail auditTrail;
 
-    public record Device(UUID id, Instant createdAt, Instant expiresAt, String label) {}
-    public record Status(boolean available, boolean enabled, boolean passwordRequired,
-                         int remainingRecoveryCodes, List<Device> devices) {}
-    public record Enrollment(String secret, String uri) {
-        @Override public String toString() { return "Enrollment[redacted]"; }
+    public record Device(UUID id, Instant createdAt, Instant expiresAt, String label) {
     }
-    public record Completion(User user, boolean rememberSession, String deviceToken, String provider, String factor) {
-        @Override public String toString() { return "Completion[redacted]"; }
-    }
-    public record FactorChange(List<String> codes, String accessToken, String refreshToken) {
-        @Override public String toString() { return "FactorChange[redacted]"; }
-    }
-    private record Factor(byte[] secret, long lastCounter) {}
-    private record PendingEnrollment(byte[] secret, UUID sessionId, Instant expiresAt) {}
-    private record Challenge(Instant expiresAt, int attempts, boolean rememberSession, String provider, String subject) {}
 
-    /** Called under the account lock, after the primary credentials have been verified. */
+    public record Status(boolean available, boolean enabled, boolean passwordRequired,
+                         int remainingRecoveryCodes, List<Device> devices) {
+    }
+
+    public record Enrollment(String secret, String uri) {
+        @Override
+        public String toString() {
+            return "Enrollment[redacted]";
+        }
+    }
+
+    public record Completion(User user, boolean rememberSession, String deviceToken, String provider, String factor) {
+        @Override
+        public String toString() {
+            return "Completion[redacted]";
+        }
+    }
+
+    public record FactorChange(List<String> codes, String accessToken, String refreshToken) {
+        @Override
+        public String toString() {
+            return "FactorChange[redacted]";
+        }
+    }
+
+    private record Factor(byte[] secret, long lastCounter) {
+    }
+
+    private record PendingEnrollment(byte[] secret, UUID sessionId, Instant expiresAt) {
+    }
+
+    private record Challenge(Instant expiresAt, int attempts, boolean rememberSession, String provider,
+                             String subject) {
+    }
+
+    /**
+     * Called under the account lock, after the primary credentials have been verified.
+     */
     @Transactional
     public String challenge(User user, boolean rememberSession, String trustedDevice,
-                            AuthProvider provider, String subject) {
+            AuthProvider provider, String subject) {
         UUID id = user.getUserId();
         Factor factor = factor(id);
         if (factor == null) return null;
@@ -83,17 +107,20 @@ public class TotpService {
                 """, id, id);
         String token = crypto.randomToken();
         jdbc.update("""
-                insert into totp_login_challenges
-                (token_hash,user_id,expires_at,attempts_left,remember_session,provider,provider_subject)
-                values (?,?,?,5,?,?,?)
-                """, TotpCrypto.hash(token), id, Timestamp.from(clock.instant().plus(CHALLENGE_LIFETIME)),
+                        insert into totp_login_challenges
+                        (token_hash,user_id,expires_at,attempts_left,remember_session,provider,provider_subject)
+                        values (?,?,?,5,?,?,?)
+                        """, TotpCrypto.hash(token), id, Timestamp.from(clock.instant().plus(CHALLENGE_LIFETIME)),
                 rememberSession, provider == null ? null : provider.name(), subject);
         return token;
     }
 
-    /** A rejected code returns null so its attempt decrement commits with the transaction. */
+    /**
+     * A rejected code returns null so its attempt decrement commits with the transaction.
+     */
     @Transactional
-    public Completion complete(String token, String code, boolean rememberDevice, String priorDevice, String userAgent) {
+    public Completion complete(String token, String code, boolean rememberDevice, String priorDevice,
+            String userAgent) {
         if (!isDeviceToken(token)) return null;
         String hash = TotpCrypto.hash(token);
         UUID owner = jdbc.query("select user_id from totp_login_challenges where token_hash=?",
@@ -108,7 +135,8 @@ public class TotpService {
                 from totp_login_challenges where token_hash=?
                 """, (rs, row) -> new Challenge(rs.getTimestamp(1).toInstant(), rs.getInt(2),
                 rs.getBoolean(3), rs.getString(4), rs.getString(5)), hash).stream().findFirst().orElse(null);
-        if (challenge == null || challenge.attempts() == 0 || !clock.instant().isBefore(challenge.expiresAt())) return null;
+        if (challenge == null || challenge.attempts() == 0 || !clock.instant().isBefore(challenge.expiresAt()))
+            return null;
         if (challenge.provider() != null && identities.findUserId(AuthProvider.valueOf(challenge.provider()),
                 challenge.subject()).filter(owner::equals).isEmpty()) return null;
         limiter.account(RequestOperation.TOTP_VERIFY, owner.toString());
@@ -124,7 +152,8 @@ public class TotpService {
         }
         jdbc.update("delete from totp_login_challenges where token_hash=?", hash);
         return new Completion(user, challenge.rememberSession(),
-                rememberDevice && !recovery ? rememberDevice(owner, priorDevice, TrustedDeviceLabel.fromUserAgent(userAgent)) : null,
+                rememberDevice && !recovery ?
+                        rememberDevice(owner, priorDevice, TrustedDeviceLabel.fromUserAgent(userAgent)) : null,
                 challenge.provider() == null ? AuthProvider.LOCAL.name() : challenge.provider(),
                 recovery ? "RECOVERY_CODE" : "AUTHENTICATOR");
     }
@@ -137,10 +166,10 @@ public class TotpService {
         return new Status(crypto.available(), factor != null, user.getPasswordHash() != null,
                 jdbc.queryForObject("select count(*) from totp_recovery_codes where user_id=?", Integer.class, id),
                 jdbc.query("""
-                    select device_id,created_at,expires_at,device_label from totp_trusted_devices
-                    where user_id=? and expires_at>? order by created_at desc, device_id
-                    """, (rs, row) -> new Device(rs.getObject(1, UUID.class),
-                    rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant(), rs.getString(4)), id, now()));
+                        select device_id,created_at,expires_at,device_label from totp_trusted_devices
+                        where user_id=? and expires_at>? order by created_at desc, device_id
+                        """, (rs, row) -> new Device(rs.getObject(1, UUID.class),
+                        rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant(), rs.getString(4)), id, now()));
     }
 
     @Transactional
@@ -160,7 +189,8 @@ public class TotpService {
                     session_id=excluded.session_id, expires_at=excluded.expires_at
                 """, id, crypto.seal(id, secret), sessionId, Timestamp.from(clock.instant().plus(ENROLLMENT_LIFETIME)));
         String encoded = TotpCrypto.base32(secret);
-        String label = java.net.URLEncoder.encode(user.getEmail(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        String label = java.net.URLEncoder.encode(user.getEmail(), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
         return new Enrollment(encoded, "otpauth://totp/LanguageApp:" + label
                 + "?secret=" + encoded + "&issuer=LanguageApp&algorithm=SHA1&digits=6&period=30");
     }
@@ -192,7 +222,8 @@ public class TotpService {
         clearLoginState(id);
         jdbc.update("delete from email_change_tokens where user_id=?", id);
         List<String> codes = recoveryCodes(id);
-        mail.sendTotpSecurityAlert(user.getEmail(), replacing ? "a hitelesítő alkalmazást lecserélték" : "bekapcsolták");
+        mail.sendTotpSecurityAlert(user.getEmail(),
+                replacing ? "a hitelesítő alkalmazást lecserélték" : "bekapcsolták");
         auditTrail.success(id, replacing ? "TOTP_REPLACED" : "TOTP_ENABLED", "ACCOUNT", id,
                 Map.of("enabled", replacing), Map.of("enabled", true), null);
         return rotateSession(user, codes);
@@ -235,14 +266,16 @@ public class TotpService {
     }
 
     @Transactional
-    public void adminRecover(String email, UUID sessionId, String sessionCookie, UUID targetId, String password, String code,
-                             boolean identityVerified, String reason) {
+    public void adminRecover(String email, UUID sessionId, String sessionCookie, UUID targetId, String password,
+            String code,
+            boolean identityVerified, String reason) {
         if (!identityVerified || reason == null || reason.isBlank() || reason.length() > 500)
             throw new BadRequestException("Erősítsd meg a személyazonosság ellenőrzését, és adj rövid indoklást.");
         users.lockAdminMutations();
         User actor = current(email, sessionId, sessionCookie);
         if (actor.getRole() != Role.ADMIN || actor.getUserId().equals(targetId))
-            throw new com.languageapp.backend.exception.ForbiddenException("Másik adminisztrátor végezheti el a helyreállítást.");
+            throw new com.languageapp.backend.exception.ForbiddenException(
+                    "Másik adminisztrátor végezheti el a helyreállítást.");
         limiter.account(RequestOperation.TOTP_VERIFY, actor.getUserId().toString());
         requireRecentPrimary(actor, sessionId, password);
         Factor actorFactor = factor(actor.getUserId());
@@ -276,7 +309,8 @@ public class TotpService {
 
     @Transactional
     public void forgetDevice(String token) {
-        if (isDeviceToken(token)) jdbc.update("delete from totp_trusted_devices where token_hash=?", TotpCrypto.hash(token));
+        if (isDeviceToken(token))
+            jdbc.update("delete from totp_trusted_devices where token_hash=?", TotpCrypto.hash(token));
     }
 
     public boolean isEnabled(UUID userId) {
@@ -284,17 +318,22 @@ public class TotpService {
                 "select exists(select 1 from totp_factors where user_id=?)", Boolean.class, userId));
     }
 
-    /** The caller holds the account lock. Consuming the proof commits with the account change. */
+    /**
+     * The caller holds the account lock. Consuming the proof commits with the account change.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void verifyForAccountChange(UUID userId, String code) {
         Factor factor = factor(userId);
         if (factor == null) return;
-        if (code == null || code.isBlank()) throw new BadRequestException("Add meg a hitelesítő alkalmazás kódját vagy egy mentőkódot.");
+        if (code == null || code.isBlank())
+            throw new BadRequestException("Add meg a hitelesítő alkalmazás kódját vagy egy mentőkódot.");
         limiter.account(RequestOperation.TOTP_VERIFY, userId.toString());
         if (!consumeExistingFactor(userId, factor, code.strip())) throw invalidCode();
     }
 
-    /** Caller holds the account lock and is changing a primary credential or account status. */
+    /**
+     * Caller holds the account lock and is changing a primary credential or account status.
+     */
     @Transactional
     public void clearLoginState(UUID id) {
         jdbc.update("delete from totp_login_challenges where user_id=?", id);
@@ -329,15 +368,16 @@ public class TotpService {
             return;
         }
         Boolean fresh = jdbc.queryForObject("""
-                select exists(select 1 from refresh_tokens where refresh_token_id=? and user_id=? and created_at>?)
-                """, Boolean.class, sessionId, user.getUserId(), Timestamp.from(clock.instant().minus(CHALLENGE_LIFETIME)));
+                        select exists(select 1 from refresh_tokens where refresh_token_id=? and user_id=? and created_at>?)
+                        """, Boolean.class, sessionId, user.getUserId(),
+                Timestamp.from(clock.instant().minus(CHALLENGE_LIFETIME)));
         if (!Boolean.TRUE.equals(fresh)) throw new BadRequestException("Jelentkezz be újra a közösségi fiókoddal.");
     }
 
     private Factor factor(UUID id) {
         return jdbc.query("""
-                select encrypted_secret,last_counter from totp_factors where user_id=?
-                """, (rs, row) -> new Factor(rs.getBytes(1), rs.getLong(2)),
+                        select encrypted_secret,last_counter from totp_factors where user_id=?
+                        """, (rs, row) -> new Factor(rs.getBytes(1), rs.getLong(2)),
                 id).stream().findFirst().orElse(null);
     }
 
@@ -357,8 +397,9 @@ public class TotpService {
 
     private boolean consumeTotp(UUID id, Factor factor, String code) {
         Long counter = matchingCounter(id, factor.secret(), factor.lastCounter(), code);
-        return counter != null && jdbc.update("update totp_factors set last_counter=? where user_id=? and last_counter<?",
-                counter, id, counter) == 1;
+        return counter != null &&
+                jdbc.update("update totp_factors set last_counter=? where user_id=? and last_counter<?",
+                        counter, id, counter) == 1;
     }
 
     private boolean consumeExistingFactor(UUID id, Factor factor, String code) {
@@ -387,7 +428,8 @@ public class TotpService {
 
     private String rememberDevice(UUID id, String priorDevice, String label) {
         if (isDeviceToken(priorDevice))
-            jdbc.update("delete from totp_trusted_devices where user_id=? and token_hash=?", id, TotpCrypto.hash(priorDevice));
+            jdbc.update("delete from totp_trusted_devices where user_id=? and token_hash=?", id,
+                    TotpCrypto.hash(priorDevice));
         jdbc.update("""
                 delete from totp_trusted_devices where user_id=? and device_id in (
                     select device_id from totp_trusted_devices where user_id=?
@@ -395,14 +437,19 @@ public class TotpService {
                 """, id, id, MAX_DEVICES - 1);
         String token = crypto.randomToken();
         UUID deviceId = UUID.randomUUID();
-        jdbc.update("insert into totp_trusted_devices(device_id,user_id,token_hash,created_at,expires_at,device_label) values (?,?,?,?,?,?)",
-                deviceId, id, TotpCrypto.hash(token), now(), Timestamp.from(clock.instant().plus(DEVICE_LIFETIME)), label);
+        jdbc.update(
+                "insert into totp_trusted_devices(device_id,user_id,token_hash,created_at,expires_at,device_label) " +
+                        "values (?,?,?,?,?,?)",
+                deviceId, id, TotpCrypto.hash(token), now(), Timestamp.from(clock.instant().plus(DEVICE_LIFETIME)),
+                label);
         auditTrail.success(id, "TOTP_TRUSTED_DEVICE_ADDED", "TRUSTED_DEVICE", deviceId,
                 Map.of("trusted", false), Map.of("trusted", true), null);
         return token;
     }
 
-    private Timestamp now() { return Timestamp.from(clock.instant()); }
+    private Timestamp now() {
+        return Timestamp.from(clock.instant());
+    }
 
     private static boolean isDeviceToken(String token) {
         return token != null && token.matches("[A-Za-z0-9_-]{43}");
@@ -413,7 +460,8 @@ public class TotpService {
     }
 
     public static BadRequestException invalidCode() {
-        return new BadRequestException("A kód hibás, lejárt vagy már felhasználták. Szükség esetén kezdd újra a belépést.");
+        return new BadRequestException(
+                "A kód hibás, lejárt vagy már felhasználták. Szükség esetén kezdd újra a belépést.");
     }
 
     private static BadRequestException unavailable() {

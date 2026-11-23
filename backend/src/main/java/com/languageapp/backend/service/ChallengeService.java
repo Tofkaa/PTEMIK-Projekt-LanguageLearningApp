@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -42,7 +43,7 @@ public class ChallengeService {
 
     @Transactional
     public ChallengeCreateResponse createDraftChallenge(UUID challengerId, ChallengeCreateRequest request) {
-        if(request==null || request.getOpponentId()==null || request.getLessonId()==null)
+        if (request == null || request.getOpponentId() == null || request.getLessonId() == null)
             throw new BadRequestException("A kihívott fél és a lecke kiválasztása kötelező.");
         User challenger = userRepository.findById(challengerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kihívó nem található."));
@@ -53,9 +54,11 @@ public class ChallengeService {
         Lesson lesson = lessonRepository.findById(request.getLessonId())
                 .orElseThrow(() -> new ResourceNotFoundException("A kiválasztott lecke nem található."));
 
-        ConnectionChecks.requireVerified(challenger);ConnectionChecks.requireAvailableTarget(opponent);
-        if(challengerId.equals(opponent.getUserId()))throw new BadRequestException("Saját magadat nem hívhatod ki.");
-        if(!lesson.isActive() || !lesson.getTopic().isActive())throw new BadRequestException("A kiválasztott lecke nem elérhető.");
+        ConnectionChecks.requireVerified(challenger);
+        ConnectionChecks.requireAvailableTarget(opponent);
+        if (challengerId.equals(opponent.getUserId())) throw new BadRequestException("Saját magadat nem hívhatod ki.");
+        if (!lesson.isActive() || !lesson.getTopic().isActive())
+            throw new BadRequestException("A kiválasztott lecke nem elérhető.");
         boolean isFriend = friendshipService.getMyFriends(challengerId).stream()
                 .anyMatch(friend -> friend.getFriendId().equals(opponent.getUserId()));
 
@@ -63,8 +66,8 @@ public class ChallengeService {
             throw new BadRequestException("Csak az elfogadott barátaidat hívhatod ki!");
         }
 
-        courseAccess.requireLearning(challenger.getUserId(),lesson.getTopic().getCourse().getCourseId(),true);
-        courseAccess.requireLearning(opponent.getUserId(),lesson.getTopic().getCourse().getCourseId());
+        courseAccess.requireLearning(challenger.getUserId(), lesson.getTopic().getCourse().getCourseId(), true);
+        courseAccess.requireLearning(opponent.getUserId(), lesson.getTopic().getCourse().getCourseId());
         int days = request.getExpiresInDays();
         if (days < 1 || days > 7) {
             throw new BadRequestException("A lejárati időnek 1 és 7 nap között kell lennie.");
@@ -75,12 +78,15 @@ public class ChallengeService {
         challenge.setOpponent(opponent);
         challenge.setLesson(lesson);
 
-        String reqDiff = request.getDifficulty() != null ? request.getDifficulty().trim().toUpperCase(java.util.Locale.ROOT) : "";
+        String reqDiff =
+                request.getDifficulty() != null ? request.getDifficulty().trim().toUpperCase(java.util.Locale.ROOT) :
+                        "";
         String targetDiff = (!reqDiff.isBlank() && !"DYNAMIC".equals(reqDiff))
                 ? reqDiff
                 : userDifficultyCalculator.determineTargetDifficulty(challenger);
-        if(!java.util.Set.of("EASY","MEDIUM","HARD").contains(java.util.Objects.toString(targetDiff,"")) ||
-                lesson.getExercises().stream().noneMatch(e -> e.isActive() && targetDiff.equalsIgnoreCase(e.getDifficulty())))
+        if (!java.util.Set.of("EASY", "MEDIUM", "HARD").contains(java.util.Objects.toString(targetDiff, "")) ||
+                lesson.getExercises().stream()
+                        .noneMatch(e -> e.isActive() && targetDiff.equalsIgnoreCase(e.getDifficulty())))
             throw new BadRequestException("A kiválasztott nehézségen nincs elérhető feladat.");
         challenge.setTargetDifficulty(targetDiff);
 
@@ -100,7 +106,8 @@ public class ChallengeService {
     public List<ChallengeDTO> getActiveChallenges(UUID currentUserId) {
         return challengeRepository.findByChallengerUserIdOrOpponentUserId(currentUserId, currentUserId)
                 .stream()
-                .filter(c -> (c.getStatus() == ChallengeStatus.DRAFT || c.getStatus() == ChallengeStatus.PENDING) && c.getEndTime()!=null && clock.instant().isBefore(c.getEndTime()))
+                .filter(c -> (c.getStatus() == ChallengeStatus.DRAFT || c.getStatus() == ChallengeStatus.PENDING) &&
+                        c.getEndTime() != null && clock.instant().isBefore(c.getEndTime()))
                 .map(challenge -> {
                     boolean iAmChallenger = challenge.getChallenger().getUserId().equals(currentUserId);
 
@@ -130,9 +137,10 @@ public class ChallengeService {
         Challenge challenge = challengeRepository.findLockedById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
 
-        ChallengeRules.requireTurn(challenge,currentUserId,challenge.getLesson().getLessonId(),clock.instant());
+        ChallengeRules.requireTurn(challenge, currentUserId, challenge.getLesson().getLessonId(), clock.instant());
 
-        if (challenge.getStatus() == ChallengeStatus.DRAFT && challenge.getChallenger().getUserId().equals(currentUserId)) {
+        if (challenge.getStatus() == ChallengeStatus.DRAFT &&
+                challenge.getChallenger().getUserId().equals(currentUserId)) {
             log.info("challenge.pending");
             challenge.setStatus(ChallengeStatus.PENDING);
             challengeRepository.save(challenge);
@@ -142,12 +150,15 @@ public class ChallengeService {
             return;
         }
 
-        if (challenge.getStatus() == ChallengeStatus.PENDING && challenge.getOpponent().getUserId().equals(currentUserId)) {
+        if (challenge.getStatus() == ChallengeStatus.PENDING &&
+                challenge.getOpponent().getUserId().equals(currentUserId)) {
             log.info("challenge.evaluating");
 
-            var prior=resultRepository.findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(challengeId,challenge.getChallenger().getUserId());
-            if(prior.size()!=1)throw new com.languageapp.backend.exception.ConflictException("A kihívó korábbi eredménye nem egyértelmű. Hozzatok létre új kihívást; a történet megmarad.");
-            Result challengerResult=prior.getFirst();
+            var prior = resultRepository.findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(
+                    challengeId, challenge.getChallenger().getUserId());
+            if (prior.size() != 1) throw new com.languageapp.backend.exception.ConflictException(
+                    "A kihívó korábbi eredménye nem egyértelmű. Hozzatok létre új kihívást; a történet megmarad.");
+            Result challengerResult = prior.getFirst();
 
             int challengerScore = challengerResult.getScore();
             int challengerTime = challengerResult.getTimeTaken();
@@ -166,7 +177,7 @@ public class ChallengeService {
                 }
             }
 
-            if (!settlement.trySettle(challenge,winner,ChallengeStatus.COMPLETED))
+            if (!settlement.trySettle(challenge, winner, ChallengeStatus.COMPLETED))
                 throw new com.languageapp.backend.exception.ConflictException(
                         "A kihívás jutalma most foglalt. A válaszaid megmaradtak, próbáld újra a beadást.");
         }

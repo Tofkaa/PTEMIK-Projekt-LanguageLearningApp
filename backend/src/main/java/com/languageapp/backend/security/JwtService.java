@@ -10,8 +10,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+
 import javax.crypto.SecretKey;
+
 import jakarta.annotation.PostConstruct;
+
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,7 +45,9 @@ public class JwtService {
 
     private long jwtExpiration;
 
-    /** Validate once at startup; never include the supplied secret in an exception. */
+    /**
+     * Validate once at startup; never include the supplied secret in an exception.
+     */
     @PostConstruct
     void initializeSigningKey() {
         if (configuredExpiration == null || !configuredExpiration.matches("[0-9]+")) {
@@ -57,7 +62,8 @@ public class JwtService {
             throw new IllegalStateException("JWT_ACCESS_TOKEN_TTL_MS must be a positive integer in milliseconds.");
         }
         if (secretKey == null || secretKey.isBlank()) {
-            throw new IllegalStateException("JWT_SECRET is required: provide a Base64-encoded random key of at least 32 bytes.");
+            throw new IllegalStateException(
+                    "JWT_SECRET is required: provide a Base64-encoded random key of at least 32 bytes.");
         }
         byte[] bytes;
         try {
@@ -86,7 +92,9 @@ public class JwtService {
         return generateToken(new HashMap<>(Map.of("sid", sessionId.toString())), userDetails);
     }
 
-    /** Legacy sid-less tokens deliberately cannot authenticate protected APIs. */
+    /**
+     * Legacy sid-less tokens deliberately cannot authenticate protected APIs.
+     */
     public UUID extractSessionId(String token) {
         String sid = extractClaim(token, claims -> claims.get("sid", String.class));
         try {
@@ -173,7 +181,9 @@ public class JwtService {
      * @param token the JWT string
      * @return the expiration {@link Date}
      */
-    public java.time.Instant expiresAt(String token) { return extractExpiration(token).toInstant(); }
+    public java.time.Instant expiresAt(String token) {
+        return extractExpiration(token).toInstant();
+    }
 
     private Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);

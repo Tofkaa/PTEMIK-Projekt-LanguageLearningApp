@@ -49,46 +49,71 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@EnabledIfEnvironmentVariable(named="REWARD_TEST_DATABASE_URL", matches="jdbc:postgresql://[^/]+/languageapp_reward_check_[a-zA-Z0-9_]+")
-@SpringBootTest(properties={"spring.datasource.url=${REWARD_TEST_DATABASE_URL}",
+@EnabledIfEnvironmentVariable(named="REWARD_TEST_DATABASE_URL",
+        matches ="jdbc:postgresql://[^/]+/languageapp_reward_check_[a-zA-Z0-9_]+")
+@SpringBootTest(properties = {"spring.datasource.url=${REWARD_TEST_DATABASE_URL}",
         "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
         "jwt.secret=UmV3YXJkIHN5c3RlbSBpbnRlZ3JhdGlvbiB0ZXN0IGtleSBmb3IgZGV2ZWxvcG1lbnQgb25seQ=="})
 class RewardPersistenceTest {
     private static final UUID FRAME = UUID.fromString("16000000-0000-4000-8000-000000000001");
     private static final UUID BACKGROUND = UUID.fromString("16000000-0000-4000-8000-000000000004");
     private static final UUID BIOGRAPHY = UUID.fromString("16000000-0000-4000-8000-000000000009");
-    @Autowired EntityManager em;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired PlatformTransactionManager transactions;
-    @Autowired UserRepository users;
-    @Autowired LessonRepository lessons;
-    @Autowired ProgressRepository progress;
-    @Autowired LearningRewards learning;
-    @Autowired AchievementService achievementService;
-    @Autowired RewardLedger ledger;
-    @Autowired RewardShop shop;
-    @Autowired AuditReadService auditRead;
-    @Autowired RewardCatalogAdmin admin;
-    @Autowired OtherProfileService profiles;
-    @Autowired WebApplicationContext context;
-    @Autowired RefreshTokenService sessions;
-    @Autowired JwtService jwt;
-    @MockitoBean DataSeeder seeder;
-    @MockitoBean EmailService mail;
-    @MockitoBean SseService sse;
-    @MockitoBean ImageStorageService images;
-    @MockitoBean AssignmentExpiryScheduler expiry;
-    @MockitoBean ChallengeScheduler scheduler;
+    @Autowired
+    EntityManager em;
+    @Autowired
+    JdbcTemplate jdbc;
+    @Autowired
+    PlatformTransactionManager transactions;
+    @Autowired
+    UserRepository users;
+    @Autowired
+    LessonRepository lessons;
+    @Autowired
+    ProgressRepository progress;
+    @Autowired
+    LearningRewards learning;
+    @Autowired
+    AchievementService achievementService;
+    @Autowired
+    RewardLedger ledger;
+    @Autowired
+    RewardShop shop;
+    @Autowired
+    AuditReadService auditRead;
+    @Autowired
+    RewardCatalogAdmin admin;
+    @Autowired
+    OtherProfileService profiles;
+    @Autowired
+    WebApplicationContext context;
+    @Autowired
+    RefreshTokenService sessions;
+    @Autowired
+    JwtService jwt;
+    @MockitoBean
+    DataSeeder seeder;
+    @MockitoBean
+    EmailService mail;
+    @MockitoBean
+    SseService sse;
+    @MockitoBean
+    ImageStorageService images;
+    @MockitoBean
+    AssignmentExpiryScheduler expiry;
+    @MockitoBean
+    ChallengeScheduler scheduler;
     private TransactionTemplate tx;
     private Instant now;
 
-    @BeforeEach void setup() {
+    @BeforeEach
+    void setup() {
         tx = new TransactionTemplate(transactions);
         now = jdbc.queryForObject("select activated_at from reward_economy", OffsetDateTime.class)
                 .toInstant().plus(2, ChronoUnit.DAYS);
     }
 
-    @Test void sharedDailyRepeatAndMilestonesUseBudapestCalendarDays() {
+    @Test
+    void sharedDailyRepeatAndMilestonesUseBudapestCalendarDays() {
         var f = fixture(1);
         var budapest = ZoneId.of("Europe/Budapest");
         Instant second = now.atZone(budapest).toLocalDate().plusDays(1).atStartOfDay(budapest).toInstant();
@@ -98,7 +123,7 @@ class RewardPersistenceTest {
         assertEquals(LocalDate.of(2027, 3, 29), LearningRewards.day(Instant.parse("2027-03-28T22:00:00Z")));
         assertEquals(LocalDate.of(2027, 10, 31), LearningRewards.day(Instant.parse("2027-10-31T22:59:59Z")));
         assertEquals(LocalDate.of(2027, 11, 1), LearningRewards.day(Instant.parse("2027-10-31T23:00:00Z")));
-        var cards = cards(f, Map.of("alma","apple","körte","pear","szilva","plum"), 1);
+        var cards = cards(f, Map.of("alma", "apple", "körte", "pear", "szilva", "plum"), 1);
         review(f, first, Set.of(cards.get("apple"), cards.get("pear")));
         assertEquals(0, balance(f));
         review(f, first, Set.of(cards.get("apple"), cards.get("plum")));
@@ -112,7 +137,8 @@ class RewardPersistenceTest {
         assertEquals(445, balance(f));
     }
 
-    @Test void masteryUsesChallengeLevelsButCourseRequiresIndependentPasses() {
+    @Test
+    void masteryUsesChallengeLevelsButCourseRequiresIndependentPasses() {
         var f = fixture(2);
         setMastery(f, 0);
         assertEquals(0, balance(f)); // Existing challenge progress alone posts nothing.
@@ -124,7 +150,8 @@ class RewardPersistenceTest {
         assertEquals(70, balance(f));
     }
 
-    @Test void historicalMasteryAndLessonsDoNotPayButNewMilestonesCan() {
+    @Test
+    void historicalMasteryAndLessonsDoNotPayButNewMilestonesCan() {
         var f = fixture(10);
         setMastery(f, 0);
         jdbc.update("insert into reward_previous_mastery values (?, ?)", f.userId(), f.lessons().getFirst());
@@ -139,9 +166,10 @@ class RewardPersistenceTest {
         assertEquals(75, balance(f));
     }
 
-    @Test void vocabularyIdentityPersistsAcrossDuplicateReviewsAndRecreatedCards() {
+    @Test
+    void vocabularyIdentityPersistsAcrossDuplicateReviewsAndRecreatedCards() {
         var f = fixture(1);
-        var words = cards(f, Map.of("alma","apple","körte","pear","szilva","plum","dinnye","melon"), 6);
+        var words = cards(f, Map.of("alma", "apple", "körte", "pear", "szilva", "plum", "dinnye", "melon"), 6);
         for (int i = 0; i < 24; i++) {
             jdbc.update("insert into reward_mastered_words values (?, 'en', ?)", f.userId(), "prior-" + i);
         }
@@ -156,59 +184,83 @@ class RewardPersistenceTest {
         UUID personal = card(f, "melon", "saját", true, 6);
         review(f, now.plus(1, ChronoUnit.DAYS), Set.of(unrelated, personal));
         assertEquals(25, balance(f));
-        assertEquals(27L, jdbc.queryForObject("select count(*) from reward_mastered_words where user_id = ?", Long.class, f.userId()));
+        assertEquals(27L,
+                jdbc.queryForObject("select count(*) from reward_mastered_words where user_id = ?", Long.class,
+                        f.userId()));
     }
 
-    @Test void concurrentPurchasesCannotDoubleSpendAndRollbackLeavesNoPartialPurchase() throws Exception {
+    @Test
+    void concurrentPurchasesCannotDoubleSpendAndRollbackLeavesNoPartialPurchase() throws Exception {
         var f = fixture(1);
         grant(f, 50);
         var launch = new CyclicBarrier(2);
         try (var pool = Executors.newFixedThreadPool(2)) {
-            var frame = pool.submit(() -> { launch.await(10, TimeUnit.SECONDS); return shop.purchase(f.email(), FRAME, new Purchase(BigDecimal.valueOf(30))); });
-            var background = pool.submit(() -> { launch.await(10, TimeUnit.SECONDS); return shop.purchase(f.email(), BACKGROUND, new Purchase(BigDecimal.valueOf(35))); });
+            var frame = pool.submit(() -> {
+                launch.await(10, TimeUnit.SECONDS);
+                return shop.purchase(f.email(), FRAME, new Purchase(BigDecimal.valueOf(30)));
+            });
+            var background = pool.submit(() -> {
+                launch.await(10, TimeUnit.SECONDS);
+                return shop.purchase(f.email(), BACKGROUND, new Purchase(BigDecimal.valueOf(35)));
+            });
             assertEquals(Set.of(PurchaseStatus.PURCHASED, PurchaseStatus.INSUFFICIENT_BALANCE),
                     Set.of(frame.get(15, TimeUnit.SECONDS).status(), background.get(15, TimeUnit.SECONDS).status()));
         }
-        var owned = shop.shop(f.email()).items().stream().filter(ShopItem::owned).map(ShopItem::item).findFirst().orElseThrow();
+        var owned = shop.shop(f.email()).items().stream().filter(ShopItem::owned).map(ShopItem::item).findFirst()
+                .orElseThrow();
         var before = balance(f);
-        assertEquals(PurchaseStatus.ALREADY_OWNED, shop.purchase(f.email(), owned.id(), new Purchase(BigDecimal.valueOf(owned.price()))).status());
+        assertEquals(PurchaseStatus.ALREADY_OWNED,
+                shop.purchase(f.email(), owned.id(), new Purchase(BigDecimal.valueOf(owned.price()))).status());
         assertEquals(before, balance(f));
         assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(status -> {
             grant(f, 100);
-            assertEquals(PurchaseStatus.PURCHASED, shop.purchase(f.email(), BIOGRAPHY, new Purchase(BigDecimal.valueOf(60))).status());
+            assertEquals(PurchaseStatus.PURCHASED,
+                    shop.purchase(f.email(), BIOGRAPHY, new Purchase(BigDecimal.valueOf(60))).status());
             throw new IllegalStateException("Rollback test");
         }));
         assertEquals(before, balance(f));
         assertNull(shop.shop(f.email()).biography());
     }
 
-    @Test void adminEditsAuditStalePriceAndSuspendedOwnership() {
+    @Test
+    void adminEditsAuditStalePriceAndSuspendedOwnership() {
         var f = fixture(1);
         var operator = fixture(1, Role.ADMIN);
         grant(f, 100);
         var visual = new Appearance("#112233", "#ffeedd", Pattern.STARS);
-        var details = new RewardCatalogAdmin.Details(Kind.FRAME, "Csillagok", "Részletek", BigDecimal.valueOf(40), visual, 0);
+        var details = new RewardCatalogAdmin.Details(Kind.FRAME, "Csillagok", "Részletek", BigDecimal.valueOf(40),
+                visual, 0);
         assertThrows(ForbiddenException.class, () -> admin.create(f.email(), details));
         var created = admin.create(operator.email(), details);
         var invalid = new RewardCatalogAdmin.Details(Kind.FRAME, "Hiba", "", BigDecimal.valueOf(40),
                 new Appearance("url(invalid)", "#ffeedd", Pattern.STARS), 0);
         assertThrows(BadRequestException.class, () -> admin.create(operator.email(), invalid));
         var updated = admin.update(operator.email(), created.id(),
-                new RewardCatalogAdmin.Details(Kind.FRAME, "Új név", "Részletek", BigDecimal.valueOf(45), visual, created.revision()));
-        assertEquals(PurchaseStatus.PRICE_CHANGED, shop.purchase(f.email(), created.id(), new Purchase(BigDecimal.valueOf(40))).status());
+                new RewardCatalogAdmin.Details(Kind.FRAME, "Új név", "Részletek", BigDecimal.valueOf(45), visual,
+                        created.revision()));
+        assertEquals(PurchaseStatus.PRICE_CHANGED,
+                shop.purchase(f.email(), created.id(), new Purchase(BigDecimal.valueOf(40))).status());
         assertEquals(100, balance(f));
-        assertEquals(PurchaseStatus.PURCHASED, shop.purchase(f.email(), created.id(), new Purchase(BigDecimal.valueOf(45))).status());
-        var suspended = admin.availability(operator.email(), created.id(), new RewardCatalogAdmin.Availability(false, updated.revision()));
-        assertEquals(PurchaseStatus.UNAVAILABLE, shop.purchase(operator.email(), created.id(), new Purchase(BigDecimal.valueOf(45))).status());
+        assertEquals(PurchaseStatus.PURCHASED,
+                shop.purchase(f.email(), created.id(), new Purchase(BigDecimal.valueOf(45))).status());
+        var suspended = admin.availability(operator.email(), created.id(),
+                new RewardCatalogAdmin.Availability(false, updated.revision()));
+        assertEquals(PurchaseStatus.UNAVAILABLE,
+                shop.purchase(operator.email(), created.id(), new Purchase(BigDecimal.valueOf(45))).status());
         shop.equip(f.email(), new Equipment(Kind.FRAME, created.id()));
         assertEquals(visual, shop.frames(operator.email(), Set.of(f.userId())).get(f.userId()));
-        var restored = admin.availability(operator.email(), created.id(), new RewardCatalogAdmin.Availability(true, suspended.revision()));
+        var restored = admin.availability(operator.email(), created.id(),
+                new RewardCatalogAdmin.Availability(true, suspended.revision()));
         assertEquals(created.id(), restored.id());
-        assertEquals(List.of("REWARD_ITEM_CREATED", "REWARD_ITEM_UPDATED", "REWARD_ITEM_SUSPENDED", "REWARD_ITEM_RESTORED"),
-                jdbc.queryForList("select action from audit_events where actor_id = ? and object_id = ? order by event_number",
+        assertEquals(
+                List.of("REWARD_ITEM_CREATED", "REWARD_ITEM_UPDATED", "REWARD_ITEM_SUSPENDED", "REWARD_ITEM_RESTORED"),
+                jdbc.queryForList(
+                        "select action from audit_events where actor_id = ? and object_id = ? order by event_number",
                         String.class, operator.userId(), created.id()));
-        assertEquals(4, auditRead.events(Map.of("objectType", "reward_", "objectId", created.id().toString())).items().size());
-        assertEquals(1, auditRead.events(Map.of("action", "_suspended", "objectId", created.id().toString())).items().size());
+        assertEquals(4,
+                auditRead.events(Map.of("objectType", "reward_", "objectId", created.id().toString())).items().size());
+        assertEquals(1,
+                auditRead.events(Map.of("action", "_suspended", "objectId", created.id().toString())).items().size());
         assertEquals(4, jdbc.queryForObject("select count(*) from admin_logs where details like ?", Integer.class,
                 "%" + created.id() + "%"));
         assertEquals("40→45", jdbc.queryForObject("""
@@ -217,16 +269,19 @@ class RewardPersistenceTest {
                 """, String.class, created.id()));
     }
 
-    @Test void biographyIsOwnerOnlyUntilAuthorizedVisibilityAndUsesPlainText() {
+    @Test
+    void biographyIsOwnerOnlyUntilAuthorizedVisibilityAndUsesPlainText() {
         var f = fixture(1);
         var viewer = fixture(1);
         var text = "<script>alert(1)</script> https://example.test";
-        assertThrows(ForbiddenException.class, () -> shop.updateBiography(f.email(), new Biography("Hello", Visibility.PROFILE)));
+        assertThrows(ForbiddenException.class,
+                () -> shop.updateBiography(f.email(), new Biography("Hello", Visibility.PROFILE)));
         assertThrows(ForbiddenException.class, () -> shop.equip(f.email(), new Equipment(Kind.FRAME, FRAME)));
         grant(f, 100);
         shop.purchase(f.email(), BIOGRAPHY, new Purchase(BigDecimal.valueOf(60)));
         assertEquals(Visibility.HIDDEN, shop.shop(f.email()).biography().visibility());
-        assertThrows(BadRequestException.class, () -> shop.updateBiography(f.email(), new Biography("x".repeat(161), Visibility.PROFILE)));
+        assertThrows(BadRequestException.class,
+                () -> shop.updateBiography(f.email(), new Biography("x".repeat(161), Visibility.PROFILE)));
         shop.updateBiography(f.email(), new Biography(text, Visibility.HIDDEN));
         assertEquals(text, shop.ownPresentation(f.email()).biographySettings().text());
         assertNull(profiles.profile(viewer.email(), f.userId()).cosmetics().biography());
@@ -238,7 +293,8 @@ class RewardPersistenceTest {
         assertEquals(0, shop.shop(viewer.email()).balance());
     }
 
-    @Test void httpRejectsUnauthorizedAccessAndFractionalPrices() throws Exception {
+    @Test
+    void httpRejectsUnauthorizedAccessAndFractionalPrices() throws Exception {
         var f = fixture(1);
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var session = sessions.createSession(f.userId());
@@ -254,7 +310,8 @@ class RewardPersistenceTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.balance").value(0));
     }
 
-    @Test void newlyEarnedAchievementsCreditOnceAndHistoricalAwardsRemainZero() {
+    @Test
+    void newlyEarnedAchievementsCreditOnceAndHistoricalAwardsRemainZero() {
         var f = fixture(1);
         var achievementIds = tx.execute(status -> {
             var historical = new Achievement();
@@ -405,5 +462,6 @@ class RewardPersistenceTest {
         });
     }
 
-    private record Fixture(UUID userId, String email, UUID courseId, List<UUID> lessons) { }
+    private record Fixture(UUID userId, String email, UUID courseId, List<UUID> lessons) {
+    }
 }

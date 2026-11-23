@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
+
 import java.util.*;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,19 +24,27 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EvaluationServiceTest {
-    @org.mockito.Mock LearningRewards learningRewards;
+    @org.mockito.Mock
+    LearningRewards learningRewards;
 
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
-    @Test void audioTranscriptIsReleasedOnlyAfterDefinitiveFeedback() {
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
+
+    @Test
+    void audioTranscriptIsReleasedOnlyAfterDefinitiveFeedback() {
         testExercise.setAudioUrl("/media/audio/test.mp3");
-        testExercise.setContent(Map.of("question","Hallgasd meg!","audioTranscript","apple"));
-        testExercise.setCorrectAnswer(Map.of("answer","apple"));
+        testExercise.setContent(Map.of("question", "Hallgasd meg!", "audioTranscript", "apple"));
+        testExercise.setCorrectAnswer(Map.of("answer", "apple"));
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
-        assertEquals("apple",evaluationService.checkSingleExercise(testExercise.getExerciseId(),"apple").getAudioTranscript());
-        assertNull(evaluationService.checkSingleExercise(testExercise.getExerciseId(),"appl").getAudioTranscript());
-        assertEquals("apple",evaluationService.checkSingleExercise(testExercise.getExerciseId(),"completely wrong").getAudioTranscript());
+        assertEquals("apple",
+                evaluationService.checkSingleExercise(testExercise.getExerciseId(), "apple").getAudioTranscript());
+        assertNull(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "appl").getAudioTranscript());
+        assertEquals("apple", evaluationService.checkSingleExercise(testExercise.getExerciseId(), "completely wrong")
+                .getAudioTranscript());
     }
-    @Test void imageSelectionUsesTheSelectedCardIdWithoutTypoTolerance() {
+
+    @Test
+    void imageSelectionUsesTheSelectedCardIdWithoutTypoTolerance() {
         testExercise.setType("IMAGE_SELECT");
         testExercise.setCorrectAnswer(Map.of("answer", "2"));
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
@@ -43,74 +52,117 @@ class EvaluationServiceTest {
         var incorrect = evaluationService.checkSingleExercise(testExercise.getExerciseId(), "3");
         assertFalse(incorrect.isCorrect());
         assertFalse(incorrect.isAlmostCorrect());
-        var answer = new ExerciseSubmission(); answer.setExerciseId(testExercise.getExerciseId()); answer.setAnswer("3");
-        var request = new LessonSubmitRequest(); request.setAnswers(List.of(answer));
-        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+        var answer = new ExerciseSubmission();
+        answer.setExerciseId(testExercise.getExerciseId());
+        answer.setAnswer("3");
+        var request = new LessonSubmitRequest();
+        request.setAnswers(List.of(answer));
+        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>())
+                .getCorrectCount());
         answer.setAnswer("2 ");
-        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+        assertEquals(0, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>())
+                .getCorrectCount());
     }
-    @Test void authorApprovedTranslationAlternativesScoreCorrectly() {
+
+    @Test
+    void authorApprovedTranslationAlternativesScoreCorrectly() {
         testExercise.setType("TRANSLATION");
         testExercise.setCorrectAnswer(Map.of("answer", "apple", "acceptedAnswers", List.of("an apple")));
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
         assertTrue(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "An apple!").isCorrect());
         assertFalse(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "a pear").isCorrect());
-        var answer = new ExerciseSubmission(); answer.setExerciseId(testExercise.getExerciseId()); answer.setAnswer("An apple!");
-        var request = new LessonSubmitRequest(); request.setAnswers(List.of(answer));
-        assertEquals(1, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>()).getCorrectCount());
+        var answer = new ExerciseSubmission();
+        answer.setExerciseId(testExercise.getExerciseId());
+        answer.setAnswer("An apple!");
+        var request = new LessonSubmitRequest();
+        request.setAnswers(List.of(answer));
+        assertEquals(1, evaluationService.calculateEvaluationDetails(List.of(testExercise), request, new ArrayList<>())
+                .getCorrectCount());
     }
 
-    @Test void missingOrMalformedSolutionsCannotBeReportedAsCorrectOrGrantXp() {
+    @Test
+    void missingOrMalformedSolutionsCannotBeReportedAsCorrectOrGrantXp() {
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
-        var submission=new ExerciseSubmission();submission.setExerciseId(testExercise.getExerciseId());submission.setAnswer("");
-        var request=new LessonSubmitRequest();request.setAnswers(List.of(submission));
-        for(var value:List.of(java.util.Map.<String,Object>of(),java.util.Map.<String,Object>of("answer",42),
-                java.util.Map.<String,Object>of("answer",""),java.util.Map.<String,Object>of("answer","..."))) {
+        var submission = new ExerciseSubmission();
+        submission.setExerciseId(testExercise.getExerciseId());
+        submission.setAnswer("");
+        var request = new LessonSubmitRequest();
+        request.setAnswers(List.of(submission));
+        for (var value : List.of(java.util.Map.<String, Object>of(), java.util.Map.<String, Object>of("answer", 42),
+                java.util.Map.<String, Object>of("answer", ""), java.util.Map.<String, Object>of("answer", "..."))) {
             testExercise.setCorrectAnswer(value);
-            assertThrows(com.languageapp.backend.exception.ConflictException.class,()->evaluationService.checkSingleExercise(testExercise.getExerciseId(),""));
-            assertThrows(com.languageapp.backend.exception.ConflictException.class,()->evaluationService.calculateEvaluationDetails(List.of(testExercise),request,new ArrayList<>()));
+            assertThrows(com.languageapp.backend.exception.ConflictException.class,
+                    () -> evaluationService.checkSingleExercise(testExercise.getExerciseId(), ""));
+            assertThrows(com.languageapp.backend.exception.ConflictException.class,
+                    () -> evaluationService.calculateEvaluationDetails(List.of(testExercise), request,
+                            new ArrayList<>()));
         }
         testExercise.setCorrectAnswer(null);
-        assertThrows(com.languageapp.backend.exception.ConflictException.class,()->evaluationService.checkSingleExercise(testExercise.getExerciseId(),""));
-        verifyNoInteractions(resultRepository,progressRepository);
+        assertThrows(com.languageapp.backend.exception.ConflictException.class,
+                () -> evaluationService.checkSingleExercise(testExercise.getExerciseId(), ""));
+        verifyNoInteractions(resultRepository, progressRepository);
     }
-    @Test void theGermanWordNullIsARealAnswerAndDoesNotMatchEmptyInput() {
-        testExercise.setCorrectAnswer(Map.of("answer","null"));
+
+    @Test
+    void theGermanWordNullIsARealAnswerAndDoesNotMatchEmptyInput() {
+        testExercise.setCorrectAnswer(Map.of("answer", "null"));
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
-        assertFalse(evaluationService.checkSingleExercise(testExercise.getExerciseId(),"").isCorrect());
-        assertTrue(evaluationService.checkSingleExercise(testExercise.getExerciseId(),"null").isCorrect());
+        assertFalse(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "").isCorrect());
+        assertTrue(evaluationService.checkSingleExercise(testExercise.getExerciseId(), "null").isCorrect());
     }
-    @Test void rejectsOversizedImmediateInputBeforeQueryingTheExercise() {
+
+    @Test
+    void rejectsOversizedImmediateInputBeforeQueryingTheExercise() {
         assertThrows(com.languageapp.backend.exception.BadRequestException.class,
-                () -> evaluationService.checkSingleExercise(UUID.randomUUID(),"x".repeat(10_001)));
+                () -> evaluationService.checkSingleExercise(UUID.randomUUID(), "x".repeat(10_001)));
         verifyNoInteractions(exerciseRepository);
     }
-    @Test void rejectsStructuredAnswersBeforeLockingOrUpdatingTheUser() {
-        var answer = new ExerciseSubmission(); answer.setExerciseId(UUID.randomUUID());answer.setAnswer(Map.of("nested",List.of("not text")));
-        var request = new LessonSubmitRequest();request.setAnswers(List.of(answer));
+
+    @Test
+    void rejectsStructuredAnswersBeforeLockingOrUpdatingTheUser() {
+        var answer = new ExerciseSubmission();
+        answer.setExerciseId(UUID.randomUUID());
+        answer.setAnswer(Map.of("nested", List.of("not text")));
+        var request = new LessonSubmitRequest();
+        request.setAnswers(List.of(answer));
         assertThrows(com.languageapp.backend.exception.BadRequestException.class,
-                () -> evaluationService.evaluateLesson(UUID.randomUUID(),UUID.randomUUID(),null,request));
-        verifyNoInteractions(userRepository,resultRepository,progressRepository);
+                () -> evaluationService.evaluateLesson(UUID.randomUUID(), UUID.randomUUID(), null, request));
+        verifyNoInteractions(userRepository, resultRepository, progressRepository);
     }
-    @Test void rejectsOversizedStoredSolutionWithoutExpensiveComparison() {
-        testExercise.setCorrectAnswer(Map.of("answer","x".repeat(10_001)));
+
+    @Test
+    void rejectsOversizedStoredSolutionWithoutExpensiveComparison() {
+        testExercise.setCorrectAnswer(Map.of("answer", "x".repeat(10_001)));
         when(exerciseRepository.findById(testExercise.getExerciseId())).thenReturn(Optional.of(testExercise));
         assertThrows(com.languageapp.backend.exception.ConflictException.class,
-                () -> evaluationService.checkSingleExercise(testExercise.getExerciseId(),"small answer"));
+                () -> evaluationService.checkSingleExercise(testExercise.getExerciseId(), "small answer"));
     }
-    @Spy private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
-    @Mock private UserRepository userRepository;
-    @Mock private LessonRepository lessonRepository;
-    @Mock private ResultRepository resultRepository;
-    @Mock private ProgressRepository progressRepository;
-    @Mock private UserDifficultyCalculator userDifficultyCalculator;
-    @Mock private ExerciseRepository exerciseRepository;
-    @Mock private AchievementService achievementService;
-    @Mock private ChallengeRepository challengeRepository;
-    @Mock private ChallengeService challengeService;
-    @Mock private AssignmentSessionRepository sessionRepository;
-    @Mock private StreakService streakService;
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
+
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private LessonRepository lessonRepository;
+    @Mock
+    private ResultRepository resultRepository;
+    @Mock
+    private ProgressRepository progressRepository;
+    @Mock
+    private UserDifficultyCalculator userDifficultyCalculator;
+    @Mock
+    private ExerciseRepository exerciseRepository;
+    @Mock
+    private AchievementService achievementService;
+    @Mock
+    private ChallengeRepository challengeRepository;
+    @Mock
+    private ChallengeService challengeService;
+    @Mock
+    private AssignmentSessionRepository sessionRepository;
+    @Mock
+    private StreakService streakService;
 
     @InjectMocks
     private EvaluationService evaluationService;
@@ -186,7 +238,8 @@ class EvaluationServiceTest {
         List<MistakeDTO> mistakes = new ArrayList<>();
 
         // Act
-        EvaluationService.EvaluationDetails details = evaluationService.calculateEvaluationDetails(List.of(testExercise), request, mistakes);
+        EvaluationService.EvaluationDetails details = evaluationService.calculateEvaluationDetails(
+                List.of(testExercise), request, mistakes);
 
         // Assert
         assertEquals(1, details.getCorrectCount(), "1 helyes válasz kell legyen.");
@@ -216,7 +269,8 @@ class EvaluationServiceTest {
         List<MistakeDTO> mistakes = new ArrayList<>();
 
         // Act
-        EvaluationService.EvaluationDetails details = evaluationService.calculateEvaluationDetails(List.of(testExercise), request, mistakes);
+        EvaluationService.EvaluationDetails details = evaluationService.calculateEvaluationDetails(
+                List.of(testExercise), request, mistakes);
 
         // Assert
         assertEquals(1, details.getCorrectCount(), "A feladat végül sikeres lett a javítás miatt.");

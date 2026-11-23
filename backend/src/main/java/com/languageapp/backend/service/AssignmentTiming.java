@@ -12,6 +12,7 @@ import com.languageapp.backend.repository.AssignmentAccommodationRepository;
 import com.languageapp.backend.repository.AssignmentSessionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -35,26 +36,33 @@ class AssignmentTiming {
     private final Clock clock;
 
     AssignmentAccommodationResponse accommodationResponse(ClassroomAssignment a, User user) {
-        var ac = accommodationRepository.findByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(), user.getUserId());
-        boolean ongoing = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(), user.getUserId())
+        var ac = accommodationRepository.findByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(),
+                user.getUserId());
+        boolean ongoing = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(),
+                        user.getUserId())
                 .stream().anyMatch(s -> s.getFinishedAt() == null);
         return new AssignmentAccommodationResponse(user.getUserId(), user.getName(), user.getEmail(),
-                ac.map(AssignmentAccommodation::getExtraMinutes).orElse(0), ac.map(AssignmentAccommodation::isUnlimited).orElse(false),
-                ac.map(AssignmentAccommodation::getAvailableUntilOverride).orElse(null), configuredMinutes(a, user.getUserId()),
+                ac.map(AssignmentAccommodation::getExtraMinutes).orElse(0),
+                ac.map(AssignmentAccommodation::isUnlimited).orElse(false),
+                ac.map(AssignmentAccommodation::getAvailableUntilOverride).orElse(null),
+                configuredMinutes(a, user.getUserId()),
                 configuredDeadline(a, user.getUserId()), ongoing);
     }
 
     Integer configuredMinutes(ClassroomAssignment a, UUID userId) {
         var ac = accommodationRepository.findByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(), userId);
-        return effectiveMinutes(a, ac.map(AssignmentAccommodation::getExtraMinutes).orElse(0), ac.map(AssignmentAccommodation::isUnlimited).orElse(false));
+        return effectiveMinutes(a, ac.map(AssignmentAccommodation::getExtraMinutes).orElse(0),
+                ac.map(AssignmentAccommodation::isUnlimited).orElse(false));
     }
 
     void validateAccommodation(ClassroomAssignment a, AssignmentAccommodationRequest request) {
-        if (request.getExtraMinutes() == null || request.getExtraMinutes() < 0 || (request.isUnlimited() && request.getExtraMinutes() != 0)) {
+        if (request.getExtraMinutes() == null || request.getExtraMinutes() < 0 ||
+                (request.isUnlimited() && request.getExtraMinutes() != 0)) {
             throw new BadRequestException("Érvénytelen többletidő.");
         }
         effectiveMinutes(a, request.getExtraMinutes(), request.isUnlimited());
-        Instant until = request.getAvailableUntilOverride() != null ? request.getAvailableUntilOverride() : a.getAvailableUntil();
+        Instant until = request.getAvailableUntilOverride() != null ? request.getAvailableUntilOverride() :
+                a.getAvailableUntil();
         if (until != null && a.getAvailableFrom() != null && !until.isAfter(a.getAvailableFrom())) {
             throw new BadRequestException("Az egyéni határidőnek a kezdés után kell lennie.");
         }
@@ -65,7 +73,9 @@ class AssignmentTiming {
                 .map(AssignmentAccommodation::getAvailableUntilOverride).orElse(a.getAvailableUntil());
     }
 
-    Integer positiveLimit(Integer minutes) { return minutes != null && minutes > 0 ? minutes : null; }
+    Integer positiveLimit(Integer minutes) {
+        return minutes != null && minutes > 0 ? minutes : null;
+    }
 
     Integer effectiveMinutes(ClassroomAssignment a, int extra, boolean unlimited) {
         Integer base = positiveLimit(a.getTimeLimitMinutes());
@@ -75,9 +85,13 @@ class AssignmentTiming {
         return (int) total;
     }
 
-    boolean shorter(Integer oldValue, Integer newValue) { return newValue != null && (oldValue == null || newValue < oldValue); }
+    boolean shorter(Integer oldValue, Integer newValue) {
+        return newValue != null && (oldValue == null || newValue < oldValue);
+    }
 
-    boolean earlier(Instant oldValue, Instant newValue) { return newValue != null && (oldValue == null || newValue.isBefore(oldValue)); }
+    boolean earlier(Instant oldValue, Instant newValue) {
+        return newValue != null && (oldValue == null || newValue.isBefore(oldValue));
+    }
 
     void initializeTiming(AssignmentSession s) {
         if (s.isTimingInitialized()) return;
@@ -92,8 +106,10 @@ class AssignmentTiming {
 
     AssignmentTimingResponse timingResponse(AssignmentSession s, boolean includeStreakAward) {
         // Legacy attempts use the original common settings, never a subsequently granted accommodation.
-        Integer minutes = s.isTimingInitialized() ? s.getEffectiveTimeLimitMinutes() : positiveLimit(s.getAssignment().getTimeLimitMinutes());
-        Instant until = s.isTimingInitialized() ? s.getEffectiveAvailableUntil() : s.getAssignment().getAvailableUntil();
+        Integer minutes = s.isTimingInitialized() ? s.getEffectiveTimeLimitMinutes() :
+                positiveLimit(s.getAssignment().getTimeLimitMinutes());
+        Instant until =
+                s.isTimingInitialized() ? s.getEffectiveAvailableUntil() : s.getAssignment().getAvailableUntil();
         Instant deadline = minutes == null ? until : s.getStartedAt().plus(minutes, ChronoUnit.MINUTES);
         if (until != null && (deadline == null || until.isBefore(deadline))) deadline = until;
         return new AssignmentTimingResponse(s.getSessionId(), s.getStartedAt(), minutes, until, deadline,

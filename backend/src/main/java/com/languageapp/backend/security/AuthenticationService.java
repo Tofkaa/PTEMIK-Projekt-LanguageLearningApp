@@ -22,6 +22,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Map;
 import java.util.UUID;
 import java.time.Clock;
@@ -50,10 +51,17 @@ public class AuthenticationService {
     private final AuditTrail auditTrail;
 
     public record AuthResult(AuthResponse responseDto, String refreshToken) {
-        @Override public String toString() { return "AuthResult[redacted]"; }
+        @Override
+        public String toString() {
+            return "AuthResult[redacted]";
+        }
     }
+
     public record TotpLogin(AuthResult result, boolean rememberSession, String deviceToken) {
-        @Override public String toString() { return "TotpLogin[redacted]"; }
+        @Override
+        public String toString() {
+            return "TotpLogin[redacted]";
+        }
     }
 
     @Transactional
@@ -79,7 +87,8 @@ public class AuthenticationService {
 
         if (request.getPreferredDifficulty() != null && !request.getPreferredDifficulty().isBlank()) {
             try {
-                user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.valueOf(request.getPreferredDifficulty().toUpperCase()));
+                user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.valueOf(
+                        request.getPreferredDifficulty().toUpperCase()));
             } catch (IllegalArgumentException e) {
                 user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.DYNAMIC);
             }
@@ -95,7 +104,7 @@ public class AuthenticationService {
         }
 
         user.setFriendCode(IdentityKeys.friendCode(userRepository));
-        user.setUserTag(IdentityKeys.tag(userRepository,user.getName()));
+        user.setUserTag(IdentityKeys.tag(userRepository, user.getName()));
 
         Course defaultCourse = com.languageapp.backend.service.CourseSelection.selectable(
                 courseRepository, request.getCourseId(), request.getCourseCode());
@@ -103,7 +112,7 @@ public class AuthenticationService {
 
         userRepository.save(user);
         userRepository.flush();
-        courseAccess.requireLearning(user.getUserId(),defaultCourse.getCourseId(),true);
+        courseAccess.requireLearning(user.getUserId(), defaultCourse.getCourseId(), true);
         log.info("auth.registration.saved");
 
         String tokenStr = UUID.randomUUID().toString();
@@ -190,23 +199,24 @@ public class AuthenticationService {
 
         userRepository.findByEmailForAuthentication(IdentityKeys.email(email))
                 .filter(user -> user.isActive() && user.getRole() != Role.DELETED).ifPresent(user -> {
-            // Delete previous tokens
-            passwordResetTokenRepository.deleteByUser_UserId(user.getUserId());
+                    // Delete previous tokens
+                    passwordResetTokenRepository.deleteByUser_UserId(user.getUserId());
 
-            // New token with 1 hour lifetime
-            String tokenStr = UUID.randomUUID().toString();
-            com.languageapp.backend.entity.PasswordResetToken resetToken = new com.languageapp.backend.entity.PasswordResetToken();
-            resetToken.setToken(tokenStr);
-            resetToken.setUser(user);
-            resetToken.setExpiryDate(clock.instant().plus(1, ChronoUnit.HOURS));
+                    // New token with 1 hour lifetime
+                    String tokenStr = UUID.randomUUID().toString();
+                    com.languageapp.backend.entity.PasswordResetToken resetToken =
+                            new com.languageapp.backend.entity.PasswordResetToken();
+                    resetToken.setToken(tokenStr);
+                    resetToken.setUser(user);
+                    resetToken.setExpiryDate(clock.instant().plus(1, ChronoUnit.HOURS));
 
-            passwordResetTokenRepository.save(resetToken);
+                    passwordResetTokenRepository.save(resetToken);
 
-            // Queue the encrypted intent inside this transaction; SMTP only sees committed rows.
-            String recipient = user.getEmail();
-            emailService.sendPasswordResetEmail(recipient, tokenStr);
-            log.info("auth.reset.queued");
-        });
+                    // Queue the encrypted intent inside this transaction; SMTP only sees committed rows.
+                    String recipient = user.getEmail();
+                    emailService.sendPasswordResetEmail(recipient, tokenStr);
+                    log.info("auth.reset.queued");
+                });
 
         // No exception, if the email does not exist
     }
@@ -269,7 +279,8 @@ public class AuthenticationService {
         );
 
         // Unknown accounts still go through the DAO provider's password-timing protection.
-        if (user == null) throw new org.springframework.security.authentication.BadCredentialsException("Invalid login credentials.");
+        if (user == null)
+            throw new org.springframework.security.authentication.BadCredentialsException("Invalid login credentials.");
 
         String challenge = totp.challenge(user, request.isRememberMe(), trustedDevice, null, null);
         if (challenge != null) return new AuthResult(AuthResponse.secondFactor(challenge), null);
@@ -277,7 +288,8 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public TotpLogin completeTotp(String challenge, String code, boolean rememberDevice, String priorDevice, String userAgent) {
+    public TotpLogin completeTotp(String challenge, String code, boolean rememberDevice, String priorDevice,
+            String userAgent) {
         var completion = totp.complete(challenge, code, rememberDevice, priorDevice, userAgent);
         if (completion == null) return null;
         return new TotpLogin(issueSession(completion.user(), "LOGIN_TOTP",
@@ -334,7 +346,8 @@ public class AuthenticationService {
                 .map(refreshTokenService::verifyExpiration)
                 .map(session -> {
                     User user = session.getUser();
-                    if (!user.isActive() || user.getRole() == Role.DELETED) throw new BadRequestException("Session unavailable, please log in again.");
+                    if (!user.isActive() || user.getRole() == Role.DELETED)
+                        throw new BadRequestException("Session unavailable, please log in again.");
                     UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
                             .username(user.getEmail())
                             .password(user.getPasswordHash())

@@ -91,7 +91,10 @@ public class AuthController {
     }
 
     public record SecondFactor(String challenge, String code, boolean rememberDevice) {
-        @Override public String toString() { return "SecondFactor[redacted]"; }
+        @Override
+        public String toString() {
+            return "SecondFactor[redacted]";
+        }
     }
 
     @PostMapping(value = "/totp", consumes = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
@@ -105,9 +108,11 @@ public class AuthController {
             throw TotpService.invalidCode();
         }
         var response = ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .header(HttpHeaders.SET_COOKIE, createCookie(login.result().refreshToken(), login.rememberSession()).toString());
+                .header(HttpHeaders.SET_COOKIE,
+                        createCookie(login.result().refreshToken(), login.rememberSession()).toString());
         if (login.deviceToken() != null)
-            response.header(HttpHeaders.SET_COOKIE, deviceCookie(login.deviceToken(), TotpService.DEVICE_LIFETIME.toSeconds()).toString());
+            response.header(HttpHeaders.SET_COOKIE,
+                    deviceCookie(login.deviceToken(), TotpService.DEVICE_LIFETIME.toSeconds()).toString());
         return response.body(login.result().responseDto());
     }
 
@@ -144,7 +149,8 @@ public class AuthController {
     @PostMapping("/reset-password")
     public ResponseEntity<String> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         log.info("Received password reset confirmation request");
-        requestLimits.anonymousAccount(com.languageapp.backend.security.RequestOperation.RESET_REDEEM, request.getToken());
+        requestLimits.anonymousAccount(com.languageapp.backend.security.RequestOperation.RESET_REDEEM,
+                request.getToken());
         authenticationService.resetPassword(request.getToken(), request.getNewPassword());
         return ResponseEntity.ok("Jelszó sikeresen frissítve!");
     }

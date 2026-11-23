@@ -17,8 +17,24 @@ import java.util.UUID;
 public class AdminReportController {
     private final UserReportService reports;
 
-    @GetMapping public Object list(Principal principal,@RequestParam Map<String,String> params){return reports.adminList(principal.getName(),ListQuery.of(params,"DESC"),params.getOrDefault("category","ALL"));}
-    @GetMapping("/open-count") public Map<String,Long> count(Principal principal){return Map.of("open",reports.openCount(principal.getName()));}
-    @GetMapping("/{id}") public Object detail(Principal principal,@PathVariable UUID id){return reports.adminGet(principal.getName(),id);}
-    @PutMapping("/{id}") public Object update(Principal principal,@PathVariable UUID id,@RequestBody UserReportService.Update request){return reports.update(principal.getName(),id,request);}
+    @GetMapping
+    public Object list(Principal principal, @RequestParam Map<String, String> params) {
+        return reports.adminList(principal.getName(), ListQuery.of(params, "DESC"),
+                params.getOrDefault("category", "ALL"));
+    }
+
+    @GetMapping("/open-count")
+    public Map<String, Long> count(Principal principal) {
+        return Map.of("open", reports.openCount(principal.getName()));
+    }
+
+    @GetMapping("/{id}")
+    public Object detail(Principal principal, @PathVariable UUID id) {
+        return reports.adminGet(principal.getName(), id);
+    }
+
+    @PutMapping("/{id}")
+    public Object update(Principal principal, @PathVariable UUID id, @RequestBody UserReportService.Update request) {
+        return reports.update(principal.getName(), id, request);
+    }
 }

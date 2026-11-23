@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -82,8 +83,8 @@ public class AchievementService {
      * Parses and evaluates the JSONB 'criteria' column of an Achievement.
      * Functions as a dynamic rule engine mapping to specific backend metrics.
      *
-     * @param user The authenticated user.
-     * @param achievement The specific achievement being evaluated.
+     * @param user               The authenticated user.
+     * @param achievement        The specific achievement being evaluated.
      * @param currentLessonScore The score achieved in the triggering lesson.
      * @return boolean True if the criteria are fully met.
      */
@@ -98,15 +99,19 @@ public class AchievementService {
         try {
             switch (type) {
                 case "LESSON_MASTERY":
-                    return masteryCount(user, false, metrics) >= Integer.parseInt(String.valueOf(criteria.get("target")));
+                    return masteryCount(user, false, metrics) >=
+                            Integer.parseInt(String.valueOf(criteria.get("target")));
                 case "TOPIC_MASTERY":
-                    return masteryCount(user, true, metrics) >= Integer.parseInt(String.valueOf(criteria.get("target")));
+                    return masteryCount(user, true, metrics) >=
+                            Integer.parseInt(String.valueOf(criteria.get("target")));
                 case "FIRST_LESSON":
-                    return metrics.computeIfAbsent("COMPLETED_LESSONS", key -> progressRepository.countCompletedLessons(user.getUserId())) >= 1;
+                    return metrics.computeIfAbsent("COMPLETED_LESSONS",
+                            key -> progressRepository.countCompletedLessons(user.getUserId())) >= 1;
 
                 case "LESSON_COUNT":
                     int targetLessons = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    return metrics.computeIfAbsent("COMPLETED_LESSONS", key -> progressRepository.countCompletedLessons(user.getUserId())) >= targetLessons;
+                    return metrics.computeIfAbsent("COMPLETED_LESSONS",
+                            key -> progressRepository.countCompletedLessons(user.getUserId())) >= targetLessons;
 
                 case "XP_MILESTONE":
                     int targetXp = Integer.parseInt(String.valueOf(criteria.get("target")));
@@ -117,12 +122,15 @@ public class AchievementService {
 
                 case "SOCIAL_FRIENDS":
                     int targetFriends = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long currentFriends = metrics.computeIfAbsent("SOCIAL_FRIENDS", key -> friendshipRepository.countFriendships(user.getUserId(), com.languageapp.backend.enums.FriendshipStatus.ACCEPTED));
+                    long currentFriends = metrics.computeIfAbsent("SOCIAL_FRIENDS",
+                            key -> friendshipRepository.countFriendships(user.getUserId(),
+                                    com.languageapp.backend.enums.FriendshipStatus.ACCEPTED));
                     return currentFriends >= targetFriends;
 
                 case "SOCIAL_DUELS":
                     int targetDuels = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long wonDuels = metrics.computeIfAbsent("SOCIAL_DUELS", key -> challengeRepository.countWins(user.getUserId(), ChallengeStatus.COMPLETED));
+                    long wonDuels = metrics.computeIfAbsent("SOCIAL_DUELS",
+                            key -> challengeRepository.countWins(user.getUserId(), ChallengeStatus.COMPLETED));
                     return wonDuels >= targetDuels;
 
                 case "STREAK_DAYS":
@@ -132,12 +140,15 @@ public class AchievementService {
 
                 case "VOCAB_COUNT":
                     int targetVocab = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long currentVocabCount = metrics.computeIfAbsent("VOCAB_COUNT", key -> vocabularyRepository.countByUser_UserId(user.getUserId()));
+                    long currentVocabCount = metrics.computeIfAbsent("VOCAB_COUNT",
+                            key -> vocabularyRepository.countByUser_UserId(user.getUserId()));
                     return currentVocabCount >= targetVocab;
 
                 case "MASTERED_VOCAB_COUNT":
                     int targetMastered = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long masteredCount = metrics.computeIfAbsent("MASTERED_VOCAB_COUNT", key -> vocabularyRepository.countByUser_UserIdAndSrsLevelGreaterThanEqual(user.getUserId(), 6));
+                    long masteredCount = metrics.computeIfAbsent("MASTERED_VOCAB_COUNT",
+                            key -> vocabularyRepository.countByUser_UserIdAndSrsLevelGreaterThanEqual(user.getUserId(),
+                                    6));
                     return masteredCount >= targetMastered;
 
                 default:
@@ -218,12 +229,16 @@ public class AchievementService {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             String email = user.getEmail();
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { sseService.sendPing(email); }
+                @Override
+                public void afterCommit() {
+                    sseService.sendPing(email);
+                }
             });
         }
         log.info("achievement.awarded");
         return newAward;
     }
+
     private AchievementFeedback toFeedback(UserAchievement award, int rewardPoints) {
         Achievement achievement = award.getAchievement();
         return new AchievementFeedback(award.getUserAchievementId(), achievement.getName(),
@@ -232,7 +247,9 @@ public class AchievementService {
 
     @Transactional(readOnly = true)
     public List<AchievementFeedback> getPendingFeedback(UUID userId) {
-        var pending = userAchievementRepository.findByUserUserIdAndFeedbackEnabledTrueAndPresentedAtIsNullOrderByAchievedAtAsc(userId);
+        var pending =
+                userAchievementRepository.findByUserUserIdAndFeedbackEnabledTrueAndPresentedAtIsNullOrderByAchievedAtAsc(
+                userId);
         if (pending.isEmpty()) return List.of();
         var credits = rewardLedger.achievementCredits(userId);
         return pending.stream().map(award -> toFeedback(award,
@@ -242,7 +259,8 @@ public class AchievementService {
     @Transactional
     public void acknowledgeFeedback(UUID userId, List<UUID> awardIds, boolean read) {
         if (awardIds == null || awardIds.isEmpty()) return;
-        if (awardIds.size() > 100) throw new com.languageapp.backend.exception.BadRequestException("Túl sok kitüntetés.");
+        if (awardIds.size() > 100)
+            throw new com.languageapp.backend.exception.BadRequestException("Túl sok kitüntetés.");
         // Ownership is part of the selection: never acknowledge another user's award.
         userRepository.findForLearningUpdate(userId)
                 .orElseThrow(() -> new com.languageapp.backend.exception.ResourceNotFoundException("User not found"));

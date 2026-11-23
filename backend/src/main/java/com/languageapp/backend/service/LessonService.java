@@ -13,7 +13,9 @@ import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.exception.ConflictException;
 import com.languageapp.backend.repository.LessonAttemptRepository;
+
 import java.time.Clock;
+
 import com.languageapp.backend.repository.ChallengeRepository;
 import com.languageapp.backend.repository.CourseRepository;
 import com.languageapp.backend.repository.LessonRepository;
@@ -23,8 +25,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
+
 import org.springframework.beans.factory.annotation.Value;
 
 import java.text.Collator;
@@ -62,7 +66,10 @@ public class LessonService {
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<LessonResponse> getAllLessonsForUser(String userEmail) { return getAllLessonsForUser(userEmail,null); }
+    public List<LessonResponse> getAllLessonsForUser(String userEmail) {
+        return getAllLessonsForUser(userEmail, null);
+    }
+
     @Transactional(readOnly = true)
     public List<LessonResponse> getAllLessonsForUser(String userEmail, UUID courseId) {
         log.debug("lesson.overview.requested");
@@ -70,9 +77,12 @@ public class LessonService {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
 
-        courseAccess.requireLearning(user.getUserId(),courseId == null ? user.getActiveCourse().getCourseId() : courseId);
-        String currentDifficulty = courseId == null ? userDifficultyCalculator.determineTargetDifficulty(user) : userDifficultyCalculator.determineTargetDifficulty(user,courseId);
-        MasteryService.CourseSnapshot mastery = courseId == null ? masteryService.getCourseSnapshot(user) : masteryService.getCourseSnapshot(user,courseId);
+        courseAccess.requireLearning(user.getUserId(),
+                courseId == null ? user.getActiveCourse().getCourseId() : courseId);
+        String currentDifficulty = courseId == null ? userDifficultyCalculator.determineTargetDifficulty(user) :
+                userDifficultyCalculator.determineTargetDifficulty(user, courseId);
+        MasteryService.CourseSnapshot mastery = courseId == null ? masteryService.getCourseSnapshot(user) :
+                masteryService.getCourseSnapshot(user, courseId);
 
         // 3. Magyar nyelvű ABC rendező (hogy az Ételek ne kerüljön a végére)
         Collator huCollator = Collator.getInstance(new Locale("hu", "HU"));
@@ -123,7 +133,7 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("No lesson found with this ID!"));
 
-        courseAccess.requireLearning(user.getUserId(),lesson.getTopic().getCourse().getCourseId());
+        courseAccess.requireLearning(user.getUserId(), lesson.getTopic().getCourse().getCourseId());
         if (!lesson.isActive() || !lesson.getTopic().isActive()) {
             throw new ForbiddenException("This lesson is currently unavailable.");
         }
@@ -157,42 +167,52 @@ public class LessonService {
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
         if (!lesson.isActive() || !lesson.getTopic().isActive()) throw new ForbiddenException("Lesson unavailable");
-        courseAccess.requireLearning(user.getUserId(),lesson.getTopic().getCourse().getCourseId(),true);
+        courseAccess.requireLearning(user.getUserId(), lesson.getTopic().getCourse().getCourseId(), true);
         boolean manual = requestedDifficulty != null;
         if (manual && challengeId != null) throw new ForbiddenException("Challenge difficulty cannot be overridden");
         String difficulty;
         List<ExerciseResponse> exercises;
         if (challengeId != null) {
             ConnectionChecks.requireVerified(user);
-            Challenge challenge=challengeRepository.findLockedById(challengeId)
+            Challenge challenge = challengeRepository.findLockedById(challengeId)
                     .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
-            ChallengeRules.requireTurn(challenge,user.getUserId(),lessonId,clock.instant());
-            if(challengeResults.existsByChallengeChallengeIdAndUserUserId(challengeId,user.getUserId()))
+            ChallengeRules.requireTurn(challenge, user.getUserId(), lessonId, clock.instant());
+            if (challengeResults.existsByChallengeChallengeIdAndUserUserId(challengeId, user.getUserId()))
                 throw new ConflictException("A kihívásban már van eredményed. Új próba nem indítható.");
-            var existing=ChallengeRules.allocation(attemptRepository,challengeId,user.getUserId());
-            if(existing.isPresent()) {
-                if(existing.get().getSubmissionResult()!=null)throw new ConflictException("A kihívás eredményét már beadtad.");
-                return challengeStartResponse(existing.get(),lesson);
+            var existing = ChallengeRules.allocation(attemptRepository, challengeId, user.getUserId());
+            if (existing.isPresent()) {
+                if (existing.get().getSubmissionResult() != null)
+                    throw new ConflictException("A kihívás eredményét már beadtad.");
+                return challengeStartResponse(existing.get(), lesson);
             }
-            LessonAttempt allocation=new LessonAttempt();allocation.setUser(user);allocation.setLesson(lesson);allocation.setChallengeId(challengeId);
-            allocation.setDifficulty(challenge.getTargetDifficulty());allocation.setStartedAt(clock.instant());
-            if(challenge.getChallenger().getUserId().equals(user.getUserId())) {
-                var selected=lesson.getExercises().stream().filter(Exercise::isActive)
+            LessonAttempt allocation = new LessonAttempt();
+            allocation.setUser(user);
+            allocation.setLesson(lesson);
+            allocation.setChallengeId(challengeId);
+            allocation.setDifficulty(challenge.getTargetDifficulty());
+            allocation.setStartedAt(clock.instant());
+            if (challenge.getChallenger().getUserId().equals(user.getUserId())) {
+                var selected = lesson.getExercises().stream().filter(Exercise::isActive)
                         .filter(e -> challenge.getTargetDifficulty().equalsIgnoreCase(e.getDifficulty()))
                         .sorted(Comparator.comparing(Exercise::getExerciseId)).toList();
-                if(selected.isEmpty())throw new ConflictException("Nincs elérhető feladat a kihívás szintjén.");
+                if (selected.isEmpty()) throw new ConflictException("Nincs elérhető feladat a kihívás szintjén.");
                 allocation.setExerciseIds(selected.stream().map(Exercise::getExerciseId).toList());
                 allocation.setExerciseSnapshot(selected.stream().map(exercise ->
-                        LessonAttempt.AllocatedExercise.capture(exercise, lesson.getTopic().getCourse().getLanguageCode())).toList());
+                        LessonAttempt.AllocatedExercise.capture(exercise,
+                                lesson.getTopic().getCourse().getLanguageCode())).toList());
             } else {
-                var template=ChallengeRules.allocation(attemptRepository,challengeId,challenge.getChallenger().getUserId())
-                        .orElseThrow(() -> new ConflictException("A kihívó rögzített feladatsora hiányzik. Hozzatok létre új kihívást."));
-                if(!Objects.equals(template.getDifficulty(),challenge.getTargetDifficulty()) || template.getExerciseIds().isEmpty())
+                var template = ChallengeRules.allocation(attemptRepository, challengeId,
+                                challenge.getChallenger().getUserId())
+                        .orElseThrow(() -> new ConflictException(
+                                "A kihívó rögzített feladatsora hiányzik. Hozzatok létre új kihívást."));
+                if (!Objects.equals(template.getDifficulty(), challenge.getTargetDifficulty()) ||
+                        template.getExerciseIds().isEmpty())
                     throw new ConflictException("A kihívás feladatsora nem érvényes.");
-                allocation.setExerciseIds(List.copyOf(template.getExerciseIds()));allocation.setExerciseSnapshot(List.copyOf(template.getExerciseSnapshot()));
+                allocation.setExerciseIds(List.copyOf(template.getExerciseIds()));
+                allocation.setExerciseSnapshot(List.copyOf(template.getExerciseSnapshot()));
             }
             attemptRepository.saveAndFlush(allocation);
-            return challengeStartResponse(allocation,lesson);
+            return challengeStartResponse(allocation, lesson);
         } else {
             if (!lesson.getTopic().getCourse().getCourseId().equals(user.getActiveCourse().getCourseId()))
                 throw new ForbiddenException("Select this course before starting its lessons");
@@ -227,32 +247,41 @@ public class LessonService {
         attempt.setExerciseIds(exercises.stream().map(ExerciseResponse::getExerciseId).toList());
         attempt.setExerciseSnapshot(lesson.getExercises().stream()
                 .filter(e -> attempt.getExerciseIds().contains(e.getExerciseId()))
-                .map(exercise -> LessonAttempt.AllocatedExercise.capture(exercise, lesson.getTopic().getCourse().getLanguageCode())).toList());
+                .map(exercise -> LessonAttempt.AllocatedExercise.capture(exercise,
+                        lesson.getTopic().getCourse().getLanguageCode())).toList());
         attemptRepository.save(attempt);
         if (hasMatching) return matchingStartResponse(attempt, lesson);
-        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises, lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant(),lesson.getTopic().getCourse().isDictionaryEnabled());
+        return new LessonStartResponse(attempt.getAttemptId(), difficulty, manual, exercises,
+                lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),
+                attempt.getStartedAt(), clock.instant(), lesson.getTopic().getCourse().isDictionaryEnabled());
     }
 
     private LessonStartResponse matchingStartResponse(LessonAttempt attempt, Lesson lesson) {
         var matching = new java.util.LinkedHashMap<UUID, WordMatching.Status>();
         var exercises = attempt.getExerciseSnapshot().stream().map(snapshot -> {
             if (WordMatching.TYPE.equals(snapshot.type()))
-                matching.put(snapshot.exerciseId(), WordMatching.status(WordMatching.key(snapshot.correctAnswer()), snapshot.matchingProgress()));
+                matching.put(snapshot.exerciseId(),
+                        WordMatching.status(WordMatching.key(snapshot.correctAnswer()), snapshot.matchingProgress()));
             Exercise exercise = snapshot.asExercise();
             exercise.setLesson(lesson);
             return mapToExerciseResponse(exercise);
         }).toList();
         var course = lesson.getTopic().getCourse();
-        return new LessonStartResponse(attempt.getAttemptId(), attempt.getDifficulty(), attempt.isManualPractice(), exercises,
-                course.getCourseId(), course.getLanguageCode(), attempt.getStartedAt(), clock.instant(), course.isDictionaryEnabled(), matching);
+        return new LessonStartResponse(attempt.getAttemptId(), attempt.getDifficulty(), attempt.isManualPractice(),
+                exercises,
+                course.getCourseId(), course.getLanguageCode(), attempt.getStartedAt(), clock.instant(),
+                course.isDictionaryEnabled(), matching);
     }
 
-    private LessonStartResponse challengeStartResponse(LessonAttempt attempt,Lesson lesson) {
-        var exercises=attempt.getExerciseSnapshot().stream().map(snapshot -> {
-            Exercise exercise=StudentExerciseView.exercises(List.of(snapshot.asExercise()),false).getFirst();exercise.setLesson(lesson);return mapToExerciseResponse(exercise,false);
+    private LessonStartResponse challengeStartResponse(LessonAttempt attempt, Lesson lesson) {
+        var exercises = attempt.getExerciseSnapshot().stream().map(snapshot -> {
+            Exercise exercise = StudentExerciseView.exercises(List.of(snapshot.asExercise()), false).getFirst();
+            exercise.setLesson(lesson);
+            return mapToExerciseResponse(exercise, false);
         }).toList();
-        return new LessonStartResponse(attempt.getAttemptId(),attempt.getDifficulty(),false,exercises,
-                lesson.getTopic().getCourse().getCourseId(),lesson.getTopic().getCourse().getLanguageCode(),attempt.getStartedAt(),clock.instant(),lesson.getTopic().getCourse().isDictionaryEnabled());
+        return new LessonStartResponse(attempt.getAttemptId(), attempt.getDifficulty(), false, exercises,
+                lesson.getTopic().getCourse().getCourseId(), lesson.getTopic().getCourse().getLanguageCode(),
+                attempt.getStartedAt(), clock.instant(), lesson.getTopic().getCourse().isDictionaryEnabled());
     }
 
     @Transactional(readOnly = true)
@@ -261,7 +290,8 @@ public class LessonService {
     }
 
     @Transactional(readOnly = true)
-    public List<LessonResponse> getAllLessonsForChallengeDropdown(String userEmail, UUID requestedCourseId, String requestedCourseCode) {
+    public List<LessonResponse> getAllLessonsForChallengeDropdown(String userEmail, UUID requestedCourseId,
+            String requestedCourseCode) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
 
@@ -274,7 +304,7 @@ public class LessonService {
             targetCourseId = user.getActiveCourse().getCourseId();
         }
 
-        courseAccess.requireLearning(user.getUserId(),targetCourseId);
+        courseAccess.requireLearning(user.getUserId(), targetCourseId);
         return lessonRepository.findByTopic_Course_CourseId(targetCourseId).stream()
                 .filter(lesson -> lesson.isActive() && lesson.getTopic().isActive())
                 .map(lesson -> new LessonResponse(
@@ -291,8 +321,11 @@ public class LessonService {
                 .toList();
     }
 
-    private ExerciseResponse mapToExerciseResponse(Exercise exercise) {return mapToExerciseResponse(exercise,true);}
-    private ExerciseResponse mapToExerciseResponse(Exercise exercise,boolean localPracticeFeedback) {
+    private ExerciseResponse mapToExerciseResponse(Exercise exercise) {
+        return mapToExerciseResponse(exercise, true);
+    }
+
+    private ExerciseResponse mapToExerciseResponse(Exercise exercise, boolean localPracticeFeedback) {
         String hash = null;
 
         if (localPracticeFeedback && exercise.getAudioUrl() == null && !"TRANSLATION".equals(exercise.getType()) &&
@@ -313,7 +346,7 @@ public class LessonService {
                 exercise.getLesson().getLessonId(),
                 exercise.getType(),
                 exercise.getDifficulty(),
-                StudentExerciseView.exercises(List.of(exercise),false).getFirst().getContent(),
+                StudentExerciseView.exercises(List.of(exercise), false).getFirst().getContent(),
                 exercise.getAudioUrl(),
                 exercise.getImageUrl(),
                 hash
@@ -334,7 +367,7 @@ public class LessonService {
             }
             return hexString.toString();
         } catch (Exception e) {
-            com.languageapp.backend.observability.SafeDiagnostics.failure(log,"crypto.answer_hash.failed",e);
+            com.languageapp.backend.observability.SafeDiagnostics.failure(log, "crypto.answer_hash.failed", e);
             return null;
         }
     }

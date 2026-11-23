@@ -6,7 +6,9 @@ import org.springframework.stereotype.Component;
 import java.net.URI;
 import java.util.Locale;
 
-/** A configured public origin is trusted; request Host/Forwarded headers never define trust. */
+/**
+ * A configured public origin is trusted; request Host/Forwarded headers never define trust.
+ */
 @Component
 public final class BrowserOriginPolicy {
     private final URI frontend;
@@ -27,7 +29,9 @@ public final class BrowserOriginPolicy {
         }
     }
 
-    public String origin() { return origin; }
+    public String origin() {
+        return origin;
+    }
 
     public boolean allows(String value) {
         if (value == null) return false;

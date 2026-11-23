@@ -5,10 +5,14 @@ import com.languageapp.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.*;
 
-/** Mastery means passing every currently available level, never a perfect-score requirement. */
-@Service @RequiredArgsConstructor
+/**
+ * Mastery means passing every currently available level, never a perfect-score requirement.
+ */
+@Service
+@RequiredArgsConstructor
 public class MasteryService {
     private final LessonRepository lessonRepository;
     private final ProgressRepository progressRepository;
@@ -36,7 +40,9 @@ public class MasteryService {
         return !eligible.isEmpty() && eligible.stream().allMatch(l -> isMastered(l, progress));
     }
 
-    /** Immutable, request-scoped state shared by every lesson card in one response. */
+    /**
+     * Immutable, request-scoped state shared by every lesson card in one response.
+     */
     public record LessonMastery(List<String> availableLevels, List<String> completedLevels,
                                 boolean completed, String completedDifficulty, boolean mastered) {
         public LessonMastery {
@@ -59,14 +65,18 @@ public class MasteryService {
     }
 
     @Transactional(readOnly = true)
-    public CourseSnapshot getCourseSnapshot(User user) { return getCourseSnapshot(user,user.getActiveCourse().getCourseId()); }
+    public CourseSnapshot getCourseSnapshot(User user) {
+        return getCourseSnapshot(user, user.getActiveCourse().getCourseId());
+    }
+
     @Transactional(readOnly = true)
     public CourseSnapshot getCourseSnapshot(User user, UUID courseId) {
         var lessons = lessonRepository.findCourseOverview(courseId);
         Map<UUID, Set<String>> available = new HashMap<>();
         for (var level : lessonRepository.findAvailableCourseLevels(courseId)) {
             String canonical = canonicalLevel(level.getDifficulty());
-            if (canonical != null) available.computeIfAbsent(level.getLessonId(), key -> new HashSet<>()).add(canonical);
+            if (canonical != null)
+                available.computeIfAbsent(level.getLessonId(), key -> new HashSet<>()).add(canonical);
         }
         Map<UUID, Set<String>> passed = new HashMap<>();
         Map<UUID, String> firstPass = new HashMap<>();
@@ -85,16 +95,21 @@ public class MasteryService {
             List<String> levels = LEVELS.stream().filter(required::contains).toList();
             List<String> completed = levels.stream().filter(successful::contains).toList();
             boolean mastered = !levels.isEmpty() && completed.size() == levels.size();
-            states.put(id, new LessonMastery(levels, completed, firstPass.containsKey(id), firstPass.get(id), mastered));
+            states.put(id,
+                    new LessonMastery(levels, completed, firstPass.containsKey(id), firstPass.get(id), mastered));
             // Empty lessons cannot grant mastery, but do not block eligible lessons in the same topic.
-            if (!levels.isEmpty()) topics.merge(lesson.getTopicId(), mastered, (previous, current) -> previous && current);
+            if (!levels.isEmpty())
+                topics.merge(lesson.getTopicId(), mastered, (previous, current) -> previous && current);
         }
         Set<UUID> masteredTopics = new HashSet<>();
-        topics.forEach((id, mastered) -> { if (mastered) masteredTopics.add(id); });
+        topics.forEach((id, mastered) -> {
+            if (mastered) masteredTopics.add(id);
+        });
         return new CourseSnapshot(lessons, states, masteredTopics);
     }
 
-    public record MasteryCounts(long lessons, long topics) { }
+    public record MasteryCounts(long lessons, long topics) {
+    }
 
     @Transactional(readOnly = true)
     public MasteryCounts countMasteredBoth(User user) {

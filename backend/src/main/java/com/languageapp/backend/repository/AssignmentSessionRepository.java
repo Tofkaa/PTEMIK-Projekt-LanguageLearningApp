@@ -27,17 +27,22 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
 
     @Query("SELECT new com.languageapp.backend.dto.projection.SubmissionNotification(" +
             "s.assignment.classroom.classroomId, s.assignment.assignmentId, s.sessionId) " +
-            "FROM AssignmentSession s WHERE s.user.userId = :studentId AND s.assignment.classroom.isActive=true AND s.isGraded = true " +
+            "FROM AssignmentSession s WHERE s.user.userId = :studentId AND s.assignment.classroom.isActive=true AND s" +
+            ".isGraded = true " +
             "ORDER BY s.startedAt DESC, s.sessionId")
     List<com.languageapp.backend.dto.projection.SubmissionNotification> findGradedNotificationReferences(
             @Param("studentId") UUID studentId);
 
-    /** Historical rows are retained, but the interactive timing endpoint requires a visible parent chain. */
+    /**
+     * Historical rows are retained, but the interactive timing endpoint requires a visible parent chain.
+     */
     @Query("select s from AssignmentSession s join fetch s.assignment a join fetch a.classroom c " +
             "where s.sessionId=:id and c.isActive=true")
     Optional<AssignmentSession> findVisibleById(@Param("id") UUID id);
 
-    /** Matches timingResponse: initialized attempts use their frozen settings, legacy attempts the common settings. */
+    /**
+     * Matches timingResponse: initialized attempts use their frozen settings, legacy attempts the common settings.
+     */
     @Query(value = """
             select s.session_id from assignment_sessions s
             where s.expiry_due_at <= :cutoff
@@ -46,9 +51,10 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
             limit :batchSize
             """, nativeQuery = true)
     List<UUID> findExpiredCandidateIds(@Param("cutoff") java.time.Instant cutoff,
-                                       @Param("afterId") UUID afterId, @Param("batchSize") int batchSize);
+            @Param("afterId") UUID afterId, @Param("batchSize") int batchSize);
 
-    @Query(value="select exists(select 1 from assignment_sessions where session_id=:id and expiry_token=:token and expiry_due_at is not null)", nativeQuery=true)
+    @Query(value = "select exists(select 1 from assignment_sessions where session_id=:id and expiry_token=:token and " +
+            "expiry_due_at is not null)", nativeQuery = true)
     boolean ownsExpiryClaim(@Param("id") UUID id, @Param("token") UUID token);
 
     @Query("SELECT s.assignment.assignmentId FROM AssignmentSession s WHERE s.sessionId = :id")
@@ -73,10 +79,13 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     List<AssignmentSession> findLockedGradesForPublication(@Param("assignmentId") UUID assignmentId,
             @Param("includeSaved") boolean includeSaved, @Param("includeAutomatic") boolean includeAutomatic);
 
-    /** Read current attempt counts/status only after the per-student start guard; cooperate with submissions. */
+    /**
+     * Read current attempt counts/status only after the per-student start guard; cooperate with submissions.
+     */
     @Query(value = "SELECT s.* FROM assignment_sessions s WHERE s.assignment_id = :assignmentId "
             + "AND s.user_id = :userId ORDER BY s.started_at, s.session_id FOR UPDATE OF s", nativeQuery = true)
-    List<AssignmentSession> findLockedStudentAttempts(@Param("assignmentId") UUID assignmentId, @Param("userId") UUID userId);
+    List<AssignmentSession> findLockedStudentAttempts(@Param("assignmentId") UUID assignmentId,
+            @Param("userId") UUID userId);
 
 
     /**
@@ -94,8 +103,11 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
 
     interface StudentStatistics {
         UUID getUserId();
+
         long getCompletedCount();
+
         double getAverageScore();
+
         java.time.Instant getLastActivity();
     }
 
@@ -107,10 +119,13 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
             "and m.status = com.languageapp.backend.enums.MembershipStatus.ACCEPTED) group by s.user.userId")
     List<StudentStatistics> aggregateClassroomStatistics(@Param("classroomId") UUID classroomId);
 
-    /** Completion is not secret; score aggregates must not reveal an unpublished strict result. */
+    /**
+     * Completion is not secret; score aggregates must not reveal an unpublished strict result.
+     */
     @Query("select s.user.userId as userId, count(distinct a.assignmentId) as completedCount, " +
             "coalesce(avg(case when (a.isTest = false or a.hasFeedback = true or s.isGraded = true) " +
-            "then coalesce(s.teacherScore, s.finalScore, 0) else null end), 0.0) as averageScore, max(s.finishedAt) as lastActivity " +
+            "then coalesce(s.teacherScore, s.finalScore, 0) else null end), 0.0) as averageScore, max(s.finishedAt) " +
+            "as lastActivity " +
             "from AssignmentSession s join s.assignment a where a.classroom.classroomId = :classroomId " +
             "and s.finishedAt is not null and exists (select m.classroomMemberId from ClassroomMember m " +
             "where m.classroom = a.classroom and m.user = s.user " +
@@ -119,9 +134,13 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
 
     interface BestAnalyticsSession {
         UUID getSessionId();
+
         UUID getUserId();
+
         UUID getAssignmentId();
+
         int getScore();
+
         String getRawAnswers();
     }
 

@@ -16,11 +16,15 @@ import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Server evaluation and teacher publication. The facade authorizes and locks before these operations; no independent transaction. */
+/**
+ * Server evaluation and teacher publication. The facade authorizes and locks before these operations; no independent
+ * transaction.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -32,7 +36,8 @@ class AssignmentGrading {
     private final StreakService streakService;
     private final AssignmentEvents events;
 
-    void finishSession(AssignmentSession session, List<ExerciseSubmission> submitted, Instant finishedAt, boolean expired) {
+    void finishSession(AssignmentSession session, List<ExerciseSubmission> submitted, Instant finishedAt,
+            boolean expired) {
         List<Exercise> assignmentExercises = allocation.sessionExercises(session);
         List<MistakeDTO> mistakes = new ArrayList<>();
         List<ExerciseSubmission> rawAnswers = submitted != null ? submitted : List.of();
@@ -152,13 +157,18 @@ class AssignmentGrading {
         if (request.getTeacherScore() == null || request.getTeacherScore() < 0 || request.getTeacherScore() > 100
                 || request.getRevision() == null || request.getRevision() < 0
                 || request.getTeacherComment() != null && request.getTeacherComment().length() > 4000)
-            throw new BadRequestException("A pontszám 0 és 100 közötti egész szám, a megjegyzés legfeljebb 4000 karakter, és érvényes mentési verzió szükséges.");
+            throw new BadRequestException(
+                    "A pontszám 0 és 100 közötti egész szám, a megjegyzés legfeljebb 4000 karakter, és érvényes " +
+                            "mentési verzió szükséges.");
     }
 
     long saveGrade(AssignmentSession session, TeacherGradeRequest request) {
-        if (session.getFinishedAt() == null) throw new com.languageapp.backend.exception.ConflictException("Folyamatban lévő próbálkozás még nem értékelhető.");
-        if (session.getDraftRevision() != request.getRevision()) throw new com.languageapp.backend.exception.ConflictException(
-                "Az értékelés közben megváltozott. Töltsd be a legfrissebb értékelést, és vesd össze a saját módosításaiddal.");
+        if (session.getFinishedAt() == null) throw new com.languageapp.backend.exception.ConflictException(
+                "Folyamatban lévő próbálkozás még nem értékelhető.");
+        if (session.getDraftRevision() != request.getRevision())
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "Az értékelés közben megváltozott. Töltsd be a legfrissebb értékelést, és vesd össze a saját " +
+                            "módosításaiddal.");
 
         Integer previous = session.getDraftTeacherScore();
         if (previous == null) previous = session.getTeacherScore();

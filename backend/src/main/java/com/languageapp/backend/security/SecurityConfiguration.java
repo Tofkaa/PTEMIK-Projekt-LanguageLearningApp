@@ -56,13 +56,14 @@ public class SecurityConfiguration {
     /**
      * Configures the main security filter chain.
      *
-     * @param http the {@link HttpSecurity} object to configure
+     * @param http                   the {@link HttpSecurity} object to configure
      * @param authenticationProvider the configured password authentication provider
      * @return the built {@link SecurityFilterChain}
      * @throws Exception if an error occurs during configuration
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationProvider authenticationProvider) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            AuthenticationProvider authenticationProvider) throws Exception {
         log.info("Initializing Security Filter Chain...");
 
         OAuthLinkAuthorization linking = new OAuthLinkAuthorization(registrations, oauthLinks, oauthAuthorizationBase);
@@ -76,17 +77,20 @@ public class SecurityConfiguration {
 
                 // Define authorization rules for HTTP requests
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(org.springframework.http.HttpMethod.GET,"/actuator/health/liveness","/actuator/health/readiness").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/**").permitAll() // Public endpoints (login, register)
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/courses").permitAll()
                         .requestMatchers("/api/admin/curriculum/import/**").hasRole("ADMIN")
-                        .requestMatchers("/api/admin/courses", "/api/admin/courses/**", "/api/admin/reward-catalog", "/api/admin/reward-catalog/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/courses", "/api/admin/courses/**", "/api/admin/reward-catalog",
+                                "/api/admin/reward-catalog/**").hasRole("ADMIN")
                         .anyRequest().authenticated() // All other endpoints require valid JWT
                 )
 
                 .oauth2Login(oauth2 -> oauth2
-                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(linking).authorizationRequestRepository(linking))
+                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(linking)
+                                .authorizationRequestRepository(linking))
                         .tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(linking))
                         .userInfoEndpoint(userInfo -> userInfo
                                 .userService(customOAuth2UserService)
@@ -103,9 +107,12 @@ public class SecurityConfiguration {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) -> {
                             log.warn("http.unauthorized");
-                            com.languageapp.backend.observability.ApiErrors.write(request,response,401,"Unauthorized");
+                            com.languageapp.backend.observability.ApiErrors.write(request, response, 401,
+                                    "Unauthorized");
                         })
-                        .accessDeniedHandler((request,response,denied)->com.languageapp.backend.observability.ApiErrors.write(request,response,403,"Nincs jogosultságod ehhez a művelethez."))
+                        .accessDeniedHandler(
+                                (request, response, denied) -> com.languageapp.backend.observability.ApiErrors.write(
+                                        request, response, 403, "Nincs jogosultságod ehhez a művelethez."))
                 )
 
                 // Register our custom authentication provider
@@ -114,13 +121,18 @@ public class SecurityConfiguration {
                 // Insert the JWT filter before the standard Spring UsernamePassword filter
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new BrowserOriginFilter(browserOriginPolicy), JwtAuthenticationFilter.class)
-                .addFilterAfter(new AccountVerificationFilter(accessUsers, objectMapper, clock), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
-                .addFilterAfter(new ApiRateLimitFilter(requestLimiter, clientAddresses, objectMapper, clock), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
-                .addFilterAfter(new AnswerPayloadFilter(objectMapper, clock), org.springframework.security.web.access.intercept.AuthorizationFilter.class);
+                .addFilterAfter(new AccountVerificationFilter(accessUsers, objectMapper, clock),
+                        org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+                .addFilterAfter(new ApiRateLimitFilter(requestLimiter, clientAddresses, objectMapper, clock),
+                        org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+                .addFilterAfter(new AnswerPayloadFilter(objectMapper, clock),
+                        org.springframework.security.web.access.intercept.AuthorizationFilter.class);
 
         http.oauth2Login(oauth2 -> oauth2.addObjectPostProcessor(
                 new org.springframework.security.config.ObjectPostProcessor<org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter>() {
-                    @Override public <O extends org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter> O postProcess(O filter) {
+                    @Override
+                    public <O extends org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter> O postProcess(
+                            O filter) {
                         filter.setAuthenticationFailureHandler(oAuth2AuthenticationFailureHandler);
                         return filter;
                     }
@@ -146,7 +158,8 @@ public class SecurityConfiguration {
 
         // Must be true for the frontend to receive/send HttpOnly cookies
         configuration.setAllowCredentials(true);
-        configuration.setExposedHeaders(List.of("Retry-After", "X-Request-ID", com.languageapp.backend.observability.ApiErrors.AUTH_REJECTION_HEADER));
+        configuration.setExposedHeaders(List.of("Retry-After", "X-Request-ID",
+                com.languageapp.backend.observability.ApiErrors.AUTH_REJECTION_HEADER));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

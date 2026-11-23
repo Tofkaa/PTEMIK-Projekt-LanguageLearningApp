@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.*;
@@ -135,7 +136,8 @@ public class UserService {
 
     /**
      * Updates a user's preferences by email or throws a standard ResourceNotFoundException
-     * @param email - The user's email address allocated to the account
+     *
+     * @param email         - The user's email address allocated to the account
      * @param newDifficulty - The new difficulty setting they wish to save to their profile
      */
 
@@ -155,27 +157,36 @@ public class UserService {
     }
 
     @Transactional
-    public UserResponse changeActiveCourse(String email, UUID courseId, String courseCode, long expectedRevision, UUID intentId) {
-        if ((courseId == null && (courseCode == null || courseCode.isBlank())) || expectedRevision < 0 || intentId == null)
+    public UserResponse changeActiveCourse(String email, UUID courseId, String courseCode, long expectedRevision,
+            UUID intentId) {
+        if ((courseId == null && (courseCode == null || courseCode.isBlank())) || expectedRevision < 0 ||
+                intentId == null)
             throw new BadRequestException("Érvényes kurzus, verzió és műveletazonosító szükséges.");
-        var selection=userRepository.findCourseSelection(email).orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        if (!intentId.equals(selection.lastIntentId()) && selection.revision()!=expectedRevision) throw courseConflict();
-        Course course=CourseSelection.resolve(courseRepository,courseId,courseCode);
-        UUID target=course.getCourseId();
+        var selection = userRepository.findCourseSelection(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (!intentId.equals(selection.lastIntentId()) && selection.revision() != expectedRevision)
+            throw courseConflict();
+        Course course = CourseSelection.resolve(courseRepository, courseId, courseCode);
+        UUID target = course.getCourseId();
         if (intentId.equals(selection.lastIntentId())) {
-            if (!target.equals(selection.courseId())) throw new com.languageapp.backend.exception.ConflictException("A műveletazonosító már másik kurzushoz tartozik.");
+            if (!target.equals(selection.courseId())) throw new com.languageapp.backend.exception.ConflictException(
+                    "A műveletazonosító már másik kurzushoz tartozik.");
             return getUserProfile(email);
         }
-        courseAccess.requireLearning(selection.userId(),target);
-        if (userRepository.changeCourseSelection(selection.userId(),target,expectedRevision,intentId)!=1) {
-            var latest=userRepository.findCourseSelection(email).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        courseAccess.requireLearning(selection.userId(), target);
+        if (userRepository.changeCourseSelection(selection.userId(), target, expectedRevision, intentId) != 1) {
+            var latest = userRepository.findCourseSelection(email)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"));
             if (!intentId.equals(latest.lastIntentId()) || !target.equals(latest.courseId())) throw courseConflict();
         } else courseNotifications.sendPingAfterCommit(email);
-        courseAccess.requireLearning(selection.userId(),target,true);
+        courseAccess.requireLearning(selection.userId(), target, true);
         return getUserProfile(email);
     }
+
     private com.languageapp.backend.exception.ConflictException courseConflict() {
-        return new com.languageapp.backend.exception.ConflictException("A kurzusválasztás egy másik lapon vagy eszközön megváltozott. Frissítettük az állapotot; válassz újra.");
+        return new com.languageapp.backend.exception.ConflictException(
+                "A kurzusválasztás egy másik lapon vagy eszközön megváltozott. Frissítettük az állapotot; válassz " +
+                        "újra.");
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
@@ -217,7 +228,7 @@ public class UserService {
             throw new BadRequestException("Az új felhasználónév nem lehet azonos a jelenlegivel!");
         }
 
-        String generatedTag = com.languageapp.backend.security.IdentityKeys.tag(userRepository,trimmedName);
+        String generatedTag = com.languageapp.backend.security.IdentityKeys.tag(userRepository, trimmedName);
 
         user.setName(trimmedName);
         user.setUserTag(generatedTag);
@@ -227,6 +238,7 @@ public class UserService {
 
         return getUserProfile(email);
     }
+
     /**
      * Changes the authenticated user's password after verifying the current password.
      */
@@ -263,7 +275,8 @@ public class UserService {
      * Step 1: Validates password and target email, then generates a 6-digit OTP.
      */
     @Transactional
-    public void requestEmailChange(String currentEmail, String newEmail, String currentPassword, String secondFactorCode) {
+    public void requestEmailChange(String currentEmail, String newEmail, String currentPassword,
+            String secondFactorCode) {
         User user = getAccountForEmailChange(currentEmail);
 
         if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
@@ -349,16 +362,20 @@ public class UserService {
         log.info("profile.email.updated");
     }
 
-    /** Serialize issue/reissue/consume and avoid loading a stale User before the shared account lock. */
+    /**
+     * Serialize issue/reissue/consume and avoid loading a stale User before the shared account lock.
+     */
     private User getAccountForEmailChange(String email) {
         User user = userRepository.findByEmailForAuthentication(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User nem található."));
         if (!user.isActive() || user.getRole() == Role.DELETED)
-            throw new com.languageapp.backend.exception.ForbiddenException("Ez a fiók nem használható e-mail módosítására.");
+            throw new com.languageapp.backend.exception.ForbiddenException(
+                    "Ez a fiók nem használható e-mail módosítására.");
         return user;
     }
 
-    @Transactional(readOnly = true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ, timeout=10)
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            timeout = 10)
     public Map<String, Object> exportUserData(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User nem található."));
@@ -377,13 +394,19 @@ public class UserService {
         profile.put("registeredAt", user.getCreatedAt());
         profile.put("xp", user.getXp());
         profile.put("streak", user.getStreak());
-        profile.put("role",user.getRole());profile.put("authProvider",user.getAuthProvider());
-        profile.put("profilePictureUrl",user.getProfilePictureUrl());profile.put("friendCode",user.getFriendCode());
-        profile.put("lastLogin",user.getLastLogin());profile.put("termsAcceptedAt",user.getTermsAcceptedAt());
-        profile.put("lastActivityDate",user.getLastActivityDate());profile.put("preferredDifficulty",user.getPreferredDifficulty());
-        profile.put("activeCourseId",user.getActiveCourse()==null?null:user.getActiveCourse().getCourseId());
-        profile.put("providerSubject",user.getProviderId());profile.put("isVerified",user.isVerified());
-        profile.put("isActive",user.isActive());profile.put("activeCourseRevision",user.getActiveCourseRevision());
+        profile.put("role", user.getRole());
+        profile.put("authProvider", user.getAuthProvider());
+        profile.put("profilePictureUrl", user.getProfilePictureUrl());
+        profile.put("friendCode", user.getFriendCode());
+        profile.put("lastLogin", user.getLastLogin());
+        profile.put("termsAcceptedAt", user.getTermsAcceptedAt());
+        profile.put("lastActivityDate", user.getLastActivityDate());
+        profile.put("preferredDifficulty", user.getPreferredDifficulty());
+        profile.put("activeCourseId", user.getActiveCourse() == null ? null : user.getActiveCourse().getCourseId());
+        profile.put("providerSubject", user.getProviderId());
+        profile.put("isVerified", user.isVerified());
+        profile.put("isActive", user.isActive());
+        profile.put("activeCourseRevision", user.getActiveCourseRevision());
         exportData.put("profile", profile);
 
         // 2. Learning results
@@ -410,10 +433,17 @@ public class UserService {
             return data;
         }).toList());
 
-        exportData.put("dynamicPracticeAttempts", dynamicPracticeAttemptRepository.findByUserUserId(user.getUserId()).stream().map(a -> {
-            Map<String,Object> data=new LinkedHashMap<>();data.put("attemptId",a.getAttemptId());data.put("courseId",a.getCourse().getCourseId());
-            data.put("startedAt",a.getStartedAt());data.put("completedAt",a.getCompletedAt());data.put("answers",a.getAcceptedAnswers());data.put("result",a.getResult());return data;
-        }).toList());
+        exportData.put("dynamicPracticeAttempts",
+                dynamicPracticeAttemptRepository.findByUserUserId(user.getUserId()).stream().map(a -> {
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("attemptId", a.getAttemptId());
+                    data.put("courseId", a.getCourse().getCourseId());
+                    data.put("startedAt", a.getStartedAt());
+                    data.put("completedAt", a.getCompletedAt());
+                    data.put("answers", a.getAcceptedAnswers());
+                    data.put("result", a.getResult());
+                    return data;
+                }).toList());
 
         // 3. Progress
         List<Progress> progress = progressRepository.findByUserUserId(user.getUserId());
@@ -436,26 +466,41 @@ public class UserService {
             entry.put("readAt", a.getReadAt());
             return entry;
         }).toList());
-        exportData.put("invitationLinks", invitationLinkRepository.findByOwnerUserId(user.getUserId()).stream().map(link -> {
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("invitationId", link.getInvitationId()); entry.put("kind", link.getKind());
-            entry.put("classroomId", link.getClassroom() == null ? null : link.getClassroom().getClassroomId());
-            entry.put("createdAt", link.getCreatedAt()); entry.put("updatedAt", link.getUpdatedAt());
-            entry.put("expiresAt", link.getExpiresAt()); entry.put("revokedAt", link.getRevokedAt());
-            return entry;
-        }).toList());
-        exportData.put("oauthIdentities", oAuthIdentityRepository.findByUserUserId(user.getUserId()).stream().map(identity -> {
-            Map<String,Object> entry = new LinkedHashMap<>();
-            entry.put("provider", identity.getProvider().name()); entry.put("subject", identity.getSubject());
-            entry.put("linkedAt", identity.getLinkedAt()); return entry;
-        }).toList());
-        exportData.put("mailDeliveries",mailOutboxRepository.findByOwner_UserIdOrderByCreatedAtDesc(user.getUserId()).stream().map(mail->{
-            Map<String,Object> entry=new LinkedHashMap<>();entry.put("id",mail.getId());entry.put("kind",mail.getKind());entry.put("state",mail.getState());
-            entry.put("createdAt",mail.getCreatedAt());entry.put("sendBefore",mail.getExpiresAt());entry.put("attempts",mail.getAttempts());
-            entry.put("completedAt",mail.getCompletedAt());entry.put("failureCategory",mail.getLastFailure());return entry;
-        }).toList());
-        exportData.put("userReports",userReports.export(user.getUserId()));
-        personalData.appendExport(user.getUserId(),exportData);
+        exportData.put("invitationLinks",
+                invitationLinkRepository.findByOwnerUserId(user.getUserId()).stream().map(link -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("invitationId", link.getInvitationId());
+                    entry.put("kind", link.getKind());
+                    entry.put("classroomId", link.getClassroom() == null ? null : link.getClassroom().getClassroomId());
+                    entry.put("createdAt", link.getCreatedAt());
+                    entry.put("updatedAt", link.getUpdatedAt());
+                    entry.put("expiresAt", link.getExpiresAt());
+                    entry.put("revokedAt", link.getRevokedAt());
+                    return entry;
+                }).toList());
+        exportData.put("oauthIdentities",
+                oAuthIdentityRepository.findByUserUserId(user.getUserId()).stream().map(identity -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("provider", identity.getProvider().name());
+                    entry.put("subject", identity.getSubject());
+                    entry.put("linkedAt", identity.getLinkedAt());
+                    return entry;
+                }).toList());
+        exportData.put("mailDeliveries",
+                mailOutboxRepository.findByOwner_UserIdOrderByCreatedAtDesc(user.getUserId()).stream().map(mail -> {
+                    Map<String, Object> entry = new LinkedHashMap<>();
+                    entry.put("id", mail.getId());
+                    entry.put("kind", mail.getKind());
+                    entry.put("state", mail.getState());
+                    entry.put("createdAt", mail.getCreatedAt());
+                    entry.put("sendBefore", mail.getExpiresAt());
+                    entry.put("attempts", mail.getAttempts());
+                    entry.put("completedAt", mail.getCompletedAt());
+                    entry.put("failureCategory", mail.getLastFailure());
+                    return entry;
+                }).toList());
+        exportData.put("userReports", userReports.export(user.getUserId()));
+        personalData.appendExport(user.getUserId(), exportData);
         return exportData;
     }
 
@@ -475,13 +520,16 @@ public class UserService {
                 throw new BadRequestException("A megadott jelszó hibás!");
             }
         } else {
-            throw new BadRequestException("Google- vagy Discord-fiók törléséhez kérj e-mailes jóváhagyó linket a Beállításokban.");
+            throw new BadRequestException(
+                    "Google- vagy Discord-fiók törléséhez kérj e-mailes jóváhagyó linket a Beállításokban.");
         }
 
         anonymizeAccount(user);
     }
 
-    /** Only called after local credentials or an email challenge have been verified. */
+    /**
+     * Only called after local credentials or an email challenge have been verified.
+     */
     void anonymizeAccount(User user) {
         if (user.getRole() == Role.ADMIN) throw new com.languageapp.backend.exception.ForbiddenException(
                 "Adminisztrátori fiók törléséhez előbb egy másik admin módosítsa a jogosultságodat.");

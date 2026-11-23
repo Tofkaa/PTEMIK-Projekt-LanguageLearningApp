@@ -2,15 +2,23 @@ package com.languageapp.backend.service;
 
 import java.util.Arrays;
 
-/** Thresholded Levenshtein: only five diagonals matter for the existing two-edit feedback. */
+/**
+ * Thresholded Levenshtein: only five diagonals matter for the existing two-edit feedback.
+ */
 final class TypoTolerance {
     private static final int LIMIT = 2;
     private static final int OUTSIDE = LIMIT + 1;
-    private TypoTolerance() { }
+
+    private TypoTolerance() {
+    }
 
     static boolean withinTwoEdits(String a, String b) {
         if (Math.abs(a.length() - b.length()) > LIMIT) return false;
-        if (a.length() < b.length()) { String swap = a; a = b; b = swap; }
+        if (a.length() < b.length()) {
+            String swap = a;
+            a = b;
+            b = swap;
+        }
         if (b.isEmpty()) return a.length() <= LIMIT;
         int[] previous = new int[b.length() + 1];
         int[] current = new int[b.length() + 1];
@@ -29,7 +37,9 @@ final class TypoTolerance {
             }
             if (last < b.length()) current[last + 1] = OUTSIDE;
             if (best > LIMIT) return false;
-            int[] swap = previous; previous = current; current = swap;
+            int[] swap = previous;
+            previous = current;
+            current = swap;
         }
         return previous[b.length()] <= LIMIT;
     }

@@ -15,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -30,9 +31,12 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class VocabularyServiceTest {
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
-    @Mock private AchievementService achievementService;
-    @Spy private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
+    @Mock
+    private AchievementService achievementService;
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private StudentVocabularyRepository vocabularyRepository;
@@ -123,7 +127,8 @@ class VocabularyServiceTest {
 
         // Ellenőrizzük, hogy ilyenkor biztosan nem futott-e le az adatbázis lekérdezés a szavakra (az új metódusnévvel)
         verify(vocabularyRepository, never())
-                .findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(any(), any(), any());
+                .findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(any(),
+                        any(), any());
     }
 
     @Test
@@ -145,7 +150,8 @@ class VocabularyServiceTest {
 
     @Test
     void recordPracticeResult_WrongUser_ShouldThrowForbiddenException() {
-        var other=new User();other.setUserId(UUID.randomUUID());
+        var other = new User();
+        other.setUserId(UUID.randomUUID());
         when(userRepository.findByEmailForAuthentication("hacker@gmail.com")).thenReturn(Optional.of(other));
         // Arrange
         when(vocabularyRepository.findById(VOCAB_ID)).thenReturn(Optional.of(testVocabulary));
@@ -176,7 +182,8 @@ class VocabularyServiceTest {
         highLevelVocab.setCourse(testCourse); // Új
 
         // Frissített metódushívás a courseId-val
-        when(vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(testUser.getUserId(), testCourse.getCourseId()))
+        when(vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(testUser.getUserId(),
+                testCourse.getCourseId()))
                 .thenReturn(List.of(lowLevelVocab, highLevelVocab));
 
         // Act
@@ -202,7 +209,8 @@ class VocabularyServiceTest {
         }, "Kivételt kell dobnia, ha a felhasználó nem létezik");
 
         // Frissített verify hívás
-        verify(vocabularyRepository, never()).findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(any(), any());
+        verify(vocabularyRepository, never()).findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(any(),
+                any());
     }
 
 }

@@ -42,7 +42,8 @@ public class UserDifficultyCalculator {
         }
 
         List<Result> recentResults = resultRepository
-                .findTop5ByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalseOrderBySubmittedAtDesc(user.getUserId(), activeCourseId);
+                .findTop5ByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalseOrderBySubmittedAtDesc(
+                        user.getUserId(), activeCourseId);
         // Default to EASY if the user has no prior history IN THIS SPECIFIC COURSE
         if (recentResults.isEmpty()) {
             return DifficultyLevel.EASY.name();
@@ -59,7 +60,8 @@ public class UserDifficultyCalculator {
         log.debug("difficulty.evaluated");
 
         long totalLifetimeAttempts = resultRepository
-                .countByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalse(user.getUserId(), activeCourseId);
+                .countByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalse(
+                        user.getUserId(), activeCourseId);
 
         return calculateNextDifficulty(lastDifficulty, weightedScore, (int) totalLifetimeAttempts);
     }
@@ -91,8 +93,8 @@ public class UserDifficultyCalculator {
      * Determines the next difficulty using hysteresis and pacing to prevent erratic level changes.
      *
      * @param currentDifficulty the difficulty of the most recent lesson
-     * @param score the calculated weighted average score (WMA)
-     * @param totalAttempts the total lifetime number of recorded attempts for the user
+     * @param score             the calculated weighted average score (WMA)
+     * @param totalAttempts     the total lifetime number of recorded attempts for the user
      * @return the assigned difficulty level for the next lesson
      */
     private String calculateNextDifficulty(String currentDifficulty, double score, int totalAttempts) {

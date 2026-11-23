@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.util.HtmlUtils;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+
 import java.util.stream.Collectors;
 import java.time.Clock;
 
@@ -32,17 +33,21 @@ public class GlobalExceptionHandler {
     private final Clock clock;
 
     @ExceptionHandler(ExportTooLargeException.class)
-    public ResponseEntity<ErrorResponse> handleExportTooLarge(ExportTooLargeException ex,HttpServletRequest request) {
-        return ResponseEntity.status(413).body(buildErrorResponse(HttpStatus.valueOf(413),ex.getMessage(),request.getRequestURI()));
+    public ResponseEntity<ErrorResponse> handleExportTooLarge(ExportTooLargeException ex, HttpServletRequest request) {
+        return ResponseEntity.status(413)
+                .body(buildErrorResponse(HttpStatus.valueOf(413), ex.getMessage(), request.getRequestURI()));
     }
 
-    @ExceptionHandler({UploadTooLargeException.class, org.springframework.web.multipart.MaxUploadSizeExceededException.class})
+    @ExceptionHandler({UploadTooLargeException.class,
+            org.springframework.web.multipart.MaxUploadSizeExceededException.class})
     public ResponseEntity<ErrorResponse> handleUploadTooLarge(Exception ex, HttpServletRequest request) {
         return ResponseEntity.status(413).body(buildErrorResponse(
                 HttpStatus.valueOf(413), "A profilkép legfeljebb 5 MB méretű lehet.", request.getRequestURI()));
     }
 
-    /** Method-security denials must retain 403 rather than becoming generic server errors. */
+    /**
+     * Method-security denials must retain 403 rather than becoming generic server errors.
+     */
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(
             org.springframework.security.access.AccessDeniedException ex, HttpServletRequest request) {
@@ -50,55 +55,76 @@ public class GlobalExceptionHandler {
                 HttpStatus.FORBIDDEN, "Nincs jogosultságod ehhez a művelethez.", request.getRequestURI()));
     }
 
-    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.languageapp.backend.observability.OperationsMetrics operations;
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraint(Exception ex,HttpServletRequest request) {
-        if(operations!=null)operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.CONSTRAINT);
+    public ResponseEntity<ErrorResponse> handleConstraint(Exception ex, HttpServletRequest request) {
+        if (operations != null)
+            operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.CONSTRAINT);
         return ResponseEntity.status(409).body(buildErrorResponse(HttpStatus.CONFLICT,
-                "Az adatok ütköznek egy meglévő vagy időközben megváltozott adattal. Frissíts, majd próbáld újra.",request.getRequestURI()));
-    }
-    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,jakarta.persistence.OptimisticLockException.class})
-    public ResponseEntity<ErrorResponse> handleOptimistic(Exception ex,HttpServletRequest request) {
-        if(operations!=null)operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.OPTIMISTIC);
-        return ResponseEntity.status(409).body(buildErrorResponse(HttpStatus.CONFLICT,
-                "Az adatok időközben megváltoztak. Frissíts, majd próbáld újra.",request.getRequestURI()));
-    }
-    @ExceptionHandler({org.springframework.dao.PessimisticLockingFailureException.class,jakarta.persistence.LockTimeoutException.class,jakarta.persistence.PessimisticLockException.class})
-    public ResponseEntity<ErrorResponse> handleLock(Exception ex,HttpServletRequest request) {
-        if(operations!=null)operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.LOCK);
-        return ResponseEntity.status(409).header("Retry-After","1").body(buildErrorResponse(HttpStatus.CONFLICT,
-                "Egy másik művelet még folyamatban van. Várj egy kicsit, majd próbáld újra.",request.getRequestURI()));
-    }
-    @ExceptionHandler(org.springframework.core.task.TaskRejectedException.class)
-    public ResponseEntity<ErrorResponse> handleCapacity(Exception ex,HttpServletRequest request) {
-        return ResponseEntity.status(503).header("Retry-After","1").body(buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE,
-                "A kiszolgáló most foglalt. Próbáld újra később.",request.getRequestURI()));
-    }
-    @ExceptionHandler(org.springframework.dao.QueryTimeoutException.class)
-    public ResponseEntity<ErrorResponse> handleQueryTimeout(Exception ex,HttpServletRequest request) {
-        return ResponseEntity.status(503).header("Retry-After","1").body(buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE,
-                "A művelet most nem fejeződött be. Próbáld újra később.",request.getRequestURI()));
-    }
-    @ExceptionHandler({jakarta.validation.ConstraintViolationException.class,org.springframework.web.method.annotation.HandlerMethodValidationException.class})
-    public ResponseEntity<ErrorResponse> handleMethodValidation(Exception ex,HttpServletRequest request) {
-        return ResponseEntity.badRequest().body(buildErrorResponse(HttpStatus.BAD_REQUEST,"Hibás vagy hiányzó bemeneti adat.",request.getRequestURI()));
+                "Az adatok ütköznek egy meglévő vagy időközben megváltozott adattal. Frissíts, majd próbáld újra.",
+                request.getRequestURI()));
     }
 
-    @ExceptionHandler({org.springframework.web.servlet.resource.NoResourceFoundException.class,org.springframework.web.servlet.NoHandlerFoundException.class})
-    public ResponseEntity<ErrorResponse> handleUnmappedRoute(Exception ex,HttpServletRequest request) {
-        return ResponseEntity.status(404).body(buildErrorResponse(HttpStatus.NOT_FOUND,"A keresett végpont nem található.",request.getRequestURI()));
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            jakarta.persistence.OptimisticLockException.class})
+    public ResponseEntity<ErrorResponse> handleOptimistic(Exception ex, HttpServletRequest request) {
+        if (operations != null)
+            operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.OPTIMISTIC);
+        return ResponseEntity.status(409).body(buildErrorResponse(HttpStatus.CONFLICT,
+                "Az adatok időközben megváltoztak. Frissíts, majd próbáld újra.", request.getRequestURI()));
+    }
+
+    @ExceptionHandler({org.springframework.dao.PessimisticLockingFailureException.class,
+            jakarta.persistence.LockTimeoutException.class, jakarta.persistence.PessimisticLockException.class})
+    public ResponseEntity<ErrorResponse> handleLock(Exception ex, HttpServletRequest request) {
+        if (operations != null)
+            operations.conflict(com.languageapp.backend.observability.OperationsMetrics.Conflict.LOCK);
+        return ResponseEntity.status(409).header("Retry-After", "1").body(buildErrorResponse(HttpStatus.CONFLICT,
+                "Egy másik művelet még folyamatban van. Várj egy kicsit, majd próbáld újra.", request.getRequestURI()));
+    }
+
+    @ExceptionHandler(org.springframework.core.task.TaskRejectedException.class)
+    public ResponseEntity<ErrorResponse> handleCapacity(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.status(503).header("Retry-After", "1")
+                .body(buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                        "A kiszolgáló most foglalt. Próbáld újra később.", request.getRequestURI()));
+    }
+
+    @ExceptionHandler(org.springframework.dao.QueryTimeoutException.class)
+    public ResponseEntity<ErrorResponse> handleQueryTimeout(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.status(503).header("Retry-After", "1")
+                .body(buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE,
+                        "A művelet most nem fejeződött be. Próbáld újra később.", request.getRequestURI()));
+    }
+
+    @ExceptionHandler({jakarta.validation.ConstraintViolationException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class})
+    public ResponseEntity<ErrorResponse> handleMethodValidation(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.badRequest()
+                .body(buildErrorResponse(HttpStatus.BAD_REQUEST, "Hibás vagy hiányzó bemeneti adat.",
+                        request.getRequestURI()));
+    }
+
+    @ExceptionHandler({org.springframework.web.servlet.resource.NoResourceFoundException.class,
+            org.springframework.web.servlet.NoHandlerFoundException.class})
+    public ResponseEntity<ErrorResponse> handleUnmappedRoute(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.status(404)
+                .body(buildErrorResponse(HttpStatus.NOT_FOUND, "A keresett végpont nem található.",
+                        request.getRequestURI()));
     }
 
     @ExceptionHandler(TooManyRequestsException.class)
-    public ResponseEntity<ErrorResponse> handleThrottled(TooManyRequestsException ex,HttpServletRequest request) {
-        return ResponseEntity.status(429).header("Retry-After",Long.toString(ex.retryAfterSeconds()))
-                .header("Cache-Control","no-store").body(buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS,ex.getMessage(),request.getRequestURI()));
+    public ResponseEntity<ErrorResponse> handleThrottled(TooManyRequestsException ex, HttpServletRequest request) {
+        return ResponseEntity.status(429).header("Retry-After", Long.toString(ex.retryAfterSeconds()))
+                .header("Cache-Control", "no-store")
+                .body(buildErrorResponse(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI()));
     }
 
     @ExceptionHandler(TranslationUnavailableException.class)
-    public ResponseEntity<ErrorResponse> handleTranslationUnavailable(TranslationUnavailableException ex, HttpServletRequest request) {
+    public ResponseEntity<ErrorResponse> handleTranslationUnavailable(TranslationUnavailableException ex,
+            HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "30")
                 .body(buildErrorResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request.getRequestURI()));
     }
@@ -110,9 +136,11 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleUnsupportedContentType(org.springframework.web.HttpMediaTypeNotSupportedException ex,HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(ex.getHeaders()).body(buildErrorResponse(
-                HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Nem támogatott tartalomtípus.",request.getRequestURI()));
+    public ResponseEntity<ErrorResponse> handleUnsupportedContentType(
+            org.springframework.web.HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(ex.getHeaders())
+                .body(buildErrorResponse(
+                        HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Nem támogatott tartalomtípus.", request.getRequestURI()));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -123,7 +151,9 @@ public class GlobalExceptionHandler {
                         "Ez a HTTP-művelet itt nem használható.", request.getRequestURI()));
     }
 
-    /** Missing, empty or invalid query parameters are client errors. */
+    /**
+     * Missing, empty or invalid query parameters are client errors.
+     */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(
             MissingServletRequestParameterException ex, HttpServletRequest request) {
@@ -138,7 +168,9 @@ public class GlobalExceptionHandler {
                 "Invalid request parameter: " + ex.getName(), request.getRequestURI()));
     }
 
-    /** Invalid timestamp formats are client errors, including missing UTC offsets. */
+    /**
+     * Invalid timestamp formats are client errors, including missing UTC offsets.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableRequest(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
@@ -253,7 +285,7 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request) {
 
-        com.languageapp.backend.observability.SafeDiagnostics.failure(log,"http.unhandled",ex);
+        com.languageapp.backend.observability.SafeDiagnostics.failure(log, "http.unhandled", ex);
 
         ErrorResponse errorResponse = buildErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,

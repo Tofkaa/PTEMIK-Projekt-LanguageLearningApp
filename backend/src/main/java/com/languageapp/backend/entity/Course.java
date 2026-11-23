@@ -48,20 +48,28 @@ public class Course {
     @Column(name = "dictionary_probe_word", length = 100)
     private String dictionaryProbeWord;
 
-    public String translationLanguage() { return dictionaryLanguageCode == null ? languageCode : dictionaryLanguageCode; }
+    public String translationLanguage() {
+        return dictionaryLanguageCode == null ? languageCode : dictionaryLanguageCode;
+    }
 
     public void setStatus(com.languageapp.backend.enums.CourseStatus value) {
         status = java.util.Objects.requireNonNull(value);
-        isActive = value == com.languageapp.backend.enums.CourseStatus.PUBLISHED || value == com.languageapp.backend.enums.CourseStatus.ARCHIVED;
+        isActive = value == com.languageapp.backend.enums.CourseStatus.PUBLISHED ||
+                value == com.languageapp.backend.enums.CourseStatus.ARCHIVED;
     }
 
-    /** Compatibility for existing code/fixtures; lifecycle transitions use setStatus. */
+    /**
+     * Compatibility for existing code/fixtures; lifecycle transitions use setStatus.
+     */
     public void setActive(boolean value) {
-        setStatus(value ? com.languageapp.backend.enums.CourseStatus.PUBLISHED : com.languageapp.backend.enums.CourseStatus.DISABLED);
+        setStatus(value ? com.languageapp.backend.enums.CourseStatus.PUBLISHED :
+                com.languageapp.backend.enums.CourseStatus.DISABLED);
     }
 
     @PrePersist
-    void initializeTitle() { if (title == null || title.isBlank()) title = languageName; }
+    void initializeTitle() {
+        if (title == null || title.isBlank()) title = languageName;
+    }
 
     @Column(name = "flag_url", columnDefinition = "TEXT")
     private String flagUrl;

@@ -30,13 +30,19 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ClassroomServiceTest {
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
-    @Mock private SseService sseService;
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
+    @Mock
+    private SseService sseService;
 
-    @Mock private ClassroomRepository classroomRepository;
-    @Mock private ClassroomMemberRepository classroomMemberRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private CourseRepository courseRepository;
+    @Mock
+    private ClassroomRepository classroomRepository;
+    @Mock
+    private ClassroomMemberRepository classroomMemberRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private CourseRepository courseRepository;
 
     @InjectMocks
     private ClassroomService classroomService;
@@ -48,12 +54,14 @@ class ClassroomServiceTest {
 
     @BeforeEach
     void setUp() {
-        teacher = new User(); teacher.setVerified(true);
+        teacher = new User();
+        teacher.setVerified(true);
         teacher.setUserId(UUID.randomUUID());
         teacher.setEmail("tanar@test.com");
         teacher.setRole(Role.TEACHER); // Fontos a létrehozás teszteléséhez!
 
-        student = new User(); student.setVerified(true);
+        student = new User();
+        student.setVerified(true);
         student.setUserId(UUID.randomUUID());
         student.setEmail("diak@test.com");
         student.setRole(Role.STUDENT);
@@ -124,7 +132,8 @@ class ClassroomServiceTest {
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(classroomRepository.findByInviteCodeForJoin("TESTCODE")).thenReturn(Optional.of(classroom));
         // A diák még nem tagja
-        when(classroomMemberRepository.existsByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())).thenReturn(false);
+        when(classroomMemberRepository.existsByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId())).thenReturn(false);
 
         // Act
         classroomService.joinClassroom("TESTCODE", student.getEmail());
@@ -136,7 +145,8 @@ class ClassroomServiceTest {
         ClassroomMember savedMember = memberCaptor.getValue();
         assertEquals(student, savedMember.getUser());
         assertEquals(classroom, savedMember.getClassroom());
-        assertEquals(MembershipStatus.PENDING, savedMember.getStatus(), "A csatlakozásnak PENDING státuszban kell várakoznia a tanárra!");
+        assertEquals(MembershipStatus.PENDING, savedMember.getStatus(),
+                "A csatlakozásnak PENDING státuszban kell várakoznia a tanárra!");
     }
 
     @Test
@@ -162,24 +172,33 @@ class ClassroomServiceTest {
         pendingMember.setStatus(MembershipStatus.PENDING);
 
         when(classroomRepository.findById(classroom.getClassroomId())).thenReturn(Optional.of(classroom));
-        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())).thenReturn(Optional.of(pendingMember));
+        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId())).thenReturn(Optional.of(pendingMember));
 
         // Act (isApproved = true)
         classroomService.moderateJoinRequest(classroom.getClassroomId(), student.getUserId(), teacher.getEmail(), true);
 
         // Assert
-        assertEquals(MembershipStatus.ACCEPTED, pendingMember.getStatus(), "A státusznak ACCEPTED-re kellett változnia");
+        assertEquals(MembershipStatus.ACCEPTED, pendingMember.getStatus(),
+                "A státusznak ACCEPTED-re kellett változnia");
         verify(classroomMemberRepository, times(1)).save(pendingMember);
         verify(classroomMemberRepository, never()).delete(any()); // Nem töröltük ki
     }
-    @Test void teacherCannotBypassStudentRoleThroughAManualCode() {
+
+    @Test
+    void teacherCannotBypassStudentRoleThroughAManualCode() {
         when(userRepository.findByEmail(teacher.getEmail())).thenReturn(Optional.of(teacher));
-        assertThrows(com.languageapp.backend.exception.ForbiddenException.class, () -> classroomService.joinClassroom("TESTCODE", teacher.getEmail()));
+        assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
+                () -> classroomService.joinClassroom("TESTCODE", teacher.getEmail()));
         verifyNoInteractions(classroomRepository, classroomMemberRepository);
     }
-    @Test void unverifiedStudentCannotJoinThroughAManualCode() {
-        student.setVerified(false); when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
-        assertThrows(com.languageapp.backend.exception.ForbiddenException.class, () -> classroomService.joinClassroom("TESTCODE", student.getEmail()));
+
+    @Test
+    void unverifiedStudentCannotJoinThroughAManualCode() {
+        student.setVerified(false);
+        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
+                () -> classroomService.joinClassroom("TESTCODE", student.getEmail()));
         verifyNoInteractions(classroomRepository, classroomMemberRepository);
     }
 

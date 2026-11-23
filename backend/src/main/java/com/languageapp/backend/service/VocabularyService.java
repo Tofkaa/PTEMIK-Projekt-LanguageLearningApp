@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -32,29 +33,38 @@ public class VocabularyService {
     private final StreakService streakService;
     private final AchievementService achievementService;
 
-    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
-    public VocabularyResponse lookupAndSaveWord(String email,String word,String source) { return lookupAndSaveWord(email,word,source,null); }
-    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
-    public VocabularyResponse lookupAndSaveWord(String email,String word,String source,UUID courseId) {
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
+    public VocabularyResponse lookupAndSaveWord(String email, String word, String source) {
+        return lookupAndSaveWord(email, word, source, null);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
+    public VocabularyResponse lookupAndSaveWord(String email, String word, String source, UUID courseId) {
         com.languageapp.backend.validation.AnswerLimits.requireWord(word);
-        String normalized=VocabularyWordKey.of(word);
+        String normalized = VocabularyWordKey.of(word);
         com.languageapp.backend.validation.AnswerLimits.requireWord(normalized);
-        if(source!=null && source.length()>50)throw new com.languageapp.backend.exception.BadRequestException("A szótári forrás legfeljebb 50 karakter lehet.");
-        var snapshot=lookupStore.snapshot(email,List.of(normalized),courseId);
-        var existing=snapshot.existing().get(normalized);if(existing!=null)return existing;
+        if (source != null && source.length() > 50) throw new com.languageapp.backend.exception.BadRequestException(
+                "A szótári forrás legfeljebb 50 karakter lehet.");
+        var snapshot = lookupStore.snapshot(email, List.of(normalized), courseId);
+        var existing = snapshot.existing().get(normalized);
+        if (existing != null) return existing;
         String translation;
-        if(!snapshot.dictionaryEnabled()) {
-            translation=translations.cachedAll(snapshot.language(),List.of(normalized)).get(normalized);
-            if(translation==null)throw new com.languageapp.backend.exception.BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva, és nincs eltárolt közös fordítás.");
-        } else translation=translations.translateAll(snapshot.language(),List.of(normalized)).get(normalized);
-        return lookupStore.saveLookup(email,snapshot,normalized,translation,source);
+        if (!snapshot.dictionaryEnabled()) {
+            translation = translations.cachedAll(snapshot.language(), List.of(normalized)).get(normalized);
+            if (translation == null) throw new com.languageapp.backend.exception.BadRequestException(
+                    "Ehhez a kurzushoz a külső szótár nincs bekapcsolva, és nincs eltárolt közös fordítás.");
+        } else translation = translations.translateAll(snapshot.language(), List.of(normalized)).get(normalized);
+        return lookupStore.saveLookup(email, snapshot, normalized, translation, source);
     }
 
     /**
      * Processes the training results and updates the SRS levels.
      */
     @Transactional
-    public VocabularyResponse recordPracticeResult(UUID vocabularyId, String email, boolean isCorrect) {return recordPracticeResult(vocabularyId,email,isCorrect,null);}
+    public VocabularyResponse recordPracticeResult(UUID vocabularyId, String email, boolean isCorrect) {
+        return recordPracticeResult(vocabularyId, email, isCorrect, null);
+    }
+
     @Transactional
     public VocabularyResponse recordPracticeResult(UUID vocabularyId, String email, boolean isCorrect, UUID courseId) {
         User owner = userRepository.findByEmailForAuthentication(email)
@@ -68,8 +78,9 @@ public class VocabularyService {
 
         if (courseId != null && !courseId.equals(voc.getCourse().getCourseId()))
             throw new com.languageapp.backend.exception.ConflictException("A szó másik kurzushoz tartozik.");
-        courseAccess.requireLearning(owner.getUserId(),voc.getCourse().getCourseId());
-        if(voc.isSuspended())throw new com.languageapp.backend.exception.ConflictException("Ez a fordítás felülvizsgálat alatt áll, átmenetileg nem gyakorolható.");
+        courseAccess.requireLearning(owner.getUserId(), voc.getCourse().getCourseId());
+        if (voc.isSuspended()) throw new com.languageapp.backend.exception.ConflictException(
+                "Ez a fordítás felülvizsgálat alatt áll, átmenetileg nem gyakorolható.");
         voc.setLastPracticedAt(clock.instant());
 
         if (isCorrect) {
@@ -101,18 +112,23 @@ public class VocabularyService {
      * Now strictly filtered by the user's actively selected language course.
      */
     @Transactional(readOnly = true)
-    public List<VocabularyResponse> getDueVocabularyForToday(String email) { return getDueVocabularyForToday(email,null); }
+    public List<VocabularyResponse> getDueVocabularyForToday(String email) {
+        return getDueVocabularyForToday(email, null);
+    }
+
     @Transactional(readOnly = true)
-    public List<VocabularyResponse> getDueVocabularyForToday(String email,UUID courseId) {
+    public List<VocabularyResponse> getDueVocabularyForToday(String email, UUID courseId) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        courseAccess.requireLearning(user.getUserId(),courseId == null ? user.getActiveCourse().getCourseId() : courseId);
+        courseAccess.requireLearning(user.getUserId(),
+                courseId == null ? user.getActiveCourse().getCourseId() : courseId);
         Instant now = clock.instant();
 
         // Query due vocabulary specifically isolated to the active course ID
         List<StudentVocabulary> dueVocabs = vocabularyRepository
-                .findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(user.getUserId(), courseId != null ? courseId : user.getActiveCourse().getCourseId(), now);
+                .findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(
+                        user.getUserId(), courseId != null ? courseId : user.getActiveCourse().getCourseId(), now);
 
         return dueVocabs.stream()
                 .map(voc -> buildVocabularyResponse(voc, false))
@@ -125,15 +141,19 @@ public class VocabularyService {
      * Generates the map exclusively from words belonging to the currently active course.
      */
     @Transactional(readOnly = true)
-    public Map<String, Integer> getVocabularyMap(String email) { return getVocabularyMap(email,null); }
+    public Map<String, Integer> getVocabularyMap(String email) {
+        return getVocabularyMap(email, null);
+    }
+
     @Transactional(readOnly = true)
-    public Map<String, Integer> getVocabularyMap(String email,UUID courseId) {
+    public Map<String, Integer> getVocabularyMap(String email, UUID courseId) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // Fetch words tied to the currently active course
         List<StudentVocabulary> allVocabs = vocabularyRepository
-                .findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(), courseId != null ? courseId : user.getActiveCourse().getCourseId());
+                .findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(),
+                        courseId != null ? courseId : user.getActiveCourse().getCourseId());
 
         return allVocabs.stream()
                 .filter(voc -> !voc.isSuspended() && voc.getSrsLevel() >= 3)
@@ -149,15 +169,20 @@ public class VocabularyService {
      * Added course-level filtering.
      */
     @Transactional(readOnly = true)
-    public List<VocabularyDetailDTO> getDetailedVocabularyForUser(String email) { return getDetailedVocabularyForUser(email,null); }
+    public List<VocabularyDetailDTO> getDetailedVocabularyForUser(String email) {
+        return getDetailedVocabularyForUser(email, null);
+    }
+
     @Transactional(readOnly = true)
-    public List<VocabularyDetailDTO> getDetailedVocabularyForUser(String email,UUID courseId) {
+    public List<VocabularyDetailDTO> getDetailedVocabularyForUser(String email, UUID courseId) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // Fetch dictionary entries specifically for the active course
-        List<StudentVocabulary> entries = courseId == null ? vocabularyRepository.findAllByUserAndCourse(user, user.getActiveCourse())
-                : vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(user.getUserId(),courseId);
+        List<StudentVocabulary> entries =
+                courseId == null ? vocabularyRepository.findAllByUserAndCourse(user, user.getActiveCourse())
+                        : vocabularyRepository.findAllByUser_UserIdAndCourse_CourseIdOrderByFirstSeenAtDesc(
+                        user.getUserId(), courseId);
 
         return entries.stream().map(v -> new VocabularyDetailDTO(
                 v.getWord(),
@@ -173,19 +198,22 @@ public class VocabularyService {
      * This means the user presumably already knew the meaning well enough to grant them a srs level of 2.
      * The batch process now respects the multi-language boundary.
      */
-    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
-    public void addKnownWordsBatch(String email,List<String> words) { addKnownWordsBatch(email,words,null); }
-    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
-    public void addKnownWordsBatch(String email,List<String> words,UUID courseId) {
-        if(words==null || words.isEmpty())return;
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
+    public void addKnownWordsBatch(String email, List<String> words) {
+        addKnownWordsBatch(email, words, null);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
+    public void addKnownWordsBatch(String email, List<String> words, UUID courseId) {
+        if (words == null || words.isEmpty()) return;
         com.languageapp.backend.validation.AnswerLimits.requireWords(words);
-        List<String> normalized=words.stream().map(VocabularyWordKey::of).distinct().toList();
-        var snapshot=lookupStore.snapshot(email,normalized,courseId);
-        List<String> missing=normalized.stream().filter(word->!snapshot.existing().containsKey(word)).toList();
-        if(missing.isEmpty())return;
-        if(!snapshot.dictionaryEnabled())return;
-        var translated=translations.translateAll(snapshot.language(),missing);
-        lookupStore.saveKnown(email,snapshot,translated);
+        List<String> normalized = words.stream().map(VocabularyWordKey::of).distinct().toList();
+        var snapshot = lookupStore.snapshot(email, normalized, courseId);
+        List<String> missing = normalized.stream().filter(word -> !snapshot.existing().containsKey(word)).toList();
+        if (missing.isEmpty()) return;
+        if (!snapshot.dictionaryEnabled()) return;
+        var translated = translations.translateAll(snapshot.language(), missing);
+        lookupStore.saveKnown(email, snapshot, translated);
     }
 
     /**

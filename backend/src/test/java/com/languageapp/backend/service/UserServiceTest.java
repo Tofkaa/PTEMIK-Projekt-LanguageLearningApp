@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -42,20 +43,34 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
-    @Mock private PersonalDataLifecycle personalData;
-    @Mock private com.languageapp.backend.security.TotpService totp;
-    @Mock private ProfileMediaCleanup mediaCleanup;
-    @Mock private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;
-    @Mock private SseService courseNotifications;
-    @Mock private DynamicPracticeAttemptRepository dynamicPracticeAttemptRepository;
-    @Mock private com.languageapp.backend.repository.InvitationLinkRepository invitationLinkRepository;
-    @Mock private com.languageapp.backend.repository.OAuthIdentityRepository oAuthIdentityRepository;
-    @Mock private com.languageapp.backend.repository.OAuthLinkIntentRepository oauthLinkIntentRepository;
-    @Mock private com.languageapp.backend.repository.UserAchievementRepository userAchievementRepository;
-    @Mock private com.languageapp.backend.repository.LessonAttemptRepository lessonAttemptRepository;
-    @Mock private com.languageapp.backend.repository.ResultRepository resultRepository;
-    @Spy private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
+    @Mock
+    private PersonalDataLifecycle personalData;
+    @Mock
+    private com.languageapp.backend.security.TotpService totp;
+    @Mock
+    private ProfileMediaCleanup mediaCleanup;
+    @Mock
+    private com.languageapp.backend.repository.MailOutboxRepository mailOutboxRepository;
+    @Mock
+    private SseService courseNotifications;
+    @Mock
+    private DynamicPracticeAttemptRepository dynamicPracticeAttemptRepository;
+    @Mock
+    private com.languageapp.backend.repository.InvitationLinkRepository invitationLinkRepository;
+    @Mock
+    private com.languageapp.backend.repository.OAuthIdentityRepository oAuthIdentityRepository;
+    @Mock
+    private com.languageapp.backend.repository.OAuthLinkIntentRepository oauthLinkIntentRepository;
+    @Mock
+    private com.languageapp.backend.repository.UserAchievementRepository userAchievementRepository;
+    @Mock
+    private com.languageapp.backend.repository.LessonAttemptRepository lessonAttemptRepository;
+    @Mock
+    private com.languageapp.backend.repository.ResultRepository resultRepository;
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
     @Mock
     private UserRepository userRepository;
@@ -65,7 +80,8 @@ class UserServiceTest {
 
     @Mock
     private ImageStorageService imageStorageService;
-    @Spy private ProfileImageSanitizer profileImageSanitizer = new ProfileImageSanitizer();
+    @Spy
+    private ProfileImageSanitizer profileImageSanitizer = new ProfileImageSanitizer();
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -79,14 +95,18 @@ class UserServiceTest {
     @Mock
     private CourseRepository courseRepository; // ÚJ: Mockoljuk a CourseRepository-t
 
-    @Mock private FriendshipRepository friendshipRepository;
-    @Mock private RefreshTokenRepository refreshTokenRepository;
+    @Mock
+    private FriendshipRepository friendshipRepository;
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
     private AuditTrail auditTrail;
 
-    @Mock private RewardLedger rewardLedger;
-    @Mock private UserReportService userReports;
+    @Mock
+    private RewardLedger rewardLedger;
+    @Mock
+    private UserReportService userReports;
     @InjectMocks
     private UserService userService;
 
@@ -141,13 +161,18 @@ class UserServiceTest {
     }
 
     // Segédmetódus a teszt User létrehozására Course-al
-    @Test void dataExportIncludesOnlyTheOwnersLessonAttempts() {
+    @Test
+    void dataExportIncludesOnlyTheOwnersLessonAttempts() {
         User user = createTestUserWithCourse("export@example.test");
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         var attempt = new com.languageapp.backend.entity.LessonAttempt();
-        var lesson = new com.languageapp.backend.entity.Lesson(); lesson.setLessonId(UUID.randomUUID());
-        attempt.setAttemptId(UUID.randomUUID()); attempt.setUser(user); attempt.setLesson(lesson);
-        attempt.setDifficulty("EASY"); attempt.setManualPractice(true);
+        var lesson = new com.languageapp.backend.entity.Lesson();
+        lesson.setLessonId(UUID.randomUUID());
+        attempt.setAttemptId(UUID.randomUUID());
+        attempt.setUser(user);
+        attempt.setLesson(lesson);
+        attempt.setDifficulty("EASY");
+        attempt.setManualPractice(true);
         when(lessonAttemptRepository.findByUserUserId(user.getUserId())).thenReturn(java.util.List.of(attempt));
         when(userReports.export(user.getUserId())).thenReturn(java.util.List.of());
         var exported = userService.exportUserData(user.getEmail());
@@ -155,7 +180,8 @@ class UserServiceTest {
         var records = assertInstanceOf(java.util.List.class, exported.get("lessonAttempts"));
         assertEquals(1, records.size());
         var record = assertInstanceOf(java.util.Map.class, records.getFirst());
-        assertEquals(attempt.getAttemptId(), record.get("attemptId")); assertEquals(true, record.get("manualPractice"));
+        assertEquals(attempt.getAttemptId(), record.get("attemptId"));
+        assertEquals(true, record.get("manualPractice"));
         verify(lessonAttemptRepository).findByUserUserId(user.getUserId());
     }
 
@@ -201,7 +227,7 @@ class UserServiceTest {
 
         // Szabályok megadása a mockok számára
         when(userRepository.findActiveProfileUserId(testEmail)).thenReturn(Optional.of(mockUser.getUserId()));
-        when(mediaCleanup.adoptUploaded(mockUser.getUserId(),expectedUrl)).thenReturn(true);
+        when(mediaCleanup.adoptUploaded(mockUser.getUserId(), expectedUrl)).thenReturn(true);
         when(imageStorageService.uploadProfileImage(any(byte[].class))).thenReturn(expectedUrl);
 
         // 2. Act: A tesztelendő metódus meghívása
@@ -211,8 +237,8 @@ class UserServiceTest {
         assertEquals(expectedUrl, actualUrl, "A visszaadott URL-nek egyeznie kell a mockolt URL-lel");
 
         // Ellenőrizzük, hogy a mentés és a feltöltés pontosan egyszer futott-e le
-        verify(mediaCleanup).adoptUploaded(mockUser.getUserId(),expectedUrl);
-        verify(userRepository,never()).save(any());
+        verify(mediaCleanup).adoptUploaded(mockUser.getUserId(), expectedUrl);
+        verify(userRepository, never()).save(any());
         ArgumentCaptor<byte[]> upload = ArgumentCaptor.forClass(byte[].class);
         verify(imageStorageService, times(1)).uploadProfileImage(upload.capture());
         var normalized = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(upload.getValue()));
@@ -222,11 +248,13 @@ class UserServiceTest {
 
     private byte[] validProfilePng() throws Exception {
         var output = new java.io.ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", output);
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB),
+                "png", output);
         return output.toByteArray();
     }
 
-    @Test void invalidProfileCannotReachStorageOrChangeTheExistingUrl() {
+    @Test
+    void invalidProfileCannotReachStorageOrChangeTheExistingUrl() {
         User user = createTestUserWithCourse("image@example.test");
         user.setProfilePictureUrl("https://example.test/original.png");
         when(userRepository.findActiveProfileUserId(user.getEmail())).thenReturn(Optional.of(user.getUserId()));
@@ -235,17 +263,20 @@ class UserServiceTest {
         assertEquals("https://example.test/original.png", user.getProfilePictureUrl());
         verifyNoInteractions(imageStorageService);
         verify(userRepository, never()).save(any());
-        verify(userRepository,never()).updateActiveProfilePicture(any(),any());
+        verify(userRepository, never()).updateActiveProfilePicture(any(), any());
     }
 
-    @Test void accountDisappearingDuringUploadCannotBeRecreatedByAStaleSave() throws Exception {
-        UUID id=UUID.randomUUID();
+    @Test
+    void accountDisappearingDuringUploadCannotBeRecreatedByAStaleSave() throws Exception {
+        UUID id = UUID.randomUUID();
         when(userRepository.findActiveProfileUserId("image@example.test")).thenReturn(Optional.of(id));
         when(imageStorageService.uploadProfileImage(any(byte[].class))).thenReturn("https://example.test/new.png");
-        when(mediaCleanup.adoptUploaded(id,"https://example.test/new.png")).thenReturn(false);
-        assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,()->userService.updateProfilePicture(
-                "image@example.test",new MockMultipartFile("file","avatar.png","image/png",validProfilePng())));
-        verify(userRepository,never()).save(any());
+        when(mediaCleanup.adoptUploaded(id, "https://example.test/new.png")).thenReturn(false);
+        assertThrows(com.languageapp.backend.exception.ResourceNotFoundException.class,
+                () -> userService.updateProfilePicture(
+                        "image@example.test",
+                        new MockMultipartFile("file", "avatar.png", "image/png", validProfilePng())));
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -394,23 +425,39 @@ class UserServiceTest {
         verify(emailChangeTokenRepository, never()).delete(any());
     }
 
-    @Test void changeActiveCourseUsesCompareAndSetAndReturnsFreshProfile() {
-        String email="course@example.test";User u=createTestUserWithCourse(email);UUID intent=UUID.randomUUID();
-        Course next=new Course();next.setCourseId(UUID.randomUUID());next.setLanguageCode("es");
-        when(userRepository.findCourseSelection(email)).thenReturn(Optional.of(new UserRepository.CourseSelection(u.getUserId(),u.getActiveCourse().getCourseId(),"en",0,null)));
+    @Test
+    void changeActiveCourseUsesCompareAndSetAndReturnsFreshProfile() {
+        String email = "course@example.test";
+        User u = createTestUserWithCourse(email);
+        UUID intent = UUID.randomUUID();
+        Course next = new Course();
+        next.setCourseId(UUID.randomUUID());
+        next.setLanguageCode("es");
+        when(userRepository.findCourseSelection(email)).thenReturn(Optional.of(
+                new UserRepository.CourseSelection(u.getUserId(), u.getActiveCourse().getCourseId(), "en", 0, null)));
         when(courseRepository.findByLanguageCode("es")).thenReturn(Optional.of(next));
-        when(userRepository.changeCourseSelection(u.getUserId(),next.getCourseId(),0,intent)).thenAnswer(call->{u.setActiveCourse(next);u.setActiveCourseRevision(1);return 1;});
+        when(userRepository.changeCourseSelection(u.getUserId(), next.getCourseId(), 0, intent)).thenAnswer(call -> {
+            u.setActiveCourse(next);
+            u.setActiveCourseRevision(1);
+            return 1;
+        });
         when(userRepository.findByEmail(email)).thenReturn(Optional.of(u));
-        assertEquals("es",userService.changeActiveCourse(email,"es",0,intent).getActiveCourseCode());
+        assertEquals("es", userService.changeActiveCourse(email, "es", 0, intent).getActiveCourseCode());
         verify(courseNotifications).sendPingAfterCommit(email);
     }
-    @Test void staleCourseIntentIsRejectedBeforeAnyUpdate() {
-        String email="course@example.test";
-        when(userRepository.findCourseSelection(email)).thenReturn(Optional.of(new UserRepository.CourseSelection(UUID.randomUUID(),UUID.randomUUID(),"en",2,null)));
-        assertThrows(com.languageapp.backend.exception.ConflictException.class,()->userService.changeActiveCourse(email,"es",0,UUID.randomUUID()));
-        verify(userRepository,never()).changeCourseSelection(any(),any(),anyLong(),any());
+
+    @Test
+    void staleCourseIntentIsRejectedBeforeAnyUpdate() {
+        String email = "course@example.test";
+        when(userRepository.findCourseSelection(email)).thenReturn(
+                Optional.of(new UserRepository.CourseSelection(UUID.randomUUID(), UUID.randomUUID(), "en", 2, null)));
+        assertThrows(com.languageapp.backend.exception.ConflictException.class,
+                () -> userService.changeActiveCourse(email, "es", 0, UUID.randomUUID()));
+        verify(userRepository, never()).changeCourseSelection(any(), any(), anyLong(), any());
     }
-    @Test void accountAnonymizationRevokesReusableInvitationLinks() {
+
+    @Test
+    void accountAnonymizationRevokesReusableInvitationLinks() {
         User user = createTestUserWithCourse("invitation-deletion@example.test");
         UUID ownerId = user.getUserId();
         userService.anonymizeAccount(user);
@@ -420,12 +467,16 @@ class UserServiceTest {
         assertFalse(user.isVerified());
     }
 
-    @Test void dataExportIncludesInvitationMetadataWithoutReusableToken() {
+    @Test
+    void dataExportIncludesInvitationMetadataWithoutReusableToken() {
         User user = createTestUserWithCourse("invitation-export@example.test");
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
         var link = new com.languageapp.backend.entity.InvitationLink();
-        link.setInvitationId(UUID.randomUUID()); link.setKind("friend"); link.setOwner(user);
-        link.setToken("a".repeat(43)); link.setCreatedAt(clock.instant());
+        link.setInvitationId(UUID.randomUUID());
+        link.setKind("friend");
+        link.setOwner(user);
+        link.setToken("a".repeat(43));
+        link.setCreatedAt(clock.instant());
         when(invitationLinkRepository.findByOwnerUserId(user.getUserId())).thenReturn(java.util.List.of(link));
         var exported = userService.exportUserData(user.getEmail());
         var records = assertInstanceOf(java.util.List.class, exported.get("invitationLinks"));
@@ -437,28 +488,38 @@ class UserServiceTest {
         assertFalse(record.toString().contains(link.getToken()));
     }
 
-    @Test void dataExportIncludesAchievementPresentationAndReadState() {
+    @Test
+    void dataExportIncludesAchievementPresentationAndReadState() {
         User user = createTestUserWithCourse("achievement-export@example.test");
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        var trophy = new com.languageapp.backend.entity.Achievement(); trophy.setAchievementId(UUID.randomUUID());
-        var award = new com.languageapp.backend.entity.UserAchievement(); award.setUserAchievementId(UUID.randomUUID());
-        award.setAchievement(trophy); award.setAchievedAt(clock.instant()); award.setFeedbackEnabled(true);
+        var trophy = new com.languageapp.backend.entity.Achievement();
+        trophy.setAchievementId(UUID.randomUUID());
+        var award = new com.languageapp.backend.entity.UserAchievement();
+        award.setUserAchievementId(UUID.randomUUID());
+        award.setAchievement(trophy);
+        award.setAchievedAt(clock.instant());
+        award.setFeedbackEnabled(true);
         award.setPresentedAt(clock.instant());
         when(userAchievementRepository.findByUserUserId(user.getUserId())).thenReturn(java.util.List.of(award));
         var exported = userService.exportUserData(user.getEmail());
         var records = assertInstanceOf(java.util.List.class, exported.get("achievements"));
         var record = assertInstanceOf(java.util.Map.class, records.getFirst());
         assertEquals(award.getUserAchievementId(), record.get("userAchievementId"));
-        assertEquals(clock.instant(), record.get("presentedAt")); assertNull(record.get("readAt"));
+        assertEquals(clock.instant(), record.get("presentedAt"));
+        assertNull(record.get("readAt"));
     }
 
 
-    @ParameterizedTest @ValueSource(longs = {-1, 0, 1})
+    @ParameterizedTest
+    @ValueSource(longs = {-1, 0, 1})
     void emailChangeExpiryIsExclusiveAndCannotConsumeExpiredCodes(long seconds) {
         User user = createTestUserWithCourse("expiry@example.test");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        EmailChangeToken token = new EmailChangeToken(); token.setUser(user); token.setOtpCode("123456");
-        token.setNewEmail("changed@example.test"); token.setExpiryDate(clock.instant().plusSeconds(seconds));
+        EmailChangeToken token = new EmailChangeToken();
+        token.setUser(user);
+        token.setOtpCode("123456");
+        token.setNewEmail("changed@example.test");
+        token.setExpiryDate(clock.instant().plusSeconds(seconds));
         when(emailChangeTokenRepository.findByUser_UserId(user.getUserId())).thenReturn(Optional.of(token));
         if (seconds > 0) {
             userService.verifyEmailChange(user.getEmail(), "123456");
@@ -466,17 +527,25 @@ class UserServiceTest {
             verify(emailChangeTokenRepository).delete(token);
         } else {
             assertThrows(BadRequestException.class, () -> userService.verifyEmailChange(user.getEmail(), "123456"));
-            verify(userRepository, never()).save(any()); verify(emailChangeTokenRepository, never()).delete(any());
+            verify(userRepository, never()).save(any());
+            verify(emailChangeTokenRepository, never()).delete(any());
         }
     }
-    @Test void incorrectEmailChangePasswordCannotReplaceAPendingChallengeOrSendMail() {
-        User user = createTestUserWithCourse("wrong-password@example.test"); user.setPasswordHash("hash");
+
+    @Test
+    void incorrectEmailChangePasswordCannotReplaceAPendingChallengeOrSendMail() {
+        User user = createTestUserWithCourse("wrong-password@example.test");
+        user.setPasswordHash("hash");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        assertThrows(BadRequestException.class, () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "incorrect", null));
+        assertThrows(BadRequestException.class,
+                () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "incorrect", null));
         verifyNoInteractions(emailChangeTokenRepository, emailService);
     }
-    @Test void emailChangeRejectsInactiveAccountsBeforeLoadingOrSendingCodes() {
-        User user = createTestUserWithCourse("inactive@example.test"); user.setActive(false);
+
+    @Test
+    void emailChangeRejectsInactiveAccountsBeforeLoadingOrSendingCodes() {
+        User user = createTestUserWithCourse("inactive@example.test");
+        user.setActive(false);
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
         assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
                 () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "password", null));
@@ -484,58 +553,89 @@ class UserServiceTest {
                 () -> userService.verifyEmailChange(user.getEmail(), "123456"));
         verifyNoInteractions(emailChangeTokenRepository, emailService, passwordEncoder);
     }
-    @Test void failedIntentPersistenceStopsTheSecurityOperationBeforeTheNotice(){
-        User user=createTestUserWithCourse("notice@example.test");user.setPasswordHash("hash");
-        when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));when(passwordEncoder.matches("password","hash")).thenReturn(true);
-        doThrow(new org.springframework.dao.DataAccessResourceFailureException("test-only outbox storage unavailable")).when(emailService).sendEmailChangeOtp(any(),anyString(),anyString());
-        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,()->userService.requestEmailChange(user.getEmail(),"target@example.test","password", null));
-        verify(emailService,never()).sendEmailChangeSecurityAlert(anyString(),anyString());
+
+    @Test
+    void failedIntentPersistenceStopsTheSecurityOperationBeforeTheNotice() {
+        User user = createTestUserWithCourse("notice@example.test");
+        user.setPasswordHash("hash");
+        when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password", "hash")).thenReturn(true);
+        doThrow(new org.springframework.dao.DataAccessResourceFailureException(
+                "test-only outbox storage unavailable")).when(emailService)
+                .sendEmailChangeOtp(any(), anyString(), anyString());
+        assertThrows(org.springframework.dao.DataAccessResourceFailureException.class,
+                () -> userService.requestEmailChange(user.getEmail(), "target@example.test", "password", null));
+        verify(emailService, never()).sendEmailChangeSecurityAlert(anyString(), anyString());
     }
 
-    @Test void dataExportIncludesOnlyOwnedFederatedIdentifiers() {
-        User user=createTestUserWithCourse("identity-export@example.test");
+    @Test
+    void dataExportIncludesOnlyOwnedFederatedIdentifiers() {
+        User user = createTestUserWithCourse("identity-export@example.test");
         when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
-        var identity=new com.languageapp.backend.entity.OAuthIdentity();identity.setProvider(AuthProvider.GOOGLE);
-        identity.setSubject("stable-subject");identity.setUser(user);identity.setLinkedAt(clock.instant());
+        var identity = new com.languageapp.backend.entity.OAuthIdentity();
+        identity.setProvider(AuthProvider.GOOGLE);
+        identity.setSubject("stable-subject");
+        identity.setUser(user);
+        identity.setLinkedAt(clock.instant());
         when(oAuthIdentityRepository.findByUserUserId(user.getUserId())).thenReturn(java.util.List.of(identity));
-        var records=assertInstanceOf(java.util.List.class,userService.exportUserData(user.getEmail()).get("oauthIdentities"));
-        var record=assertInstanceOf(java.util.Map.class,records.getFirst());
-        assertEquals("GOOGLE",record.get("provider"));assertEquals("stable-subject",record.get("subject"));
-        assertEquals(clock.instant(),record.get("linkedAt"));assertFalse(record.containsKey("accessToken"));
+        var records = assertInstanceOf(java.util.List.class,
+                userService.exportUserData(user.getEmail()).get("oauthIdentities"));
+        var record = assertInstanceOf(java.util.Map.class, records.getFirst());
+        assertEquals("GOOGLE", record.get("provider"));
+        assertEquals("stable-subject", record.get("subject"));
+        assertEquals(clock.instant(), record.get("linkedAt"));
+        assertFalse(record.containsKey("accessToken"));
         verify(oAuthIdentityRepository).findByUserUserId(user.getUserId());
     }
 
-    @Test void fiveIncorrectOtpValuesExhaustTheChallengeWithoutModifyingTheAccount() {
-        User user=createTestUserWithCourse("attempts@example.test");
+    @Test
+    void fiveIncorrectOtpValuesExhaustTheChallengeWithoutModifyingTheAccount() {
+        User user = createTestUserWithCourse("attempts@example.test");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        EmailChangeToken token=new EmailChangeToken();token.setUser(user);token.setOtpCode("123456");
-        token.setNewEmail("target@example.test");token.setExpiryDate(clock.instant().plusSeconds(900));
+        EmailChangeToken token = new EmailChangeToken();
+        token.setUser(user);
+        token.setOtpCode("123456");
+        token.setNewEmail("target@example.test");
+        token.setExpiryDate(clock.instant().plusSeconds(900));
         when(emailChangeTokenRepository.findByUser_UserId(user.getUserId())).thenReturn(Optional.of(token));
-        for(int i=1;i<=5;i++) {
+        for (int i = 1; i <= 5; i++) {
             assertThrows(com.languageapp.backend.exception.IncorrectOtpException.class,
-                    ()->userService.verifyEmailChange(user.getEmail(),"000000"));
-            assertEquals(i,token.getFailedAttempts());
+                    () -> userService.verifyEmailChange(user.getEmail(), "000000"));
+            assertEquals(i, token.getFailedAttempts());
         }
         assertThrows(com.languageapp.backend.exception.IncorrectOtpException.class,
-                ()->userService.verifyEmailChange(user.getEmail(),"123456"));
-        assertEquals(5,token.getFailedAttempts());verify(emailChangeTokenRepository,times(5)).save(token);
-        verify(userRepository,never()).save(any());verify(emailChangeTokenRepository,never()).delete(any());
+                () -> userService.verifyEmailChange(user.getEmail(), "123456"));
+        assertEquals(5, token.getFailedAttempts());
+        verify(emailChangeTokenRepository, times(5)).save(token);
+        verify(userRepository, never()).save(any());
+        verify(emailChangeTokenRepository, never()).delete(any());
     }
-    @Test void correctOtpStillWorksAfterFourIncorrectValues() {
-        User user=createTestUserWithCourse("last-attempt@example.test");
+
+    @Test
+    void correctOtpStillWorksAfterFourIncorrectValues() {
+        User user = createTestUserWithCourse("last-attempt@example.test");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        EmailChangeToken token=new EmailChangeToken();token.setUser(user);token.setOtpCode("123456");token.setFailedAttempts(4);
-        token.setNewEmail("target@example.test");token.setExpiryDate(clock.instant().plusSeconds(900));
+        EmailChangeToken token = new EmailChangeToken();
+        token.setUser(user);
+        token.setOtpCode("123456");
+        token.setFailedAttempts(4);
+        token.setNewEmail("target@example.test");
+        token.setExpiryDate(clock.instant().plusSeconds(900));
         when(emailChangeTokenRepository.findByUser_UserId(user.getUserId())).thenReturn(Optional.of(token));
-        userService.verifyEmailChange(user.getEmail(),"123456");
-        assertEquals("target@example.test",user.getEmail());verify(emailChangeTokenRepository).delete(token);
+        userService.verifyEmailChange(user.getEmail(), "123456");
+        assertEquals("target@example.test", user.getEmail());
+        verify(emailChangeTokenRepository).delete(token);
     }
-    @Test void newOtpChallengeStartsWithAFreshAttemptBudget() {
-        User user=createTestUserWithCourse("new-budget@example.test");user.setPasswordHash("hash");
+
+    @Test
+    void newOtpChallengeStartsWithAFreshAttemptBudget() {
+        User user = createTestUserWithCourse("new-budget@example.test");
+        user.setPasswordHash("hash");
         when(userRepository.findByEmailForAuthentication(user.getEmail())).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("password","hash")).thenReturn(true);
-        userService.requestEmailChange(user.getEmail(),"target@example.test","password", null);
-        ArgumentCaptor<EmailChangeToken> created=ArgumentCaptor.forClass(EmailChangeToken.class);
-        verify(emailChangeTokenRepository).save(created.capture());assertEquals(0,created.getValue().getFailedAttempts());
+        when(passwordEncoder.matches("password", "hash")).thenReturn(true);
+        userService.requestEmailChange(user.getEmail(), "target@example.test", "password", null);
+        ArgumentCaptor<EmailChangeToken> created = ArgumentCaptor.forClass(EmailChangeToken.class);
+        verify(emailChangeTokenRepository).save(created.capture());
+        assertEquals(0, created.getValue().getFailedAttempts());
     }
 }

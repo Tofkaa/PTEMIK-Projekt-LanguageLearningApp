@@ -29,7 +29,7 @@ public class CustomUserDetailsService implements UserDetailsService {
      * @param email the email identifying the user whose data is required.
      * @return a fully populated {@link UserDetails} object.
      * @throws UsernameNotFoundException if the user could not be found.
-     * Required by Spring Security to prevent user enumeration attacks.
+     *                                   Required by Spring Security to prevent user enumeration attacks.
      */
     @Override
     @Transactional(readOnly = true)
@@ -47,7 +47,8 @@ public class CustomUserDetailsService implements UserDetailsService {
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
                 .password(user.getPasswordHash() != null ? user.getPasswordHash() : "")
-                .disabled(!user.isActive() || user.getRole() == com.languageapp.backend.enums.Role.DELETED) // Inaktív vagy törölt user nem léphet be!
+                .disabled(!user.isActive() || user.getRole() ==
+                        com.languageapp.backend.enums.Role.DELETED) // Inaktív vagy törölt user nem léphet be!
                 .authorities("ROLE_" + user.getRole().name())
                 .build();
     }

@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.Spy;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
@@ -28,22 +29,35 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AssignmentServiceTest {
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
 
-    @Mock private ClassroomAssignmentRepository assignmentRepository;
-    @Mock private ClassroomRepository classroomRepository;
-    @Mock private ExerciseRepository exerciseRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private ClassroomMemberRepository classroomMemberRepository;
-    @Mock private AssignmentSessionRepository sessionRepository;
-    @Mock private AssignmentAccommodationRepository accommodationRepository;
-    @Mock private EvaluationService evaluationService;
-    @Mock private StreakService streakService;
-    @Mock private SseService sseService;
+    @Mock
+    private ClassroomAssignmentRepository assignmentRepository;
+    @Mock
+    private ClassroomRepository classroomRepository;
+    @Mock
+    private ExerciseRepository exerciseRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private ClassroomMemberRepository classroomMemberRepository;
+    @Mock
+    private AssignmentSessionRepository sessionRepository;
+    @Mock
+    private AssignmentAccommodationRepository accommodationRepository;
+    @Mock
+    private EvaluationService evaluationService;
+    @Mock
+    private StreakService streakService;
+    @Mock
+    private SseService sseService;
     private static final Instant NOW = Instant.parse("2026-10-16T16:00:00Z");
-    @Spy private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    @Spy
+    private Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    @org.mockito.Mock AuditTrail auditTrail;
+    @org.mockito.Mock
+    AuditTrail auditTrail;
     @InjectMocks
     private AssignmentService assignmentService;
 
@@ -55,7 +69,8 @@ class AssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        AssignmentTestModules.wire(assignmentService, accommodationRepository, sessionRepository, clock, evaluationService, streakService, sseService);
+        AssignmentTestModules.wire(assignmentService, accommodationRepository, sessionRepository, clock,
+                evaluationService, streakService, sseService);
         teacher = new User();
         teacher.setUserId(UUID.randomUUID());
         teacher.setEmail("tanar@test.com");
@@ -88,7 +103,8 @@ class AssignmentServiceTest {
         request.setExerciseIds(List.of(UUID.randomUUID(), UUID.randomUUID()));
 
         when(classroomRepository.findById(classroom.getClassroomId())).thenReturn(Optional.of(classroom));
-        when(exerciseRepository.findAllById(request.getExerciseIds())).thenReturn(List.of(new Exercise(), new Exercise()));
+        when(exerciseRepository.findAllById(request.getExerciseIds())).thenReturn(
+                List.of(new Exercise(), new Exercise()));
 
         // Act
         assignmentService.createAssignment(classroom.getClassroomId(), request, teacher.getEmail());
@@ -108,7 +124,11 @@ class AssignmentServiceTest {
         // Arrange
         // Adunk az assignment-nek 5 feladatot, de a beállítás szerint egy diák csak 2-t kaphat!
         List<Exercise> allExercises = new ArrayList<>();
-        for(int i=0; i<5; i++) { Exercise exercise = new Exercise(); exercise.setExerciseId(UUID.randomUUID()); allExercises.add(exercise); }
+        for (int i = 0; i < 5; i++) {
+            Exercise exercise = new Exercise();
+            exercise.setExerciseId(UUID.randomUUID());
+            allExercises.add(exercise);
+        }
 
         assignment.setExercises(allExercises);
         assignment.setGenerationMode("RANDOM_SUBSET");
@@ -117,16 +137,20 @@ class AssignmentServiceTest {
 
         when(userRepository.findByEmailForAuthentication(student.getEmail())).thenReturn(Optional.of(student));
         when(assignmentRepository.findForStudentWork(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
-        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())).thenReturn(Optional.of(member));
-        when(sessionRepository.findLockedStudentAttempts(assignment.getAssignmentId(), student.getUserId())).thenReturn(new ArrayList<>());
+        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId())).thenReturn(Optional.of(member));
+        when(sessionRepository.findLockedStudentAttempts(assignment.getAssignmentId(), student.getUserId())).thenReturn(
+                new ArrayList<>());
         when(sessionRepository.save(any(AssignmentSession.class))).thenAnswer(i -> i.getArguments()[0]);
 
         // Act
-        AssignmentStartResponse response = assignmentService.startAssignment(assignment.getAssignmentId(), student.getEmail());
+        AssignmentStartResponse response = assignmentService.startAssignment(assignment.getAssignmentId(),
+                student.getEmail());
 
         // Assert
         assertNotNull(response);
-        assertEquals(2, response.getExercises().size(), "A rendszernek pontosan 2 feladatot kellett kisorsolnia az 5-ből az Anti-Cheat szabály miatt!");
+        assertEquals(2, response.getExercises().size(),
+                "A rendszernek pontosan 2 feladatot kellett kisorsolnia az 5-ből az Anti-Cheat szabály miatt!");
     }
 
     // --- 3. TESZT: Jogosulatlan indítási kísérlet (Nem tagja az osztálynak) ---
@@ -136,14 +160,16 @@ class AssignmentServiceTest {
         when(userRepository.findByEmailForAuthentication(student.getEmail())).thenReturn(Optional.of(student));
         when(assignmentRepository.findForStudentWork(assignment.getAssignmentId())).thenReturn(Optional.of(assignment));
         // A diák NINCS benne az osztályban!
-        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())).thenReturn(Optional.empty());
+        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId())).thenReturn(Optional.empty());
 
         // Act & Assert
         BadRequestException exception = assertThrows(BadRequestException.class, () ->
                 assignmentService.startAssignment(assignment.getAssignmentId(), student.getEmail())
         );
 
-        assertTrue(exception.getMessage().contains("Access denied"), "Biztonsági hibát kell dobnia jogosulatlan hozzáférésnél!");
+        assertTrue(exception.getMessage().contains("Access denied"),
+                "Biztonsági hibát kell dobnia jogosulatlan hozzáférésnél!");
         verify(sessionRepository, never()).save(any()); // Biztosan nem hozott létre sessiont
     }
 

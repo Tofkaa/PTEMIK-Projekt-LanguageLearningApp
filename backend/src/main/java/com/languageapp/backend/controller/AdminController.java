@@ -26,45 +26,53 @@ public class AdminController {
     private final com.languageapp.backend.service.ListReadService lists;
 
     @GetMapping("/courses")
-    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(@RequestParam java.util.Map<String,String> params) {
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(
+            @RequestParam java.util.Map<String, String> params) {
         return lists.adminCourses(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"));
     }
 
     // --- CURRICULUM MANAGEMENT ---
     @PostMapping("/curriculum/import")
-    public ResponseEntity<String> importCurriculum(@RequestBody java.util.List<TopicImportRequest> requests, Authentication auth) {
-        imports.topics(requests,auth.getName());
+    public ResponseEntity<String> importCurriculum(@RequestBody java.util.List<TopicImportRequest> requests,
+            Authentication auth) {
+        imports.topics(requests, auth.getName());
         return ResponseEntity.ok("Curriculum imported successfully!");
     }
 
     @PutMapping("/curriculum/topic/{id}/status")
-    public ResponseEntity<String> toggleTopicStatus(@PathVariable UUID id, @RequestParam boolean isActive, Authentication auth) {
+    public ResponseEntity<String> toggleTopicStatus(@PathVariable UUID id, @RequestParam boolean isActive,
+            Authentication auth) {
         adminService.toggleTopicStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Topic status updated.");
     }
 
     @PutMapping("/curriculum/lesson/{id}/status")
-    public ResponseEntity<String> toggleLessonStatus(@PathVariable UUID id, @RequestParam boolean isActive, Authentication auth) {
+    public ResponseEntity<String> toggleLessonStatus(@PathVariable UUID id, @RequestParam boolean isActive,
+            Authentication auth) {
         adminService.toggleLessonStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Lesson status updated.");
     }
 
     @PutMapping("/curriculum/exercise/{id}/status")
-    public ResponseEntity<String> toggleExerciseStatus(@PathVariable UUID id, @RequestParam boolean isActive, Authentication auth) {
+    public ResponseEntity<String> toggleExerciseStatus(@PathVariable UUID id, @RequestParam boolean isActive,
+            Authentication auth) {
         adminService.toggleExerciseStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Exercise status updated.");
     }
 
     @GetMapping("/curriculum/topics")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.TopicRow>> getAllTopics(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"), courseFilter(params)));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.TopicRow>> getAllTopics(
+            @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok(
+                lists.topics(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"), courseFilter(params)));
     }
 
     private UUID courseFilter(java.util.Map<String, String> params) {
         String raw = params.get("courseId");
         if (raw == null) return null;
-        try { return UUID.fromString(raw); }
-        catch (IllegalArgumentException invalid) {
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException invalid) {
             throw new com.languageapp.backend.exception.BadRequestException("Érvénytelen kurzusazonosító.");
         }
     }
@@ -75,7 +83,7 @@ public class AdminController {
             @RequestBody List<com.languageapp.backend.dto.request.LessonImportRequest> requests,
             Authentication auth) {
 
-        imports.lessons(topicId,requests,auth.getName());
+        imports.lessons(topicId, requests, auth.getName());
         return ResponseEntity.ok("Lessons imported successfully to topic!");
     }
 
@@ -85,14 +93,16 @@ public class AdminController {
             @RequestBody List<com.languageapp.backend.dto.request.ExerciseImportRequest> requests,
             Authentication auth) {
 
-        imports.exercises(lessonId,requests,auth.getName());
+        imports.exercises(lessonId, requests, auth.getName());
         return ResponseEntity.ok("Exercises imported successfully to lesson!");
     }
 
 
     @GetMapping("/users")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.UserRow>> getAllUsers(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"),params.getOrDefault("role","ALL")));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.UserRow>> getAllUsers(
+            @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok(lists.users(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"),
+                params.getOrDefault("role", "ALL")));
     }
 
     @PutMapping("/users/{userId}/role")
@@ -130,7 +140,8 @@ public class AdminController {
     }
 
     @PutMapping("/achievements/{id}/status")
-    public ResponseEntity<String> toggleAchievementStatus(@PathVariable UUID id, @RequestParam boolean isActive, Authentication auth) {
+    public ResponseEntity<String> toggleAchievementStatus(@PathVariable UUID id, @RequestParam boolean isActive,
+            Authentication auth) {
         adminService.toggleAchievementStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Achievement status updated.");
     }
@@ -148,8 +159,9 @@ public class AdminController {
 
     // --- CLASSROOM MANAGEMENT ---
     @GetMapping("/classrooms")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ClassroomRow>> getAllClassrooms(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.classrooms(com.languageapp.backend.dto.request.ListQuery.of(params,"ASC")));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ClassroomRow>> getAllClassrooms(
+            @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok(lists.classrooms(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC")));
     }
 
     @PutMapping("/classrooms/{id}/status")
@@ -163,23 +175,31 @@ public class AdminController {
 
     // --- SYSTEM LOGS ---
     @GetMapping("/logs")
-    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LogRow>> getSystemLogs(@RequestParam java.util.Map<String,String> params) {
-        return ResponseEntity.ok(lists.logs(com.languageapp.backend.dto.request.ListQuery.of(params,"DESC")));
+    public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LogRow>> getSystemLogs(
+            @RequestParam java.util.Map<String, String> params) {
+        return ResponseEntity.ok(lists.logs(com.languageapp.backend.dto.request.ListQuery.of(params, "DESC")));
     }
 
     @GetMapping("/curriculum/topic/{id}/lessons")
-    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LessonRow> lessons(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
-        return lists.lessons(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LessonRow> lessons(
+            @PathVariable UUID id, @RequestParam java.util.Map<String, String> params) {
+        return lists.lessons(id, com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"));
     }
+
     @GetMapping("/curriculum/lesson/{id}/exercises")
-    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ExerciseRow> exercises(@PathVariable UUID id,@RequestParam java.util.Map<String,String> params) {
-        return lists.exercises(id,com.languageapp.backend.dto.request.ListQuery.of(params,"ASC"));
+    public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ExerciseRow> exercises(
+            @PathVariable UUID id, @RequestParam java.util.Map<String, String> params) {
+        return lists.exercises(id, com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"));
     }
+
     @GetMapping("/curriculum/exercise/{id}")
-    public com.languageapp.backend.dto.response.AdminExercisePreview preview(@PathVariable UUID id) { return adminService.getExercisePreview(id); }
+    public com.languageapp.backend.dto.response.AdminExercisePreview preview(@PathVariable UUID id) {
+        return adminService.getExercisePreview(id);
+    }
+
     @PutMapping("/curriculum/exercise/{id}/accepted-answers")
     public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(@PathVariable UUID id,
-            @RequestBody AdminService.TranslationAnswers request,Authentication auth) {
-        return adminService.updateTranslationAnswers(id,request,auth.getName());
+            @RequestBody AdminService.TranslationAnswers request, Authentication auth) {
+        return adminService.updateTranslationAnswers(id, request, auth.getName());
     }
 }

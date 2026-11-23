@@ -14,6 +14,7 @@ import com.languageapp.backend.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.util.List;
@@ -36,7 +37,9 @@ public class AdminService {
     private final com.languageapp.backend.security.TotpService totp;
     private final AuditTrail auditTrail;
 
-    public record UserAdminDTO(UUID userId, String name, String userTag, String email, Instant createdAt, boolean active, Role role) {}
+    public record UserAdminDTO(UUID userId, String name, String userTag, String email, Instant createdAt,
+                               boolean active, Role role) {
+    }
 
     @Transactional(readOnly = true)
     public List<UserAdminDTO> getAllUsers() {
@@ -55,10 +58,13 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<com.languageapp.backend.dto.response.AdminLogResponse> getSystemLogs() {
-        return adminLogRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "loggedAt"))
+        return adminLogRepository.findAll(
+                        org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC,
+                                "loggedAt"))
                 .stream()
                 .map(log -> {
-                    com.languageapp.backend.dto.response.AdminLogResponse dto = new com.languageapp.backend.dto.response.AdminLogResponse();
+                    com.languageapp.backend.dto.response.AdminLogResponse dto =
+                            new com.languageapp.backend.dto.response.AdminLogResponse();
                     dto.setLogId(log.getLogId());
                     dto.setActionType(log.getActionType());
                     dto.setDetails(log.getDetails());
@@ -78,14 +84,17 @@ public class AdminService {
     @Transactional
     public void updateUserRole(UUID targetUserId, Role newRole, String adminEmail, AccountChangeReason reason) {
         if (newRole == null || newRole == Role.DELETED)
-            throw new com.languageapp.backend.exception.BadRequestException("Törölt állapot nem adható jogosultságként.");
+            throw new com.languageapp.backend.exception.BadRequestException(
+                    "Törölt állapot nem adható jogosultságként.");
         User admin = adminMutationActor(adminEmail);
         User targetUser = userRepository.findForSessionUpdate(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
-        if (targetUser.getRole() == Role.DELETED) throw new com.languageapp.backend.exception.ConflictException("Törölt fiók jogosultsága nem módosítható.");
+        if (targetUser.getRole() == Role.DELETED)
+            throw new com.languageapp.backend.exception.ConflictException("Törölt fiók jogosultsága nem módosítható.");
         if (targetUser.getUserId().equals(admin.getUserId()) && newRole != Role.ADMIN)
-            throw new com.languageapp.backend.exception.ForbiddenException("Saját adminjogosultságodat nem szüntetheted meg. Kérj meg egy másik adminisztrátort.");
+            throw new com.languageapp.backend.exception.ForbiddenException(
+                    "Saját adminjogosultságodat nem szüntetheted meg. Kérj meg egy másik adminisztrátort.");
         if (targetUser.getRole() == newRole) return;
         protectLastAdmin(targetUser, newRole != Role.ADMIN);
         requireAccountChangeReason(reason);
@@ -97,7 +106,8 @@ public class AdminService {
                 Map.of("role", oldRole), Map.of("role", newRole.name()), reason.name());
 
         logAdminAction(admin, "ROLE_CHANGED", targetUserId,
-                "Jogosultság módosítva: " + oldRole + " -> " + newRole.name() + " (" + targetUser.getEmail() + ") [ID: " + targetUserId + "]");
+                "Jogosultság módosítva: " + oldRole + " -> " + newRole.name() + " (" + targetUser.getEmail() +
+                        ") [ID: " + targetUserId + "]");
     }
 
     @Transactional
@@ -105,9 +115,11 @@ public class AdminService {
         User admin = adminMutationActor(adminEmail);
         User targetUser = userRepository.findForSessionUpdate(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-        if (targetUser.getRole() == Role.DELETED) throw new com.languageapp.backend.exception.ConflictException("A törölt fiók nem állítható vissza.");
+        if (targetUser.getRole() == Role.DELETED)
+            throw new com.languageapp.backend.exception.ConflictException("A törölt fiók nem állítható vissza.");
         if (targetUser.getUserId().equals(admin.getUserId()) && !isActive)
-            throw new com.languageapp.backend.exception.ForbiddenException("Saját adminfiókodat nem függesztheted fel. Kérj meg egy másik adminisztrátort.");
+            throw new com.languageapp.backend.exception.ForbiddenException(
+                    "Saját adminfiókodat nem függesztheted fel. Kérj meg egy másik adminisztrátort.");
         boolean wasActive = targetUser.isActive();
         if (wasActive == isActive) return;
         protectLastAdmin(targetUser, !isActive);
@@ -120,7 +132,8 @@ public class AdminService {
         auditTrail.success(admin.getUserId(), action, "ACCOUNT", targetUserId,
                 Map.of("active", wasActive), Map.of("active", isActive), reason.name());
         logAdminAction(admin, action, targetUserId,
-                "Fiók " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + targetUser.getEmail() + " [ID: " + targetUserId + "]");
+                "Fiók " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + targetUser.getEmail() + " [ID: " +
+                        targetUserId + "]");
     }
 
     private static void requireAccountChangeReason(AccountChangeReason reason) {
@@ -129,21 +142,30 @@ public class AdminService {
         }
     }
 
-    /** Recheck the actor after the shared DB guard: a concurrent demotion must revoke this mutation too. */
+    /**
+     * Recheck the actor after the shared DB guard: a concurrent demotion must revoke this mutation too.
+     */
     private User adminMutationActor(String email) {
-        try { userRepository.lockAdminMutations(); }
-        catch (org.springframework.dao.ConcurrencyFailureException | org.springframework.dao.QueryTimeoutException busy) {
-            throw new com.languageapp.backend.exception.ConflictException("Másik adminművelet van folyamatban. Töltsd újra az adatokat, majd próbáld ismét.");
+        try {
+            userRepository.lockAdminMutations();
+        } catch (org.springframework.dao.ConcurrencyFailureException |
+                 org.springframework.dao.QueryTimeoutException busy) {
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "Másik adminművelet van folyamatban. Töltsd újra az adatokat, majd próbáld ismét.");
         }
-        User actor = userRepository.findByEmail(email).orElseThrow(() -> new com.languageapp.backend.exception.ForbiddenException("Adminisztrátori jogosultság szükséges."));
+        User actor = userRepository.findByEmail(email).orElseThrow(
+                () -> new com.languageapp.backend.exception.ForbiddenException(
+                        "Adminisztrátori jogosultság szükséges."));
         if (!actor.isActive() || !actor.isVerified() || actor.getRole() != Role.ADMIN)
             throw new com.languageapp.backend.exception.ForbiddenException("Aktív, megerősített adminfiók szükséges.");
         return actor;
     }
+
     private void protectLastAdmin(User target, boolean removesAccess) {
         if (removesAccess && target.getRole() == Role.ADMIN && target.isActive() && target.isVerified()
                 && userRepository.countUsableAdmins() <= 1)
-            throw new com.languageapp.backend.exception.ConflictException("Az utolsó aktív, megerősített adminisztrátor hozzáférése nem szüntethető meg.");
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "Az utolsó aktív, megerősített adminisztrátor hozzáférése nem szüntethető meg.");
     }
 
     private void logAdminAction(User admin, String actionType, UUID targetUserId, String details) {
@@ -173,7 +195,8 @@ public class AdminService {
 
         String action = isActive ? "TOPIC_RESTORED" : "TOPIC_SUSPENDED";
         logAdminAction(admin, action, null,
-                "Témakör " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + topic.getName() + " [ID: " + topicId + "]");
+                "Témakör " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + topic.getName() + " [ID: " +
+                        topicId + "]");
         auditTrail.success(admin.getUserId(), action, "TOPIC", topicId,
                 Map.of("active", previous), Map.of("active", isActive), null);
     }
@@ -191,7 +214,8 @@ public class AdminService {
 
         String action = isActive ? "LESSON_RESTORED" : "LESSON_SUSPENDED";
         logAdminAction(admin, action, null,
-                "Lecke " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + lesson.getTitle() + " [ID: " + lessonId + "]");
+                "Lecke " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + lesson.getTitle() + " [ID: " +
+                        lessonId + "]");
         auditTrail.success(admin.getUserId(), action, "LESSON", lessonId,
                 Map.of("active", previous), Map.of("active", isActive), null);
     }
@@ -209,7 +233,8 @@ public class AdminService {
 
         String action = isActive ? "EXERCISE_RESTORED" : "EXERCISE_SUSPENDED";
         logAdminAction(admin, action, null,
-                "Feladat (" + exercise.getType() + " - " + exercise.getDifficulty() + ") " + (isActive ? "visszaállítva" : "felfüggesztve") + " [ID: " + exerciseId + "]");
+                "Feladat (" + exercise.getType() + " - " + exercise.getDifficulty() + ") " +
+                        (isActive ? "visszaállítva" : "felfüggesztve") + " [ID: " + exerciseId + "]");
         auditTrail.success(admin.getUserId(), action, "EXERCISE", exerciseId,
                 Map.of("active", previous), Map.of("active", isActive), null);
     }
@@ -227,7 +252,8 @@ public class AdminService {
 
         String action = isActive ? "ACHIEVEMENT_RESTORED" : "ACHIEVEMENT_SUSPENDED";
         logAdminAction(admin, action, null,
-                "Kitüntetés " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + achievement.getName() + " [ID: " + achievementId + "]");
+                "Kitüntetés " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + achievement.getName() +
+                        " [ID: " + achievementId + "]");
         auditTrail.success(admin.getUserId(), action, "ACHIEVEMENT", achievementId,
                 Map.of("active", previous), Map.of("active", isActive), null);
     }
@@ -258,7 +284,8 @@ public class AdminService {
 
         String action = isActive ? "CLASSROOM_RESTORED" : "CLASSROOM_BANNED";
         logAdminAction(admin, action, null,
-                "Osztályterem " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + classroom.getName() + " [ID: " + classroomId + "]");
+                "Osztályterem " + (isActive ? "visszaállítva" : "felfüggesztve") + ": " + classroom.getName() +
+                        " [ID: " + classroomId + "]");
     }
 
     @Transactional(readOnly = true)
@@ -295,36 +322,54 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<com.languageapp.backend.dto.response.AchievementAdminView> getAllAchievements() {
-        return achievementRepository.findAll().stream().map(com.languageapp.backend.dto.response.AchievementAdminView::from).toList();
+        return achievementRepository.findAll().stream()
+                .map(com.languageapp.backend.dto.response.AchievementAdminView::from).toList();
     }
 
-    @Transactional(readOnly=true)
+    @Transactional(readOnly = true)
     public com.languageapp.backend.dto.response.AdminExercisePreview getExercisePreview(UUID id) {
-        var e=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
-        return new com.languageapp.backend.dto.response.AdminExercisePreview(e.getExerciseId(),e.getType(),e.getDifficulty(),
-                e.getContent(),e.getCorrectAnswer(),e.getImageUrl(),e.getAudioUrl(),e.isActive());
+        var e = exerciseRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        return new com.languageapp.backend.dto.response.AdminExercisePreview(e.getExerciseId(), e.getType(),
+                e.getDifficulty(),
+                e.getContent(), e.getCorrectAnswer(), e.getImageUrl(), e.getAudioUrl(), e.isActive());
     }
-    public record TranslationAnswers(String answer,List<String> previousAcceptedAnswers,List<String> acceptedAnswers) { }
+
+    public record TranslationAnswers(String answer, List<String> previousAcceptedAnswers,
+                                     List<String> acceptedAnswers) {
+    }
+
     @Transactional
-    public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(UUID id,TranslationAnswers request,String adminEmail) {
-        if(request==null || request.answer()==null || request.previousAcceptedAnswers()==null || request.acceptedAnswers()==null)
+    public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslationAnswers(UUID id,
+            TranslationAnswers request, String adminEmail) {
+        if (request == null || request.answer() == null || request.previousAcceptedAnswers() == null ||
+                request.acceptedAnswers() == null)
             throw new BadRequestException("Hiányzó fordítási válaszlista.");
         topicRepository.lockBootstrapImports();
-        User admin=userRepository.findByEmail(adminEmail).orElseThrow();
-        var exercise=exerciseRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Exercise not found"));
-        if(!"TRANSLATION".equals(exercise.getType()))throw new BadRequestException("Csak fordítási feladat további válaszai szerkeszthetők.");
-        var current=exercise.getCorrectAnswer();
-        var previous=current.get("acceptedAnswers") instanceof List<?> values?values:List.of();
-        if(!request.answer().equals(current.get("answer")) || !request.previousAcceptedAnswers().equals(previous))
+        User admin = userRepository.findByEmail(adminEmail).orElseThrow();
+        var exercise = exerciseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        if (!"TRANSLATION".equals(exercise.getType()))
+            throw new BadRequestException("Csak fordítási feladat további válaszai szerkeszthetők.");
+        var current = exercise.getCorrectAnswer();
+        var previous = current.get("acceptedAnswers") instanceof List<?> values ? values : List.of();
+        if (!request.answer().equals(current.get("answer")) || !request.previousAcceptedAnswers().equals(previous))
             throw new ConflictException("A feladat megoldása időközben megváltozott. Nyisd meg újra.");
-        var next=new java.util.HashMap<String,Object>(current);next.put("acceptedAnswers",request.acceptedAnswers());
-        var candidate=new ExerciseImportRequest();candidate.setType(exercise.getType());candidate.setDifficulty(exercise.getDifficulty());
-        candidate.setContent(exercise.getContent());candidate.setCorrectAnswer(next);candidate.setImageUrl(exercise.getImageUrl());candidate.setAudioUrl(exercise.getAudioUrl());
+        var next = new java.util.HashMap<String, Object>(current);
+        next.put("acceptedAnswers", request.acceptedAnswers());
+        var candidate = new ExerciseImportRequest();
+        candidate.setType(exercise.getType());
+        candidate.setDifficulty(exercise.getDifficulty());
+        candidate.setContent(exercise.getContent());
+        candidate.setCorrectAnswer(next);
+        candidate.setImageUrl(exercise.getImageUrl());
+        candidate.setAudioUrl(exercise.getAudioUrl());
         CurriculumRules.exercise(candidate);
-        if(previous.equals(request.acceptedAnswers()))return getExercisePreview(id);
-        exercise.setCorrectAnswer(next);exerciseRepository.saveAndFlush(exercise);
-        auditTrail.success(admin.getUserId(),"EXERCISE_ANSWERS_UPDATED","EXERCISE",id,
-                Map.of("acceptedCount",previous.size()),Map.of("acceptedCount",request.acceptedAnswers().size()),null);
+        if (previous.equals(request.acceptedAnswers())) return getExercisePreview(id);
+        exercise.setCorrectAnswer(next);
+        exerciseRepository.saveAndFlush(exercise);
+        auditTrail.success(admin.getUserId(), "EXERCISE_ANSWERS_UPDATED", "EXERCISE", id,
+                Map.of("acceptedCount", previous.size()), Map.of("acceptedCount", request.acceptedAnswers().size()),
+                null);
         return getExercisePreview(id);
     }
 }

@@ -20,16 +20,31 @@ public class TotpController {
     private final JwtService jwt;
 
     public record EnrollmentRequest(String password, String code) {
-        @Override public String toString() { return "EnrollmentRequest[redacted]"; }
+        @Override
+        public String toString() {
+            return "EnrollmentRequest[redacted]";
+        }
     }
+
     public record Credentials(String password, String code, boolean rememberSession) {
-        @Override public String toString() { return "Credentials[redacted]"; }
+        @Override
+        public String toString() {
+            return "Credentials[redacted]";
+        }
     }
+
     public record Recovery(String password, String code, boolean identityVerified, String reason) {
-        @Override public String toString() { return "Recovery[redacted]"; }
+        @Override
+        public String toString() {
+            return "Recovery[redacted]";
+        }
     }
+
     public record Changed(List<String> codes, String accessToken) {
-        @Override public String toString() { return "Changed[redacted]"; }
+        @Override
+        public String toString() {
+            return "Changed[redacted]";
+        }
     }
 
     @ModelAttribute
@@ -45,51 +60,51 @@ public class TotpController {
 
     @PostMapping("/api/users/me/totp/enrollment")
     public TotpService.Enrollment enrollment(Authentication auth, @RequestHeader("Authorization") String access,
-                                             @CookieValue(name = "refreshToken", required = false) String cookie,
-                                             @RequestBody EnrollmentRequest request) {
+            @CookieValue(name = "refreshToken", required = false) String cookie,
+            @RequestBody EnrollmentRequest request) {
         return totp.start(auth.getName(), session(access), cookie, request.password(), request.code());
     }
 
     @PostMapping("/api/users/me/totp/enable")
     public ResponseEntity<Changed> enable(Authentication auth, @RequestHeader("Authorization") String access,
-                                @CookieValue(name = "refreshToken", required = false) String cookie,
-                                @RequestBody Credentials request) {
+            @CookieValue(name = "refreshToken", required = false) String cookie,
+            @RequestBody Credentials request) {
         return changed(totp.enable(auth.getName(), session(access), cookie, request.code()), request.rememberSession());
     }
 
     @DeleteMapping("/api/users/me/totp/enrollment")
     public void cancelEnrollment(Authentication auth, @RequestHeader("Authorization") String access,
-                                 @CookieValue(name = "refreshToken", required = false) String cookie) {
+            @CookieValue(name = "refreshToken", required = false) String cookie) {
         totp.cancelEnrollment(auth.getName(), session(access), cookie);
     }
 
     @PostMapping("/api/users/me/totp/recovery-codes")
     public ResponseEntity<Changed> regenerate(Authentication auth, @RequestHeader("Authorization") String access,
-                                    @CookieValue(name = "refreshToken", required = false) String cookie,
-                                    @RequestBody Credentials request) {
+            @CookieValue(name = "refreshToken", required = false) String cookie,
+            @RequestBody Credentials request) {
         return changed(totp.regenerate(auth.getName(), session(access), cookie, request.password(), request.code()),
                 request.rememberSession());
     }
 
     @PostMapping("/api/users/me/totp/disable")
     public ResponseEntity<Changed> disable(Authentication auth, @RequestHeader("Authorization") String access,
-                        @CookieValue(name = "refreshToken", required = false) String cookie,
-                        @RequestBody Credentials request) {
+            @CookieValue(name = "refreshToken", required = false) String cookie,
+            @RequestBody Credentials request) {
         return changed(totp.disable(auth.getName(), session(access), cookie, request.password(), request.code()),
                 request.rememberSession());
     }
 
     @DeleteMapping("/api/users/me/totp/devices/{id}")
     public void revoke(Authentication auth, @RequestHeader("Authorization") String access,
-                       @CookieValue(name = "refreshToken", required = false) String cookie, @PathVariable UUID id) {
+            @CookieValue(name = "refreshToken", required = false) String cookie, @PathVariable UUID id) {
         totp.revokeDevice(auth.getName(), session(access), cookie, id);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/api/admin/users/{id}/totp-recovery")
     public void recover(Authentication auth, @RequestHeader("Authorization") String access, @PathVariable UUID id,
-                        @CookieValue(name = "refreshToken", required = false) String cookie,
-                        @RequestBody Recovery request) {
+            @CookieValue(name = "refreshToken", required = false) String cookie,
+            @RequestBody Recovery request) {
         totp.adminRecover(auth.getName(), session(access), cookie, id, request.password(), request.code(),
                 request.identityVerified(), request.reason());
     }
@@ -100,7 +115,8 @@ public class TotpController {
 
     private ResponseEntity<Changed> changed(TotpService.FactorChange change, boolean rememberSession) {
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, AuthController.createCookie(change.refreshToken(), rememberSession).toString(),
+                .header(HttpHeaders.SET_COOKIE,
+                        AuthController.createCookie(change.refreshToken(), rememberSession).toString(),
                         AuthController.deviceCookie("", 0).toString())
                 .body(new Changed(change.codes(), change.accessToken()));
     }

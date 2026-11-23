@@ -15,6 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.languageapp.backend.dto.request.ExerciseSubmission;
 import com.languageapp.backend.enums.GradePublicationMode;
 import com.languageapp.backend.enums.MembershipStatus;
+
 import java.time.Instant;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -64,7 +65,7 @@ public class AssignmentService {
      * @param request      The DTO containing scheduling rules, test constraints, and exercise configurations.
      * @param teacherEmail The email of the user attempting to create the assignment (must be the classroom owner).
      * @throws ResourceNotFoundException if the target classroom is not found.
-     * @throws BadRequestException if the user is unauthorized or no exercises are selected.
+     * @throws BadRequestException       if the user is unauthorized or no exercises are selected.
      */
     @Transactional
     public void createAssignment(UUID classroomId, AssignmentCreateRequest request, String teacherEmail) {
@@ -74,7 +75,7 @@ public class AssignmentService {
         if (!classroom.getTeacher().getEmail().equals(teacherEmail)) {
             throw new BadRequestException("Unauthorized to create assignments in this classroom.");
         }
-        courseAccess.requireLearning(classroom.getTeacher().getUserId(),classroom.getCourse().getCourseId(),true);
+        courseAccess.requireLearning(classroom.getTeacher().getUserId(), classroom.getCourse().getCourseId(), true);
 
         if (request.getAvailableFrom() != null && request.getAvailableUntil() != null
                 && !request.getAvailableFrom().isBefore(request.getAvailableUntil())) {
@@ -139,7 +140,8 @@ public class AssignmentService {
             recordAccommodation(teacherId, accommodation, null);
         }
 
-        events.notifyAfterCommit(classroomMemberRepository.findAllByClassroom_ClassroomIdAndStatus(classroomId, MembershipStatus.ACCEPTED)
+        events.notifyAfterCommit(classroomMemberRepository.findAllByClassroom_ClassroomIdAndStatus(classroomId,
+                        MembershipStatus.ACCEPTED)
                 .stream().map(member -> member.getUser().getEmail()).toList());
     }
 
@@ -192,7 +194,7 @@ public class AssignmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
 
         boolean isMember = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(
-                assignment.getClassroom().getClassroomId(), user.getUserId())
+                        assignment.getClassroom().getClassroomId(), user.getUserId())
                 .filter(m -> m.getStatus() == MembershipStatus.ACCEPTED).isPresent();
 
         if (!isMember) {
@@ -204,7 +206,8 @@ public class AssignmentService {
         }
 
         assignmentRepository.lockStudentStart("assignment-start:" + assignmentId + ":" + user.getUserId());
-        List<AssignmentSession> userSessions = sessionRepository.findLockedStudentAttempts(assignmentId, user.getUserId());
+        List<AssignmentSession> userSessions = sessionRepository.findLockedStudentAttempts(assignmentId,
+                user.getUserId());
 
         Optional<AssignmentSession> ongoingSession = userSessions.stream()
                 .filter(s -> s.getFinishedAt() == null)
@@ -215,7 +218,7 @@ public class AssignmentService {
             session = ongoingSession.get();
             log.info("assignment.resumed");
         } else {
-            courseAccess.requireLearning(user.getUserId(),assignment.getClassroom().getCourse().getCourseId(),true);
+            courseAccess.requireLearning(user.getUserId(), assignment.getClassroom().getCourse().getCourseId(), true);
             Instant availableUntil = timing.configuredDeadline(assignment, user.getUserId());
             if (availableUntil != null && !clock.instant().isBefore(availableUntil)) {
                 throw new BadRequestException("A feladat egyéni beadási határideje lejárt.");
@@ -247,7 +250,9 @@ public class AssignmentService {
                 assignment.isHasFeedback(),
                 assignmentPrompts(assignment, exercises),
                 assignment.getClassroom().getClassroomId(),
-                timing.timingResponse(session), assignment.getClassroom().getCourse().getCourseId(), assignment.getClassroom().getCourse().getLanguageCode(), assignment.getClassroom().getCourse().isDictionaryEnabled()
+                timing.timingResponse(session), assignment.getClassroom().getCourse().getCourseId(),
+                assignment.getClassroom().getCourse().getLanguageCode(),
+                assignment.getClassroom().getCourse().isDictionaryEnabled()
         );
     }
 
@@ -286,7 +291,9 @@ public class AssignmentService {
         return timing.timingResponse(session, true);
     }
 
-    /** Use the same learner lock as lesson/practice submissions, before locking their session. */
+    /**
+     * Use the same learner lock as lesson/practice submissions, before locking their session.
+     */
     private AssignmentSession lockedStudentSession(UUID id) {
         UUID studentId = sessionRepository.findStudentId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Session not found."));
@@ -295,17 +302,21 @@ public class AssignmentService {
         return lockedSession(id);
     }
 
-    /** Lock order: shared assignment metadata, then this session exclusively; no other student is excluded. */
+    /**
+     * Lock order: shared assignment metadata, then this session exclusively; no other student is excluded.
+     */
     private AssignmentSession lockedSession(UUID id) {
         UUID assignmentId = sessionRepository.findAssignmentId(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Session not found."));
         assignmentRepository.findForStudentWork(assignmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
-        return sessionRepository.findLockedById(id).orElseThrow(() -> new ResourceNotFoundException("Session not found."));
+        return sessionRepository.findLockedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Session not found."));
     }
 
     private void requireStudentSession(AssignmentSession s, String email) {
-        if (!s.getUser().getEmail().equals(email)) throw new BadRequestException("Nincs jogosultságod ehhez a próbálkozáshoz.");
+        if (!s.getUser().getEmail().equals(email))
+            throw new BadRequestException("Nincs jogosultságod ehhez a próbálkozáshoz.");
         requireAcceptedMember(s.getAssignment(), s.getUser().getUserId());
     }
 
@@ -318,8 +329,12 @@ public class AssignmentService {
                 ? List.of() : allocation.sessionExercises(s);
         finishExpired(s);
         var a = s.getAssignment();
-        return new AssignmentRecoveryResponse(new AssignmentStartResponse(id, s.getStartedAt(), s.getEffectiveTimeLimitMinutes(),
-                a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), assignmentPrompts(a, exercises), a.getClassroom().getClassroomId(), timing.timingResponse(s, true), a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode(),a.getClassroom().getCourse().isDictionaryEnabled()),
+        return new AssignmentRecoveryResponse(
+                new AssignmentStartResponse(id, s.getStartedAt(), s.getEffectiveTimeLimitMinutes(),
+                        a.isAllowRetries() && a.isHasFeedback(), a.isHasFeedback(), assignmentPrompts(a, exercises),
+                        a.getClassroom().getClassroomId(), timing.timingResponse(s, true),
+                        a.getClassroom().getCourse().getCourseId(), a.getClassroom().getCourse().getLanguageCode(),
+                        a.getClassroom().getCourse().isDictionaryEnabled()),
                 mapToResponse(a, email), drafts.draft(s), s.getDraftRevision(), s.getDraftSavedAt());
     }
 
@@ -329,17 +344,22 @@ public class AssignmentService {
         requireStudentSession(s, email);
         timing.initializeTiming(s);
         List<Exercise> exercises = allocation.sessionExercises(s);
-        if (s.getFinishedAt() != null || finishExpired(s)) return new AssignmentDraftResponse(s.getDraftRevision(), s.getDraftSavedAt(), timing.timingResponse(s, true));
+        if (s.getFinishedAt() != null || finishExpired(s))
+            return new AssignmentDraftResponse(s.getDraftRevision(), s.getDraftSavedAt(),
+                    timing.timingResponse(s, true));
         String savedState = drafts.validateAndEncode(s, request, exercises);
         Instant acceptedAt = clock.instant();
-        if (finishExpired(s, acceptedAt)) return new AssignmentDraftResponse(s.getDraftRevision(), s.getDraftSavedAt(), timing.timingResponse(s, true));
+        if (finishExpired(s, acceptedAt)) return new AssignmentDraftResponse(s.getDraftRevision(), s.getDraftSavedAt(),
+                timing.timingResponse(s, true));
         s.setDraftState(savedState);
         s.setDraftRevision(s.getDraftRevision() + 1);
         s.setDraftSavedAt(acceptedAt);
         return new AssignmentDraftResponse(s.getDraftRevision(), s.getDraftSavedAt(), timing.timingResponse(s));
     }
 
-    /** Reject late edits, but close using the last snapshot accepted before the deadline. */
+    /**
+     * Reject late edits, but close using the last snapshot accepted before the deadline.
+     */
     private boolean finishExpired(AssignmentSession s) {
         return finishExpired(s, clock.instant());
     }
@@ -362,7 +382,7 @@ public class AssignmentService {
         if (s.getAllocatedExerciseIds() != null) finishExpired(s);
     }
 
-    @Transactional(timeout=10)
+    @Transactional(timeout = 10)
     public void closeClaimedExpiredSession(UUID id, UUID token) {
         AssignmentSession s = lockedStudentSession(id);
         if (sessionRepository.ownsExpiryClaim(id, token) && s.getAllocatedExerciseIds() != null) finishExpired(s);
@@ -430,41 +450,61 @@ public class AssignmentService {
         requireAcceptedMember(assignment, student.getUserId());
         return sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(assignmentId, student.getUserId())
                 .stream().filter(s -> s.getFinishedAt() != null)
-                .map(s -> sessionResponse(s, !s.getAssignment().isTest() || s.getAssignment().isHasFeedback() || s.isGraded(), true))
+                .map(s -> sessionResponse(s,
+                        !s.getAssignment().isTest() || s.getAssignment().isHasFeedback() || s.isGraded(), true))
                 .toList();
     }
 
-    /** Do not deserialize or transmit unpublished answers, correctness flags or even an aggregate score. */
+    /**
+     * Do not deserialize or transmit unpublished answers, correctness flags or even an aggregate score.
+     */
     private AssignmentSessionResponse sessionResponse(AssignmentSession s, boolean visible, boolean ownResult) {
         List<AssignmentSessionResponse.AnswerDetail> answers = List.of();
         if (visible && s.getRawAnswers() != null) {
-            try { answers = savedJson.answers(s.getRawAnswers()); }
-            catch (Exception invalid) { log.warn("Saved assignment answers could not be decoded."); }
+            try {
+                answers = savedJson.answers(s.getRawAnswers());
+            } catch (Exception invalid) {
+                log.warn("Saved assignment answers could not be decoded.");
+            }
         }
         var timing = this.timing.timingResponse(s);
         boolean gradeSaved = !ownResult && s.getDraftTeacherScore() != null;
         return new AssignmentSessionResponse(s.getSessionId(), s.getUser().getName(), s.getUser().getEmail(),
                 s.getStartedAt(), s.getFinishedAt(), visible ? s.getFinalScore() : null,
                 !visible ? null : gradeSaved ? s.getDraftTeacherScore() : s.getTeacherScore(),
-                !visible ? null : gradeSaved ? s.getDraftTeacherComment() : s.getTeacherComment(), s.isGraded(), gradeSaved,
+                !visible ? null : gradeSaved ? s.getDraftTeacherComment() : s.getTeacherComment(), s.isGraded(),
+                gradeSaved,
                 answers, timing.timeLimitMinutes(), timing.deadline(), s.getDraftRevision(), visible,
-                ownResult ? s.getStreakAwardedDay() : null, s.getUser().getUserId(), s.getUser().getProfilePictureUrl());
+                ownResult ? s.getStreakAwardedDay() : null, s.getUser().getUserId(),
+                s.getUser().getProfilePictureUrl());
     }
 
-    @Transactional(readOnly=true, timeout=10)
-    public CursorPage<AssignmentSessionResponse> sessionPage(UUID assignmentId,String email,boolean teacher,ListQuery query) {
-        ClassroomAssignment assignment=assignmentRepository.findById(assignmentId)
-                .orElseThrow(()->new ResourceNotFoundException("Assignment not found."));
-        User user=userRepository.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found."));
+    @Transactional(readOnly = true, timeout = 10)
+    public CursorPage<AssignmentSessionResponse> sessionPage(UUID assignmentId, String email, boolean teacher,
+            ListQuery query) {
+        ClassroomAssignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
         if (teacher) {
-            if (!assignment.getClassroom().getTeacher().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
-        } else requireAcceptedMember(assignment,user.getUserId());
-        query.states("ALL","GRADED","UNGRADED");
-        Map<String,Object> args=new HashMap<>(); args.put("assignment",assignmentId);args.put("owner",user.getUserId());args.put("q",query.pattern());args.put("state",query.state());
-        String visible=teacher?"true":"(not :test or :feedback or s.is_graded)";
-        args.put("test",assignment.isTest());args.put("feedback",assignment.isHasFeedback());
-        args.put("minutes",timing.positiveLimit(assignment.getTimeLimitMinutes()));args.put("until",assignment.getAvailableUntil()==null?null:assignment.getAvailableUntil().toString());
-        String from="(select x.*,case when x.timing_initialized then x.effective_time_limit_minutes else cast(:minutes as integer) end as page_minutes,case when x.timing_initialized then x.effective_available_until else cast(:until as timestamptz) end as page_until from assignment_sessions x where x.assignment_id=:assignment) s join users u on u.user_id=s.user_id";
+            if (!assignment.getClassroom().getTeacher().getEmail().equals(email))
+                throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
+        } else requireAcceptedMember(assignment, user.getUserId());
+        query.states("ALL", "GRADED", "UNGRADED");
+        Map<String, Object> args = new HashMap<>();
+        args.put("assignment", assignmentId);
+        args.put("owner", user.getUserId());
+        args.put("q", query.pattern());
+        args.put("state", query.state());
+        String visible = teacher ? "true" : "(not :test or :feedback or s.is_graded)";
+        args.put("test", assignment.isTest());
+        args.put("feedback", assignment.isHasFeedback());
+        args.put("minutes", timing.positiveLimit(assignment.getTimeLimitMinutes()));
+        args.put("until", assignment.getAvailableUntil() == null ? null : assignment.getAvailableUntil().toString());
+        String from = "(select x.*,case when x.timing_initialized then x.effective_time_limit_minutes else cast" +
+                "(:minutes as integer) end as page_minutes,case when x.timing_initialized then x" +
+                ".effective_available_until else cast(:until as timestamptz) end as page_until from " +
+                "assignment_sessions x where x.assignment_id=:assignment) s join users u on u.user_id=s.user_id";
         String streakField = teacher ? "" : ",'streakAwardedDay',s.streak_awarded_day";
         String gradeSaved = teacher ? "s.draft_teacher_score is not null" : "false";
         String fields = """
@@ -478,42 +518,59 @@ public class AssignmentService {
                     'gradingRevision',s.draft_revision,'resultsAvailable',%s%s)::text
                 """.formatted(visible, gradeSaved, visible, gradeSaved, visible, gradeSaved, visible, streakField);
         return cursorLists.page(from,
-                "s.assignment_id=:assignment and s.finished_at is not null" + (teacher?"":" and s.user_id=:owner")
-                        +" and (lower(u.name) like :q escape '!' or lower(u.email) like :q escape '!') and (:state='ALL' or s.is_graded=(:state='GRADED'))",
-                "s.session_id","s.started_at","timestamptz",fields,args,query,row->{
-                    var n=objectMapper.readTree(row.payload());
-                    return new AssignmentSessionResponse(row.id(),n.path("studentName").asText(),n.path("studentEmail").asText(),
-                            Instant.parse(n.path("startedAt").asText()),Instant.parse(n.path("finishedAt").asText()),
-                            nullableInt(n,"finalScore"),nullableInt(n,"teacherScore"),n.path("teacherComment").isNull()?null:n.path("teacherComment").asText(),
-                            n.path("graded").asBoolean(),n.path("gradeSaved").asBoolean(),List.of(),nullableInt(n,"timeLimitMinutes"),
-                            n.path("submissionDeadline").isNull()?null:Instant.parse(n.path("submissionDeadline").asText()),n.path("gradingRevision").asLong(),n.path("resultsAvailable").asBoolean(),
-                            n.hasNonNull("streakAwardedDay") ? java.time.LocalDate.parse(n.path("streakAwardedDay").asText()) : null,
+                "s.assignment_id=:assignment and s.finished_at is not null" + (teacher ? "" : " and s.user_id=:owner")
+                        +
+                        " and (lower(u.name) like :q escape '!' or lower(u.email) like :q escape '!') and " +
+                        "(:state='ALL' or s.is_graded=(:state='GRADED'))",
+                "s.session_id", "s.started_at", "timestamptz", fields, args, query, row -> {
+                    var n = objectMapper.readTree(row.payload());
+                    return new AssignmentSessionResponse(row.id(), n.path("studentName").asText(),
+                            n.path("studentEmail").asText(),
+                            Instant.parse(n.path("startedAt").asText()), Instant.parse(n.path("finishedAt").asText()),
+                            nullableInt(n, "finalScore"), nullableInt(n, "teacherScore"),
+                            n.path("teacherComment").isNull() ? null : n.path("teacherComment").asText(),
+                            n.path("graded").asBoolean(), n.path("gradeSaved").asBoolean(), List.of(),
+                            nullableInt(n, "timeLimitMinutes"),
+                            n.path("submissionDeadline").isNull() ? null :
+                                    Instant.parse(n.path("submissionDeadline").asText()),
+                            n.path("gradingRevision").asLong(), n.path("resultsAvailable").asBoolean(),
+                            n.hasNonNull("streakAwardedDay") ?
+                                    java.time.LocalDate.parse(n.path("streakAwardedDay").asText()) : null,
                             UUID.fromString(n.path("studentId").asText()), n.path("studentPictureUrl").asText(null));
                 });
     }
-    private Integer nullableInt(tools.jackson.databind.JsonNode node,String field) { return node.path(field).isNull()?null:node.path(field).asInt(); }
 
-    @Transactional(readOnly=true, timeout=10)
-    public AssignmentSessionResponse publishedSession(UUID id,String email) {
-        var s=sessionRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Session not found."));
-        if (s.getFinishedAt()==null) throw new ResourceNotFoundException("A beadás még nem zárult le.");
-        var assignment=s.getAssignment();
-        boolean teacher=assignment.getClassroom().getTeacher().getEmail().equals(email);
-        if (!teacher) {
-            if (!s.getUser().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ehhez a beadáshoz.");
-            requireAcceptedMember(assignment,s.getUser().getUserId());
-        }
-        return sessionResponse(s,teacher || !assignment.isTest() || assignment.isHasFeedback() || s.isGraded(), !teacher);
+    private Integer nullableInt(tools.jackson.databind.JsonNode node, String field) {
+        return node.path(field).isNull() ? null : node.path(field).asInt();
     }
 
-    @Transactional(readOnly=true, timeout=10)
-    public AssignmentSubmissionSummary submissionSummary(UUID id,String email) {
-        var assignment=assignmentRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Assignment not found."));
-        if (!assignment.getClassroom().getTeacher().getEmail().equals(email)) throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
+    @Transactional(readOnly = true, timeout = 10)
+    public AssignmentSessionResponse publishedSession(UUID id, String email) {
+        var s = sessionRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Session not found."));
+        if (s.getFinishedAt() == null) throw new ResourceNotFoundException("A beadás még nem zárult le.");
+        var assignment = s.getAssignment();
+        boolean teacher = assignment.getClassroom().getTeacher().getEmail().equals(email);
+        if (!teacher) {
+            if (!s.getUser().getEmail().equals(email))
+                throw new ForbiddenException("Nincs jogosultságod ehhez a beadáshoz.");
+            requireAcceptedMember(assignment, s.getUser().getUserId());
+        }
+        return sessionResponse(s, teacher || !assignment.isTest() || assignment.isHasFeedback() || s.isGraded(),
+                !teacher);
+    }
+
+    @Transactional(readOnly = true, timeout = 10)
+    public AssignmentSubmissionSummary submissionSummary(UUID id, String email) {
+        var assignment = assignmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        if (!assignment.getClassroom().getTeacher().getEmail().equals(email))
+            throw new ForbiddenException("Nincs jogosultságod ezekhez a beadásokhoz.");
         return reporting.submissionSummary(id);
     }
 
-    /** An answer oracle is available only inside the caller's live, feedback-enabled allocation. */
+    /**
+     * An answer oracle is available only inside the caller's live, feedback-enabled allocation.
+     */
     @Transactional
     public ExerciseCheckResponse checkSessionExercise(UUID sessionId, UUID exerciseId, String email, String answer) {
         com.languageapp.backend.validation.AnswerLimits.requireText(answer);
@@ -527,9 +584,11 @@ public class AssignmentService {
             throw new com.languageapp.backend.exception.ConflictException("A próbálkozás már lezárult vagy lejárt.");
         if (s.getAllocatedExerciseIds() == null)
             throw new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban.");
-        Exercise allocated = allocation.sessionExercises(s).stream().filter(e -> e.getExerciseId().equals(exerciseId)).findFirst()
+        Exercise allocated = allocation.sessionExercises(s).stream().filter(e -> e.getExerciseId().equals(exerciseId))
+                .findFirst()
                 .orElseThrow(() -> new ForbiddenException("A feladat nincs kiosztva ebben a próbálkozásban."));
-        return allocated.getAudioUrl() == null && !com.languageapp.backend.validation.WordMatching.TYPE.equals(allocated.getType())
+        return allocated.getAudioUrl() == null &&
+                !com.languageapp.backend.validation.WordMatching.TYPE.equals(allocated.getType())
                 ? evaluationService.checkSingleExercise(exerciseId, answer)
                 : evaluationService.checkExerciseAnswer(allocated, answer);
     }
@@ -548,14 +607,16 @@ public class AssignmentService {
         AssignmentSession session = lockedSession(sessionId);
 
         if (!session.getAssignment().getClassroom().getTeacher().getEmail().equals(teacherEmail)) {
-            throw new com.languageapp.backend.exception.ForbiddenException("Nincs jogosultságod ezt a beadást értékelni.");
+            throw new com.languageapp.backend.exception.ForbiddenException(
+                    "Nincs jogosultságod ezt a beadást értékelni.");
         }
 
         var before = gradeState(session);
         long revision = grading.saveGrade(session, request);
         auditTrail.successForSubject(session.getAssignment().getClassroom().getTeacher().getUserId(),
                 "ASSIGNMENT_GRADE_SAVED", "ASSIGNMENT_SESSION", sessionId, session.getUser().getUserId(),
-                before, gradeState(session), request.getScoreChangeReason() == null ? null : request.getScoreChangeReason().name());
+                before, gradeState(session),
+                request.getScoreChangeReason() == null ? null : request.getScoreChangeReason().name());
         events.notifyAfterCommit(List.of(teacherEmail));
         return revision;
     }
@@ -595,7 +656,8 @@ public class AssignmentService {
         state.put("finalScore", session.getFinalScore());
         state.put("teacherScore", session.getTeacherScore());
         state.put("draftTeacherScore", session.getDraftTeacherScore());
-        state.put("effectiveScore", session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore());
+        state.put("effectiveScore",
+                session.getTeacherScore() == null ? session.getFinalScore() : session.getTeacherScore());
         state.put("graded", session.isGraded());
         state.put("revision", session.getDraftRevision());
         return state;
@@ -635,14 +697,16 @@ public class AssignmentService {
         if (email != null) {
             Optional<User> userOpt = userRepository.findByEmail(email);
             if (userOpt.isPresent()) {
-                List<AssignmentSession> sessions = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(), userOpt.get().getUserId());
+                List<AssignmentSession> sessions = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(
+                        a.getAssignmentId(), userOpt.get().getUserId());
                 attemptsUsed = (int) sessions.stream().filter(session -> session.getFinishedAt() != null).count();
                 isCompleted = attemptsUsed > 0;
                 hasGradedSession = sessions.stream().anyMatch(AssignmentSession::isGraded);
                 if (!a.getClassroom().getTeacher().getEmail().equals(email)) {
                     effectiveMinutes = timing.configuredMinutes(a, userOpt.get().getUserId());
                     effectiveUntil = timing.configuredDeadline(a, userOpt.get().getUserId());
-                    Optional<AssignmentSession> ongoing = sessions.stream().filter(s -> s.getFinishedAt() == null).findFirst();
+                    Optional<AssignmentSession> ongoing = sessions.stream().filter(s -> s.getFinishedAt() == null)
+                            .findFirst();
                     if (ongoing.isPresent()) {
                         ongoingSessionId = ongoing.get().getSessionId();
                         if (ongoing.get().isTimingInitialized()) {
@@ -678,9 +742,11 @@ public class AssignmentService {
 
     @Transactional(readOnly = true)
     public AssignmentResponse getAssignmentDetails(UUID id, String email) {
-        ClassroomAssignment a = assignmentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        ClassroomAssignment a = assignmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
         if (!a.getClassroom().getTeacher().getEmail().equals(email)) {
-            User user = userRepository.findByEmail(email).orElseThrow(() -> new ResourceNotFoundException("User not found."));
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found."));
             requireAcceptedMember(a, user.getUserId());
         }
         return mapToResponse(a, email);
@@ -688,26 +754,33 @@ public class AssignmentService {
 
     @Transactional(readOnly = true)
     public List<AssignmentAccommodationResponse> getAccommodations(UUID id, String email) {
-        ClassroomAssignment a = assignmentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        ClassroomAssignment a = assignmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
         requireOwner(a, email);
-        return classroomMemberRepository.findAllByClassroom_ClassroomIdAndStatus(a.getClassroom().getClassroomId(), MembershipStatus.ACCEPTED)
+        return classroomMemberRepository.findAllByClassroom_ClassroomIdAndStatus(a.getClassroom().getClassroomId(),
+                        MembershipStatus.ACCEPTED)
                 .stream().map(m -> timing.accommodationResponse(a, m.getUser())).toList();
     }
 
-    /** Only extends active snapshots. Finished attempts are deliberately never rewritten. */
+    /**
+     * Only extends active snapshots. Finished attempts are deliberately never rewritten.
+     */
     @Transactional
     public void updateAccommodation(UUID id, UUID userId, AssignmentAccommodationRequest request, String email) {
-        ClassroomAssignment a = assignmentRepository.findLockedById(id).orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
+        ClassroomAssignment a = assignmentRepository.findLockedById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found."));
         requireOwner(a, email);
         ClassroomMember member = requireAcceptedMember(a, userId);
         timing.validateAccommodation(a, request);
         Integer minutes = timing.effectiveMinutes(a, request.getExtraMinutes(), request.isUnlimited());
-        Instant until = request.getAvailableUntilOverride() != null ? request.getAvailableUntilOverride() : a.getAvailableUntil();
+        Instant until = request.getAvailableUntilOverride() != null ? request.getAvailableUntilOverride() :
+                a.getAvailableUntil();
         List<AssignmentSession> ongoing = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(id, userId)
                 .stream().filter(s -> s.getFinishedAt() == null).toList();
         for (AssignmentSession s : ongoing) {
             timing.initializeTiming(s);
-            if (timing.shorter(s.getEffectiveTimeLimitMinutes(), minutes) || timing.earlier(s.getEffectiveAvailableUntil(), until)) {
+            if (timing.shorter(s.getEffectiveTimeLimitMinutes(), minutes) ||
+                    timing.earlier(s.getEffectiveAvailableUntil(), until)) {
                 throw new BadRequestException("Elkezdett próbálkozás időkerete és határideje csak hosszabbítható.");
             }
         }
@@ -721,13 +794,18 @@ public class AssignmentService {
         ac.setAvailableUntilOverride(request.getAvailableUntilOverride());
         accommodationRepository.save(ac);
         recordAccommodation(a.getClassroom().getTeacher().getUserId(), ac, before);
-        ongoing.forEach(s -> { s.setEffectiveTimeLimitMinutes(minutes); s.setEffectiveAvailableUntil(until); });
+        ongoing.forEach(s -> {
+            s.setEffectiveTimeLimitMinutes(minutes);
+            s.setEffectiveAvailableUntil(until);
+        });
         events.notifyAfterCommit(List.of(member.getUser().getEmail()));
     }
 
-    private void recordAccommodation(UUID teacherId, AssignmentAccommodation accommodation, Map<String, Object> before) {
+    private void recordAccommodation(UUID teacherId, AssignmentAccommodation accommodation,
+            Map<String, Object> before) {
         auditTrail.successForSubject(teacherId, "ASSIGNMENT_TIMING_CHANGED", "ASSIGNMENT_ACCOMMODATION",
-                accommodation.getId(), accommodation.getUser().getUserId(), before, accommodationState(accommodation), null);
+                accommodation.getId(), accommodation.getUser().getUserId(), before, accommodationState(accommodation),
+                null);
     }
 
     private Map<String, Object> accommodationState(AssignmentAccommodation accommodation) {
@@ -741,7 +819,8 @@ public class AssignmentService {
 
     @Transactional(readOnly = true)
     public AssignmentTimingResponse getSessionTiming(UUID id, String email) {
-        AssignmentSession s = sessionRepository.findVisibleById(id).orElseThrow(() -> new ResourceNotFoundException("Session not found."));
+        AssignmentSession s = sessionRepository.findVisibleById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Session not found."));
         boolean student = s.getUser().getEmail().equals(email);
         if (!student && !s.getAssignment().getClassroom().getTeacher().getEmail().equals(email)) {
             throw new BadRequestException("Nincs jogosultságod ehhez a próbálkozáshoz.");
@@ -750,11 +829,13 @@ public class AssignmentService {
     }
 
     private void requireOwner(ClassroomAssignment a, String email) {
-        if (!a.getClassroom().getTeacher().getEmail().equals(email)) throw new BadRequestException("Csak az osztály tanára módosíthatja az időbeállításokat.");
+        if (!a.getClassroom().getTeacher().getEmail().equals(email))
+            throw new BadRequestException("Csak az osztály tanára módosíthatja az időbeállításokat.");
     }
 
     private ClassroomMember requireAcceptedMember(ClassroomAssignment a, UUID id) {
-        return classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(a.getClassroom().getClassroomId(), id)
+        return classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(a.getClassroom().getClassroomId(),
+                        id)
                 .filter(m -> m.getStatus() == MembershipStatus.ACCEPTED)
                 .orElseThrow(() -> new BadRequestException("Access denied: A tanuló nem elfogadott osztálytag."));
     }
@@ -794,7 +875,8 @@ public class AssignmentService {
         int completedCount = myProgress != null ? myProgress.getCompletedCount() : 0;
         double myAvg = myProgress != null ? myProgress.getAverageScore() : 0.0;
 
-        return new StudentClassroomStatisticsResponse(completedCount, allStats.getTotalAssignments(), myAvg, allStats.getClassAverage(), remainingAssignments.count(classroomId,email,clock.instant()));
+        return new StudentClassroomStatisticsResponse(completedCount, allStats.getTotalAssignments(), myAvg,
+                allStats.getClassAverage(), remainingAssignments.count(classroomId, email, clock.instant()));
     }
 
     private Classroom findClassroom(UUID classroomId) {
@@ -802,13 +884,16 @@ public class AssignmentService {
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found."));
     }
 
-    /** Authentication alone is insufficient: the caller must own or belong to this classroom. */
+    /**
+     * Authentication alone is insufficient: the caller must own or belong to this classroom.
+     */
     private void requireClassroomAccess(UUID classroomId, String email) {
         Classroom classroom = findClassroom(classroomId);
         if (classroom.getTeacher().getEmail().equals(email)) return;
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-        boolean accepted = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId, user.getUserId())
+        boolean accepted = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId,
+                        user.getUserId())
                 .filter(member -> member.getStatus() == MembershipStatus.ACCEPTED).isPresent();
         if (!accepted) throw new ForbiddenException("Nincs jogosultságod az osztályterem adatainak megtekintéséhez.");
     }
@@ -817,7 +902,7 @@ public class AssignmentService {
      * Generates advanced analytics for a classroom, including a performance heatmap
      * matrix and an item analysis of the most frequently failed questions.
      *
-     * @param classroomId The UUID of the target classroom.
+     * @param classroomId  The UUID of the target classroom.
      * @param teacherEmail The email of the teacher requesting the analytics.
      * @return {@link ClassroomAnalyticsResponse} containing the heatmap and mistake data.
      */

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
 import java.time.Instant;
 import java.time.Clock;
 
@@ -46,16 +47,20 @@ public class NotificationController {
 
     /**
      * Aggregates and returns the user's notification state (Derived State).
-     * Calculates pending requests and total statistics directly from the database without storing a separate 'is_read' flag.
+     * Calculates pending requests and total statistics directly from the database without storing a separate
+     * 'is_read' flag.
      *
      * @param authentication The security context containing the authenticated user's details.
      * @return ResponseEntity containing the aggregated NotificationSummaryDTO.
      */
-    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication) {return getSummary(authentication,null);}
+    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication) {
+        return getSummary(authentication, null);
+    }
 
     @GetMapping("/summary")
     @Transactional(readOnly = true)
-    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication, @org.springframework.web.bind.annotation.RequestParam(required=false) java.util.UUID courseId) {
+    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID courseId) {
         var user = userRepository.findNotificationUser(authentication.getName()).orElseThrow();
         java.util.UUID userId = user.userId();
         Instant now = clock.instant();
@@ -65,9 +70,11 @@ public class NotificationController {
         int totalFriends = friendshipRepository.countByFriendUserIdAndStatus(userId, FriendshipStatus.ACCEPTED)
                 + friendshipRepository.countByUserUserIdAndStatus(userId, FriendshipStatus.ACCEPTED);
         int totalHistory = challengeRepository.countHistoryForUser(userId);
-        java.util.UUID activeCourseId=user.courseId();
-        java.util.UUID selectedCourseId=courseId==null?activeCourseId:courseId;
-        int dueVocabCount = selectedCourseId==null?0:Math.toIntExact(studentVocabularyRepository.countByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqual(userId,selectedCourseId,now));
+        java.util.UUID activeCourseId = user.courseId();
+        java.util.UUID selectedCourseId = courseId == null ? activeCourseId : courseId;
+        int dueVocabCount = selectedCourseId == null ? 0 : Math.toIntExact(
+                studentVocabularyRepository.countByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqual(userId,
+                        selectedCourseId, now));
 
         var tPendingIds = classroomMemberRepository.findPendingNotificationReferences(userId).stream()
                 .map(PendingJoinNotification::key).toList();
@@ -81,7 +88,9 @@ public class NotificationController {
         return ResponseEntity.ok(new NotificationSummaryDTO(
                 pendingFriends, pendingChallenges, totalFriends, totalHistory,
                 tPendingIds, tUngradedIds, sActiveIds, sGradedIds,
-                now.toEpochMilli(), dueVocabCount, user.xp(), rewards.balance(userId), selectedCourseId, activeCourseId, user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(), user.dictionaryEnabled()
+                now.toEpochMilli(), dueVocabCount, user.xp(), rewards.balance(userId), selectedCourseId, activeCourseId,
+                user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(),
+                user.dictionaryEnabled()
         ));
     }
 
@@ -92,11 +101,16 @@ public class NotificationController {
      * @return SseEmitter object that holds the HTTP connection open.
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(Authentication authentication,@org.springframework.web.bind.annotation.RequestHeader("Authorization")String authorization) {
+    public SseEmitter stream(Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestHeader("Authorization") String authorization) {
         java.time.Instant expiration;
-        try { expiration=jwt.expiresAt(authorization.substring(7)); }
-        catch(io.jsonwebtoken.JwtException expired){throw new org.springframework.security.authentication.BadCredentialsException("A munkamenet lejárt.");}
-        long lifetime=Math.max(1,Math.min(300000,java.time.Duration.between(clock.instant(),expiration).toMillis()));
-        return sseService.subscribe(authentication.getName(),lifetime);
+        try {
+            expiration = jwt.expiresAt(authorization.substring(7));
+        } catch (io.jsonwebtoken.JwtException expired) {
+            throw new org.springframework.security.authentication.BadCredentialsException("A munkamenet lejárt.");
+        }
+        long lifetime = Math.max(1,
+                Math.min(300000, java.time.Duration.between(clock.instant(), expiration).toMillis()));
+        return sseService.subscribe(authentication.getName(), lifetime);
     }
 }

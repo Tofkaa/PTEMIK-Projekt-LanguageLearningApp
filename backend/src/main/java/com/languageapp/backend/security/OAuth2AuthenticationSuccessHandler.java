@@ -24,33 +24,40 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private String frontendUrl;
 
     @Override
-    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException {
+    public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
+            Authentication authentication) throws IOException, ServletException {
         if (authentication instanceof org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken linked
                 && linked.getPrincipal() instanceof OAuthLinkVerifiedUser principal) {
             org.springframework.security.core.context.SecurityContextHolder.clearContext();
-            response.setHeader("Cache-Control","no-store");
-            response.setHeader("Referrer-Policy","no-referrer");
-            if (!linked.getAuthorizedClientRegistrationId().equals(principal.proof().provider().name().toLowerCase(java.util.Locale.ROOT))) {
-                failureHandler.redirectLink(response); return;
+            response.setHeader("Cache-Control", "no-store");
+            response.setHeader("Referrer-Policy", "no-referrer");
+            if (!linked.getAuthorizedClientRegistrationId()
+                    .equals(principal.proof().provider().name().toLowerCase(java.util.Locale.ROOT))) {
+                failureHandler.redirectLink(response);
+                return;
             }
-            response.sendRedirect(frontendUrl+"/oauth-link/confirm#proof="+principal.proof().token());
+            response.sendRedirect(frontendUrl + "/oauth-link/confirm#proof=" + principal.proof().token());
             return;
         }
         if (!(authentication instanceof org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken oauth)
                 || !(oauth.getPrincipal() instanceof FederatedOAuth2User principal)
-                || !oauth.getAuthorizedClientRegistrationId().equals(principal.provider().name().toLowerCase(java.util.Locale.ROOT))) {
-            failureHandler.redirect(response,"identity_unavailable"); return;
+                || !oauth.getAuthorizedClientRegistrationId()
+                .equals(principal.provider().name().toLowerCase(java.util.Locale.ROOT))) {
+            failureHandler.redirect(response, "identity_unavailable");
+            return;
         }
         String code;
-        try { code=handoff.prepare(request,principal); }
-        catch (RuntimeException unavailable) {
+        try {
+            code = handoff.prepare(request, principal);
+        } catch (RuntimeException unavailable) {
             log.warn("OAuth2 handoff could not be prepared.");
-            failureHandler.redirect(response,"identity_unavailable"); return;
+            failureHandler.redirect(response, "identity_unavailable");
+            return;
         }
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
-        response.setHeader("Cache-Control","no-store");
-        response.setHeader("Referrer-Policy","no-referrer");
-        String redirectUrl=frontendUrl+"/oauth2/redirect#code="+code;
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Referrer-Policy", "no-referrer");
+        String redirectUrl = frontendUrl + "/oauth2/redirect#code=" + code;
 
         log.info("auth.oauth.completed");
         response.sendRedirect(redirectUrl);

@@ -30,7 +30,7 @@ public class FriendshipService {
     /**
      * Sends a friend request using either a Discord-style tag or a Steam-style friend code.
      *
-     * @param senderId the UUID of the user sending the request
+     * @param senderId         the UUID of the user sending the request
      * @param targetIdentifier the search string provided by the user (Name#Tag or FriendCode)
      */
     @Transactional
@@ -51,7 +51,7 @@ public class FriendshipService {
         createRequest(sender, target);
     }
 
-    public enum RequestState { CREATED, OUTGOING_PENDING, INCOMING_PENDING, CONNECTED }
+    public enum RequestState {CREATED, OUTGOING_PENDING, INCOMING_PENDING, CONNECTED}
 
     @Transactional
     public RequestState requestFromProfile(String email, UUID targetId) {
@@ -60,7 +60,9 @@ public class FriendshipService {
         return requestByAccount(sender, target);
     }
 
-    /** Same transaction-scoped pair lock as manual-code requests; no automatic acceptance. */
+    /**
+     * Same transaction-scoped pair lock as manual-code requests; no automatic acceptance.
+     */
     @Transactional
     public RequestState requestFromInvitation(User sender, User target) {
         return requestByAccount(sender, target);
@@ -82,12 +84,15 @@ public class FriendshipService {
 
     private void lockPair(UUID a, UUID b) {
         String first = a.toString(), second = b.toString();
-        friendshipRepository.lockConnectionPair(first.compareTo(second) < 0 ? first+":"+second : second+":"+first);
+        friendshipRepository.lockConnectionPair(
+                first.compareTo(second) < 0 ? first + ":" + second : second + ":" + first);
     }
 
     private void createRequest(User sender, User target) {
         Friendship request = new Friendship();
-        request.setUser(sender); request.setFriend(target); request.setStatus(FriendshipStatus.PENDING);
+        request.setUser(sender);
+        request.setFriend(target);
+        request.setStatus(FriendshipStatus.PENDING);
         friendshipRepository.save(request);
         sseService.sendPingAfterCommit(target.getEmail());
     }
@@ -159,7 +164,8 @@ public class FriendshipService {
         friendshipRepository.save(friendship);
         log.info("friendship.accepted");
 
-        events.publishEvent(new SocialAchievementEvent(List.of(friendship.getUser().getUserId(), friendship.getFriend().getUserId())));
+        events.publishEvent(new SocialAchievementEvent(
+                List.of(friendship.getUser().getUserId(), friendship.getFriend().getUserId())));
         sseService.sendPingAfterCommit(friendship.getUser().getEmail());
     }
 
@@ -188,7 +194,7 @@ public class FriendshipService {
      * Removes an established friendship connection.
      * Ensures that only the participants of the friendship can delete it.
      *
-     * @param friendshipId the unique ID of the friendship to remove
+     * @param friendshipId  the unique ID of the friendship to remove
      * @param currentUserId the ID of the user requesting the removal
      */
     @Transactional

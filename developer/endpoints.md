@@ -179,7 +179,7 @@ public ResponseEntity<AuditReadService.Export> export(
 ```java
 @GetMapping("/courses")
 public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -231,7 +231,7 @@ public ResponseEntity<String> toggleExerciseStatus(
 ```java
 @GetMapping("/curriculum/topics")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.TopicRow>> getAllTopics(
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -262,7 +262,7 @@ public ResponseEntity<String> importExercisesToLesson(
 ```java
 @GetMapping("/users")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.UserRow>> getAllUsers(
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -345,7 +345,7 @@ public ResponseEntity<List<com.languageapp.backend.dto.response.AchievementAdmin
 ```java
 @GetMapping("/classrooms")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ClassroomRow>> getAllClassrooms(
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -365,7 +365,7 @@ public ResponseEntity<String> toggleClassroomStatus(
 ```java
 @GetMapping("/logs")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LogRow>> getSystemLogs(
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -375,7 +375,7 @@ public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.langua
 @GetMapping("/curriculum/topic/{id}/lessons")
 public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.LessonRow> lessons(
         @PathVariable UUID id,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -385,7 +385,7 @@ public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.d
 @GetMapping("/curriculum/lesson/{id}/exercises")
 public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ExerciseRow> exercises(
         @PathVariable UUID id,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -419,7 +419,7 @@ public com.languageapp.backend.dto.response.AdminExercisePreview updateTranslati
 ```java
 @GetMapping
 public Object list(
-        @RequestParam Map<String,String> params
+        @RequestParam Map<String, String> params
 );
 ```
 
@@ -492,7 +492,7 @@ public Object accept(
 @GetMapping("/users/{owner}/cards")
 public Object cards(
         @PathVariable UUID owner,
-        @RequestParam Map<String,String> params
+        @RequestParam Map<String, String> params
 );
 ```
 
@@ -531,7 +531,7 @@ public void supportDelete(
 @GetMapping
 public Object list(
         Principal principal,
-        @RequestParam Map<String,String> params
+        @RequestParam Map<String, String> params
 );
 ```
 
@@ -539,7 +539,7 @@ public Object list(
 
 ```java
 @GetMapping("/open-count")
-public Map<String,Long> count(
+public Map<String, Long> count(
         Principal principal
 );
 ```
@@ -713,7 +713,7 @@ public ResponseEntity<Void> deleteAssignment(
 public ResponseEntity<CursorPage<AssignmentSessionResponse>> getAssignmentSessions(
         @PathVariable UUID id,
         Authentication auth,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -746,7 +746,7 @@ public Map<String, Integer> publishGrades(
 public ResponseEntity<CursorPage<AssignmentSessionResponse>> getMyAssignmentSessions(
         @PathVariable UUID id,
         Authentication auth,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -902,7 +902,7 @@ public ResponseEntity<ChallengeCreateResponse> createChallenge(
 @GetMapping("/active")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ChallengeRow>> getActiveChallenges(
         Authentication authentication,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -912,7 +912,7 @@ public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.langua
 @GetMapping("/history")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.ChallengeRow>> getChallengeHistory(
         Authentication authentication,
-        @RequestParam java.util.Map<String,String> params
+        @RequestParam java.util.Map<String, String> params
 );
 ```
 
@@ -1080,8 +1080,8 @@ public CourseAdminService.Probe probe(
 ```java
 @GetMapping
 public CursorPage<CourseResponse> courses(
-        @RequestParam Map<String,String> params,
-        @RequestParam(defaultValue="false") boolean includeEnrolled,
+        @RequestParam Map<String, String> params,
+        @RequestParam(defaultValue = "false") boolean includeEnrolled,
         org.springframework.security.core.Authentication authentication
 );
 ```
@@ -1161,7 +1161,7 @@ public CourseAdminResponse importCourse(
 
 ```java
 @PostMapping("/template")
-public java.util.Map<String,Object> template(
+public java.util.Map<String, Object> template(
         @RequestBody CurriculumImportService.Request request
 );
 ```
@@ -1479,7 +1479,7 @@ public ResponseEntity<List<LessonResponse>> getAllLessonsForChallenge(
 @GetMapping("/summary")
 public ResponseEntity<NotificationSummaryDTO> getSummary(
         Authentication authentication,
-        @org.springframework.web.bind.annotation.RequestParam(required=false) java.util.UUID courseId
+        @org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID courseId
 );
 ```
 
@@ -1489,7 +1489,7 @@ public ResponseEntity<NotificationSummaryDTO> getSummary(
 @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 public SseEmitter stream(
         Authentication authentication,
-        @org.springframework.web.bind.annotation.RequestHeader("Authorization")String authorization
+        @org.springframework.web.bind.annotation.RequestHeader("Authorization") String authorization
 );
 ```
 
@@ -1514,8 +1514,8 @@ public List<OAuthLinkService.Status> list(
 public OAuthLinkService.RequestInfo request(
         Authentication auth,
         @RequestHeader("Authorization") String access,
-        @CookieValue(value="refreshToken",required=false)String cookie,
-        @RequestBody Map<String,String> body
+        @CookieValue(value = "refreshToken", required = false) String cookie,
+        @RequestBody Map<String, String> body
 );
 ```
 
@@ -1526,8 +1526,8 @@ public OAuthLinkService.RequestInfo request(
 public OAuthLinkService.Authorization verify(
         Authentication auth,
         @RequestHeader("Authorization") String access,
-        @CookieValue(value="refreshToken",required=false)String cookie,
-        @RequestBody Map<String,String> body
+        @CookieValue(value = "refreshToken", required = false) String cookie,
+        @RequestBody Map<String, String> body
 );
 ```
 
@@ -1538,8 +1538,8 @@ public OAuthLinkService.Authorization verify(
 public OAuthLinkService.Preview preview(
         Authentication auth,
         @RequestHeader("Authorization") String access,
-        @CookieValue(value="refreshToken",required=false)String cookie,
-        @RequestBody Map<String,String> body
+        @CookieValue(value = "refreshToken", required = false) String cookie,
+        @RequestBody Map<String, String> body
 );
 ```
 
@@ -1550,7 +1550,7 @@ public OAuthLinkService.Preview preview(
 public OAuthLinkService.Preview confirm(
         Authentication auth,
         @RequestHeader("Authorization") String access,
-        @CookieValue(value="refreshToken",required=false)String cookie,
+        @CookieValue(value = "refreshToken", required = false) String cookie,
         @RequestBody Confirmation body
 );
 ```
@@ -1562,7 +1562,7 @@ public OAuthLinkService.Preview confirm(
 public void cancel(
         Authentication auth,
         @RequestHeader("Authorization") String access,
-        @CookieValue(value="refreshToken",required=false)String cookie
+        @CookieValue(value = "refreshToken", required = false) String cookie
 );
 ```
 
@@ -1574,10 +1574,10 @@ public void cancel(
 ### POST `/api/auth/oauth/exchange`
 
 ```java
-@PostMapping(value="/exchange",consumes=MediaType.APPLICATION_JSON_VALUE)
+@PostMapping(value = "/exchange", consumes = MediaType.APPLICATION_JSON_VALUE)
 public ResponseEntity<Access> exchange(
         @RequestBody Exchange body,
-        @RequestHeader(value="Origin",required=false)String origin,
+        @RequestHeader(value = "Origin", required = false) String origin,
         HttpServletRequest request
 );
 ```
@@ -1984,7 +1984,7 @@ public UserReportService.Report create(
 @GetMapping
 public Object mine(
         Principal principal,
-        @RequestParam Map<String,String> params
+        @RequestParam Map<String, String> params
 );
 ```
 
@@ -2096,7 +2096,7 @@ public ResponseEntity<VocabularyResponse> recordPractice(
 @GetMapping("/due")
 public ResponseEntity<List<VocabularyResponse>> getDueVocabulary(
         Authentication authentication,
-        @RequestParam(required=false) UUID courseId
+        @RequestParam(required = false) UUID courseId
 );
 ```
 
@@ -2106,7 +2106,7 @@ public ResponseEntity<List<VocabularyResponse>> getDueVocabulary(
 @GetMapping("/learned")
 public ResponseEntity<Map<String, Integer>> getVocabularyMap(
         Authentication authentication,
-        @RequestParam(required=false) UUID courseId
+        @RequestParam(required = false) UUID courseId
 );
 ```
 
@@ -2126,8 +2126,8 @@ public ResponseEntity<Void> addKnownWordsBatch(
 @GetMapping("/hub")
 public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.ListViews.VocabularyRow>> getVocabularyHub(
         Principal principal,
-        @RequestParam(required=false) UUID courseId,
-        @RequestParam Map<String,String> params
+        @RequestParam(required = false) UUID courseId,
+        @RequestParam Map<String, String> params
 );
 ```
 

@@ -31,9 +31,13 @@ public class RewardCatalogAdmin {
     private final UserRepository users;
 
     public record Details(@NotNull Kind kind, @NotBlank @Size(max = 80) String name,
-                          @NotNull @Size(max = 300) String description, @NotNull @Min(0) @Max(1000000) @Digits(integer = 7, fraction = 0) BigDecimal price,
-                          Appearance appearance, @Min(0) long revision) { }
-    public record Availability(@NotNull Boolean active, @Min(0) long revision) { }
+                          @NotNull @Size(max = 300) String description,
+                          @NotNull @Min(0) @Max(1000000) @Digits(integer = 7, fraction = 0) BigDecimal price,
+                          Appearance appearance, @Min(0) long revision) {
+    }
+
+    public record Availability(@NotNull Boolean active, @Min(0) long revision) {
+    }
 
     @Transactional(readOnly = true)
     public List<Item> list(String email) {
@@ -48,7 +52,8 @@ public class RewardCatalogAdmin {
         var item = new Item(UUID.randomUUID(), request.kind(), request.name().strip(), request.description().strip(),
                 request.price().intValueExact(), appearance(request), true, 0);
         catalog.create(item);
-        audit.success(admin.getUserId(), "REWARD_ITEM_CREATED", "REWARD_ITEM", item.id(), null, item.auditState(), null);
+        audit.success(admin.getUserId(), "REWARD_ITEM_CREATED", "REWARD_ITEM", item.id(), null, item.auditState(),
+                null);
         adminLogs.logImportAction(email, "REWARD_ITEM_CREATED", "Profilbolt: " + item.name() + " (" + item.id() + ")");
         return item;
     }
@@ -69,14 +74,16 @@ public class RewardCatalogAdmin {
         var admin = requireAdmin(email);
         var before = locked(id, request.revision());
         if (before.active() == request.active()) return before;
-        var after = new Item(id, before.kind(), before.name(), before.description(), before.price(), before.appearance(),
+        var after = new Item(id, before.kind(), before.name(), before.description(), before.price(),
+                before.appearance(),
                 request.active(), before.revision() + 1);
         return apply(admin, before, after, after.active() ? "REWARD_ITEM_RESTORED" : "REWARD_ITEM_SUSPENDED");
     }
 
     private Item apply(User admin, Item before, Item after, String action) {
         catalog.update(after);
-        audit.success(admin.getUserId(), action, "REWARD_ITEM", before.id(), before.auditState(), after.auditState(), null);
+        audit.success(admin.getUserId(), action, "REWARD_ITEM", before.id(), before.auditState(), after.auditState(),
+                null);
         adminLogs.logImportAction(admin.getEmail(), action, "Profilbolt: " + after.name() + " (" + after.id() + ")"
                 + (before.price() == after.price() ? "" : " · Ár: " + before.price() + " → " + after.price() + " RP"));
         return after;
@@ -84,7 +91,8 @@ public class RewardCatalogAdmin {
 
     private Item locked(UUID id, long revision) {
         var item = catalog.lock(id);
-        if (item.revision() != revision) throw new ConflictException("Az elem közben megváltozott. Töltsd újra a kínálatot.");
+        if (item.revision() != revision)
+            throw new ConflictException("Az elem közben megváltozott. Töltsd újra a kínálatot.");
         return item;
     }
 
@@ -98,10 +106,12 @@ public class RewardCatalogAdmin {
     private Appearance appearance(Details request) {
         var visual = request.appearance();
         if (request.kind() == Kind.BIOGRAPHY && visual == null) return null;
-        if (request.kind() == Kind.BIOGRAPHY || visual == null || !validColor(visual.color()) || !validColor(visual.accent())
+        if (request.kind() == Kind.BIOGRAPHY || visual == null || !validColor(visual.color()) ||
+                !validColor(visual.accent())
                 || visual.pattern() == null) throw new BadRequestException("Érvénytelen megjelenés.");
         boolean supported = switch (request.kind()) {
-            case FRAME -> visual.pattern() == Pattern.SOLID || visual.pattern() == Pattern.BOTANICAL || visual.pattern() == Pattern.STARS;
+            case FRAME -> visual.pattern() == Pattern.SOLID || visual.pattern() == Pattern.BOTANICAL ||
+                    visual.pattern() == Pattern.STARS;
             case BACKGROUND -> visual.pattern() != Pattern.BOTANICAL;
             case BIOGRAPHY -> false;
         };

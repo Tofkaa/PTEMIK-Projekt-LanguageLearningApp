@@ -26,7 +26,8 @@ class AdminRoleRequestTest {
 
     @BeforeEach
     void setUp() {
-        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(AdminImportService.class), service, mock(com.languageapp.backend.service.ListReadService.class)))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminController(mock(AdminImportService.class), service,
+                        mock(com.languageapp.backend.service.ListReadService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler(Clock.systemUTC())).build();
     }
 
@@ -51,8 +52,10 @@ class AdminRoleRequestTest {
     void validRoleReachesService() throws Exception {
         var authentication = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                 "admin@example.test", "unused");
-        mvc.perform(put("/api/admin/users/{id}/role", userId).param("newRole", "STUDENT").param("reason", "ACCESS_REVIEW")
-                        .principal(authentication))
+        mvc.perform(
+                        put("/api/admin/users/{id}/role", userId).param("newRole", "STUDENT").param("reason",
+                                        "ACCESS_REVIEW")
+                                .principal(authentication))
                 .andExpect(status().isOk());
         verify(service).updateUserRole(userId, Role.STUDENT, "admin@example.test", AccountChangeReason.ACCESS_REVIEW);
     }

@@ -23,11 +23,15 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class FriendshipServiceTest {
-    @Mock private org.springframework.context.ApplicationEventPublisher events;
+    @Mock
+    private org.springframework.context.ApplicationEventPublisher events;
 
-    @Mock private FriendshipRepository friendshipRepository;
-    @Mock private UserRepository userRepository;
-    @Mock private SseService sseService;
+    @Mock
+    private FriendshipRepository friendshipRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private SseService sseService;
 
     @InjectMocks
     private FriendshipService friendshipService;
@@ -38,12 +42,14 @@ class FriendshipServiceTest {
 
     @BeforeEach
     void setUp() {
-        sender = new User(); sender.setVerified(true);
+        sender = new User();
+        sender.setVerified(true);
         sender.setUserId(UUID.randomUUID());
         sender.setName("Sender");
         sender.setEmail("sender@test.com");
 
-        target = new User(); target.setVerified(true);
+        target = new User();
+        target.setVerified(true);
         target.setUserId(UUID.randomUUID());
         target.setName("Target");
         target.setUserTag("1234");
@@ -105,7 +111,8 @@ class FriendshipServiceTest {
 
         // Assert
         assertEquals(FriendshipStatus.ACCEPTED, pendingRequest.getStatus());
-        verify(events).publishEvent(new SocialAchievementEvent(java.util.List.of(sender.getUserId(), target.getUserId())));
+        verify(events).publishEvent(
+                new SocialAchievementEvent(java.util.List.of(sender.getUserId(), target.getUserId())));
         verify(friendshipRepository, times(1)).save(pendingRequest);
         verify(sseService, times(1)).sendPingAfterCommit(sender.getEmail());
     }
@@ -124,16 +131,23 @@ class FriendshipServiceTest {
         assertEquals(FriendshipStatus.PENDING, pendingRequest.getStatus()); // Változatlan marad
         verify(friendshipRepository, never()).save(any());
     }
-    @Test void unverifiedSenderCannotUseTheManualCodeEntryPoint() {
-        sender.setVerified(false); when(userRepository.findById(sender.getUserId())).thenReturn(Optional.of(sender));
+
+    @Test
+    void unverifiedSenderCannotUseTheManualCodeEntryPoint() {
+        sender.setVerified(false);
+        when(userRepository.findById(sender.getUserId())).thenReturn(Optional.of(sender));
         assertThrows(com.languageapp.backend.exception.ForbiddenException.class,
                 () -> friendshipService.sendFriendRequest(sender.getUserId(), "ABC-123"));
-        verify(userRepository, never()).findByFriendCode(anyString()); verifyNoInteractions(friendshipRepository);
+        verify(userRepository, never()).findByFriendCode(anyString());
+        verifyNoInteractions(friendshipRepository);
     }
-    @Test void invitationAndManualRequestsShareACanonicalPairLock() {
+
+    @Test
+    void invitationAndManualRequestsShareACanonicalPairLock() {
         friendshipService.requestFromInvitation(sender, target);
         friendshipService.requestFromInvitation(target, sender);
-        var keys = ArgumentCaptor.forClass(String.class); verify(friendshipRepository, times(2)).lockConnectionPair(keys.capture());
+        var keys = ArgumentCaptor.forClass(String.class);
+        verify(friendshipRepository, times(2)).lockConnectionPair(keys.capture());
         assertEquals(keys.getAllValues().get(0), keys.getAllValues().get(1));
     }
 

@@ -47,17 +47,34 @@ public class CurriculumEditorService {
     private final AuditTrail audit;
     private final ObjectMapper json;
 
-    public enum Level { FULL_TOPIC, LESSON, EXERCISE }
-    public record Document(int schemaVersion, Level level, List<?> items) { }
-    public record Editable(String version, String languageCode, Document document, boolean referenced) { }
-    public record Change(String version, JsonNode item, Boolean replace) {
-        public Change(String version, JsonNode item) { this(version, item, null); }
+    public enum Level {FULL_TOPIC, LESSON, EXERCISE}
+
+    public record Document(int schemaVersion, Level level, List<?> items) {
     }
-    public enum TransferMode { COPY, MOVE }
-    public record Transfer(String version, UUID sourceLessonId, UUID targetLessonId, TransferMode mode) { }
-    public record CoursePackage(int schemaVersion, String level, CourseSettingsRequest course, List<TopicImportRequest> topics) { }
-    public record CoursePreview(String title, String languageCode, int topics, int lessons, int exercises) { }
-    private record ExerciseState(UUID lessonId, boolean active, ExerciseImportRequest definition) { }
+
+    public record Editable(String version, String languageCode, Document document, boolean referenced) {
+    }
+
+    public record Change(String version, JsonNode item, Boolean replace) {
+        public Change(String version, JsonNode item) {
+            this(version, item, null);
+        }
+    }
+
+    public enum TransferMode {COPY, MOVE}
+
+    public record Transfer(String version, UUID sourceLessonId, UUID targetLessonId, TransferMode mode) {
+    }
+
+    public record CoursePackage(int schemaVersion, String level, CourseSettingsRequest course,
+                                List<TopicImportRequest> topics) {
+    }
+
+    public record CoursePreview(String title, String languageCode, int topics, int lessons, int exercises) {
+    }
+
+    private record ExerciseState(UUID lessonId, boolean active, ExerciseImportRequest definition) {
+    }
 
     @Transactional(readOnly = true)
     public Editable get(Level level, UUID id) {
@@ -134,18 +151,22 @@ public class CurriculumEditorService {
         stored.setDifficulty(item.getDifficulty());
         if (stored.equals(item)) {
             previous.setDifficulty(item.getDifficulty());
-            recordChange(actor, "EXERCISE_DIFFICULTY_CHANGED", "EXERCISE", previous.getExerciseId(), before, CurriculumAudit.exercise(previous));
+            recordChange(actor, "EXERCISE_DIFFICULTY_CHANGED", "EXERCISE", previous.getExerciseId(), before,
+                    CurriculumAudit.exercise(previous));
             return previous.getExerciseId();
         }
 
         curriculum.validateCourseExercise(language(previous.getLesson()), item);
         if (!hasReferences(previous)) {
             curriculum.applyExerciseDefinition(previous, item);
-            recordChange(actor, "EXERCISE_UPDATED", "EXERCISE", previous.getExerciseId(), before, CurriculumAudit.exercise(previous));
+            recordChange(actor, "EXERCISE_UPDATED", "EXERCISE", previous.getExerciseId(), before,
+                    CurriculumAudit.exercise(previous));
             return previous.getExerciseId();
         }
         if (!Boolean.TRUE.equals(change.replace())) {
-            throw new ConflictException("Ezt a feladatot már használja egy kiosztás vagy próba. A tartalmi módosításhoz válaszd az Új verzió mentése gombot.");
+            throw new ConflictException(
+                    "Ezt a feladatot már használja egy kiosztás vagy próba. A tartalmi módosításhoz válaszd az Új " +
+                            "verzió mentése gombot.");
         }
         var replacement = curriculum.createExercise(previous.getLesson(), item, null, previous.isActive());
         previous.setActive(false);
@@ -158,7 +179,8 @@ public class CurriculumEditorService {
 
     @Transactional
     public UUID transfer(UUID id, Transfer request, String actor) {
-        if (request == null || request.sourceLessonId() == null || request.targetLessonId() == null || request.mode() == null) {
+        if (request == null || request.sourceLessonId() == null || request.targetLessonId() == null ||
+                request.mode() == null) {
             throw new BadRequestException("Válassz célleckét és műveletet.");
         }
         topics.lockBootstrapImports();
@@ -171,9 +193,11 @@ public class CurriculumEditorService {
         requireVersion(exerciseState(source, stored), request.version());
         var to = lesson(request.targetLessonId());
         if (!from.getTopic().getCourse().getCourseId().equals(to.getTopic().getCourse().getCourseId())) {
-            throw new BadRequestException("A feladat a kiválasztott kurzus leckéi között helyezhető át vagy másolható.");
+            throw new BadRequestException(
+                    "A feladat a kiválasztott kurzus leckéi között helyezhető át vagy másolható.");
         }
-        if (request.mode() == TransferMode.MOVE && (from.getLessonId().equals(to.getLessonId()) || hasReferences(source))) {
+        if (request.mode() == TransferMode.MOVE &&
+                (from.getLessonId().equals(to.getLessonId()) || hasReferences(source))) {
             throw new ConflictException(from.getLessonId().equals(to.getLessonId())
                     ? "Áthelyezéshez válassz másik leckét."
                     : "A feladathoz már tartozik kiosztás vagy próba. A célleckében másolatot hozhatsz létre.");
@@ -203,13 +227,15 @@ public class CurriculumEditorService {
 
     private boolean hasReferences(Exercise exercise) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
-                select exists(select 1 from assignment_exercises where exercise_id=?)
-                    or exists(select 1 from lesson_attempts where lesson_lesson_id=?
-                        and exercise_ids @> jsonb_build_array(cast(? as text)))
-                """, Boolean.class, exercise.getExerciseId(), exercise.getLesson().getLessonId(), exercise.getExerciseId()));
+                        select exists(select 1 from assignment_exercises where exercise_id=?)
+                            or exists(select 1 from lesson_attempts where lesson_lesson_id=?
+                                and exercise_ids @> jsonb_build_array(cast(? as text)))
+                        """, Boolean.class, exercise.getExerciseId(), exercise.getLesson().getLessonId(),
+                exercise.getExerciseId()));
     }
 
-    private void recordChange(String actor, String action, String type, UUID id, Map<String, ?> before, Map<String, ?> after) {
+    private void recordChange(String actor, String action, String type, UUID id, Map<String, ?> before,
+            Map<String, ?> after) {
         admin.logImportAction(actor, action, id.toString());
         audit.successForEmail(actor, action, type, id, before, after, null);
     }
@@ -218,9 +244,11 @@ public class CurriculumEditorService {
     public CoursePackage exportCourse(UUID id) {
         var course = courseStore.get(id);
         var settings = new CourseSettingsRequest(0, course.title(), course.languageCode(), course.languageName(),
-                course.flagUrl(), course.dictionaryEnabled(), course.dictionaryLanguageCode(), course.dictionaryProbeWord());
+                course.flagUrl(), course.dictionaryEnabled(), course.dictionaryLanguageCode(),
+                course.dictionaryProbeWord());
         var definitions = topics.findByCourse_CourseId(id).stream()
-                .filter(LessonTopic::isActive).sorted(Comparator.comparing(LessonTopic::getName).thenComparing(LessonTopic::getTopicId))
+                .filter(LessonTopic::isActive)
+                .sorted(Comparator.comparing(LessonTopic::getName).thenComparing(LessonTopic::getTopicId))
                 .map(this::definition).toList();
         return new CoursePackage(1, "COURSE", settings, definitions);
     }
@@ -266,7 +294,8 @@ public class CurriculumEditorService {
                     throw new BadRequestException("A leckék nyelvkódja egyezzen az új kurzus nyelvkódjával.");
                 }
                 CurriculumRules.list(lesson.getExercises(), 1000);
-                for (var exercise : lesson.getExercises()) curriculum.validateCourseExercise(settings.languageCode(), exercise);
+                for (var exercise : lesson.getExercises())
+                    curriculum.validateCourseExercise(settings.languageCode(), exercise);
                 lessonCount++;
                 exerciseCount += lesson.getExercises().size();
             }
@@ -274,7 +303,8 @@ public class CurriculumEditorService {
         if (lessonCount > 1000 || exerciseCount > 1000) {
             throw new BadRequestException("Egy kurzuscsomag legfeljebb 1000 leckét és 1000 feladatot tartalmazhat.");
         }
-        return new CoursePreview(settings.title(), settings.languageCode(), document.topics().size(), lessonCount, exerciseCount);
+        return new CoursePreview(settings.title(), settings.languageCode(), document.topics().size(), lessonCount,
+                exerciseCount);
     }
 
     private Editable edit(Level level, Object state, String language, Object item) {
@@ -337,9 +367,23 @@ public class CurriculumEditorService {
         return item;
     }
 
-    private String language(Lesson lesson) { return lesson.getTopic().getCourse().getLanguageCode(); }
-    private LessonTopic topic(UUID id) { return topics.findById(id).orElseThrow(() -> new ResourceNotFoundException("A témakör nem található.")); }
-    private Lesson lesson(UUID id) { return lessons.findById(id).orElseThrow(() -> new ResourceNotFoundException("A lecke nem található.")); }
-    private Exercise exercise(UUID id) { return exercises.findById(id).orElseThrow(() -> new ResourceNotFoundException("A feladat nem található.")); }
-    private Exercise exerciseForUpdate(UUID id) { return exercises.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("A feladat nem található.")); }
+    private String language(Lesson lesson) {
+        return lesson.getTopic().getCourse().getLanguageCode();
+    }
+
+    private LessonTopic topic(UUID id) {
+        return topics.findById(id).orElseThrow(() -> new ResourceNotFoundException("A témakör nem található."));
+    }
+
+    private Lesson lesson(UUID id) {
+        return lessons.findById(id).orElseThrow(() -> new ResourceNotFoundException("A lecke nem található."));
+    }
+
+    private Exercise exercise(UUID id) {
+        return exercises.findById(id).orElseThrow(() -> new ResourceNotFoundException("A feladat nem található."));
+    }
+
+    private Exercise exerciseForUpdate(UUID id) {
+        return exercises.findForUpdate(id).orElseThrow(() -> new ResourceNotFoundException("A feladat nem található."));
+    }
 }

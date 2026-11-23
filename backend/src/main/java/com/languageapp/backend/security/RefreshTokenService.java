@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -26,7 +27,7 @@ import java.util.UUID;
  * Service responsible for managing the lifecycle of refresh tokens.
  * <p>
  * Handles secure token generation, cryptographic hashing (SHA-256),
-     * validation, and revocation of sessions.
+ * validation, and revocation of sessions.
  */
 @Slf4j
 @Service
@@ -54,9 +55,12 @@ public class RefreshTokenService {
         return createSession(userId).rawToken();
     }
 
-    public record Session(UUID id, String rawToken) { }
+    public record Session(UUID id, String rawToken) {
+    }
 
-    /** The persisted token ID is stable across refreshes and safe to include in signed JWTs. */
+    /**
+     * The persisted token ID is stable across refreshes and safe to include in signed JWTs.
+     */
     @Transactional
     public Session createSession(UUID userId) {
         log.debug("auth.session.creating");
@@ -67,7 +71,8 @@ public class RefreshTokenService {
                     return new ResourceNotFoundException("No user found for token generation.");
                 });
 
-        if (!user.isActive() || user.getRole() == com.languageapp.backend.enums.Role.DELETED) throw new BadRequestException("Session unavailable, please log in again.");
+        if (!user.isActive() || user.getRole() == com.languageapp.backend.enums.Role.DELETED)
+            throw new BadRequestException("Session unavailable, please log in again.");
 
         String rawToken = UUID.randomUUID().toString() + "-" + UUID.randomUUID().toString();
 
@@ -115,7 +120,9 @@ public class RefreshTokenService {
         return refreshTokenRepository.findByTokenHash(hashToken(rawToken));
     }
 
-    /** Indexed primary-key lookup; never trust a JWT subject without its live session. */
+    /**
+     * Indexed primary-key lookup; never trust a JWT subject without its live session.
+     */
     @Transactional(readOnly = true)
     public boolean isSessionActive(UUID sessionId, String email) {
         return sessionId != null && refreshTokenRepository.isSessionActive(sessionId, email, clock.instant());
@@ -123,6 +130,7 @@ public class RefreshTokenService {
 
     /**
      * Deletes the refresh token from the DataBase.
+     *
      * @param rawToken the token to be deleted
      */
     @Transactional
@@ -131,16 +139,20 @@ public class RefreshTokenService {
             return "Unknown user (deleted/expired token)";
         String hash = hashToken(rawToken);
         // Use the same lock order as factor changes, which also remove session-bound enrollments.
-        return refreshTokenRepository.findOwnerByTokenHash(hash).flatMap(userRepository::findForSessionUpdate).map(user -> {
-            if (refreshTokenRepository.revokeByTokenHash(hash) > 0) {
-                auditTrail.success(user.getUserId(), "LOGOUT", "ACCOUNT", user.getUserId(), Map.of(), Map.of(), null);
-            }
-            log.debug("auth.session.deleted");
-            return user.getEmail();
-        }).orElse("Unknown user (deleted/expired token)");
+        return refreshTokenRepository.findOwnerByTokenHash(hash).flatMap(userRepository::findForSessionUpdate)
+                .map(user -> {
+                    if (refreshTokenRepository.revokeByTokenHash(hash) > 0) {
+                        auditTrail.success(user.getUserId(), "LOGOUT", "ACCOUNT", user.getUserId(), Map.of(), Map.of(),
+                                null);
+                    }
+                    log.debug("auth.session.deleted");
+                    return user.getEmail();
+                }).orElse("Unknown user (deleted/expired token)");
     }
 
-    /** Revoke every refresh session atomically with a password-reset transaction. */
+    /**
+     * Revoke every refresh session atomically with a password-reset transaction.
+     */
     @Transactional
     public void revokeAllForUser(UUID userId) {
         refreshTokenRepository.deleteByUserUserId(userId);
@@ -158,7 +170,7 @@ public class RefreshTokenService {
             byte[] encodedhash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(encodedhash);
         } catch (NoSuchAlgorithmException e) {
-            com.languageapp.backend.observability.SafeDiagnostics.failure(log,"crypto.digest.unavailable",e);
+            com.languageapp.backend.observability.SafeDiagnostics.failure(log, "crypto.digest.unavailable", e);
             throw new IllegalStateException("Critical server error while securing the token.", e);
         }
     }

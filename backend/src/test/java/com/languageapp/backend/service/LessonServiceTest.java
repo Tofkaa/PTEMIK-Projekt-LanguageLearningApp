@@ -23,15 +23,23 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class LessonServiceTest {
-    @org.mockito.Mock private com.languageapp.backend.service.CourseAccess courseAccess;
+    @org.mockito.Mock
+    private com.languageapp.backend.service.CourseAccess courseAccess;
 
-    @Mock private LessonRepository lessonRepository;
-    @Mock private MasteryService masteryService;
-    @Mock private UserRepository userRepository;
-    @Mock private ChallengeRepository challengeRepository;
-    @Mock private CourseRepository courseRepository;
-    @Mock private UserDifficultyCalculator userDifficultyCalculator;
-    @Mock private ProgressRepository progressRepository;
+    @Mock
+    private LessonRepository lessonRepository;
+    @Mock
+    private MasteryService masteryService;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private ChallengeRepository challengeRepository;
+    @Mock
+    private CourseRepository courseRepository;
+    @Mock
+    private UserDifficultyCalculator userDifficultyCalculator;
+    @Mock
+    private ProgressRepository progressRepository;
 
     @InjectMocks
     private LessonService lessonService;
@@ -84,7 +92,8 @@ class LessonServiceTest {
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(lessonRepository.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
 
-        List<ExerciseResponse> responses = lessonService.getExercisesByLessonId(lesson.getLessonId(), student.getEmail(), null);
+        List<ExerciseResponse> responses = lessonService.getExercisesByLessonId(lesson.getLessonId(),
+                student.getEmail(), null);
 
         assertEquals(1, responses.size(), "A megfelelő nehézségű feladatnak be kell kerülnie a válaszba.");
         ExerciseResponse response = responses.get(0);
@@ -94,7 +103,9 @@ class LessonServiceTest {
                 .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertEquals(java.util.HexFormat.of().formatHex(digest), response.getAnswerHash());
     }
-    @Test void imageSelectionDoesNotExposeAnEasyToReverseAnswerHash() {
+
+    @Test
+    void imageSelectionDoesNotExposeAnEasyToReverseAnswerHash() {
         exercise.setType("IMAGE_SELECT");
         exercise.setContent(Map.of("question", "Melyik kép az alma?", "imageOptions", List.of(
                 Map.of("id", "1", "url", "/images/apple.png", "alt", "Alma"),
@@ -110,29 +121,45 @@ class LessonServiceTest {
         assertEquals(4, ((List<?>) response.getContent().get("imageOptions")).size());
     }
 
-    @Test void challengeExercisePreviewRequiresARecordedStart() {
+    @Test
+    void challengeExercisePreviewRequiresARecordedStart() {
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(lessonRepository.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
         assertThrows(com.languageapp.backend.exception.ConflictException.class, () ->
-                lessonService.getExercisesByLessonId(lesson.getLessonId(),student.getEmail(),UUID.randomUUID()));
+                lessonService.getExercisesByLessonId(lesson.getLessonId(), student.getEmail(), UUID.randomUUID()));
         verifyNoInteractions(challengeRepository);
     }
 
-    @Test void dashboardUsesOneSnapshotAndKeepsHungarianTopicOrderingAndAllMasteryFields() {
-        var first=mock(LessonRepository.CourseLesson.class);var second=mock(LessonRepository.CourseLesson.class);
-        UUID firstId=UUID.randomUUID(),secondId=UUID.randomUUID(),firstTopic=UUID.randomUUID(),secondTopic=UUID.randomUUID();
-        when(first.getLessonId()).thenReturn(firstId);when(first.getTopicId()).thenReturn(firstTopic);when(first.getTopicName()).thenReturn("Alapok");
-        when(second.getLessonId()).thenReturn(secondId);when(second.getTopicId()).thenReturn(secondTopic);when(second.getTopicName()).thenReturn("Ételek");
-        var state=new MasteryService.LessonMastery(List.of("EASY","MEDIUM"),List.of("EASY"),true,"EASY",false);
-        var complete=new MasteryService.LessonMastery(List.of("EASY"),List.of("EASY"),true,"EASY",true);
+    @Test
+    void dashboardUsesOneSnapshotAndKeepsHungarianTopicOrderingAndAllMasteryFields() {
+        var first = mock(LessonRepository.CourseLesson.class);
+        var second = mock(LessonRepository.CourseLesson.class);
+        UUID firstId = UUID.randomUUID(), secondId = UUID.randomUUID(), firstTopic = UUID.randomUUID(), secondTopic =
+                UUID.randomUUID();
+        when(first.getLessonId()).thenReturn(firstId);
+        when(first.getTopicId()).thenReturn(firstTopic);
+        when(first.getTopicName()).thenReturn("Alapok");
+        when(second.getLessonId()).thenReturn(secondId);
+        when(second.getTopicId()).thenReturn(secondTopic);
+        when(second.getTopicName()).thenReturn("Ételek");
+        var state = new MasteryService.LessonMastery(List.of("EASY", "MEDIUM"), List.of("EASY"), true, "EASY", false);
+        var complete = new MasteryService.LessonMastery(List.of("EASY"), List.of("EASY"), true, "EASY", true);
         when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
         when(userDifficultyCalculator.determineTargetDifficulty(student)).thenReturn("HARD");
-        when(masteryService.getCourseSnapshot(student)).thenReturn(new MasteryService.CourseSnapshot(List.of(second,first),Map.of(firstId,state,secondId,complete),java.util.Set.of(secondTopic)));
-        var result=lessonService.getAllLessonsForUser(student.getEmail());
-        assertEquals(List.of(firstId,secondId),result.stream().map(com.languageapp.backend.dto.response.LessonResponse::getLessonId).toList());
-        assertEquals(List.of("EASY","MEDIUM"),result.getFirst().getAvailableDifficulties());
-        assertEquals(List.of("EASY"),result.getFirst().getCompletedDifficulties());assertFalse(result.getFirst().isMastered());
-        assertTrue(result.getLast().isMastered());assertTrue(result.getLast().isTopicMastered());assertEquals("HARD",result.getFirst().getDifficulty());
-        verify(masteryService).getCourseSnapshot(student);verifyNoMoreInteractions(masteryService);verifyNoInteractions(progressRepository,lessonRepository);
+        when(masteryService.getCourseSnapshot(student)).thenReturn(
+                new MasteryService.CourseSnapshot(List.of(second, first), Map.of(firstId, state, secondId, complete),
+                        java.util.Set.of(secondTopic)));
+        var result = lessonService.getAllLessonsForUser(student.getEmail());
+        assertEquals(List.of(firstId, secondId),
+                result.stream().map(com.languageapp.backend.dto.response.LessonResponse::getLessonId).toList());
+        assertEquals(List.of("EASY", "MEDIUM"), result.getFirst().getAvailableDifficulties());
+        assertEquals(List.of("EASY"), result.getFirst().getCompletedDifficulties());
+        assertFalse(result.getFirst().isMastered());
+        assertTrue(result.getLast().isMastered());
+        assertTrue(result.getLast().isTopicMastered());
+        assertEquals("HARD", result.getFirst().getDifficulty());
+        verify(masteryService).getCourseSnapshot(student);
+        verifyNoMoreInteractions(masteryService);
+        verifyNoInteractions(progressRepository, lessonRepository);
     }
 }
