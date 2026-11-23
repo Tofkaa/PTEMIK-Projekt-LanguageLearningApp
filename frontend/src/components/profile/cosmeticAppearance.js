@@ -1,3 +1,5 @@
+import './cosmeticPatterns.css';
+
 const PATTERNS = new Set(['SOLID', 'BOTANICAL', 'STARS', 'PAPER', 'WAVES']);
 const HEX = /^#[a-f0-9]{6}$/i;
 

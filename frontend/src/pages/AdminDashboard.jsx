@@ -40,16 +40,19 @@ const AdminDashboard = () => {
                             </Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="reward-catalog" className="fw-bold text-light">
+                                    <UiIcon name="diamond" className="me-1" />
                                     Profilbolt
                                 </Nav.Link>
                             </Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="dictionary" className="fw-bold text-light">
+                                    <UiIcon name="cards" className="me-1" />
                                     Szótár és SRS
                                 </Nav.Link>
                             </Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="reports" className="fw-bold text-light">
+                                    <UiIcon name="mail" className="me-1" />
                                     Bejelentések
                                 </Nav.Link>
                             </Nav.Item>
@@ -79,6 +82,7 @@ const AdminDashboard = () => {
                             </Nav.Item>
                             <Nav.Item>
                                 <Nav.Link eventKey="audit" className="fw-bold text-light">
+                                    <UiIcon name="search" className="me-1" />
                                     Auditesemények
                                 </Nav.Link>
                             </Nav.Item>

@@ -1,0 +1,20 @@
+.cosmetic-avatar {
+    display: inline-grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.cosmetic-avatar img,
+.cosmetic-avatar .cosmetic-avatar-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+
+.cosmetic-avatar .cosmetic-avatar-fallback {
+    display: grid;
+    place-items: center;
+}

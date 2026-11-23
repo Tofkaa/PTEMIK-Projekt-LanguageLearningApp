@@ -1,3 +1,4 @@
+import './avatar.css';
 import UiIcon from '../UiIcon';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { safeImageUrl } from '../../utils/contentUrl';
