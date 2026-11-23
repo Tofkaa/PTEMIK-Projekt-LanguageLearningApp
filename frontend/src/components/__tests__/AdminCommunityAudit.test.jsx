@@ -311,12 +311,11 @@ describe('community background updates and log semantics', () => {
         expect(screen.getByRole('heading', { name: 'Ellenfél: Friss eredmény' })).toBeInTheDocument();
     });
 
-    it('keeps textual log meanings while hiding decorative emoji and identifying table headers', async () => {
+    it('keeps textual log meanings while hiding decorative icons and identifying table headers', async () => {
         adminApi.getSystemLogs.mockResolvedValue({ data: [{ logId: 'one', actionType: 'USER_BANNED', details: 'Tesztművelet' }] });
         render(<SystemLogs />);
         const table = await screen.findByRole('table', { name: 'Adminisztrációs események időpontja, végrehajtója és részletei' });
-        expect(screen.getByText('FELFÜGGESZTÉS')).toBeInTheDocument();
-        expect(screen.getByText('🛑')).toHaveAttribute('aria-hidden', 'true');
+        expect(screen.getByText('FELFÜGGESZTÉS').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
         within(table).getAllByRole('columnheader').forEach(header => expect(header).toHaveAttribute('scope', 'col'));
     });
 });

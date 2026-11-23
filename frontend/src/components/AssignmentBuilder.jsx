@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState } from 'react';
 import { Button, Row, Col, ListGroup, Modal, Form, Spinner } from 'react-bootstrap';
 import { assignmentApi } from '../services/assignmentApi';
@@ -339,7 +340,7 @@ export default function AssignmentBuilder({ classroomId, classroomCourseId, acce
                                                         checked={assignmentForm.exerciseIds.includes(ex.exerciseId)}
                                                         onChange={() => toggleExerciseSelection(ex)}
                                                     />
-                                                        <Button variant="link" size="sm" className="text-info p-0" aria-label={`Feladat előnézete: ${ex.content?.question || ex.type}`} aria-expanded={previewExerciseId === ex.exerciseId} onClick={() => togglePreview(ex.exerciseId)}><span aria-hidden="true">👁️</span></Button>
+                                                        <Button variant="link" size="sm" className="text-info p-0" aria-label={`Feladat előnézete: ${ex.content?.question || ex.type}`} aria-expanded={previewExerciseId === ex.exerciseId} onClick={() => togglePreview(ex.exerciseId)}><UiIcon name="eye" /></Button>
                                                     </div>
                                                     {previewExerciseId === ex.exerciseId && (
                                                         <div className="mt-1 p-2 bg-secondary bg-opacity-10 rounded border border-info small">

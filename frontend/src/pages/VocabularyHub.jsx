@@ -1,5 +1,6 @@
 import { vocabularyViewedScope } from '../utils/viewedStore';
 import GoogleTranslationAttribution from '../components/GoogleTranslationAttribution';
+import UiIcon from '../components/UiIcon';
 import { useState, useEffect } from 'react';
 import { Container, Card, Table, Button, Form, Badge, Row, Col, Alert } from 'react-bootstrap';
 import LoadingTableRows from '../components/LoadingTableRows';
@@ -84,7 +85,7 @@ const VocabularyHub = () => {
             {/* Header & Practice Triggers */}
             <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
                 <div>
-                    <h1 className="h2 fw-bold mb-1"><span aria-hidden="true">📖</span> Szótár Hub & Tudástár</h1>
+                    <h1 className="h2 fw-bold mb-1"><UiIcon name="book" /> Szótár Hub & Tudástár</h1>
                     <p className="text-light opacity-75 mb-0">Tekintsd át az összes eddig elsajátított szavad és SRS fejlődésed.</p>
                 </div>
                 <div className="vocabulary-hub-actions d-flex flex-wrap gap-3">
@@ -95,7 +96,7 @@ const VocabularyHub = () => {
                         className="fw-bold rounded-pill px-4 shadow-sm"
                         onClick={() => navigate('/vocabulary/flashcards')}
                     >
-                        <span aria-hidden="true">🃏</span> Szabad Gyakorlás
+                        <UiIcon name="cards" /> Szabad Gyakorlás
                     </Button>
                     <Button 
                         variant="info" 
@@ -103,7 +104,7 @@ const VocabularyHub = () => {
                         className="fw-bold text-dark rounded-pill px-4 shadow-sm"
                         onClick={() => navigate('/vocabulary/practice')}
                     >
-                        <span aria-hidden="true">⚡</span> Dinamikus Teszt
+                        <UiIcon name="bolt" /> Dinamikus Teszt
                     </Button>
                 </div>
             </div>

@@ -1,4 +1,5 @@
 import { safeError } from '../utils/safeError';
+import UiIcon from '../components/UiIcon';
 import { VocabularyCourseProvider, useVocabularyCourse } from '../context/VocabularyCourseContext';
 import { useAuth } from '../context/AuthContext';
 import { getAuthEpoch } from '../services/authSession';
@@ -394,7 +395,7 @@ const AssignmentPlayerSession = ({ attempt, onReload }) => {
             <div className="min-vh-100 pb-5 text-light d-flex align-items-center bg-darker animate-fade-in">
                 <Container>
                     <Card className="text-center p-5 bg-dark text-light border-success shadow-lg" style={{ maxWidth: '600px', margin: '0 auto' }}>
-                        <div aria-hidden="true" className="display-1 mb-4">🎉</div>
+                        <div aria-hidden="true" className="display-1 mb-4"><UiIcon name="trophy" /></div>
                         <h1 ref={headingRef} tabIndex={-1} className="h2 fw-bold text-success mb-3">Sikeres Beküldés!</h1>
                         <StreakCelebration awardedDay={streakAwardedDay} />
                         <p className="small text-body-secondary">Jutalompontok <strong className="ms-2">+0 RP</strong> · Osztálytermi beadás</p>

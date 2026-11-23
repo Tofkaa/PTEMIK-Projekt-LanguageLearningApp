@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import ProfileLink from './profile/ProfileLink';
 import { safeError } from '../utils/safeError';
 import InvitationShare from './InvitationShare';
@@ -220,7 +221,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
                         <Card.Title as="h2" className="h5 fw-bold text-primary m-0">{a.title}</Card.Title>
                         <div>
                             {hasUngradedSubmission(a.assignmentId) && (
-                                <Badge bg="danger" className="animate-pulse shadow-sm me-2 border border-light">🔴 ÚJ BEKÜLDÉS</Badge>
+                                <Badge bg="danger" className="animate-pulse shadow-sm me-2 border border-light">ÚJ BEKÜLDÉS</Badge>
                             )}
                             {status === 'scheduled' && <Badge bg="warning" text="dark" className="me-2">Ütemezett</Badge>}
                             {a.test ? <Badge bg="danger">Teszt</Badge> : <Badge bg="success">Gyakorló</Badge>}
@@ -231,11 +232,11 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
                     <div className="mb-3 p-2 bg-black bg-opacity-25 rounded border border-secondary" style={{ fontSize: '0.8rem' }}>
                         <div className="d-flex justify-content-between mb-1">
-                            <span className="text-secondary">📅 Elérhető:</span>
+                            <span className="text-secondary"><UiIcon name="calendar" /> Elérhető:</span>
                             <span className="text-info fw-bold">{formatToLocalDisplay(a.availableFrom)}</span>
                         </div>
                         <div className="d-flex justify-content-between">
-                            <span className="text-secondary">🕒 Határidő:</span>
+                            <span className="text-secondary"><UiIcon name="clock" /> Határidő:</span>
                             <span className={`fw-bold ${status === 'expired' ? 'text-danger' : 'text-warning'}`}>
                                 {formatToLocalDisplay(a.availableUntil)}
                             </span>
@@ -251,9 +252,9 @@ const TeacherClassroomDetail = ({ classroom }) => {
                             className="flex-grow-1 fw-bold"
                            onClick={() => handleViewSubmissions(a)}
                         >
-                            <span aria-hidden="true">📊 </span>Eredmények
+                            <UiIcon name="chart" className="me-1" />Eredmények
                         </Button>
-                        <Button aria-label={`törlés: ${a.title}`} variant="outline-danger" size="sm" onClick={() => handleDeleteAssignment(a)}>törlés<span aria-hidden="true">🗑️</span></Button>
+                        <Button aria-label={`törlés: ${a.title}`} variant="outline-danger" size="sm" onClick={() => handleDeleteAssignment(a)}>törlés<UiIcon name="trash" /></Button>
                     </div>
                 </Card.Body>
             </Card>
@@ -279,7 +280,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
                 <Tab eventKey="assignments" title={
                     <span className="fw-bold">
-                        📝 Feladatok & Tesztek
+                        <UiIcon name="list" /> Feladatok & Tesztek
                         {unseenUngradedList.length > 0 && <Badge bg="danger" pill className="ms-2 animate-pulse">{unseenUngradedList.length}</Badge>}
                     </span>}>
 
@@ -290,7 +291,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
             <Tabs id="teacher-assignment-tabs" aria-label="Kiosztott feladatok állapota" defaultActiveKey="active" className="mb-3 border-secondary custom-dark-tabs">
                 <Tab eventKey="active" title={
                     <span className="fw-bold text-info">
-                        🔥 Aktív ({activeAssignments.length})
+                        <UiIcon name="flame" /> Aktív ({activeAssignments.length})
                         {activeUngradedCount > 0 && <Badge bg="danger" pill className="ms-2 animate-pulse shadow-sm">{activeUngradedCount}</Badge>}
                     </span>
                 }>
@@ -301,7 +302,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
                 <Tab eventKey="scheduled" title={
                     <span className="fw-bold text-warning">
-                        📅 Ütemezett ({scheduledAssignments.length})
+                        <UiIcon name="calendar" /> Ütemezett ({scheduledAssignments.length})
                         {scheduledUngradedCount > 0 && <Badge bg="danger" pill className="ms-2 animate-pulse shadow-sm">{scheduledUngradedCount}</Badge>}
                     </span>
                 }>
@@ -312,7 +313,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
                 <Tab eventKey="expired" title={
                     <span className="fw-bold text-secondary">
-                        ⏳ Lejárt ({expiredAssignments.length})
+                        <UiIcon name="clockTimer" /> Lejárt ({expiredAssignments.length})
                         {expiredUngradedCount > 0 && <Badge bg="danger" pill className="ms-2 animate-pulse shadow-sm">{expiredUngradedCount}</Badge>}
                     </span>
                 }>
@@ -325,7 +326,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
 
                 <Tab eventKey="members" title={
                     <span className="fw-bold">
-                        <span aria-hidden="true">👥 </span>Tagság kezelése
+                        <UiIcon name="people" className="me-1" />Tagság kezelése
                         {unseenPendingList.length > 0 && <Badge bg="danger" pill className="ms-2 animate-pulse">{unseenPendingList.length}</Badge>}
                     </span>}>
 
@@ -384,7 +385,7 @@ const TeacherClassroomDetail = ({ classroom }) => {
                     </Row>
                 </Tab>
 
-                <Tab eventKey="statistics" title={<span className="fw-bold"><span aria-hidden="true">📊 </span>Statisztika & Haladás</span>}>
+                <Tab eventKey="statistics" title={<span className="fw-bold"><UiIcon name="chart" className="me-1" />Statisztika & Haladás</span>}>
                     <ClassroomStatistics stats={stats} advancedStats={advancedStats} classroomName={classroomName} />
                 </Tab>
             </Tabs>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { streakDay } from '../utils/streak';
+import UiIcon from './UiIcon';
 
 const shownInThisTab = new Set();
 
@@ -32,7 +33,7 @@ export default function StreakCelebration({ awardedDay }) {
 
     if (!celebratedDay || celebratedDay !== today) return null;
     return <p role="status" className="reward-reveal d-flex align-items-center justify-content-center gap-2 fw-bold mb-3">
-        <span className="streak-flame streak-flame-lit" aria-hidden="true">🔥</span>
+        <UiIcon name="flame" className="streak-flame streak-flame-lit" />
         Teljesítetted a mai napi sorozatot!
     </p>;
 }

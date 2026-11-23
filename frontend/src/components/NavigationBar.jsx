@@ -11,19 +11,14 @@ import { courseApi } from '../services/courseApi';
 import { courseDisplayName } from '../utils/courseDisplay';
 import ThemeToggle from './ThemeToggle.jsx'; 
 import StreakIndicator from './StreakIndicator';
+import UiIcon from './UiIcon';
 import { getUnseenIds, getScopedCounter, setScopedCounter } from '../utils/viewedStore.js';
-
-const languageRegions = { en: 'GB', de: 'DE', es: 'ES', fr: 'FR', it: 'IT', pt: 'PT', hu: 'HU',
-    ja: 'JP', ko: 'KR', zh: 'CN', ru: 'RU', ar: 'SA', nl: 'NL', pl: 'PL', uk: 'UA', tr: 'TR' };
 
 function CourseDropdown({ user, onChange }) {
     const list = useCursorList(courseApi.list, { includeEnrolled: true }, user.userId);
     const [changing, setChanging] = useState(false);
     const [open, setOpen] = useState(false);
     const code = user.activeCourseCode || '';
-    const region = code.match(/^[a-z]{2,3}-([a-z]{2})(?:-|$)/i)?.[1].toUpperCase()
-        || languageRegions[code.toLowerCase().split('-')[0]];
-    const flag = region ? String.fromCodePoint(...Array.from(region, letter => letter.charCodeAt(0) + 127397)) : '🌐';
     const activeCourseName = courseDisplayName({ courseName: user.activeCourseName, courseCode: code });
     async function selectCourse(id) {
         if (changing || list.pending || id === user.activeCourseId) return;
@@ -41,7 +36,7 @@ function CourseDropdown({ user, onChange }) {
     }, [list.reload]);
     return <NavDropdown className="tour-language-selector mx-2" id="language-nav-dropdown" align="end" menuVariant="dark"
         autoClose="outside" show={open} onToggle={setOpen} title={<>
-            <span aria-hidden="true" className="me-2">{flag} {code.toUpperCase()}</span>
+            <span aria-hidden="true" className="me-2"><UiIcon name="globe" /> {code.toUpperCase()}</span>
             <span className="visually-hidden">{code ? `Tanult nyelv: ${activeCourseName}` : 'Kurzus kiválasztása'}</span>
         </>}>
         {list.visibleItems.filter(course => course.courseId).map(course => <NavDropdown.Item key={course.courseId}
@@ -132,11 +127,11 @@ const NavigationBar = () => {
                     <Nav className="me-auto align-items-xl-center gap-2 mt-3 mt-xl-0">
                         
                         <Nav.Link as={NavLink} to="/dashboard" className="fw-bold d-flex align-items-center gap-2">
-                            <span aria-hidden="true">📊</span> Dashboard
+                            <UiIcon name="chart" /> Dashboard
                         </Nav.Link>
 
                        <Nav.Link as={NavLink} to="/classrooms" className="tour-navbar-classrooms fw-bold position-relative d-flex align-items-center gap-2">
-                            <span aria-hidden="true">🏫</span> Osztálytermek
+                            <UiIcon name="school" /> Osztálytermek
                             {classroomPings > 0 && (
                                 <Badge bg="danger" pill className="nav-notification-badge shadow-sm" style={{ fontSize: '0.65rem' }}>
                                     {classroomPings}
@@ -145,7 +140,7 @@ const NavigationBar = () => {
                         </Nav.Link>
 
                        <Nav.Link as={NavLink} to="/friends" className="tour-navbar-community fw-bold position-relative d-flex align-items-center gap-2">
-                            <span aria-hidden="true">🌐</span> Közösség
+                            <UiIcon name="people" /> Közösség
                             {communityPings > 0 && (
                                 <Badge bg="danger" pill className="nav-notification-badge shadow-sm" style={{ fontSize: '0.65rem' }}>
                                     {communityPings}
@@ -155,7 +150,7 @@ const NavigationBar = () => {
 
                        {/* Vocabulary Hub */}
                         <Nav.Link as={NavLink} to="/hub" className="tour-dictionary-hub fw-bold position-relative d-flex align-items-center gap-2">
-                            <span aria-hidden="true">🎯</span> Szótár HUB
+                            <UiIcon name="book" /> Szótár HUB
                             {dueVocabCount > 0 && (
                                 <Badge bg="danger" pill className="nav-notification-badge shadow-sm" style={{ fontSize: '0.65rem' }}>
                                     {dueVocabCount}
@@ -166,7 +161,7 @@ const NavigationBar = () => {
                         {/* Admin Link */}
                         {(user.role === 'ADMIN' || user.role === 'ROLE_ADMIN') && (
                             <Nav.Link as={NavLink} to="/admin" className="text-danger fw-bold d-flex align-items-center gap-2 ms-lg-3 border-start border-secondary ps-lg-4">
-                                <span aria-hidden="true">🛡️</span> Admin Panel
+                                <UiIcon name="shield" /> Admin Panel
                             </Nav.Link>
                         )}
 

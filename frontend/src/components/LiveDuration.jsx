@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import DurationText from './DurationText';
+import UiIcon from './UiIcon';
 
 /** The ticking display never changes an accessible name or spoken snapshot. */
 export default function LiveDuration({ seconds, label = 'Eltelt idő', overtime = false, id, className }) {
@@ -14,7 +15,7 @@ export default function LiveDuration({ seconds, label = 'Eltelt idő', overtime 
         <button type="button" className="btn btn-link p-0 text-reset text-decoration-none"
             style={{ font: 'inherit' }} aria-label={`${label} lekérése`} aria-controls={readoutId}
             title="Aktuális idő felolvasása" onClick={readTime}>
-            <span aria-hidden="true">⏱️ {overtime ? 'Túllépés: ' : ''}<DurationText seconds={seconds} overtime={overtime} /></span>
+            <span aria-hidden="true"><UiIcon name="clockTimer" /> {overtime ? 'Túllépés: ' : ''}<DurationText seconds={seconds} overtime={overtime} /></span>
         </button>
         <span id={readoutId} className="visually-hidden" lang="hu" aria-live="polite" aria-atomic="true">{spoken}</span>
     </span>;

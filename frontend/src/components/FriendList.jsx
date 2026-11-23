@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import CoursePicker from './CoursePicker';
 import { safeError } from '../utils/safeError';
 /**
@@ -227,7 +228,7 @@ const FriendList = () => {
                                         aria-label={`Kihívás: ${friend.name}${friend.userTag ? '#' + friend.userTag : ''}`}
                                         onClick={() => handleOpenChallenge(friend)}
                                     >
-                                        <span aria-hidden="true">⚔️ </span>Kihívás
+                                        <UiIcon name="target" className="me-1" />Kihívás
                                     </Button>
                                     <Button 
                                         variant="outline-danger" 
@@ -237,7 +238,7 @@ const FriendList = () => {
                                         className="mobile-touch-target"
                                         onClick={() => setRemoveTarget(friend)}
                                     >
-                                        <span aria-hidden="true">✖</span>
+                                        <UiIcon name="close" />
                                     </Button>
                                 </div>
                             </Card.Body>
@@ -250,7 +251,7 @@ const FriendList = () => {
             <Modal show={showModal} onHide={handleCloseModal} aria-labelledby="challenge-modal-title" centered className="text-light">
                 <Modal.Header closeButton closeLabel="Kihívás bezárása" className="border-secondary bg-dark">
                     <Modal.Title id="challenge-modal-title" className="fw-bold">
-                        <span aria-hidden="true">⚔️ </span>Kihívod: <span className="text-info">{selectedFriend?.name}</span>
+                        <UiIcon name="target" className="me-1" />Kihívod: <span className="text-info">{selectedFriend?.name}</span>
                     </Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="bg-dark">
@@ -324,7 +325,7 @@ const FriendList = () => {
                     </Form>
 
                     <Alert role="note" variant="warning" className="mb-0 fw-bold border-0 shadow-sm">
-                        <span aria-hidden="true">⚠️ </span>A kihívás elküldéséhez neked is azonnal le kell játszanod ezt a leckét! Ne indítsd el, ha most nem érsz rá!
+                        <UiIcon name="warning" className="me-1" />A kihívás elküldéséhez neked is azonnal le kell játszanod ezt a leckét! Ne indítsd el, ha most nem érsz rá!
                     </Alert>
 
                 </Modal.Body>
@@ -333,7 +334,7 @@ const FriendList = () => {
                         Mégse
                     </Button>
                     <Button variant="info" className="fw-bold" onClick={handleStartChallenge} disabled={fetchingLessons || lessons.length === 0} aria-disabled={challengeLoading} aria-busy={challengeLoading}>
-                        Játék Indítása! <span aria-hidden="true">🚀</span>
+                        Játék Indítása! <UiIcon name="play" />
                     </Button>
                 </Modal.Footer>
             </Modal>

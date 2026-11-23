@@ -1,6 +1,7 @@
 import { Container, Row, Col, Card, Button, Spinner, Alert, ProgressBar, Badge } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx';
 import StreakIndicator from '../components/StreakIndicator';
+import UiIcon from '../components/UiIcon';
 import useScopedData from '../hooks/useScopedData';
 import { useNavigate } from 'react-router-dom';
 import Leaderboard from '../components/Leaderboard.jsx';
@@ -54,7 +55,7 @@ const Dashboard = () => {
             heroState = {
                 type: 'MASTERY',
                 title: mastery.remaining === 1 ? 'Már csak egy csillag hiányzik ebből a leckéből!' : 'Gyűjtsd össze a hiányzó csillagokat!',
-                titleIcon: '⭐',
+                titleIcon: 'star',
                 subtitle: `${mastery.lesson.title} – szerezd meg a ${LEVEL_NAMES[mastery.difficulty].toLocaleLowerCase('hu')} szint csillagát!`,
                 lesson: mastery.lesson,
                 replayDifficulty: mastery.difficulty,
@@ -71,14 +72,14 @@ const Dashboard = () => {
             heroState = {
                 type: allMastered ? 'ALL_MASTERED' : 'ALL_DONE',
                 title: allMastered ? 'Minden csillagot megszereztél!' : 'Minden elérhető leckét teljesítettél!',
-                titleIcon: allMastered ? '🏆' : '🎉',
+                titleIcon: allMastered ? 'trophy' : 'check',
                 subtitle: allMastered ? 'A kurzus minden elérhető szintjét sikeresen teljesítetted. A megszerzett csillagaid megmaradnak: gyakorolj kedvedre!'
                     : 'Fantasztikus munka! Frissítsd fel a tudásod egy korábbi lecke ismétlésével.',
                 lesson: practiceLesson,
                 replayDifficulty: allMastered ? (practiceLesson.availableDifficulties.includes(practiceLesson.difficulty)
                     ? practiceLesson.difficulty : practiceLesson.availableDifficulties[0]) : undefined,
                 buttonText: allMastered ? 'Szabad gyakorlás' : 'Tudás felfrissítése',
-                buttonIcon: '🔄',
+                buttonIcon: 'refresh',
                 buttonVariant: 'warning',
                 borderColor: 'border-warning'
             };
@@ -87,7 +88,7 @@ const Dashboard = () => {
             heroState = {
                 type: 'FIRST_STEPS',
                 title: 'Készen állsz az első kalandra?',
-                titleIcon: '🚀',
+                titleIcon: 'bolt',
                 subtitle: `Kezdd el a nyelvtanulást a(z) "${nextLesson.title}" leckével!`,
                 lesson: nextLesson,
                 buttonText: 'Első lecke indítása',
@@ -99,11 +100,11 @@ const Dashboard = () => {
             heroState = {
                 type: 'CONTINUE',
                 title: 'Folytasd a tanulást!',
-                titleIcon: '📚',
+                titleIcon: 'book',
                 subtitle: `A következő logikus lépés: ${nextLesson.title} (${nextLesson.topicName || 'Egyéb'})`,
                 lesson: nextLesson,
                 buttonText: 'Folytatás',
-                buttonIcon: '➡️',
+                buttonIcon: 'arrow',
                 buttonVariant: 'info',
                 borderColor: 'border-info',
                 glow: '0 0 20px rgba(13, 202, 240, 0.2)' 
@@ -140,7 +141,7 @@ const Dashboard = () => {
                 {/* --- HEADER SECTION --- */}
                 <Row className="mb-4 pt-3">
                     <Col>
-                        <h1 className="fw-bold fs-1">Üdv újra, <span className="app-accent-text">{user?.name}</span>! <span aria-hidden="true">👋</span></h1>
+                        <h1 className="fw-bold fs-1">Üdv újra, <span className="app-accent-text">{user?.name}</span>!</h1>
                         <p className="text-light opacity-75 fs-5">
                             Készen állsz a mai tanulásra? Itt a te személyre szabott áttekintésed.
                         </p>
@@ -162,7 +163,7 @@ const Dashboard = () => {
                                 >
                                     <Card.Body className="d-flex flex-column flex-md-row flex-wrap gap-3 align-items-md-center justify-content-between p-4 p-md-5">
                                         <div className="dashboard-hero-copy pe-md-4">
-                                            <h2 className="h3 fw-bold text-light mb-2">{heroState.title} <span aria-hidden="true">{heroState.titleIcon}</span></h2>
+                                            <h2 className="h3 fw-bold text-light mb-2">{heroState.title} <UiIcon name={heroState.titleIcon} /></h2>
                                             <p className="text-light opacity-75 fs-5 mb-0">
                                                 {heroState.subtitle}
                                             </p>
@@ -175,7 +176,7 @@ const Dashboard = () => {
                                                 aria-label={`${heroState.buttonText}: ${heroState.lesson.title}${heroState.replayDifficulty ? `, ${LEVEL_NAMES[heroState.replayDifficulty]} szint` : ''}`}
                                                 onClick={() => navigate(`/lesson/${heroState.lesson.lessonId}${heroState.replayDifficulty ? `?difficulty=${heroState.replayDifficulty}` : ''}`)}
                                             >
-                                                {heroState.buttonText} <span aria-hidden="true">{heroState.buttonIcon}</span>
+                                                {heroState.buttonText} {heroState.buttonIcon && <UiIcon name={heroState.buttonIcon} />}
                                             </Button>
                                         </div>
                                     </Card.Body>
@@ -186,7 +187,7 @@ const Dashboard = () => {
                             <Card className="dashboard-learning-path shadow-sm border-0 bg-transparent text-light">
                                 <Card.Body className="p-0">
                                     <h2 className="h4 tour-learning-path fw-bold border-bottom border-secondary pb-3 mb-4 d-flex align-items-center gap-2">
-                                        <span aria-hidden="true">📚</span> Tanulási Útvonal
+                                        <UiIcon name="book" /> Tanulási Útvonal
                                     </h2>
                                     <details className="mastery-guide">
                                         <summary>Hogyan működnek a csillagok?</summary>
@@ -215,7 +216,7 @@ const Dashboard = () => {
                                                         {topicName}
                                                     </h3>
                                                     {topicLessons.some(lesson => lesson.availableDifficulties?.length) && <p className="small px-1">
-                                                        {topicLessons.every(lesson => lesson.topicMastered) ? <Badge bg="success"><span aria-hidden="true">🏆 </span>Témakörmastery</Badge>
+                                                        {topicLessons.every(lesson => lesson.topicMastered) ? <Badge bg="success"><UiIcon name="trophy" className="me-1" />Témakörmastery</Badge>
                                                             : `Mastery: ${topicLessons.filter(lesson => lesson.mastered).length} / ${topicLessons.filter(lesson => lesson.availableDifficulties?.length).length} lecke`}
                                                     </p>}
                                                     <Row className="g-3">
@@ -228,7 +229,7 @@ const Dashboard = () => {
                                                                     <Card.Body className="d-flex flex-column p-4">
                                                                         <Card.Title as="h4" id={`lesson-title-${lesson.lessonId}`} className="h5 fw-bold mb-2 d-flex justify-content-between align-items-start">
                                                                             <span className="pe-2">{lesson.title}</span>{' '}
-                                                                            {lesson.completed && <span className="fs-5"><span aria-hidden="true">✅</span><span className="visually-hidden"> – Teljesítve</span></span>}
+                                                                            {lesson.completed && <span className="fs-5"><UiIcon name="check" className="text-success" /><span className="visually-hidden"> – Teljesítve</span></span>}
                                                                         </Card.Title>
                                                                         
                                                                         <Card.Text id={`lesson-description-${lesson.lessonId}`} className="text-body-secondary small mb-4 flex-grow-1">
@@ -275,7 +276,7 @@ const Dashboard = () => {
                           {/* STATISTICS */}
                             <Card className="tour-performance shadow-lg border-secondary rounded-4 bg-dark text-light">
                                 <Card.Body className="p-4">
-                                    <h2 className="h5 fw-bold border-bottom border-secondary pb-3 mb-4"><span aria-hidden="true">📊</span> Teljesítményed</h2>
+                                    <h2 className="h5 fw-bold border-bottom border-secondary pb-3 mb-4"><UiIcon name="chart" /> Teljesítményed</h2>
                                     
                                     {/* 1. XP Progress */}
                                     <div className="mb-4">
@@ -308,7 +309,7 @@ const Dashboard = () => {
                                         <div className="p-3 bg-black bg-opacity-25 rounded-3 d-flex flex-column gap-2">
                                             <div className="d-flex justify-content-between align-items-center">
                                                 <span className="fw-bold text-light d-flex align-items-center gap-2">
-                                                    <span aria-hidden="true" className="fs-4">📖</span> Elvégzett leckék
+                                                    <UiIcon name="book" className="fs-4" /> Elvégzett leckék
                                                 </span>
                                                 <span className="text-success fw-bold fs-5">{completedLessonsCount} / {totalLessonsCount}</span>
                                             </div>
@@ -316,7 +317,7 @@ const Dashboard = () => {
                                             <ProgressBar className="rounded-pill" style={{ height: '4px' }}><ProgressBar aria-label="Elvégzett leckék aránya" now={courseProgressPercentage} variant="success" /></ProgressBar>
                                         </div>
                                         {availableStars > 0 && <div className="d-flex justify-content-between align-items-center p-3 bg-black bg-opacity-25 rounded-3">
-                                            <span className="fw-bold text-light"><span aria-hidden="true">⭐</span> Mastery-csillagok</span>
+                                            <span className="fw-bold text-light"><UiIcon name="star" /> Mastery-csillagok</span>
                                             <span className="text-info fw-bold fs-5">{earnedStars} / {availableStars}</span>
                                         </div>}
                                     </div>

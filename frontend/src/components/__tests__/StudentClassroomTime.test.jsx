@@ -174,7 +174,7 @@ describe('scheduled classroom assignment', () => {
 
         act(() => vi.advanceTimersByTime(60_000));
         expect(screen.queryByRole('button', { name: 'Indítás: TimeZoneTest' })).not.toBeInTheDocument();
-        expect(screen.getByText('Nincs aktív feladatod. 🎉')).toBeInTheDocument();
+        expect(screen.getByText('Nincs aktív feladatod.')).toBeInTheDocument();
     });
 
     it.each(['focus', 'visibilitychange'])('updates immediately on %s after the tab was inactive', async (eventName) => {

@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import ProfileLink from './profile/ProfileLink';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
@@ -213,7 +214,7 @@ const StudentClassroomDetail = ({ classroom }) => {
 
            <Tabs id="student-classroom-tabs" aria-label="Osztálytermi funkciók" activeKey={activeMainTab} onSelect={(k) => setActiveMainTab(k)} className="mb-4 custom-dark-tabs">
                 {/* STUDENT ASSIGNMENTS TAB */}
-                <Tab eventKey="assignments" title={<span className="fw-bold">📝 Feladatok</span>}>
+                <Tab eventKey="assignments" title={<span className="fw-bold"><UiIcon name="list" /> Feladatok</span>}>
                     
                     {/* ACTIVE AND COMPLETED ASSIGNMENTS */}
                  <Tabs id="student-assignment-tabs" aria-label="Feladatok állapota" activeKey={activeSubTab} onSelect={(k) => setActiveSubTab(k)} className="mt-3 mb-3 border-secondary">
@@ -221,7 +222,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                         {/* 1. ACTIVE TODOS */}
                         <Tab eventKey="active" title={
                             <span className="fw-bold">
-                                🔥 Aktív Teendők
+                                <UiIcon name="flame" /> Aktív Teendők
                                 {unseenAssignmentsList.length > 0 && (
                                     <Badge bg="danger" pill className="ms-2 shadow-sm animate-pulse">
                                         {unseenAssignmentsList.length}
@@ -231,7 +232,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                         }>
                             <Row className="g-4 mt-1">
                                 {activeAssignments.length === 0 ? (
-                                    <Col><div className="p-5 text-center border border-secondary rounded bg-dark text-light">Nincs aktív feladatod. 🎉</div></Col>
+                                    <Col><div className="p-5 text-center border border-secondary rounded bg-dark text-light">Nincs aktív feladatod.</div></Col>
                                 ) : (
                                     activeAssignments.map(a => (
                                         <Col md={6} lg={4} key={a.assignmentId}>
@@ -242,9 +243,9 @@ const StudentClassroomDetail = ({ classroom }) => {
                                                         <div>
                                                             {a.attemptsUsed === 0 ? (
                                                                 a.test ? (
-                                                                    <Badge bg="danger" className="shadow-sm border border-light animate-pulse" style={{ letterSpacing: '1px' }}>🔴 ÚJ TESZT</Badge>
+                                                                    <Badge bg="danger" className="shadow-sm border border-light animate-pulse" style={{ letterSpacing: '1px' }}>ÚJ TESZT</Badge>
                                                                 ) : (
-                                                                    <Badge bg="info" text="dark" className="shadow-sm border border-dark animate-pulse">🔵 Új Gyakorló</Badge>
+                                                                    <Badge bg="info" text="dark" className="shadow-sm border border-dark animate-pulse">Új Gyakorló</Badge>
                                                                 )
                                                             ) : (
                                                                 a.test ? <Badge bg="danger">Teszt</Badge> : <Badge bg="success">Gyakorló</Badge>
@@ -254,11 +255,11 @@ const StudentClassroomDetail = ({ classroom }) => {
                                                     <Card.Text className="text-secondary flex-grow-1 small">{a.description}</Card.Text>
                                                     
                                                     <div className="mb-3 text-secondary bg-black bg-opacity-25 p-2 rounded" style={{ fontSize: '0.85rem' }}>
-                                                        <div className="mb-1 text-info"><span className="fw-bold">📝 Próbálkozás:</span> {a.attemptsUsed} / {a.maxAttempts || '∞'}</div>
+                                                        <div className="mb-1 text-info"><span className="fw-bold"><UiIcon name="list" /> Próbálkozás:</span> {a.attemptsUsed} / {a.maxAttempts || '∞'}</div>
                                                         {a.availableFrom && (
-                                                            <div className="mb-1"><span className="fw-bold">📅 Kezdés:</span> {formatToLocalDisplay(a.availableFrom)}</div>
+                                                            <div className="mb-1"><span className="fw-bold"><UiIcon name="calendar" /> Kezdés:</span> {formatToLocalDisplay(a.availableFrom)}</div>
                                                         )}
-                                                        <div><span className="text-warning fw-bold">🕒 Határidő:</span> {formatToLocalDisplay(a.availableUntil)}</div>
+                                                        <div><span className="text-warning fw-bold"><UiIcon name="clock" /> Határidő:</span> {formatToLocalDisplay(a.availableUntil)}</div>
                                                     </div>
                                                     
                                                     {(() => {
@@ -288,7 +289,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                         {/* 2. COMPLETED OR EXPIRED */}
                         <Tab eventKey="completed" title={
                             <span className="fw-bold">
-                                ✅ Befejezett / Lejárt
+                                <UiIcon name="check" /> Befejezett / Lejárt
                                 {unseenResultsList.length > 0 && (
                                     <Badge bg="success" pill className="ms-2 shadow-sm animate-pulse">
                                         {unseenResultsList.length}
@@ -305,7 +306,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                                                     <Card.Title as="h2" className="h5 fw-bold m-0 text-light">{a.title}</Card.Title>
                                                     
                                                    {hasUnseenResultForAssignment(a.assignmentId) ? (
-                                                        <Badge bg="success" className="animate-pulse shadow-sm border border-light">✉️ Új Értékelés!</Badge>
+                                                        <Badge bg="success" className="animate-pulse shadow-sm border border-light"><UiIcon name="mail" /> Új Értékelés!</Badge>
                                                     ) : (
                                                         a.completed ? <Badge bg="secondary">Befejezve</Badge> : <Badge bg="secondary">Lejárt</Badge>
                                                     )}
@@ -313,9 +314,9 @@ const StudentClassroomDetail = ({ classroom }) => {
                                                 
                                                 {/* FIX: Utilizing Centralized formatToLocalDisplay */}
                                                 <div className="mb-3 bg-black bg-opacity-25 p-2 rounded small">
-                                                    <div className="mb-1 text-info"><span className="fw-bold">📝 Próbálkozás:</span> {a.attemptsUsed} / {a.maxAttempts || '∞'}</div>
-                                                    {a.availableFrom && <div><span className="fw-bold">📅 Kezdés:</span> {formatToLocalDisplay(a.availableFrom)}</div>}
-                                                    <div><span className="fw-bold">🕒 Határidő:</span> {formatToLocalDisplay(a.availableUntil)}</div>
+                                                    <div className="mb-1 text-info"><span className="fw-bold"><UiIcon name="list" /> Próbálkozás:</span> {a.attemptsUsed} / {a.maxAttempts || '∞'}</div>
+                                                    {a.availableFrom && <div><span className="fw-bold"><UiIcon name="calendar" /> Kezdés:</span> {formatToLocalDisplay(a.availableFrom)}</div>}
+                                                    <div><span className="fw-bold"><UiIcon name="clock" /> Határidő:</span> {formatToLocalDisplay(a.availableUntil)}</div>
                                                 </div>
                                                 
                                                <div className="mt-auto d-grid gap-2">
@@ -365,7 +366,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                 </Tab>
 
                 {/* CLASSMATES TAB */}
-                <Tab eventKey="classmates" title={<span className="fw-bold">👥 Osztálytársak</span>}>
+                <Tab eventKey="classmates" title={<span className="fw-bold"><UiIcon name="people" /> Osztálytársak</span>}>
                     <Card className="bg-dark text-light border-secondary mt-3">
                         <Card.Header className="border-secondary bg-dark">
                             <h5 className="m-0 text-info">Résztvevők ({classmates.length} fő)</h5>
@@ -382,7 +383,7 @@ const StudentClassroomDetail = ({ classroom }) => {
                 </Tab>
 
                 {/* STATISTICS TAB */}
-                <Tab eventKey="statistics" title={<span className="fw-bold">📊 Saját Statisztikám</span>}>
+                <Tab eventKey="statistics" title={<span className="fw-bold"><UiIcon name="chart" /> Saját Statisztikám</span>}>
                     {stats && (
                         <div className="mt-4">
                             <Row className="g-4 mb-4 text-center">

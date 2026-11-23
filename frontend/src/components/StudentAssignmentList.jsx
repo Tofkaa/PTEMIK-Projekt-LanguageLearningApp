@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { safeError } from '../utils/safeError';
 /**
  * @file StudentAssignmentList.jsx
@@ -50,7 +51,7 @@ const StudentAssignmentList = () => {
                 {activeAssignments.length === 0 ? (
                     <Col>
                         <div className="p-4 text-center border border-secondary rounded bg-dark text-light">
-                            Jelenleg nincs megoldandó feladatod. Szép munka! 🌟
+                            Jelenleg nincs megoldandó feladatod. Szép munka!
                         </div>
                     </Col>
                 ) : (
@@ -72,15 +73,15 @@ const StudentAssignmentList = () => {
 
                                     <ListGroup variant="flush" className="bg-transparent border-top border-secondary pt-2 flex-grow-1">
                                         <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2">⏳ Időkeret:</span>
+                                            <span className="text-secondary me-2"><UiIcon name="clockTimer" /> Időkeret:</span>
                                             <span className="fw-bold">{a.timeLimitMinutes ? `${a.timeLimitMinutes} perc` : 'Nincs korlátozva'}</span>
                                         </ListGroup.Item>
                                         <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2">🕒 Határidő:</span>
+                                            <span className="text-secondary me-2"><UiIcon name="clock" /> Határidő:</span>
                                             <span className="fw-bold text-warning">{formatToLocalDisplay(a.availableUntil)}</span>
                                         </ListGroup.Item>
                                         <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2">📚 Feladatok:</span>
+                                            <span className="text-secondary me-2"><UiIcon name="book" /> Feladatok:</span>
                                             <span>{a.exerciseCount} db kérdés</span>
                                         </ListGroup.Item>
                                     </ListGroup>

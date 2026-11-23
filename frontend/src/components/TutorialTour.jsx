@@ -3,6 +3,7 @@ import { Joyride } from 'react-joyride';
 import { Button } from 'react-bootstrap';
 import { useAuth } from '../context/AuthContext.jsx'; 
 import TutorialTooltip from './TutorialTooltip';
+import UiIcon from './UiIcon';
 
 const narrowMenuTargets = ['.tour-navbar-classrooms', '.tour-navbar-community', '.tour-dictionary-hub', '.tour-profile-menu'];
 
@@ -42,50 +43,50 @@ const TutorialTour = ({ heroAvailable = true, heroLoading = false }) => {
         {
             target: 'body',
             placement: 'center',
-            title: <>Üdvözlünk a LanguageApp-ban! <span aria-hidden="true">👋</span></>,
+            title: 'Üdvözlünk a LanguageApp-ban!',
             content: "Nézzük végig a legfontosabb funkciókat, hogy a lehető leggyorsabban elkezdhesd a nyelvtanulást!",
         },
         {
             target: '.tour-navbar-classrooms',
-            title: <><span aria-hidden="true">🏫 </span>Osztálytermek</>,
+            title: <><UiIcon name="school" /> Osztálytermek</>,
             content: "Itt csatlakozhatsz tanári osztálytermekhez, ahol egyedi házi feladatokat és teszteket kaphatsz, amelyeket a tanárod tud értékelni.",
         },
         {
             target: '.tour-navbar-community',
-            title: <><span aria-hidden="true">🌐 </span>Közösség</>,
+            title: <><UiIcon name="people" /> Közösség</>,
             content: "Vedd fel a barátaidat a profiljukon található Barátkód segítségével, és versenyezzetek egymással!",
         },
         {
             target: '.tour-dictionary-hub',
-            title: <><span aria-hidden="true">🎯 </span>Szótár HUB</>,
+            title: <><UiIcon name="book" /> Szótár HUB</>,
             content: 'A leckék idegen szavait kattintással vagy Tab és Enter/Space billentyűvel is lefordíthatod. Az elmentett szavaidat itt találod, és napi kvízekkel gyakorolhatod őket.',
         },
         {
             target: '.tour-hero-widget',
-            title: <><span aria-hidden="true">🚀 </span>Intelligens ajánló</>,
+            title: <><UiIcon name="bolt" /> Intelligens ajánló</>,
             content: "Nem kell keresgélned! A rendszer a haladásod és az adaptív algoritmus alapján mindig automatikusan felkínálja neked a következő legideálisabb leckét.",
         },
         {
             target: '.tour-learning-path',
             placement: 'bottom',
-            title: <><span aria-hidden="true">📚 </span>Tanulási Útvonal</>,
+            title: <><UiIcon name="book" /> Tanulási Útvonal</>,
             content: "Persze te magad is válogathatsz: itt találod az összes elérhető leckét témakörökre és nehézségre bontva.",
         },
         {
             target: '.tour-performance',
             placement: 'left-start', 
-            title: <><span aria-hidden="true">📊 </span>Teljesítmény</>,
+            title: <><UiIcon name="chart" /> Teljesítmény</>,
             content: "Kövesd nyomon a napi sorozatodat (streak), a szintlépéshez szükséges XP-det és a tanfolyam előrehaladását.",
         },
         {
             target: '.tour-leaderboard',
             placement: 'left-start', 
-            title: <><span aria-hidden="true">🏆 </span>Ranglista</>,
+            title: <><UiIcon name="trophy" /> Ranglista</>,
             content: "Nézd meg, hol állsz a globális vagy a barátaid ranglistáján, legyen szó XP-ről vagy a Napi sorozatról!",
         },
         {
             target: '.tour-profile-menu',
-            title: <><span aria-hidden="true">⚙ </span>Profil és Beállítások</>,
+            title: <><UiIcon name="settings" /> Profil és Beállítások</>,
             content: <span>Kattints ide a <strong>Profilodhoz</strong>, ahol láthatod a kitüntetéseidet és a Barátkódodat! A <strong>Beállításokban</strong> pedig személyre szabhatod a fiókodat és a tanulási nehézséget.</span>,
         }
     ]);

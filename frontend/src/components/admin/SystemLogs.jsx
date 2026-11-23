@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
@@ -24,11 +25,11 @@ const SystemLogs = () => {
         switch (actionType) {
             // Felhasználók
             case 'USER_BANNED':
-                return <Badge bg="danger" className="shadow-sm">FELFÜGGESZTÉS <span aria-hidden="true">🛑</span></Badge>;
+                return <Badge bg="danger" className="shadow-sm">FELFÜGGESZTÉS <UiIcon name="ban" /></Badge>;
             case 'USER_UNBANNED':
-                return <Badge bg="success" className="shadow-sm">VISSZAÁLLÍTÁS <span aria-hidden="true">♻️</span></Badge>;
+                return <Badge bg="success" className="shadow-sm">VISSZAÁLLÍTÁS <UiIcon name="refresh" /></Badge>;
             case 'ROLE_CHANGED':
-                return <Badge bg="warning" text="dark" className="shadow-sm">JOGOSULTSÁG <span aria-hidden="true">👑</span></Badge>;
+                return <Badge bg="warning" text="dark" className="shadow-sm">JOGOSULTSÁG <UiIcon name="shield" /></Badge>;
             case 'TOTP_RECOVERY':
                 return <Badge bg="warning" text="dark">Kétfaktoros helyreállítás</Badge>;
             case 'TOTP_OPERATOR_RECOVERY':
@@ -38,25 +39,25 @@ const SystemLogs = () => {
             case 'CURRICULUM_IMPORTED':
             case 'LESSON_IMPORTED':
             case 'EXERCISE_IMPORTED':
-                return <Badge bg="info" text="dark" className="shadow-sm">TARTALOM IMPORT <span aria-hidden="true">📥</span></Badge>;
+                return <Badge bg="info" text="dark" className="shadow-sm">TARTALOM IMPORT <UiIcon name="download" /></Badge>;
             
             // Tananyag CMS - Soft Delete
             case 'TOPIC_SUSPENDED':
             case 'LESSON_SUSPENDED':
             case 'EXERCISE_SUSPENDED':
-                return <Badge bg="danger" className="shadow-sm">TARTALOM LETILTVA <span aria-hidden="true">🚫</span></Badge>;
+                return <Badge bg="danger" className="shadow-sm">TARTALOM LETILTVA <UiIcon name="ban" /></Badge>;
             case 'TOPIC_RESTORED':
             case 'LESSON_RESTORED':
             case 'EXERCISE_RESTORED':
-                return <Badge bg="success" className="shadow-sm">TARTALOM VISSZAÁLLÍTVA <span aria-hidden="true">♻️</span></Badge>;
+                return <Badge bg="success" className="shadow-sm">TARTALOM VISSZAÁLLÍTVA <UiIcon name="refresh" /></Badge>;
 
             // Kitüntetések
             case 'ACHIEVEMENT_IMPORTED':
-                return <Badge bg="info" text="dark" className="shadow-sm">KITÜNTETÉS IMPORT <span aria-hidden="true">📥</span></Badge>;
+                return <Badge bg="info" text="dark" className="shadow-sm">KITÜNTETÉS IMPORT <UiIcon name="download" /></Badge>;
             case 'ACHIEVEMENT_SUSPENDED':
-                return <Badge bg="danger" className="shadow-sm">KITÜNTETÉS LETILTVA <span aria-hidden="true">🚫</span></Badge>;
+                return <Badge bg="danger" className="shadow-sm">KITÜNTETÉS LETILTVA <UiIcon name="ban" /></Badge>;
             case 'ACHIEVEMENT_RESTORED':
-                return <Badge bg="success" className="shadow-sm">KITÜNTETÉS VISSZAÁLLÍTVA <span aria-hidden="true">♻️</span></Badge>;
+                return <Badge bg="success" className="shadow-sm">KITÜNTETÉS VISSZAÁLLÍTVA <UiIcon name="refresh" /></Badge>;
 
             case 'REWARD_ITEM_CREATED':
                 return <Badge bg="info" text="dark">Bolti elem létrehozva</Badge>;
@@ -69,9 +70,9 @@ const SystemLogs = () => {
 
             // Osztálytermek
             case 'CLASSROOM_BANNED':
-                return <Badge bg="danger" className="shadow-sm">OSZTÁLY FELFÜGGESZTVE <span aria-hidden="true">🛑</span></Badge>;
+                return <Badge bg="danger" className="shadow-sm">OSZTÁLY FELFÜGGESZTVE <UiIcon name="ban" /></Badge>;
             case 'CLASSROOM_RESTORED':
-                return <Badge bg="success" className="shadow-sm">OSZTÁLY VISSZAÁLLÍTVA <span aria-hidden="true">♻️</span></Badge>;
+                return <Badge bg="success" className="shadow-sm">OSZTÁLY VISSZAÁLLÍTVA <UiIcon name="refresh" /></Badge>;
 
             default:
                 return <Badge bg="secondary" className="shadow-sm system-action-badge">{String(actionType || '').split('_').map((part, index) => <span key={index}>{index > 0 && <>_<wbr /></>}{part}</span>)}</Badge>;

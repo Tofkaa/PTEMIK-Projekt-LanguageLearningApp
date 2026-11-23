@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import { topicSearchValues } from '../../utils/listSearchValues';
 import CurriculumWorkDialog from './CurriculumWorkDialog';
 import AdminContentFeedback from './AdminContentFeedback';
@@ -180,7 +181,7 @@ const CurriculumManager = ({ course }) => {
             <Modal show={previewModal.show} onHide={() => setPreviewModal({ show: false, exercise: null })} aria-labelledby="curriculum-preview-title" centered size="lg">
                 <Modal.Header closeButton closeLabel="Előnézet bezárása" className="bg-dark border-secondary">
                     <Modal.Title as="h2" lang="hu" id="curriculum-preview-title" className="h4 app-accent-text fw-bold">
-                        <span aria-hidden="true">🧩 </span>{exerciseTypeLabel(previewModal.exercise?.type)} – Előnézet
+                        <UiIcon name="cards" className="me-1" />{exerciseTypeLabel(previewModal.exercise?.type)} – Előnézet
                     </Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="bg-dark text-light p-4">

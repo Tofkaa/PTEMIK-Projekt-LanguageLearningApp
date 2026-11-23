@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import { Dropdown } from 'react-bootstrap';
 import { useTheme } from '../context/ThemeContext';
+import UiIcon from './UiIcon';
 
 const themes = {
-    system: { label: 'Rendszer', icon: '◐' },
-    light: { label: 'Világos', icon: '☀' },
-    dark: { label: 'Sötét', icon: '☾' },
+    system: { label: 'Rendszer', icon: 'contrast' },
+    light: { label: 'Világos', icon: 'sun' },
+    dark: { label: 'Sötét', icon: 'moon' },
 };
 
 export default function ThemeToggle() {
@@ -16,7 +17,7 @@ export default function ThemeToggle() {
     return <Dropdown align="end" className="theme-picker flex-shrink-0">
         <Dropdown.Toggle id={id} variant="outline-info" size="sm"
             aria-label={`Megjelenési téma, jelenleg ${selected.label}`}>
-            <span aria-hidden="true">{selected.icon}</span>
+            <UiIcon name={selected.icon} />
         </Dropdown.Toggle>
         <Dropdown.Menu aria-labelledby={id}>
             {Object.entries(themes).map(([value, item]) =>

@@ -116,7 +116,9 @@ describe('dashboard screen reader context', () => {
         repeat.focus();
         expect(repeat).toHaveFocus();
         const completed = screen.getByRole('article', { name: 'Bemutatkozás – Teljesítve' });
-        expect(within(completed).getByText('✅')).toHaveAttribute('aria-hidden', 'true');
+        const completionIcon = within(completed).getByText('– Teljesítve').previousElementSibling;
+        expect(completionIcon.localName).toBe('svg');
+        expect(completionIcon).toHaveAttribute('aria-hidden', 'true');
         fireEvent.click(start);
         expect(screen.getByRole('heading', { name: 'Leckelejátszó' })).toBeInTheDocument();
     });

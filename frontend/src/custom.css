@@ -662,13 +662,13 @@ body { overflow-wrap: anywhere; }
 .streak-flame {
   display: inline-block;
   flex-shrink: 0;
-  filter: grayscale(1);
+  color: var(--bs-secondary-color);
   font-size: 1.25em;
   line-height: 1;
 }
 
 .streak-flame-lit {
-  filter: none;
+  color: var(--bs-warning-text-emphasis);
 }
 .google-translation-badge {
     width: 176px;

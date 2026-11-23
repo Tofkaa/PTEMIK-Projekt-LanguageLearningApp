@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import useCursorList from '../hooks/useCursorList';
 import ProfileLink from '../components/profile/ProfileLink';
 import ListNavigation from '../components/ListNavigation';
@@ -318,7 +319,7 @@ const AssignmentSubmissions = () => {
                                                 <div>{formatToLocalDisplay(session.finishedAt)}</div>
                                                 {lateString && (
                                                     <Badge bg="danger" className="mt-1 shadow-sm d-block" title={`Az eredeti korlát ${timeLimitMinutes} perc volt.`}>
-                                                        ⏱️ +{lateString} késés
+                                                        <UiIcon name="clockTimer" /> +{lateString} késés
                                                     </Badge>
                                                 )}
                                             </td>
@@ -393,7 +394,7 @@ const AssignmentSubmissions = () => {
                         {/* HATALMAS PIROS FIGYELMEZTETÉS A KÉSÉSRŐL A MODALBAN */}
                         {selectedSession && getLateInfo(selectedSession) && (
                             <Alert role="note" variant="danger" className="d-flex align-items-center mb-4 shadow-sm border-danger">
-                                <span aria-hidden="true" className="fs-2 me-3">⚠️</span>
+                                <UiIcon name="warning" className="fs-2 me-3" />
                                 <div>
                                     <h5 className="fw-bold alert-heading mb-1">Időtúllépés történt!</h5>
                                     <div>
@@ -418,7 +419,7 @@ const AssignmentSubmissions = () => {
                                                 
                                                 {ans.exercise && (
                                                     <Button aria-label={`előnézet: ${index + 1}. kérdés`} aria-expanded={expandedPreviewIndex === index} aria-controls={`grading-preview-${index}`} variant="link" size="sm" className="app-accent-text p-0 text-decoration-none" onClick={() => togglePreview(index)}>
-                                                        előnézet<span aria-hidden="true">👁️</span>
+                                                        előnézet<UiIcon name="eye" />
                                                     </Button>
                                                 )}
                                             </div>

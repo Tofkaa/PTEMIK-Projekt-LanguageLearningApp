@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import ProfileLink from './profile/ProfileLink';
 import { safeError } from '../utils/safeError';
 /**
@@ -66,14 +67,14 @@ const Leaderboard = ({defaultScope = 'global'}) => {
      * @returns {JSX.Element} The rendered rank indicator.
      */
     const getRankIcon = (rank) => {
-    if (rank >= 1 && rank <= 3) return <><span className="visually-hidden">{rank}. hely</span><span aria-hidden="true">{['🥇', '🥈', '🥉'][rank - 1]}</span></>;
+    if (rank >= 1 && rank <= 3) return <><span className="visually-hidden">{rank}. hely</span><span aria-hidden="true"><UiIcon name="medal" className="me-1" />{rank}.</span></>;
         return <span className="text-secondary fw-bold px-2">{rank}.</span>;
     };
 
     return (
         <Card className="bg-dark border-secondary shadow-lg mt-4 mb-5">
             <Card.Header className="leaderboard-heading border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-center p-3 gap-3">
-                <h2 className="h4 text-light mb-0 fw-bold"><span aria-hidden="true">🏆 </span>Ranglista</h2>
+                <h2 className="h4 text-light mb-0 fw-bold"><UiIcon name="trophy" className="me-1" />Ranglista</h2>
                 
                 <div className="d-flex gap-2 flex-wrap justify-content-center">
                     <fieldset className="border-0 p-0 m-0"><legend className="visually-hidden">Ranglista köre</legend><ButtonGroup size="sm">
@@ -81,13 +82,13 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                             id={`${controlId}-global`} type="radio" variant="outline-info" name={`${controlId}-scope`}
                             value="global" checked={scope === 'global'} onChange={(e) => setScope(e.currentTarget.value)}
                         >
-                            <span aria-hidden="true">🌍 </span>Globális
+                            <UiIcon name="globe" className="me-1" />Globális
                         </ToggleButton>
                         <ToggleButton
                             id={`${controlId}-friends`} type="radio" variant="outline-info" name={`${controlId}-scope`}
                             value="friends" checked={scope === 'friends'} onChange={(e) => setScope(e.currentTarget.value)}
                         >
-                            <span aria-hidden="true">🤝 </span>Barátok
+                            <UiIcon name="people" className="me-1" />Barátok
                         </ToggleButton>
                     </ButtonGroup></fieldset>
 
@@ -96,13 +97,13 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                             id={`${controlId}-xp`} type="radio" variant="outline-warning" name={`${controlId}-sort`}
                             value="xp" checked={sortBy === 'xp'} onChange={(e) => setSortBy(e.currentTarget.value)}
                         >
-                            <span aria-hidden="true">⭐ </span>XP
+                            <UiIcon name="star" className="me-1" />XP
                         </ToggleButton>
                         <ToggleButton
                             id={`${controlId}-streak`} type="radio" variant="outline-warning" name={`${controlId}-sort`}
                             value="streak" checked={sortBy === 'streak'} onChange={(e) => setSortBy(e.currentTarget.value)}
                         >
-                            <span aria-hidden="true">🔥 </span>Streak
+                            <UiIcon name="flame" className="me-1" />Streak
                         </ToggleButton>
                     </ButtonGroup></fieldset>
                 </div>

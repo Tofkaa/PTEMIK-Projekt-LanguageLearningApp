@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import AchievementIcon from '../AchievementIcon';
 import { safeError } from '../../utils/safeError';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -264,7 +265,7 @@ const AchievementManager = () => {
                                             className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto text-nowrap"
                                             onClick={() => handleStatusToggle(ach.achievementId, ach.name, ach.active)}
                                         >
-                                            <span aria-hidden="true">{ach.active ? '🛑' : '♻️'}</span> {ach.active ? 'Felfüggesztés' : 'Visszaállítás'}
+                                            <UiIcon name={ach.active ? 'ban' : 'refresh'} /> {ach.active ? 'Felfüggesztés' : 'Visszaállítás'}
                                         </Button>
                                         </div>
                                     </td>

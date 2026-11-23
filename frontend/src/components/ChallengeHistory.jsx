@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { courseDisplayName } from '../utils/courseDisplay';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
@@ -40,13 +41,13 @@ const ChallengeHistory = () => {
      * Generates the appropriate UI badge based on the challenge status and the winner.
      */
     const getResultBadge = (challenge) => {
-        if (challenge.status === 'DECLINED') return <Badge bg="danger">Elutasítva <span aria-hidden="true">❌</span></Badge>;
-        if (challenge.status === 'EXPIRED') return <Badge bg="secondary">Lejárt <span aria-hidden="true">⏳</span></Badge>;
+        if (challenge.status === 'DECLINED') return <Badge bg="danger">Elutasítva <UiIcon name="close" /></Badge>;
+        if (challenge.status === 'EXPIRED') return <Badge bg="secondary">Lejárt <UiIcon name="clockTimer" /></Badge>;
         
         if (challenge.status === 'COMPLETED') {
-            if (challenge.winnerName === "Döntetlen") return <Badge bg="warning" text="dark">Döntetlen <span aria-hidden="true">🤝</span></Badge>;
-            if (challenge.winnerId === user?.userId) return <Badge bg="success">Győzelem! <span aria-hidden="true">🏆</span></Badge>;
-            return <Badge bg="danger">Vereség <span aria-hidden="true">😢</span></Badge>;
+            if (challenge.winnerName === "Döntetlen") return <Badge bg="warning" text="dark">Döntetlen <UiIcon name="people" /></Badge>;
+            if (challenge.winnerId === user?.userId) return <Badge bg="success">Győzelem! <UiIcon name="trophy" /></Badge>;
+            return <Badge bg="danger">Vereség <UiIcon name="close" /></Badge>;
         }
         return null;
     };
@@ -72,7 +73,7 @@ const ChallengeHistory = () => {
                                 <Card.Body className="d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                     <div>
                                         <h3 className="h6 text-light mb-1">
-                                            <span aria-hidden="true">⚔️ </span>Ellenfél: <ProfileLink userId={challenge[opponent + 'Id']}
+                                            <UiIcon name="target" className="me-1" />Ellenfél: <ProfileLink userId={challenge[opponent + 'Id']}
                                                 name={challenge[opponent + 'Name']} picture={challenge[opponent + 'PictureUrl']}
                                                 available={challenge[opponent + 'Available']} />
                                         </h3>

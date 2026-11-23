@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import useCursorList from '../../hooks/useCursorList';
 import ProfileLink from '../profile/ProfileLink';
 import ListNavigation from '../ListNavigation';
@@ -69,7 +70,7 @@ const ClassroomManager = () => {
                                     className="rounded-pill px-3 fw-bold d-flex align-items-center gap-2 ms-auto"
                                     aria-label={`${c.active ? 'Letiltás' : 'Visszaállítás'}: ${c.name}, ${c.teacherName}`}
                                     aria-disabled={statusBusy || list.pending} onClick={() => handleStatusToggle(c.classroomId, c.active)}>
-                                    <span aria-hidden="true">{c.active ? '🛑' : '♻️'}</span> {c.active ? 'Letiltás' : 'Visszaállítás'}
+                                    <UiIcon name={c.active ? 'ban' : 'refresh'} /> {c.active ? 'Letiltás' : 'Visszaállítás'}
                                 </Button>
                             </td>
                         </tr>

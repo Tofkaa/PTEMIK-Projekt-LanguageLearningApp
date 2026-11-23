@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 /**
  * @file Friends.jsx
  * @description Main community hub component. Renders a tabbed interface allowing users
@@ -55,7 +56,7 @@ const Friends = () => {
             <Row className="justify-content-center">
                 <Col md={10} lg={8}>
                     <div className="d-flex justify-content-between align-items-center mb-4">
-                        <h1 className="h2 text-light fw-bold m-0"><span aria-hidden="true">🌐 </span>Közösség</h1>
+                        <h1 className="h2 text-light fw-bold m-0"><UiIcon name="globe" className="me-1" />Közösség</h1>
                     </div>
                     
                     <Card className="bg-dark border-secondary shadow-lg">
@@ -70,7 +71,7 @@ const Friends = () => {
                                 {/* FRIENDS TAB */}
                                 <Tab eventKey="list" title={
                                     <span>
-                                        <span aria-hidden="true">👥 </span>Barátaim
+                                        <UiIcon name="people" className="me-1" />Barátaim
                                         {hasNewFriend && activeTab !== 'list' && (
                                             <Badge bg="info" className="ms-2">Új!</Badge> // Info színű, mert ez nem egy elvégzendő feladat
                                         )}
@@ -80,7 +81,7 @@ const Friends = () => {
                                 </Tab>
                                 
                                 {/* FRIENDS SEARCH TAB */}
-                                <Tab eventKey="search" title={<><span aria-hidden="true">🔍 </span>Keresés</>}>
+                                <Tab eventKey="search" title={<><UiIcon name="search" className="me-1" />Keresés</>}>
                                     <div className="p-2 p-md-4">
                                         <FriendSearch /> 
                                     </div>
@@ -89,7 +90,7 @@ const Friends = () => {
                                 {/* REQUESTS TAB */}
                                 <Tab eventKey="requests" title={
                                         <span>
-                                            <span aria-hidden="true">🔔 </span>Kérelmek
+                                            <UiIcon name="bell" className="me-1" />Kérelmek
                                             {notifications.pendingFriends > 0 && (
                                                 <Badge bg="danger" pill className="ms-2">{notifications.pendingFriends}</Badge>
                                             )}
@@ -104,7 +105,7 @@ const Friends = () => {
                                 {/* CHALLENGES TAB */}
                                 <Tab eventKey="active" title={
                                         <span>
-                                            <span aria-hidden="true">⚔️ </span>Aktív Kihívások
+                                            <UiIcon name="target" className="me-1" />Aktív Kihívások
                                             {notifications.pendingChallenges > 0 && (
                                                 <Badge bg="danger" pill className="ms-2">{notifications.pendingChallenges}</Badge>
                                             )}
@@ -119,7 +120,7 @@ const Friends = () => {
                                 {/* HISTORY TAB */}
                                 <Tab eventKey="history" title={
                                     <span>
-                                        <span aria-hidden="true">📜 </span>Előzmények
+                                        <UiIcon name="list" className="me-1" />Előzmények
                                         {hasNewHistory && activeTab !== 'history' && (
                                             <Badge bg="info" className="ms-2">Új!</Badge>
                                         )}
@@ -129,7 +130,7 @@ const Friends = () => {
                                 </Tab>
                                 
                                 {/* LEADERBOARD TAB */}
-                                <Tab eventKey="leaderboard" title={<span><span aria-hidden="true">🏆 </span>Ranglista</span>}>
+                                <Tab eventKey="leaderboard" title={<span><UiIcon name="trophy" className="me-1" />Ranglista</span>}>
                                     <div className="p-4">
                                         <Leaderboard defaultScope="friends" />
                                     </div>

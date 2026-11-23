@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import { useState } from 'react';
 import { Tab, Tabs, Card, Button, Badge, Row, Col, ListGroup, Table, ProgressBar } from 'react-bootstrap';
 import { formatToLocalTimestamp } from '../utils/dateUtils';
@@ -137,7 +138,7 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
                                 <Card.Header className="bg-dark border-secondary d-flex justify-content-between align-items-center">
                                     <h3 className="h6 m-0 fw-bold text-warning">Teljesítmény Mátrix</h3>
                                     <Button variant="outline-success" size="sm" onClick={exportToCSV} className="fw-bold d-flex align-items-center gap-2">
-                                        <span>⬇️</span> CSV Export
+                                        <span><UiIcon name="download" /></span> CSV Export
                                     </Button>
                                 </Card.Header>
                                 <div className="table-responsive" role="region" tabIndex={0} aria-label="Teljesítménymátrix, görgethető táblázat">
@@ -224,7 +225,7 @@ export default function ClassroomStatistics({ stats, advancedStats, classroomNam
                                                         {mistake.exercise && (
                                                             <Button aria-label={`${expandedMistakeIndex === idx ? 'elrejtés' : 'előnézet'}: ${mistake.assignmentTitle}, ${idx + 1}. hibacsoport`} aria-expanded={expandedMistakeIndex === idx}
                                                                 aria-controls={expandedMistakeIndex === idx ? `teacher-mistake-preview-${idx}` : undefined} variant="link" size="sm" className="text-info p-0 text-decoration-none" onClick={() => toggleMistakePreview(idx)}>
-                                                                {expandedMistakeIndex === idx ? 'elrejtés' : <>előnézet<span aria-hidden="true">👁️</span></>}
+                                                                {expandedMistakeIndex === idx ? 'elrejtés' : <>előnézet<UiIcon name="eye" /></>}
                                                             </Button>
                                                         )}
                                                     </div>

@@ -1,3 +1,4 @@
+import UiIcon from './UiIcon';
 import useCursorList from '../hooks/useCursorList';
 import ListNavigation from './ListNavigation';
 import ListToolbar from './ListToolbar';
@@ -62,7 +63,7 @@ const ActiveChallenges = () => {
                                 <Card.Body className="d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                     <div>
                                         <h3 className="h5 text-light mb-1 fw-bold">
-                                            <span aria-hidden="true">{iAmChallenger ? '⚔️ ' : '🔥 '}</span>
+                                            <UiIcon name={iAmChallenger ? 'target' : 'flame'} className="me-1" />
                                             {iAmChallenger && 'Kihívtad: '}
                                             <ProfileLink userId={challenge[opponent + 'Id']} name={challenge[opponent + 'Name']}
                                                 picture={challenge[opponent + 'PictureUrl']} available={challenge[opponent + 'Available']} />
@@ -79,7 +80,7 @@ const ActiveChallenges = () => {
                                         </small>
                                         {challenge.isMyTurn && (
                                             <Button aria-label={`Játék! ${iAmChallenger ? challenge.opponentName : challenge.challengerName} ellen, ${challenge.lessonTitle || 'Kihívásfeladat'}`} variant="warning" className="fw-bold px-4" onClick={() => handlePlayChallenge(challenge)} >
-                                                Játék! <span aria-hidden="true">🚀</span>
+                                                Játék! <UiIcon name="play" />
                                             </Button>
                                         )}
                                     </div>

@@ -1,3 +1,4 @@
+import UiIcon from '../UiIcon';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
@@ -183,7 +184,7 @@ const UserManagement = () => {
                                                 aria-busy={busyUserId === u.userId}
                                                 title={isSelf ? "Saját magadat nem függesztheted fel!" : ""}
                                             >
-                                                <span aria-hidden="true">🛑</span> Felfüggesztés
+                                                <UiIcon name="ban" /> Felfüggesztés
                                             </Button>
                                         ) : (
                                             <Button 
@@ -197,7 +198,7 @@ const UserManagement = () => {
                                                 aria-disabled={isSelf || isDeleted || rowActionsDisabled}
                                                 aria-busy={busyUserId === u.userId}
                                             >
-                                                <span aria-hidden="true">♻️</span> Visszaállítás
+                                                <UiIcon name="refresh" /> Visszaállítás
                                             </Button>
                                         )}
                                         {!isSelf && !isDeleted && u.active && u.totpEnabled && <Button type="button"
