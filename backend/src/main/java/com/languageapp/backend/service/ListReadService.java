@@ -126,13 +126,13 @@ public class ListReadService {
         var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));
         var args=args(q);args.put("owner",user.getUserId());args.put("course",course==null?user.getActiveCourse().getCourseId():course);
         args.put("origin",origin);args.put("practice",practice);args.put("srsLevel",srsLevel);
-        return read("student_vocabulary v","v.user_id=:owner and v.course_id=:course and "+search("v.word","v.translation")
+        return read("student_vocabulary v left join dictionary_translations d on d.translation_id=v.shared_translation_id and not v.personal_meaning","v.user_id=:owner and v.course_id=:course and "+search("v.word","v.translation")
                         +" and (:state='ALL' or (:state='MASTERED' and v.srs_level>=4) or (:state='LEARNING' and v.srs_level<4))"
-                        +" and (:practice=false or v.personal_meaning or not exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))"
+                        +" and (:practice=false or not coalesce(d.invalidated,false))"
                         +" and (:srsLevel='ALL' or v.srs_level=cast(nullif(:srsLevel,'ALL') as integer))"
                         +" and (:origin='ALL' or (:origin='MANUAL' and v.manually_added) or (:origin='PERSONAL' and v.personal_meaning) or (:origin='AUTOMATIC' and not v.personal_meaning))",
                 "v.vocabulary_id",orderBy.equals("SRS_LEVEL")?"v.srs_level":"coalesce(v.next_practice_at,'epoch'::timestamptz)",orderBy.equals("SRS_LEVEL")?"integer":"timestamptz",
-                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'acceptedMeanings',case when v.personal_meaning then v.personal_accepted_meanings else coalesce((select d.accepted_meanings from dictionary_translations d where d.translation_id=v.shared_translation_id and not d.invalidated),'[]'::jsonb) end,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',(not v.personal_meaning and exists(select 1 from dictionary_translations d where d.translation_id=v.shared_translation_id and d.invalidated))",args,q,VocabularyRow.class);
+                "'vocabularyId',v.vocabulary_id,'word',v.word,'translation',v.translation,'provider',d.provider,'acceptedMeanings',case when v.personal_meaning then v.personal_accepted_meanings when not d.invalidated then d.accepted_meanings else '[]'::jsonb end,'srsLevel',v.srs_level,'nextPracticeAt',v.next_practice_at,'mastered',v.srs_level>=4,'manuallyAdded',v.manually_added,'personalMeaning',v.personal_meaning,'version',v.content_version,'suspended',coalesce(d.invalidated,false)",args,q,VocabularyRow.class);
     }
     public List<String> dictionarySourceLanguages() {
         return jdbc.queryForList("""
@@ -149,7 +149,7 @@ public class ListReadService {
         return read("dictionary_translations d",searchWithIds(q,parameters,search("d.word_key","d.translation","d.source_language"),"d.translation_id")
                         +" and (:language='' or d.source_language=:language) and (:state='ALL' or (:state='ACTIVE' and not d.invalidated and d.translation is not null) or (:state='INVALID' and d.invalidated) or (:state='MISSING' and d.translation is null and not d.invalidated))",
                 "d.translation_id","d.source_language || ':' || d.word_key","text",
-                "'translationId',d.translation_id,'sourceLanguage',d.source_language,'targetLanguage',d.target_language,'word',d.word_key,'translation',d.translation,'acceptedMeanings',d.accepted_meanings,'version',d.translation_version,'origin',d.origin,'invalidated',d.invalidated,'linkedCards',(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning)",parameters,q,AdminDictionaryStore.Translation.class);
+                "'translationId',d.translation_id,'sourceLanguage',d.source_language,'targetLanguage',d.target_language,'word',d.word_key,'translation',d.translation,'provider',d.provider,'acceptedMeanings',d.accepted_meanings,'version',d.translation_version,'origin',d.origin,'invalidated',d.invalidated,'linkedCards',(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning)",parameters,q,AdminDictionaryStore.Translation.class);
     }
     public CursorPage<AdminDictionaryStore.Card> supportVocabulary(UUID owner,ListQuery q) {
         q.states("ALL");

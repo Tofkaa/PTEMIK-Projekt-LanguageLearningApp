@@ -22,22 +22,34 @@ class TranslationClientTest {
     TranslationPayloadReader reader = new TranslationPayloadReader(tools.jackson.databind.json.JsonMapper.builder().build());
     RequestBudgetStore budgets=mock(RequestBudgetStore.class);
     AtomicInteger calls=new AtomicInteger(),active=new AtomicInteger(),maximum=new AtomicInteger();
-    AtomicReference<String> body=new AtomicReference<>("{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"alma\"}}");
+    AtomicReference<String> body=new AtomicReference<>(translation("alma"));
     AtomicInteger status=new AtomicInteger(200);
     AtomicReference<String> query=new AtomicReference<>();
+    AtomicReference<byte[]> requestBody=new AtomicReference<>();
+    AtomicReference<String> method=new AtomicReference<>(), apiKey=new AtomicReference<>();
     volatile long delay;
     @BeforeEach void setup()throws Exception {
         http=new com.languageapp.backend.config.OutboundClients().translationHttpClient();
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);providerThreads=Executors.newFixedThreadPool(8);server.setExecutor(providerThreads);
         server.createContext("/get",exchange->{
             query.set(exchange.getRequestURI().getRawQuery());
+            method.set(exchange.getRequestMethod());
+            apiKey.set(exchange.getRequestHeaders().getFirst("X-Goog-Api-Key"));
+            requestBody.set(exchange.getRequestBody().readAllBytes());
             calls.incrementAndGet();int now=active.incrementAndGet();maximum.accumulateAndGet(now,Math::max);
             try {
                 try{Thread.sleep(delay);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
                 byte[] bytes=body.get().getBytes(StandardCharsets.UTF_8);exchange.sendResponseHeaders(status.get(),bytes.length);exchange.getResponseBody().write(bytes);
             }catch(java.io.IOException cancelled){/* Expected cancellation by bounded clients. */}
             finally{active.decrementAndGet();exchange.close();}
-        });server.start();client=new TranslationClient(Clock.systemUTC(),"http://127.0.0.1:"+server.getAddress().getPort()+"/get",500,budgets,reader,http);
+        });server.start();client=newClient(Clock.systemUTC(), "test-key", 500);
+    }
+    private TranslationClient newClient(Clock clock, String key, int timeout) {
+        URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/get");
+        return new TranslationClient(clock, endpoint, key, timeout, budgets, reader, http);
+    }
+    private static String translation(String value) {
+        return "{\"data\":{\"translations\":[{\"translatedText\":\"" + value + "\"}]}}";
     }
     @AfterEach void stop(){client.close();http.close();server.stop(0);providerThreads.shutdownNow();}
     @Test void successfulPublicTranslationsAreCachedAndDeduplicated() {
@@ -48,7 +60,7 @@ class TranslationClientTest {
     }
     @Test void explicitPreviewBypassesCacheWithoutReplacingItBeforeAdminAcceptance() {
         assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));
-        body.set("{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"javított alma\"}}");
+        body.set(translation("javított alma"));
         assertEquals("javított alma",client.translateFresh("en","apple"));assertEquals(2,calls.get());
         assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));assertEquals(2,calls.get());verify(budgets,times(2)).check(anyList());
     }
@@ -56,6 +68,17 @@ class TranslationClientTest {
         doThrow(new TooManyRequestsException(7)).when(budgets).check(anyList());
         var rejected=assertThrows(TooManyRequestsException.class,()->client.translateAll("en",List.of("apple")));
         assertEquals(7,rejected.retryAfterSeconds());assertEquals(0,calls.get());
+    }
+    @Test void characterBudgetCountsUnicodeAndBlocksNewCallsWhileCachedMeaningsStillWork() {
+        String word = "ő \uD83D\uDE42";
+        assertEquals("alma", client.translateAll("en", List.of(word)).get(word));
+        verify(budgets).checkWeighted(any(), eq(3));
+        doThrow(new TooManyRequestsException(17)).when(budgets).checkWeighted(any(), anyInt());
+
+        assertEquals("alma", client.translateAll("en", List.of(word)).get(word));
+        var rejected = assertThrows(TooManyRequestsException.class, () -> client.translateFresh("en", word));
+        assertEquals(17, rejected.retryAfterSeconds());
+        assertEquals(1, calls.get());
     }
     @Test void parallelIdenticalLookupsShareOneProviderRequest()throws Exception {
         delay=150;var pool=Executors.newFixedThreadPool(8);var go=new CountDownLatch(1);
@@ -72,10 +95,9 @@ class TranslationClientTest {
         assertTrue(Duration.ofNanos(System.nanoTime()-started).toMillis()<1800);Thread.sleep(100);delay=0;
         assertEquals("alma",client.translateAll("en",List.of("apple")).get("apple"));
     }
-    @Test void oversizedMalformedAndWarningResponsesAreNeverCachedAsMeanings() {
-        for(String invalid:List.of("x".repeat(70000),"{bad","{\"responseStatus\":429,\"responseData\":{\"translatedText\":\"quota\"}}",
-                "{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"MYMEMORY WARNING quota\"}}",
-                "{\"responseStatus\":200,\"responseData\":{\"translatedText\":\""+"x".repeat(201)+"\"}}")) {
+    @Test void oversizedMalformedAndErrorResponsesAreNeverCachedAsMeanings() {
+        for(String invalid:List.of("x".repeat(70000),"{bad","{\"error\":{\"code\":403}}",
+                "{\"data\":{\"translations\":[]}}", translation("x".repeat(201)))) {
             body.set(invalid);assertThrows(TranslationUnavailableException.class,()->client.translateAll("en",List.of(UUID.randomUUID().toString())));
         }
     }
@@ -102,10 +124,21 @@ class TranslationClientTest {
     }
     @Test void wordAndLanguageParametersAreEncodedAsValues() {
         client.translateAll("en",List.of("c++ & apple?"));
-        var decoded=new HashMap<String,String>();for(String pair:query.get().split("&")) {
-            String[] parts=pair.split("=",2);decoded.put(parts[0],URLDecoder.decode(parts[1],StandardCharsets.UTF_8));
-        }
-        assertEquals("c++ & apple?",decoded.get("q"));assertEquals("en|hu",decoded.get("langpair"));assertEquals(2,decoded.size());
+        var payload = reader.read(requestBody.get());
+        assertEquals("POST", method.get());
+        assertEquals("test-key", apiKey.get());
+        assertNull(query.get());
+        assertEquals("c++ & apple?", payload.path("q").asText());
+        assertEquals("en", payload.path("source").asText());
+        assertEquals("hu", payload.path("target").asText());
+        assertEquals("text", payload.path("format").asText());
+    }
+    @Test void missingKeySkipsProviderAndQuota() {
+        client.close();
+        client = newClient(Clock.systemUTC(), "", 500);
+        assertThrows(TranslationUnavailableException.class, () -> client.translateFresh("en", "apple"));
+        assertEquals(0, calls.get());
+        verifyNoInteractions(budgets);
     }
     @Test void excessConcurrentRequestsAreRejectedWithoutUnboundedProviderWork()throws Exception {
         delay=300;var pool=Executors.newFixedThreadPool(24);var go=new CountDownLatch(1);
@@ -120,7 +153,7 @@ class TranslationClientTest {
     @Test void cacheExpiryAndProviderQuotaAreBounded() {
         client.close();var instant=new AtomicReference<>(Instant.parse("2026-10-28T10:00:00Z"));
         Clock mutable=new Clock(){public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId zone){return this;}public Instant instant(){return instant.get();}};
-        client=new TranslationClient(mutable,"http://127.0.0.1:"+server.getAddress().getPort()+"/get",2000,budgets,reader,http);
+        client=newClient(mutable, "test-key", 2000);
         for(int n=0;n<120;n++)client.translateAll("en",List.of("word"+n));
         assertThrows(TooManyRequestsException.class,()->client.translateAll("en",List.of("over-quota")));
         client.translateAll("en",List.of("word0"));assertEquals(120,calls.get());

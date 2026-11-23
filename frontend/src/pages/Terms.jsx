@@ -19,7 +19,7 @@ return (
         <Card className="bg-dark text-light border-secondary shadow-lg rounded-4">
             <Card.Body className="p-4 p-md-5">
                 <h1 className="fw-bold text-info mb-4">Általános Szerződési Feltételek (ÁSZF)</h1>
-                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 16.</p>
+                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 22.</p>
 
                 <h2 className="h4 fw-bold text-light mt-4">1. A szolgáltatás célja</h2>
                 <p className="opacity-75">
@@ -27,6 +27,11 @@ return (
                     A platform használata ingyenes. A szolgáltató nem vállal garanciát a tananyagok 100%-os nyelvhelyességéért, illetve a sikeres nyelvvizsgáért.
                 </p>
 
+                <p className="opacity-75">
+                    A szótár automatikus fordításokat is megjeleníthet, amelyek a <a href="https://cloud.google.com/translate">Google Translate</a> szolgáltatásból származnak.
+                    A Google sem kifejezett, sem hallgatólagos garanciát nem vállal ezekért a fordításokért,
+                    így a pontosságukért, megbízhatóságukért, forgalmazhatóságukért, adott célra való alkalmasságukért és a jogsértésmentességükért sem.
+                </p>
                 <h2 className="h4 fw-bold text-light mt-4">2. Felhasználói fiók és regisztráció</h2>
                 <p className="opacity-75">
                     A szolgáltatás teljes körű használatához regisztráció szükséges. A regisztráció során valós e-mail cím megadása kötelező. 

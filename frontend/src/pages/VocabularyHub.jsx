@@ -1,4 +1,5 @@
 import { vocabularyViewedScope } from '../utils/viewedStore';
+import GoogleTranslationAttribution from '../components/GoogleTranslationAttribution';
 import { useState, useEffect } from 'react';
 import { Container, Card, Table, Button, Form, Badge, Row, Col, Alert } from 'react-bootstrap';
 import LoadingTableRows from '../components/LoadingTableRows';
@@ -188,6 +189,7 @@ const VocabularyHub = () => {
                                 <tr role="row" key={item.vocabularyId || item.word} className="vocabulary-entry border-secondary">
                                     <th role="rowheader" scope="row" lang={user?.activeCourseCode || undefined} className="text-start ps-4 fw-bold app-accent-text">{item.word}</th>
                                     <td role="cell" lang="hu" className="text-start text-light opacity-90">{item.acceptedMeanings?.length > 0 && <span className="small">Fő jelentés: </span>}{item.translation}
+                                        {item.provider === 'GOOGLE_TRANSLATE' && <div><GoogleTranslationAttribution provider={item.provider} /></div>}
                                         {item.acceptedMeanings?.length > 0 && <div className="small text-secondary">További elfogadott jelentések: {item.acceptedMeanings.join(', ')}</div>}
                                         {item.manuallyAdded && <Badge className="ms-2" bg="secondary">Kézzel felvett</Badge>}
                                         {item.personalMeaning && <Badge className="ms-2" bg="info">Saját jelentés</Badge>}

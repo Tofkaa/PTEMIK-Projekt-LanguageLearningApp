@@ -63,7 +63,8 @@ public class DynamicPracticeService {
                 user.getUserId(),courseId,clock.instant(),PageRequest.of(0,MAX_QUESTIONS));
         if(dueWords.isEmpty())return new Start(null,List.of());
         var allCourseWords=vocabularyRepository.findAllByUserAndCourse(user,user.getActiveCourse(),PageRequest.of(0,DISTRACTOR_POOL_SIZE));
-        var meanings=acceptedMeanings(dueWords,allCourseWords);
+        var googleMeanings = new HashSet<String>();
+        var meanings=acceptedMeanings(dueWords,allCourseWords,googleMeanings);
         var allocation=new ArrayList<DynamicPracticeAttempt.Question>();
         var matching = selectMatchingCards(dueWords,meanings);
         if (!matching.isEmpty()) allocation.add(matchingQuestion(user, matching,meanings));
@@ -76,6 +77,9 @@ public class DynamicPracticeService {
                     "TRANSLATION".equals(exercise.getType()) && "hu".equals(exercise.getAnswerLang())
                             ? meanings.getOrDefault(word.getVocabularyId(), List.of()) : List.of()));
         }
+        allocation.forEach(question -> {
+            if (usesGoogleMeaning(question, googleMeanings)) question.exercise().setProvider(TranslationClient.PROVIDER);
+        });
         var attempt=new DynamicPracticeAttempt();attempt.setUser(user);attempt.setCourse(user.getActiveCourse());
         attempt.setStartedAt(clock.instant());attempt.setQuestions(allocation);attempts.saveAndFlush(attempt);
         return publicStart(attempt);
@@ -298,16 +302,32 @@ public class DynamicPracticeService {
         return equal(answer,question.expectedAnswer()) || ("TRANSLATION".equals(question.exercise().getType())
                 && question.acceptedAnswers()!=null && question.acceptedAnswers().stream().anyMatch(value->equal(answer,value)));
     }
-    private Map<UUID,List<String>> acceptedMeanings(List<StudentVocabulary> due,List<StudentVocabulary> pool) {
+    private Map<UUID,List<String>> acceptedMeanings(List<StudentVocabulary> due,List<StudentVocabulary> pool, Set<String> googleMeanings) {
         var ids=java.util.stream.Stream.concat(due.stream(),pool.stream()).filter(card->!card.isPersonalMeaning())
                 .map(StudentVocabulary::getSharedTranslationId).filter(Objects::nonNull).distinct().toList();
         var byShared=new HashMap<UUID,List<String>>();
-        if(!ids.isEmpty())jdbc.query("select translation_id,accepted_meanings::text from dictionary_translations where not invalidated and translation_id in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+")",
-                (org.springframework.jdbc.core.RowCallbackHandler) row->byShared.put(row.getObject(1,UUID.class),json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {})),ids.toArray());
+        if(!ids.isEmpty())jdbc.query("select translation_id,accepted_meanings::text,translation,provider from dictionary_translations where not invalidated and translation_id in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+")",
+                (org.springframework.jdbc.core.RowCallbackHandler) row->{
+                    byShared.put(row.getObject(1,UUID.class),json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {}));
+                    if (TranslationClient.PROVIDER.equals(row.getString(4))) googleMeanings.add(row.getString(3));
+                },ids.toArray());
         var result=new HashMap<UUID,List<String>>();
         java.util.stream.Stream.concat(due.stream(),pool.stream()).forEach(card->result.put(card.getVocabularyId(),
                 card.isPersonalMeaning()?card.getPersonalAcceptedMeanings():byShared.getOrDefault(card.getSharedTranslationId(),List.of())));
         return result;
+    }
+    private boolean usesGoogleMeaning(DynamicPracticeAttempt.Question question, Set<String> googleMeanings) {
+        if (googleMeanings.isEmpty()) return false;
+        var exercise = question.exercise();
+        if (question.isMatching()) {
+            return exercise.getMatching().meanings().stream().anyMatch(card -> googleMeanings.contains(card.text()));
+        }
+        if ("hu".equals(exercise.getAnswerLang())) {
+            return googleMeanings.contains(question.expectedAnswer())
+                    || (exercise.getOptions() != null && exercise.getOptions().stream().anyMatch(googleMeanings::contains));
+        }
+        String prompt = exercise.getQuestion();
+        return googleMeanings.contains(prompt.substring(prompt.indexOf(": ") + 2));
     }
     private List<String> allMeanings(StudentVocabulary card,Map<UUID,List<String>> alternatives) {
         var values=new ArrayList<String>();values.add(card.getTranslation());values.addAll(alternatives.getOrDefault(card.getVocabularyId(),List.of()));return values;

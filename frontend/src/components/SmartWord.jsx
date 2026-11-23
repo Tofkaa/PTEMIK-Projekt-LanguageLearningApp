@@ -5,6 +5,7 @@ import { formatToLocalDisplay } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useVocabularyCourse } from '../context/VocabularyCourseContext';
 import { getAuthEpoch } from '../services/authSession';
+import GoogleTranslationAttribution from './GoogleTranslationAttribution';
 
 /** Opens a translation and preserves the existing lookup/SRS side effects. */
 const SmartWord = props => {
@@ -85,6 +86,7 @@ const WordTranslation = ({ word, queryWord, disabled = false, source = 'LESSON',
                     <span>Keresés...</span>
                 </div> : error ? <span>{error}</span> : translationData ? <>
                     <div className="fw-bold fs-6 mb-2">{translationData.acceptedMeanings?.length > 0 && 'Fő jelentés: '}{translationData.translation}</div>
+                    <GoogleTranslationAttribution provider={translationData.provider} />
                     {translationData.acceptedMeanings?.length > 0 && <div className="small mb-2">További elfogadott jelentések: {translationData.acceptedMeanings.join(', ')}</div>}
                     {translationData.newAddition && <Badge bg="success" className="mb-2">Új szótári bejegyzés</Badge>}
                     <div className="pt-2 mt-2 border-top small text-body-secondary">

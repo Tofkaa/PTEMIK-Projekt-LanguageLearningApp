@@ -69,6 +69,18 @@ class RateLimitPersistenceTest {
         for(int i=0;i<5;i++)assertThrows(TooManyRequestsException.class,()->store.check(List.of(b)));
         assertEquals(before,stored(b));
     }
+    @Test void weightedUsageIsSharedAndRejectedReservationsDoNotConsumeCharacters() {
+        var characters = budget(10);
+        var secondReplica = new RequestBudgetStore(jdbc);
+        store.checkWeighted(characters, 4);
+        secondReplica.checkWeighted(characters, 5);
+        long before = stored(characters);
+
+        assertThrows(TooManyRequestsException.class, () -> store.checkWeighted(characters, 2));
+        assertEquals(before, stored(characters));
+        secondReplica.checkWeighted(characters, 1);
+        assertThrows(TooManyRequestsException.class, () -> store.checkWeighted(characters, 1));
+    }
     @Test void aRefilledSlotIsAvailableWithoutResettingOtherSlots() {
         var b=budget(2);store.check(List.of(b));store.check(List.of(b));
         assertThrows(TooManyRequestsException.class,()->store.check(List.of(b)));

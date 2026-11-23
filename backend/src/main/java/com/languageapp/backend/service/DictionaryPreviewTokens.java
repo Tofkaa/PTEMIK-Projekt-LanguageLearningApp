@@ -17,9 +17,9 @@ public class DictionaryPreviewTokens {
     private final Clock clock;
     private final ObjectMapper json;
     public DictionaryPreviewTokens(@Value("${jwt.secret}") String secret,Clock clock,ObjectMapper json){this.secret=secret;this.clock=clock;this.json=json;}
-    public record Proposal(UUID actor,UUID translationId,long version,String translation,Instant expiresAt) { }
+    public record Proposal(UUID actor,UUID translationId,long version,String translation,Instant expiresAt,String provider) { }
     public String issue(UUID actor,UUID id,long version,String translation){
-        String body=Base64.getUrlEncoder().withoutPadding().encodeToString(json.writeValueAsBytes(new Proposal(actor,id,version,translation,clock.instant().plusSeconds(900))));
+        String body=Base64.getUrlEncoder().withoutPadding().encodeToString(json.writeValueAsBytes(new Proposal(actor,id,version,translation,clock.instant().plusSeconds(900),TranslationClient.PROVIDER)));
         return body+"."+sign(body);
     }
     public Proposal verify(String token,UUID actor,UUID id){

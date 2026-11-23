@@ -42,11 +42,14 @@ public class VocabularyLookupStore {
                 .forEach(v->existing.put(VocabularyWordKey.of(v.word()),VocabularyResponse.builder().vocabularyId(v.id()).word(v.word())
                         .translation(v.translation()).srsLevel(v.level()).nextPracticeAt(v.nextPractice()).isNewAddition(false).build()));
         if(!existing.isEmpty()) {
-            var ids=existing.values().stream().map(VocabularyResponse::getVocabularyId).toList();
-            var accepted=new HashMap<UUID,List<String>>();
-            jdbc.query("select v.vocabulary_id,case when v.personal_meaning then v.personal_accepted_meanings::text else d.accepted_meanings::text end from student_vocabulary v left join dictionary_translations d on d.translation_id=v.shared_translation_id and not d.invalidated where v.vocabulary_id in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+") and (v.personal_meaning or d.translation_id is not null)",
-                    (org.springframework.jdbc.core.RowCallbackHandler) row->accepted.put(row.getObject(1,UUID.class),json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {})),ids.toArray());
-            existing.values().forEach(value->value.setAcceptedMeanings(accepted.getOrDefault(value.getVocabularyId(),List.of())));
+            var byId=new HashMap<UUID,VocabularyResponse>();
+            existing.values().forEach(value->{value.setAcceptedMeanings(List.of());byId.put(value.getVocabularyId(),value);});
+            jdbc.query("select v.vocabulary_id,case when v.personal_meaning then v.personal_accepted_meanings::text when not d.invalidated then d.accepted_meanings::text else '[]' end,d.provider from student_vocabulary v left join dictionary_translations d on d.translation_id=v.shared_translation_id and not v.personal_meaning where v.vocabulary_id in ("+String.join(",",Collections.nCopies(byId.size(),"?"))+")",
+                    (org.springframework.jdbc.core.RowCallbackHandler) row->{
+                        var value=byId.get(row.getObject(1,UUID.class));
+                        value.setAcceptedMeanings(json.readValue(row.getString(2),new tools.jackson.core.type.TypeReference<List<String>>() {}));
+                        value.setProvider(row.getString(3));
+                    },byId.keySet().toArray());
         }
         return new Snapshot(context.userId(),selected,language,Map.copyOf(existing),courseId!=null,course.isDictionaryEnabled(),course.getVersion());
     }
@@ -108,12 +111,17 @@ public class VocabularyLookupStore {
             entry.setSharedTranslationVersion(((Number)row.get("translation_version")).longValue());entry.setTranslation((String)row.get("translation"));
         }
     }
-    private VocabularyResponse response(StudentVocabulary v,boolean added){return VocabularyResponse.builder().vocabularyId(v.getVocabularyId()).word(v.getWord())
-            .translation(v.getTranslation()).acceptedMeanings(accepted(v)).srsLevel(v.getSrsLevel()).nextPracticeAt(v.getNextPracticeAt()).isNewAddition(added).build();}
-    private List<String> accepted(StudentVocabulary v) {
-        if(v.isPersonalMeaning())return v.getPersonalAcceptedMeanings();
-        if(v.getSharedTranslationId()==null)return List.of();
-        var rows=jdbc.queryForList("select accepted_meanings::text from dictionary_translations where translation_id=? and not invalidated",String.class,v.getSharedTranslationId());
-        return rows.isEmpty()?List.of():json.readValue(rows.getFirst(),new tools.jackson.core.type.TypeReference<List<String>>() {});
+    private VocabularyResponse response(StudentVocabulary v,boolean added) {
+        var response=VocabularyResponse.builder().vocabularyId(v.getVocabularyId()).word(v.getWord())
+                .translation(v.getTranslation()).srsLevel(v.getSrsLevel()).nextPracticeAt(v.getNextPracticeAt()).isNewAddition(added)
+                .acceptedMeanings(v.isPersonalMeaning()?v.getPersonalAcceptedMeanings():List.of()).build();
+        if(!v.isPersonalMeaning() && v.getSharedTranslationId()!=null) {
+            jdbc.query("select accepted_meanings::text,provider from dictionary_translations where translation_id=? and not invalidated",
+                    (org.springframework.jdbc.core.RowCallbackHandler) row->{
+                        response.setAcceptedMeanings(json.readValue(row.getString(1),new tools.jackson.core.type.TypeReference<List<String>>() {}));
+                        response.setProvider(row.getString(2));
+                    },v.getSharedTranslationId());
+        }
+        return response;
     }
 }

@@ -20,7 +20,7 @@ public class AdminDictionaryStore {
     private final AdminLogRepository logs;
     private final ObjectMapper json;
     private final AuditTrail auditTrail;
-    public record Translation(UUID translationId,String sourceLanguage,String targetLanguage,String word,String translation,List<String> acceptedMeanings,long version,String origin,boolean invalidated,int linkedCards) { }
+    public record Translation(UUID translationId,String sourceLanguage,String targetLanguage,String word,String translation,List<String> acceptedMeanings,long version,String origin,boolean invalidated,int linkedCards,String provider) { }
     public record Mutation(long version,String translation,List<String> acceptedMeanings,String reason) {
         public Mutation(long version,String translation,String reason) { this(version,translation,null,reason); }
     }
@@ -30,8 +30,8 @@ public class AdminDictionaryStore {
     @Transactional(readOnly=true)
     public Translation get(UUID id,String actor){actor(actor);return read(id,false);}
     private Translation read(UUID id,boolean lock){
-        var rows=jdbc.query("select d.translation_id,d.source_language,d.target_language,d.word_key,d.translation,d.accepted_meanings::text,d.translation_version,d.origin,d.invalidated,(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning) linked from dictionary_translations d where d.translation_id=?"+(lock?" for update of d":""),
-                (r,n)->new Translation(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),json.readValue(r.getString(6),new tools.jackson.core.type.TypeReference<List<String>>() {}),r.getLong(7),r.getString(8),r.getBoolean(9),r.getInt(10)),id);
+        var rows=jdbc.query("select d.translation_id,d.source_language,d.target_language,d.word_key,d.translation,d.accepted_meanings::text,d.translation_version,d.origin,d.invalidated,(select count(*) from student_vocabulary v where v.shared_translation_id=d.translation_id and not v.personal_meaning) linked,d.provider from dictionary_translations d where d.translation_id=?"+(lock?" for update of d":""),
+                (r,n)->new Translation(r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getString(4),r.getString(5),json.readValue(r.getString(6),new tools.jackson.core.type.TypeReference<List<String>>() {}),r.getLong(7),r.getString(8),r.getBoolean(9),r.getInt(10),r.getString(11)),id);
         if(rows.isEmpty())throw new ResourceNotFoundException("A közös fordítás nem található.");return rows.getFirst();
     }
     public static String reason(String value){if(value==null || value.isBlank() || value.length()>500 || value.codePoints().anyMatch(Character::isISOControl))throw new BadRequestException("Adj meg legfeljebb 500 karakteres indoklást.");return value.strip();}
@@ -47,9 +47,14 @@ public class AdminDictionaryStore {
     private void version(Translation previous,long version){if(previous.version()!=version)throw new ConflictException("A fordítás közben megváltozott. Töltsd újra, és ellenőrizd a módosítást.");}
     @Transactional(timeout=15)
     public Translation save(UUID id,Mutation request,String email){
+        return save(id, request, email, null);
+    }
+    @Transactional(timeout=15)
+    public Translation save(UUID id,Mutation request,String email,String proposalProvider){
         var admin=actor(email);String reason=reason(request.reason()),translation=meaning(request.translation());var previous=read(id,true);version(previous,request.version());
         var alternatives=meanings(translation,request.acceptedMeanings()==null?previous.acceptedMeanings():request.acceptedMeanings());
-        jdbc.update("update dictionary_translations set translation=?,accepted_meanings=?::jsonb,invalidated=false,origin='ADMIN',provider=null,translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where translation_id=?",translation,json.writeValueAsString(alternatives),id);
+        String provider = proposalProvider == null && translation.equals(previous.translation()) ? previous.provider() : proposalProvider;
+        jdbc.update("update dictionary_translations set translation=?,accepted_meanings=?::jsonb,invalidated=false,origin='ADMIN',provider=?,translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where translation_id=?",translation,json.writeValueAsString(alternatives),provider,id);
         int affected=jdbc.update("update student_vocabulary set translation=?,shared_translation_version=?,content_version=content_version+1 where shared_translation_id=? and not personal_meaning",translation,previous.version()+1,id);
         var current = read(id, false);
         audit(admin,"DICTIONARY_TRANSLATION_CORRECTED",null,Map.of("translationId",id,"before",Objects.toString(previous.translation(),""),"after",translation,"acceptedMeaningsBefore",previous.acceptedMeanings(),"acceptedMeaningsAfter",alternatives,"reason",reason,"affectedCards",affected));
@@ -95,6 +100,7 @@ public class AdminDictionaryStore {
         state.put("acceptedMeanings", value.acceptedMeanings());
         state.put("version", value.version());
         state.put("origin", value.origin());
+        state.put("provider", value.provider());
         state.put("invalidated", value.invalidated());
         return state;
     }

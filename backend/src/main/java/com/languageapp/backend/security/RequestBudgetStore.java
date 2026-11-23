@@ -34,19 +34,28 @@ public class RequestBudgetStore {
     @Transactional(propagation=Propagation.REQUIRES_NEW, noRollbackFor=TooManyRequestsException.class, timeout=3)
     public void check(List<Budget> budgets) {
         long now = now();
-        for (Budget budget : budgets) {
-            long spacing = (budget.seconds()*1_000_000L + budget.capacity()-1)/budget.capacity();
-            long tolerance = Math.multiplyExact(budget.capacity()-1L, spacing);
-            List<Long> admitted = jdbc.query("""
-                INSERT INTO request_budgets(bucket_key,next_at) VALUES (?,?)
-                ON CONFLICT(bucket_key) DO UPDATE SET next_at=GREATEST(request_budgets.next_at,?)+?
-                WHERE request_budgets.next_at<=? RETURNING next_at
-                """, (rs,index)->rs.getLong(1), budget.key(), now+spacing, now, spacing, now+tolerance);
-            if (admitted.isEmpty()) {
-                Long next = jdbc.queryForObject("SELECT next_at FROM request_budgets WHERE bucket_key=?", Long.class, budget.key());
-                long delay = next == null ? 1 : Math.max(1, (next-now-tolerance+999_999L)/1_000_000L);
-                throw new TooManyRequestsException(delay);
-            }
+        for (Budget budget : budgets) admit(budget, 1, now);
+    }
+
+    @Transactional(propagation=Propagation.REQUIRES_NEW, noRollbackFor=TooManyRequestsException.class, timeout=3)
+    public void checkWeighted(Budget budget, int units) {
+        if (units < 1 || units > budget.capacity()) throw new IllegalArgumentException("Invalid budget usage");
+        admit(budget, units, now());
+    }
+
+    private void admit(Budget budget, int units, long now) {
+        long spacing = (budget.seconds()*1_000_000L + budget.capacity()-1)/budget.capacity();
+        long tolerance = Math.multiplyExact(budget.capacity()-units, spacing);
+        long cost = Math.multiplyExact(units, spacing);
+        List<Long> admitted = jdbc.query("""
+            INSERT INTO request_budgets(bucket_key,next_at) VALUES (?,?)
+            ON CONFLICT(bucket_key) DO UPDATE SET next_at=GREATEST(request_budgets.next_at,?)+?
+            WHERE request_budgets.next_at<=? RETURNING next_at
+            """, (rs,index)->rs.getLong(1), budget.key(), now+cost, now, cost, now+tolerance);
+        if (admitted.isEmpty()) {
+            Long next = jdbc.queryForObject("SELECT next_at FROM request_budgets WHERE bucket_key=?", Long.class, budget.key());
+            long delay = next == null ? 1 : Math.max(1, (next-now-tolerance+999_999L)/1_000_000L);
+            throw new TooManyRequestsException(delay);
         }
     }
     /** Once the bucket has fully refilled, removing it is equivalent to an empty bucket. */

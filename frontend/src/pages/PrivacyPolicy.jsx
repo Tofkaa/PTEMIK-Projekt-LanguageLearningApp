@@ -19,7 +19,7 @@ return (
         <Card className="bg-dark text-light border-secondary shadow-lg rounded-4">
             <Card.Body className="p-4 p-md-5">
                 <h1 className="fw-bold text-info mb-4">Adatkezelési tájékoztató</h1>
-                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 16.</p>
+                <p className="text-secondary mb-4">Utolsó frissítés: 2026. november 22.</p>
 
                 <h2 className="h4 fw-bold text-light mt-4">1. Milyen adatokat gyűjtünk?</h2>
                 <p className="opacity-75">
@@ -44,6 +44,7 @@ return (
                 </p>
                 <p className="opacity-75">A bejelentés teljes szövegét a beküldő és az adminisztrátorok láthatják. Más felhasználók ügyei nem jelennek meg a saját bejelentések listájában.</p>
                 <p className="opacity-75">A levélküldéshez SMTP-szolgáltatót, a kezelt profilképekhez Cloudinary-t használhat az üzemeltetés. Google- vagy Discord-belépés választásakor az adott azonosító szolgáltató is részt vesz a belépésben. Az e-mail-cím vagy a küldött levél tartalma ezért a levélküldő szolgáltatóhoz is kerülhet; a profilkép a képszolgáltatónál tárolódhat.</p>
+                <p className="opacity-75">A külső szótári segítséghez az alkalmazás a keresett szót vagy kifejezést és a nyelvpárt küldi a Google Cloud Translation API-nak. A fordítási kéréshez az alkalmazás nem mellékel fiókazonosítót. A tárolt közös jelentéseket az alkalmazás újra felhasználja. A külső szótári keresésbe ne írj személyes adatot. <a href="https://docs.cloud.google.com/translate/data-usage">A Google fordítási adatkezelése</a></p>
 
                 <h2 className="h4 fw-bold text-light mt-4">4. Sütik (Cookies) és adattárolás</h2>
                 <p className="opacity-75">

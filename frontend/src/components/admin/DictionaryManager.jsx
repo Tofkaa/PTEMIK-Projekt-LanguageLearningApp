@@ -7,6 +7,7 @@ import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import { formatToLocalTimestamp } from '../../utils/dateUtils';
 import LearningFeedback from '../LearningFeedback';
+import GoogleTranslationAttribution from '../GoogleTranslationAttribution';
 
 const failure = error => error.response?.data?.message || 'A művelet nem sikerült. Próbáld újra.';
 const auditChanged = () => window.dispatchEvent(new Event('adminActionOccurred'));
@@ -65,7 +66,10 @@ function SharedTranslations() {
         <Table responsive variant="dark" className="admin-dictionary-table" aria-busy={list.pending}><caption className="visually-hidden">Közös fordítások és kapcsolt kártyák</caption><thead><tr>
             <th scope="col">Szó / nyelv</th><th scope="col">Magyar jelentés</th><th scope="col">Állapot</th><th scope="col">Kapcsolt kártyák</th><th scope="col" className="dictionary-action">Művelet</th>
         </tr></thead><tbody>{list.visibleItems.map(row => <tr key={row.translationId}>
-            <th scope="row">{row.word} ({row.sourceLanguage})</th><td>{row.acceptedMeanings?.length > 0 && <span className="small">Fő jelentés: </span>}{row.translation || 'Nincs jelentés'}{!row.invalidated && row.acceptedMeanings?.length > 0 && <div className="small text-secondary">További elfogadott jelentések: {row.acceptedMeanings.join(', ')}</div>}</td>
+            <th scope="row">{row.word} ({row.sourceLanguage})</th><td>{row.acceptedMeanings?.length > 0 && <span className="small">Fő jelentés: </span>}{row.translation || 'Nincs jelentés'}
+                {row.provider === 'GOOGLE_TRANSLATE' && <div><GoogleTranslationAttribution provider={row.provider} /></div>}
+                {row.provider === 'MYMEMORY' && <div className="small text-secondary">Forrás: MyMemory</div>}
+                {!row.invalidated && row.acceptedMeanings?.length > 0 && <div className="small text-secondary">További elfogadott jelentések: {row.acceptedMeanings.join(', ')}</div>}</td>
             <td><Badge bg={row.invalidated ? 'warning' : row.translation ? 'success' : 'secondary'}>{row.invalidated ? 'Felülvizsgálat alatt' : row.translation ? 'Használható' : 'Hiányzó'}</Badge> {row.origin}</td>
             <td>{row.linkedCards}</td><td className="dictionary-action"><Button disabled={list.pending} variant="outline-info" size="sm" onClick={() => setSelected(row)} aria-label={`${row.word} közös fordításának kezelése`}>Kezelés</Button></td>
         </tr>)}</tbody></Table>
@@ -125,6 +129,7 @@ function TranslationEditor({ row, onClose, onSaved }) {
                 <Form.Control required maxLength={500} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} /></Form.Group>
             <Button type="button" variant="outline-info" disabled={busy || !reason.trim()} onClick={() => run('preview')}>Új szótári javaslat lekérése</Button>
             {proposal && <Alert variant="info" className="mt-3"><p>Új szótári javaslat: <strong>{proposal.translation}</strong></p>
+                <GoogleTranslationAttribution provider={proposal.provider} />
                 <p>A lekérés még nem módosította az eltárolt jelentést. A javaslat 15 percig fogadható el. Elfogadása csak a fő jelentést módosítja; a szerkesztett alternatívákat külön mentsd.</p>
                 <Button type="button" disabled={busy || !reason.trim()} onClick={() => run('accept')}>Javaslat elfogadása és mentése</Button></Alert>}
             <div className="mt-3">{confirm ? <Alert variant="warning">A kapcsolt kártyák átmenetileg nem lesznek gyakorolhatók. Az SRS-haladás és a korábbi jelentés megmarad.

@@ -12,6 +12,7 @@ public class VocabularyResponse {
     private UUID vocabularyId;
     private String word;
     private String translation;
+    private String provider;
     private List<String> acceptedMeanings;
     private int srsLevel;
     private Instant nextPracticeAt;

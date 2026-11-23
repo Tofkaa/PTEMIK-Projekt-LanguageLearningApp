@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import api from '../services/api';
+import GoogleTranslationAttribution from './GoogleTranslationAttribution';
 
 export default function PersonalVocabularyEditor({ courseId, card, notice = '', onClose, onSaved }) {
     const [word, setWord] = useState(card?.word || '');
     const [translation, setTranslation] = useState(card?.translation || '');
+    const [provider, setProvider] = useState(card?.provider);
     const [acceptedMeanings, setAcceptedMeanings] = useState(card?.personalMeaning ? card.acceptedMeanings || [] : []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -22,6 +24,7 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
             if (!active.current || request !== suggestion.current) return;
             if (data.translation) {
                 setTranslation(data.translation);
+                setProvider(data.provider);
                 setHint(data.source === 'OWN_CARD'
                     ? 'A saját meglévő kártyád jelentését töltöttük be. Nem jön létre új példány.'
                     : 'Eltárolt közös jelentés betöltve. Változatlan mentéssel teljes XP jár, a napi saját XP-kereten kívül.');
@@ -70,7 +73,9 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                     Szót vagy többszavas kifejezést is megadhatsz a kurzus célnyelvén.
                 </p>
                 <Form.Group className="mb-3" controlId="personal-translation"><Form.Label>Magyar jelentés</Form.Label>
-                    <Form.Control required maxLength={200} value={translation} disabled={busy} onChange={e => setTranslation(e.target.value)} /></Form.Group>
+                    <Form.Control required maxLength={200} value={translation} disabled={busy} onChange={e => { setTranslation(e.target.value); setProvider(undefined); }} />
+                    <GoogleTranslationAttribution provider={provider} />
+                </Form.Group>
                 <Form.Group className="mb-3"><Form.Label>További saját magyar jelentések (legfeljebb 10)</Form.Label>
                     {acceptedMeanings.map((value, index) => <div key={index} className="d-flex gap-2 mb-2 align-items-start">
                         <Form.Control style={{ minWidth: 0 }} aria-label={`Saját alternatív jelentés ${index + 1}`} required maxLength={200} value={value} disabled={busy}

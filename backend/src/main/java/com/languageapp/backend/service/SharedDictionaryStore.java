@@ -27,7 +27,7 @@ public class SharedDictionaryStore {
     }
     @Transactional(timeout=5)
     public Value complete(String language,String word,UUID owner,String translation) {
-        jdbc.update("update dictionary_translations set translation=?,origin='API',provider='MYMEMORY',translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where source_language=? and target_language='hu' and word_key=? and lease_owner=? and translation is null and not invalidated",translation,language,word,owner);
+        jdbc.update("update dictionary_translations set translation=?,origin='API',provider=?,translation_version=translation_version+1,updated_at=clock_timestamp(),lease_owner=null,lease_until=null where source_language=? and target_language='hu' and word_key=? and lease_owner=? and translation is null and not invalidated",translation,TranslationClient.PROVIDER,language,word,owner);
         return read(language,word,owner);
     }
     @Transactional(timeout=5)

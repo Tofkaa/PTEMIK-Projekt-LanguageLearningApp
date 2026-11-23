@@ -670,3 +670,17 @@ body { overflow-wrap: anywhere; }
 .streak-flame-lit {
   filter: none;
 }
+.google-translation-badge {
+    width: 176px;
+    max-width: 100%;
+    height: auto;
+}
+
+.google-translation-badge-white,
+[data-bs-theme="dark"] .google-translation-badge-color {
+    display: none;
+}
+
+[data-bs-theme="dark"] .google-translation-badge-white {
+    display: inline;
+}

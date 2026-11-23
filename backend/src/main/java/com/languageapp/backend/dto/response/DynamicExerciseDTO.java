@@ -22,6 +22,7 @@ public class DynamicExerciseDTO {
     private String hint;
     private String questionLang;
     private String answerLang;
+    private String provider;
     private List<LanguagePart> questionParts;
     private WordMatching.Board matching;
 

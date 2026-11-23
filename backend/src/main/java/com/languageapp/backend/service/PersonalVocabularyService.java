@@ -98,7 +98,7 @@ public class PersonalVocabularyService {
     }
     @Transactional(readOnly=true)
     public VocabularyBudgets.Limits limits(String email){var user=users.findByEmail(email).orElseThrow(()->new ResourceNotFoundException("User not found"));return budgets.limits(user.getUserId());}
-    public record Context(String language, boolean enabled, String word, String storedTranslation) { }
+    public record Context(String language, boolean enabled, String word, String storedTranslation, String provider) { }
 
     /** Read an owned card before shared/provider lookup; never reuse another learner's private meaning. */
     @Transactional(readOnly=true)
@@ -109,14 +109,19 @@ public class PersonalVocabularyService {
         access.requireLearning(user.getUserId(), request.courseId());
         var course = courses.findById(request.courseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found"));
-        String stored = words.findLookupWordSnapshots(user.getUserId(), request.courseId(), List.of(key))
+        var stored = words.findLookupWordSnapshots(user.getUserId(), request.courseId(), List.of(key))
                 .stream()
-                .map(StudentVocabularyRepository.LookupWord::translation)
-                .filter(value -> value != null && !value.isBlank()
-                        && !Set.of("Ismeretlen jelentés", "Fordítás nem érhető el").contains(value))
+                .filter(card -> card.translation() != null && !card.translation().isBlank()
+                        && !Set.of("Ismeretlen jelentés", "Fordítás nem érhető el").contains(card.translation()))
                 .findFirst()
                 .orElse(null);
-        return new Context(course.translationLanguage(), course.isDictionaryEnabled(), key, stored);
+        String provider = stored == null || stored.personalMeaning() ? null : jdbc.query("""
+                select d.provider from student_vocabulary v
+                join dictionary_translations d on d.translation_id=v.shared_translation_id
+                where v.vocabulary_id=? and not v.personal_meaning and not d.invalidated and d.translation=?
+                """, (row, index) -> row.getString(1), stored.id(), stored.translation()).stream().filter(Objects::nonNull).findFirst().orElse(null);
+        return new Context(course.translationLanguage(), course.isDictionaryEnabled(), key,
+                stored == null ? null : stored.translation(), provider);
     }
 
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NEVER)
@@ -126,18 +131,29 @@ public class PersonalVocabularyService {
             throw new ConflictException("A keresett szó megváltozott. Próbáld újra.");
         }
         if (context.storedTranslation() != null) {
-            return Map.of("translation", context.storedTranslation(), "source", "OWN_CARD");
+            return suggestion(context.storedTranslation(), "OWN_CARD", context.provider());
         }
         var cached = dictionary.cachedAll(context.language(), List.of(key));
         if (cached.containsKey(key)) {
-            return Map.of("translation", cached.get(key), "source", "SHARED");
+            return sharedSuggestion(context.language(), key, cached.get(key));
         }
         if (!request.external()) return Map.of();
         if (!context.enabled()) {
             throw new BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva.");
         }
-        return Map.of("translation", dictionary.translateAll(context.language(), List.of(key)).get(key),
-                "source", "SHARED");
+        return sharedSuggestion(context.language(), key, dictionary.translateAll(context.language(), List.of(key)).get(key));
+    }
+    private Map<String,String> sharedSuggestion(String language, String key, String translation) {
+        String provider = jdbc.query("""
+                select provider from dictionary_translations
+                where source_language=? and target_language='hu' and word_key=? and translation=? and not invalidated
+                """, (row, index) -> row.getString(1), language.strip().toLowerCase(Locale.ROOT), key, translation)
+                .stream().filter(Objects::nonNull).findFirst().orElse(null);
+        return suggestion(translation, "SHARED", provider);
+    }
+    private Map<String,String> suggestion(String translation, String source, String provider) {
+        return provider == null ? Map.of("translation", translation, "source", source)
+                : Map.of("translation", translation, "source", source, "provider", provider);
     }
     private Card card(StudentVocabulary v,boolean existing){return new Card(v.getVocabularyId(),v.getWord(),v.getTranslation(),v.getPersonalAcceptedMeanings(),v.isManuallyAdded(),v.isPersonalMeaning(),v.getContentVersion(),existing);}
 }

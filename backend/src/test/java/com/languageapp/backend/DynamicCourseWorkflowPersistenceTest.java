@@ -133,7 +133,7 @@ class DynamicCourseWorkflowPersistenceTest {
         clearInvocations(provider);
         var request = new PersonalVocabularyService.Suggest(course, "fly", false);
         assertEquals("OWN_CARD", personalCards.suggest(personalCards.context(owner.getEmail(), request), request).get("source"));
-        assertEquals(Map.of("translation", "jelentés: fly", "source", "SHARED"),
+        assertEquals(Map.of("translation", "jelentés: fly", "source", "SHARED", "provider", "GOOGLE_TRANSLATE"),
                 personalCards.suggest(personalCards.context(other.getEmail(), request), request));
         verifyNoInteractions(provider);
     }
@@ -258,11 +258,17 @@ class DynamicCourseWorkflowPersistenceTest {
     }
     @Test void explicitProviderPreviewDoesNotChangeStoredMeaningAndRequiresBoundAcceptance(){
         String language="t"+UUID.randomUUID().toString().substring(0,7);UUID course=course(language);var user=account(course);String admin=actor(),otherAdmin=actor();
-        vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);UUID id=shared(language,"apple");var before=dictionaryAdmin.get(id,admin);
+        vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course);UUID id=shared(language,"apple");
+        jdbc.update("update dictionary_translations set provider='MYMEMORY' where translation_id=?", id);
+        var before=dictionaryAdmin.get(id,admin);
         when(provider.translateFresh(language,"apple")).thenAnswer(c->{assertFalse(TransactionSynchronizationManager.isActualTransactionActive());return "friss javaslat";});
         var preview=dictionaryAdminService.preview(id,mutation(before.version(),null),admin);assertEquals(before,dictionaryAdmin.get(id,admin));
         assertThrows(ConflictException.class,()->dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ellenőrizve"),otherAdmin));
         var accepted=dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ellenőrizve"),admin);assertEquals("friss javaslat",accepted.translation());
+        assertEquals("GOOGLE_TRANSLATE", accepted.provider());
+        assertEquals("GOOGLE_TRANSLATE", vocabulary.lookupAndSaveWord(user.getEmail(),"apple","LESSON",course).getProvider());
+        assertEquals("GOOGLE_TRANSLATE", lists.vocabulary(user.getEmail(),course,
+                com.languageapp.backend.dto.request.ListQuery.of(Map.of(),"ASC")).items().getFirst().provider());
         assertThrows(ConflictException.class,()->dictionaryAdminService.accept(id,new AdminDictionaryService.Accept(preview.previewToken(),"ismétlés"),admin));
     }
     @Test void failedProviderPreviewNeverRemovesOrReplacesCurrentMeaning(){
@@ -492,6 +498,8 @@ class DynamicCourseWorkflowPersistenceTest {
         tx.executeWithoutResult(s->{var v=words.findById(first.getVocabularyId()).orElseThrow();v.setSrsLevel(5);});
         var restarted=new SharedDictionaryService(provider,dictionaryStore);assertEquals("jelentés: mela",restarted.translateAll(language,List.of("mela")).get("mela"));
         var second=vocabulary.lookupAndSaveWord(ub.getEmail(),"MELA","LESSON",b);assertNotEquals(first.getVocabularyId(),second.getVocabularyId());assertEquals(0,second.getSrsLevel());assertEquals(5,words.findById(first.getVocabularyId()).orElseThrow().getSrsLevel());
+        assertEquals("GOOGLE_TRANSLATE", first.getProvider());
+        assertEquals(first.getProvider(), second.getProvider());
         var va=words.findById(first.getVocabularyId()).orElseThrow();var vb=words.findById(second.getVocabularyId()).orElseThrow();assertNotNull(va.getSharedTranslationId());assertEquals(va.getSharedTranslationId(),vb.getSharedTranslationId());assertEquals(1L,va.getSharedTranslationVersion());verify(provider,times(1)).translateAll(anyString(),anyList());
     }
     @Test void separateLanguagesNeverShareAndLegacyPersonalMeaningsAreNotPromoted(){

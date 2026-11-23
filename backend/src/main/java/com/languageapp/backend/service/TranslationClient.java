@@ -6,7 +6,6 @@ import com.languageapp.backend.security.RequestBudgetStore;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.UriComponentsBuilder;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.*;
@@ -19,10 +18,15 @@ import java.util.concurrent.Flow;
 /** Bounded per-instance outbound work; only public provider translations are cached, never user data. */
 @Component
 public class TranslationClient {
+    static final String PROVIDER = "GOOGLE_TRANSLATE";
+    static final String ENDPOINT = "https://translation.googleapis.com/language/translate/v2";
+    private static final RequestBudgetStore.Budget GOOGLE_CHARACTER_BUDGET =
+            RequestBudgetStore.budget("translation-characters", "global", PROVIDER, 14_000, 86_400);
     private static final int PARALLELISM=4, CACHE_LIMIT=512, MAX_BODY=64*1024;
     private final Clock clock;
     private final RequestBudgetStore budgets;
     private final URI endpoint;
+    private final String apiKey;
     private final int timeoutMillis;
     private final HttpClient http;
     private final TranslationPayloadReader json;
@@ -38,10 +42,16 @@ public class TranslationClient {
     }
     private record Cached(String translation,Instant expiresAt) { }
 
-    public TranslationClient(Clock clock,@Value("${app.translation.url:https://api.mymemory.translated.net/get}") String endpoint,
+    @org.springframework.beans.factory.annotation.Autowired
+    public TranslationClient(Clock clock,@Value("${app.translation.google-api-key:}") String apiKey,
             @Value("${app.translation.timeout-ms:4000}") int timeoutMillis, RequestBudgetStore budgets, TranslationPayloadReader json,
             @org.springframework.beans.factory.annotation.Qualifier("translationHttpClient") HttpClient http) {
-        this.clock=clock;this.endpoint=URI.create(endpoint);this.budgets=budgets;this.json=json;this.http=http;
+        this(clock, URI.create(ENDPOINT), apiKey, timeoutMillis, budgets, json, http);
+    }
+
+    TranslationClient(Clock clock, URI endpoint, String apiKey, int timeoutMillis, RequestBudgetStore budgets,
+                      TranslationPayloadReader json, HttpClient http) {
+        this.clock=clock;this.endpoint=endpoint;this.apiKey=apiKey.strip();this.budgets=budgets;this.json=json;this.http=http;
         if(timeoutMillis<100 || timeoutMillis>10000)throw new IllegalArgumentException("Invalid dictionary timeout");
         this.timeoutMillis=timeoutMillis;
     }
@@ -50,6 +60,8 @@ public class TranslationClient {
     /** Explicit admin preview: bypass instance cache and older in-flight work, retain all outbound limits. */
     public String translateFresh(String language,String word){return translateAll(language,List.of(word),true).get(word);}
     private Map<String,String> translateAll(String language,List<String> words,boolean fresh) {
+        if (words.isEmpty()) return Map.of();
+        if (apiKey.isEmpty()) throw new TranslationUnavailableException();
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
         Iterator<String> next=new LinkedHashSet<>(words).iterator();
         Map<String,CompletableFuture<String>> pending=new LinkedHashMap<>();
@@ -83,6 +95,7 @@ public class TranslationClient {
                         // Each actual outbound word, not each batch, consumes the shared provider quota.
                         // This short transaction completes before HTTP; cache hits and joined flights never charge it.
                         budgets.check(List.of(RequestBudgetStore.budget("translation-provider","global",endpoint.getHost(),120,60)));
+                        budgets.checkWeighted(GOOGLE_CHARACTER_BUDGET, key.word().codePointCount(0, key.word().length()));
                         String translation=fetch(key);
                         synchronized(gate) {
                             if(key.freshRequest()==null)cache.put(key,new Cached(translation,clock.instant().plusSeconds(600)));
@@ -102,18 +115,23 @@ public class TranslationClient {
         }
     }
     private String fetch(Key key) {
-        URI uri=UriComponentsBuilder.fromUri(endpoint).queryParam("q","{word}").queryParam("langpair","{pair}").encode()
-                .buildAndExpand(Map.of("word",key.word(),"pair",key.language()+"|hu")).toUri();
-        var request=HttpRequest.newBuilder(uri).timeout(Duration.ofMillis(timeoutMillis)).GET().build();
+        byte[] payload = json.write(Map.of("q", key.word(), "source", key.language(), "target", "hu", "format", "text"));
+        var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(timeoutMillis))
+                .header("Content-Type", "application/json; charset=utf-8")
+                .header("X-Goog-Api-Key", apiKey)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
         var response=http.sendAsync(request,info->new LimitedBody());
         try {
             var received=response.get(timeoutMillis,TimeUnit.MILLISECONDS);
             if(received.statusCode()!=200)throw new TranslationUnavailableException();
             var root=json.read(received.body());
-            var value=root.path("responseData").path("translatedText");
-            if(root.path("responseStatus").asInt()!=200 || !value.isTextual())throw new TranslationUnavailableException();
+            var translations = root.path("data").path("translations");
+            var value = translations.path(0).path("translatedText");
+            if (!translations.isArray() || translations.size() != 1 || !value.isTextual())
+                throw new TranslationUnavailableException();
             String text=value.asText().trim();
-            if(text.isBlank() || text.length()>200 || text.toUpperCase(Locale.ROOT).contains("MYMEMORY WARNING"))throw new TranslationUnavailableException();
+            if (text.isBlank() || text.length() > 200 || text.codePoints().anyMatch(Character::isISOControl))
+                throw new TranslationUnavailableException();
             return text;
         }catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw new TranslationUnavailableException();}
         catch(Exception rejected){throw new TranslationUnavailableException();}

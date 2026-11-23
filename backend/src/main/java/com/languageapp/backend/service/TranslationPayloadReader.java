@@ -18,4 +18,8 @@ public class TranslationPayloadReader {
     JsonNode read(byte[] body) {
         try (var parser = factory.createParser(body)) { return mapper.readTree(parser); }
     }
+
+    byte[] write(java.util.Map<String, String> payload) {
+        return mapper.writeValueAsBytes(payload);
+    }
 }

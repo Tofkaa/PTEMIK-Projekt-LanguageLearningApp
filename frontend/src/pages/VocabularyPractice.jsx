@@ -18,6 +18,7 @@ import LanguageText from '../components/LanguageText';
 import { exerciseTypeLabel } from '../utils/exerciseTypeLabel';
 import { useAuth } from '../context/AuthContext';
 import { getAuthEpoch } from '../services/authSession';
+import GoogleTranslationAttribution from '../components/GoogleTranslationAttribution';
 
 const VocabularyPractice = () => {
     const { user } = useAuth();
@@ -308,6 +309,8 @@ const VocabularySession = ({ courseId }) => {
                         {mixedQuestion && <h2 lang={questionLang} className="h4 fw-bold text-body mb-4">
                             <LanguageText text={currentEx.question} lang={questionLang} parts={currentEx.questionParts} focusForeignParts />
                         </h2>}
+
+                        <GoogleTranslationAttribution provider={currentEx.provider} />
 
                         {/* RENDER BASED ON EXERCISE TYPE */}
                         {currentEx.type === 'MULTIPLE_CHOICE' && (
