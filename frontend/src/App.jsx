@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import Invitation from './pages/Invitation';
 import EmailVerificationNotice from './components/EmailVerificationNotice';
 import { AchievementFeedbackProvider } from './context/AchievementFeedbackContext';
@@ -5,44 +6,46 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { Container } from 'react-bootstrap';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
-import Dashboard from './pages/Dashboard.jsx';
-import Lesson from './pages/LessonPlayer.jsx';
 import PrivateRoute from './components/PrivateRoute.jsx';
 import GuestRoute from './components/GuestRoute.jsx'; 
 import NotFound from './pages/NotFound.jsx'; 
-import Profile from './pages/Profile.jsx';
-import RewardShop from './pages/RewardShop.jsx';
 import AvatarFramesProvider from './context/AvatarFramesProvider';
-import OtherProfile from './pages/OtherProfile.jsx';
-import Friends from './pages/Friends.jsx';
-import ClassroomsPage from './pages/ClassroomsPage.jsx';
 import NavigationBar from './components/NavigationBar.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';
-import ClassroomDetail from './pages/ClassroomDetail.jsx';
-import AssignmentStart from './pages/AssignmentStart.jsx';
-import AssignmentPlayer from './pages/AssignmentPlayer.jsx';
-import AssignmentSubmissions from './pages/AssignmentSubmissions.jsx';
 import AdminRoute from './components/AdminRoute.jsx';
-import AdminDashboard from './pages/AdminDashboard.jsx';
 import GlobalErrorToast from './components/GlobalErrorToast.jsx';
 import AccessibilityFooter from './components/AccessibilityFooter.jsx';
-import VocabularyHub from './pages/VocabularyHub.jsx';
-import VocabularyPractice from './pages/VocabularyPractice.jsx';
-import FlashcardPractice from './pages/FlashcardPractice.jsx';
 import VerifyEmail from './components/VerifyEmail.jsx';
 import VerifiedRoute from './components/VerifiedRoute.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import AccountDeletion from './pages/AccountDeletion.jsx';
-import Settings from './pages/Settings.jsx';
 import OAuthLinkConfirmation from './pages/OAuthLinkConfirmation.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import OAuth2RedirectHandler from './components/OAuth2RedirectHandler.jsx';
 import Terms from './pages/Terms.jsx';
 import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
-import UserReports from './pages/UserReports.jsx';
 import AppLayout from './components/AppLayout.jsx';
+import RouteContent from './components/RouteContent.jsx';
+
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
+const Lesson = lazy(() => import('./pages/LessonPlayer.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const RewardShop = lazy(() => import('./pages/RewardShop.jsx'));
+const OtherProfile = lazy(() => import('./pages/OtherProfile.jsx'));
+const Friends = lazy(() => import('./pages/Friends.jsx'));
+const ClassroomsPage = lazy(() => import('./pages/ClassroomsPage.jsx'));
+const ClassroomDetail = lazy(() => import('./pages/ClassroomDetail.jsx'));
+const AssignmentStart = lazy(() => import('./pages/AssignmentStart.jsx'));
+const AssignmentPlayer = lazy(() => import('./pages/AssignmentPlayer.jsx'));
+const AssignmentSubmissions = lazy(() => import('./pages/AssignmentSubmissions.jsx'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard.jsx'));
+const VocabularyHub = lazy(() => import('./pages/VocabularyHub.jsx'));
+const VocabularyPractice = lazy(() => import('./pages/VocabularyPractice.jsx'));
+const FlashcardPractice = lazy(() => import('./pages/FlashcardPractice.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
+const UserReports = lazy(() => import('./pages/UserReports.jsx'));
 
 /**
  * VerificationBanner Component
@@ -77,6 +80,7 @@ function App() {
                     <AchievementFeedbackProvider>
                     <VerificationBanner />
                     <GlobalErrorToast />
+                    <RouteContent>
                     <Routes>
                         {/* Default route redirects to login */}
                         <Route path="/" element={<Navigate to="/login" replace />} />
@@ -133,6 +137,7 @@ function App() {
                         {/* 404 Route: Catch-all for undefined URLs */}
                         <Route path="*" element={<NotFound />} />
                     </Routes>
+                    </RouteContent>
                     </AchievementFeedbackProvider>
                     </AppLayout>
                 </Router>
