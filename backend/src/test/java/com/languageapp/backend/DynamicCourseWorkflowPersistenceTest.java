@@ -1,6 +1,8 @@
 package com.languageapp.backend;
 
 import com.languageapp.backend.config.DataSeeder;
+import com.languageapp.backend.dto.request.ExerciseSubmission;
+import com.languageapp.backend.dto.request.LessonSubmitRequest;
 import com.languageapp.backend.entity.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
@@ -17,6 +19,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.*;
 import tools.jackson.databind.ObjectMapper;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,6 +39,9 @@ class DynamicCourseWorkflowPersistenceTest {
     @Autowired com.languageapp.backend.security.JwtService jwt;
     @Autowired CurriculumImportService imports;
     @Autowired CurriculumEditorService cmsEditor;
+    @Autowired CourseAdminService courseAdmin;
+    @Autowired LessonService lessonService;
+    @Autowired EvaluationService evaluationService;
     @Autowired AdminImportService adminImports;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AdminService audit;
     @Autowired SharedDictionaryService dictionary;
@@ -587,6 +594,71 @@ class DynamicCourseWorkflowPersistenceTest {
         assertEquals(before.get(changedTable)+1,count(changedTable));
         assertEquals(before.get("admin_logs")+1,count("admin_logs"));
         assertEquals(action,jdbc.queryForObject("select action_type from admin_logs where admin_id=? order by logged_at desc limit 1",String.class,users.findByEmail(actor).orElseThrow().getUserId()));
+    }
+
+    @Test void starterPilotImportsPublishesAndCanBeMasteredAcrossAllLevels() throws Exception {
+        var pilotPath = Path.of("..", "developer", "curriculum", "en-introductions-pilot.json");
+        var pilot = json.readValue(Files.readAllBytes(pilotPath), CurriculumEditorService.CoursePackage.class);
+        var preview = cmsEditor.previewCourse(pilot);
+        assertEquals(1, preview.topics());
+        assertEquals(9, preview.lessons());
+        assertEquals(270, preview.exercises());
+
+        String admin = actor();
+        var draft = cmsEditor.importCourse(pilot, admin);
+        assertEquals(com.languageapp.backend.enums.CourseStatus.DRAFT, draft.status());
+        var courseId = draft.courseId();
+        var learner = account(courseId);
+        var lessonIds = jdbc.queryForList("""
+                select l.lesson_id from lessons l join lesson_topics t on t.topic_id=l.topic_id
+                where t.course_id=? order by l.order_index
+                """, UUID.class, courseId);
+        assertEquals(9, lessonIds.size());
+        assertThrows(ForbiddenException.class,
+                () -> lessonService.startAttempt(lessonIds.getFirst(), learner.getEmail(), null, null));
+        var published = courseAdmin.status(courseId,
+                new CourseAdminService.Status(draft.version(), com.languageapp.backend.enums.CourseStatus.PUBLISHED), admin);
+        assertEquals(com.languageapp.backend.enums.CourseStatus.PUBLISHED, published.status());
+
+        int xp = 0;
+        int alternateAnswers = 0;
+        for (UUID lessonId : lessonIds) {
+            var initial = lessonService.startAttempt(lessonId, learner.getEmail(), null, null);
+            var levels = new ArrayList<>(List.of("EASY", "MEDIUM", "HARD"));
+            assertTrue(levels.remove(initial.difficulty()));
+            levels.addFirst(initial.difficulty());
+            for (String level : levels) {
+                var attempt = level.equals(initial.difficulty()) ? initial
+                        : lessonService.startAttempt(lessonId, learner.getEmail(), null, level);
+                assertEquals(10, attempt.exercises().size());
+                var answers = new ArrayList<ExerciseSubmission>();
+                for (var exercise : attempt.exercises()) {
+                    String answer = jdbc.queryForObject("""
+                            select coalesce(correct_answer->'acceptedAnswers'->>0, correct_answer->>'answer')
+                            from exercises where exercise_id=?
+                            """, String.class, exercise.getExerciseId());
+                    var submission = new ExerciseSubmission();
+                    submission.setExerciseId(exercise.getExerciseId());
+                    submission.setAnswer(answer);
+                    answers.add(submission);
+                }
+                var request = new LessonSubmitRequest();
+                request.setAttemptId(attempt.attemptId());
+                request.setAnswers(answers);
+                var result = evaluationService.evaluateLesson(learner.getUserId(), lessonId, null, request);
+                assertEquals(100, result.getScore(), () -> result.getMistakes().toString());
+                xp += result.getXpEarned();
+                if (level.equals(levels.getLast())) assertTrue(result.isLessonMastered());
+                if (level.equals(levels.getLast()) && lessonId.equals(lessonIds.getLast())) assertTrue(result.isTopicMastered());
+            }
+            alternateAnswers += jdbc.queryForObject("""
+                    select count(*) from exercises where lesson_id=? and correct_answer->'acceptedAnswers' is not null
+                    """,
+                    Integer.class, lessonId);
+        }
+        assertEquals(2700, xp);
+        assertTrue(alternateAnswers >= 9);
+        assertEquals("jelentés: hello", vocabulary.lookupAndSaveWord(learner.getEmail(), "hello", "LESSON", courseId).getTranslation());
     }
 
     @Test void cmsCoursePackageRoundTripAndVersionedEditing() throws Exception {
