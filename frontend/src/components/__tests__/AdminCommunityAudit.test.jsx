@@ -12,11 +12,20 @@ import api from '../../services/api';
 const notifications = vi.hoisted(() => ({ totalHistory: 0 }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { userId: 'self', name: 'Admin' } }) }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications }) }));
-vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllUsers: vi.fn(), updateUserRole: vi.fn(), toggleUserStatus: vi.fn(), getSystemLogs: vi.fn(),
-    getAuditEvents: vi.fn(), getAuditFilterOptions: vi.fn(), getAuditExportAccess: vi.fn(),
-    getAllTopics: vi.fn(), getAllAchievements: vi.fn(), getAllClassrooms: vi.fn(),
-} }));
+vi.mock('../../services/adminApi', () => ({
+    adminApi: {
+        getAllUsers: vi.fn(),
+        updateUserRole: vi.fn(),
+        toggleUserStatus: vi.fn(),
+        getSystemLogs: vi.fn(),
+        getAuditEvents: vi.fn(),
+        getAuditFilterOptions: vi.fn(),
+        getAuditExportAccess: vi.fn(),
+        getAllTopics: vi.fn(),
+        getAllAchievements: vi.fn(),
+        getAllClassrooms: vi.fn(),
+    },
+}));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 vi.mock('../../services/courseApi', () => ({ courseApi: { adminList: vi.fn() } }));
 
@@ -24,15 +33,35 @@ const users = [
     { userId: 'self', name: 'Admin', email: 'admin@example.test', role: 'ADMIN', active: true },
     { userId: 'student', name: 'Anna', email: 'anna@example.test', role: 'STUDENT', active: true },
 ];
-const history = [{ challengeId: 'duel', challengerId: 'self', challengerName: 'Admin', opponentId: 'student', opponentName: 'Anna',
-    lessonTitle: 'Gyümölcsök', difficulty: 'MEDIUM', status: 'COMPLETED', winnerId: 'self', winnerName: 'Admin', language: 'en' }];
+const history = [
+    {
+        challengeId: 'duel',
+        challengerId: 'self',
+        challengerName: 'Admin',
+        opponentId: 'student',
+        opponentName: 'Anna',
+        lessonTitle: 'Gyümölcsök',
+        difficulty: 'MEDIUM',
+        status: 'COMPLETED',
+        winnerId: 'self',
+        winnerName: 'Admin',
+        language: 'en',
+    },
+];
 
 beforeEach(() => {
     vi.resetAllMocks();
     courseApi.adminList.mockResolvedValue({ data: { items: [] } });
     notifications.totalHistory = 0;
-    adminApi.getAllUsers.mockImplementation(async params => ({ data: { items: structuredClone(users).filter(u => (u.name + u.email).toLowerCase().includes(params.q || '')
-        && (params.role === 'ALL' || u.role.replace('ROLE_', '') === params.role)) } }));
+    adminApi.getAllUsers.mockImplementation(async params => ({
+        data: {
+            items: structuredClone(users).filter(
+                u =>
+                    (u.name + u.email).toLowerCase().includes(params.q || '') &&
+                    (params.role === 'ALL' || u.role.replace('ROLE_', '') === params.role)
+            ),
+        },
+    }));
     adminApi.updateUserRole.mockResolvedValue({});
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
@@ -44,7 +73,10 @@ beforeEach(() => {
     adminApi.getAllClassrooms.mockResolvedValue({ data: [] });
     api.get.mockResolvedValue({ data: structuredClone(history) });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 const roleName = 'Jogosultság: Anna (anna@example.test)';
 const suspendName = 'Felfüggesztés: Anna (anna@example.test)';
@@ -62,10 +94,19 @@ describe('admin user operations preserve the working context', () => {
         render(<UserManagement />);
         expect(await screen.findByRole('combobox', { name: 'Rang szerinti szűrés' })).toHaveValue('ALL');
         expect(screen.getByText('Anna')).toBeInTheDocument();
-        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), { target: { value: 'TEACHER' } });
-        await waitFor(() => expect(adminApi.getAllUsers).toHaveBeenLastCalledWith(expect.objectContaining({ role: 'TEACHER' }), expect.anything()));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), {
+            target: { value: 'TEACHER' },
+        });
+        await waitFor(() =>
+            expect(adminApi.getAllUsers).toHaveBeenLastCalledWith(
+                expect.objectContaining({ role: 'TEACHER' }),
+                expect.anything()
+            )
+        );
         expect(screen.queryByText('Anna')).not.toBeInTheDocument();
-        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), { target: { value: 'STUDENT' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Rang szerinti szűrés' }), {
+            target: { value: 'STUDENT' },
+        });
         expect(await screen.findByText('Anna')).toBeInTheDocument();
         expect(screen.getByText('Diák', { selector: '.badge' })).toHaveClass('bg-info');
     });
@@ -84,7 +125,12 @@ describe('admin user operations preserve the working context', () => {
 
     it('keeps the selected row and focus during role updates, blocks duplicate/conflicting writes, and retains success', async () => {
         let finish;
-        adminApi.updateUserRole.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+        adminApi.updateUserRole.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    finish = resolve;
+                })
+        );
         render(<UserManagement />);
         const select = await screen.findByRole('combobox', { name: roleName });
         const table = screen.getByRole('table');
@@ -130,7 +176,12 @@ describe('admin user operations preserve the working context', () => {
 
     it('updates account status in place and retains the same action button and success message', async () => {
         let finish;
-        adminApi.toggleUserStatus.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+        adminApi.toggleUserStatus.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    finish = resolve;
+                })
+        );
         render(<UserManagement />);
         const action = await screen.findByRole('button', { name: suspendName });
         action.focus();
@@ -138,7 +189,11 @@ describe('admin user operations preserve the working context', () => {
         expect(screen.getByRole('dialog', { name: 'Fiók felfüggesztése' })).toBeInTheDocument();
         confirmAccountChange('SECURITY_OR_POLICY_INCIDENT');
         fireEvent.click(action);
-        expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', false, 'SECURITY_OR_POLICY_INCIDENT');
+        expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith(
+            'student',
+            false,
+            'SECURITY_OR_POLICY_INCIDENT'
+        );
         expect(action).toHaveFocus();
         await act(async () => finish({}));
         const restoredAction = screen.getByRole('button', { name: 'Visszaállítás: Anna (anna@example.test)' });
@@ -177,11 +232,25 @@ describe('admin user operations preserve the working context', () => {
     });
 
     it.each([
-        ['DELETED', false], ['ROLE_DELETED', false], ['DELETED', true], ['ROLE_DELETED', true],
+        ['DELETED', false],
+        ['ROLE_DELETED', false],
+        ['DELETED', true],
+        ['ROLE_DELETED', true],
     ])('shows a deleted account without status actions (role=%s, active=%s)', async (role, active) => {
-        adminApi.getAllUsers.mockResolvedValue({ data: { items: [...structuredClone(users), {
-            userId: 'deleted', name: 'Törölt Felhasználó', email: 'deleted@example.test', role, active,
-        }] } });
+        adminApi.getAllUsers.mockResolvedValue({
+            data: {
+                items: [
+                    ...structuredClone(users),
+                    {
+                        userId: 'deleted',
+                        name: 'Törölt Felhasználó',
+                        email: 'deleted@example.test',
+                        role,
+                        active,
+                    },
+                ],
+            },
+        });
         render(<UserManagement />);
         const row = (await screen.findByRole('rowheader', { name: /Törölt Felhasználó/ })).closest('tr');
         expect(within(row).getByText('Törölt', { selector: '.badge' })).toBeInTheDocument();
@@ -189,20 +258,31 @@ describe('admin user operations preserve the working context', () => {
         expect(within(row).queryByRole('button', { name: /Visszaállítás|Felfüggesztés/ })).not.toBeInTheDocument();
         expect(within(row).queryByText('Felfüggesztve')).not.toBeInTheDocument();
         const roleSelect = within(row).getByRole('combobox');
-        expect(roleSelect).toBeDisabled();expect(roleSelect).toHaveAccessibleDescription(/Nem állítható vissza/);
+        expect(roleSelect).toBeDisabled();
+        expect(roleSelect).toHaveAccessibleDescription(/Nem állítható vissza/);
         fireEvent.change(roleSelect, { target: { value: 'ADMIN' } });
-        expect(adminApi.updateUserRole).not.toHaveBeenCalled();expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
+        expect(adminApi.updateUserRole).not.toHaveBeenCalled();
+        expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('keeps ordinary suspended accounts restorable and updates their visible status in place', async () => {
-        adminApi.getAllUsers.mockResolvedValue({ data: { items: structuredClone(users).map(user => user.userId === 'student' ? { ...user, active: false } : user) } });
+        adminApi.getAllUsers.mockResolvedValue({
+            data: {
+                items: structuredClone(users).map(user =>
+                    user.userId === 'student' ? { ...user, active: false } : user
+                ),
+            },
+        });
         render(<UserManagement />);
         const restore = await screen.findByRole('button', { name: 'Visszaállítás: Anna (anna@example.test)' });
-        const row = restore.closest('tr');expect(within(row).getByText('Felfüggesztve')).toBeInTheDocument();
+        const row = restore.closest('tr');
+        expect(within(row).getByText('Felfüggesztve')).toBeInTheDocument();
         fireEvent.click(restore);
         confirmAccountChange('VERIFIED_REQUEST');
-        await waitFor(() => expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true, 'VERIFIED_REQUEST'));
+        await waitFor(() =>
+            expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true, 'VERIFIED_REQUEST')
+        );
         await waitFor(() => expect(within(row).getByText('Aktív')).toBeInTheDocument());
         expect(within(row).getByRole('button', { name: suspendName })).toBe(restore);
     });
@@ -210,8 +290,15 @@ describe('admin user operations preserve the working context', () => {
     it('offers an in-place keyboard retry after initial loading fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         let finish;
-        adminApi.getAllUsers.mockReset().mockRejectedValueOnce(new Error('offline'))
-            .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        adminApi.getAllUsers
+            .mockReset()
+            .mockRejectedValueOnce(new Error('offline'))
+            .mockImplementationOnce(
+                () =>
+                    new Promise(resolve => {
+                        finish = resolve;
+                    })
+            );
         render(<UserManagement />);
         await screen.findByRole('alert');
         const retry = screen.getByRole('button', { name: 'Felhasználók frissítése' });
@@ -231,10 +318,14 @@ describe('admin user operations preserve the working context', () => {
 
     it('announces filtered counts without moving focus and exposes named table relationships', async () => {
         render(<UserManagement />);
-        const search = await screen.findByRole('searchbox', { name: 'Felhasználók keresése név, e-mail vagy teljes UUID alapján' });
+        const search = await screen.findByRole('searchbox', {
+            name: 'Felhasználók keresése név, e-mail vagy teljes UUID alapján',
+        });
         const table = screen.getByRole('table', { name: 'Felhasználók, fiókstátuszok és jogosultságok kezelése' });
         expect(within(table).getAllByRole('columnheader')).toHaveLength(5);
-        within(table).getAllByRole('columnheader').forEach(header => expect(header).toHaveAttribute('scope', 'col'));
+        within(table)
+            .getAllByRole('columnheader')
+            .forEach(header => expect(header).toHaveAttribute('scope', 'col'));
         expect(within(table).getAllByRole('rowheader')).toHaveLength(2);
         expect(screen.getByRole('region')).toHaveAttribute('tabindex', '0');
         search.focus();
@@ -251,13 +342,24 @@ describe('admin user operations preserve the working context', () => {
 describe('community background updates and log semantics', () => {
     it('navigates the real vertical admin tabs with arrow keys and connects each tab to its panel', async () => {
         const baseGet = api.get.getMockImplementation();
-        api.get.mockImplementation((path, ...args) => path === '/admin/reward-catalog'
-            ? Promise.resolve({ data: [] }) : baseGet(path, ...args));
+        api.get.mockImplementation((path, ...args) =>
+            path === '/admin/reward-catalog' ? Promise.resolve({ data: [] }) : baseGet(path, ...args)
+        );
         const { container } = render(<AdminDashboard />);
         await screen.findByRole('combobox', { name: roleName });
         const tabs = screen.getByRole('tablist', { name: 'Adminisztrációs funkciók' });
         expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-        const names = ['Felhasználók', 'Profilbolt', 'Szótár és SRS', 'Bejelentések', 'Tananyag CMS', 'Kitüntetések', 'Osztálytermek', 'Rendszernapló', 'Auditesemények'];
+        const names = [
+            'Felhasználók',
+            'Profilbolt',
+            'Szótár és SRS',
+            'Bejelentések',
+            'Tananyag CMS',
+            'Kitüntetések',
+            'Osztálytermek',
+            'Rendszernapló',
+            'Auditesemények',
+        ];
         let active = within(tabs).getByRole('tab', { name: names[0] });
         active.focus();
         for (const name of names.slice(1)) {
@@ -282,12 +384,24 @@ describe('community background updates and log semantics', () => {
     });
     it('keeps the history content mounted during notification refreshes', async () => {
         let finish;
-        api.get.mockResolvedValueOnce({ data: structuredClone(history) })
-            .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-        const { rerender } = render(<MemoryRouter><ChallengeHistory /></MemoryRouter>);
+        api.get.mockResolvedValueOnce({ data: structuredClone(history) }).mockImplementationOnce(
+            () =>
+                new Promise(resolve => {
+                    finish = resolve;
+                })
+        );
+        const { rerender } = render(
+            <MemoryRouter>
+                <ChallengeHistory />
+            </MemoryRouter>
+        );
         const opponent = await screen.findByRole('heading', { name: 'Ellenfél: Anna' });
         notifications.totalHistory = 1;
-        rerender(<MemoryRouter><ChallengeHistory /></MemoryRouter>);
+        rerender(
+            <MemoryRouter>
+                <ChallengeHistory />
+            </MemoryRouter>
+        );
         expect(opponent).toBeInTheDocument();
         expect(screen.queryByText('Előzmények betöltése…')).not.toBeInTheDocument();
         await act(async () => finish({ data: [{ ...history[0], opponentName: 'Béla' }] }));
@@ -296,15 +410,33 @@ describe('community background updates and log semantics', () => {
 
     it('ignores a delayed history response after a more recent notification response', async () => {
         let finishOld;
-        api.get.mockResolvedValueOnce({ data: structuredClone(history) })
-            .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+        api.get
+            .mockResolvedValueOnce({ data: structuredClone(history) })
+            .mockImplementationOnce(
+                () =>
+                    new Promise(resolve => {
+                        finishOld = resolve;
+                    })
+            )
             .mockResolvedValueOnce({ data: [{ ...history[0], opponentName: 'Friss eredmény' }] });
-        const { rerender } = render(<MemoryRouter><ChallengeHistory /></MemoryRouter>);
+        const { rerender } = render(
+            <MemoryRouter>
+                <ChallengeHistory />
+            </MemoryRouter>
+        );
         await screen.findByRole('heading', { name: 'Ellenfél: Anna' });
         notifications.totalHistory = 1;
-        rerender(<MemoryRouter><ChallengeHistory /></MemoryRouter>);
+        rerender(
+            <MemoryRouter>
+                <ChallengeHistory />
+            </MemoryRouter>
+        );
         notifications.totalHistory = 2;
-        rerender(<MemoryRouter><ChallengeHistory /></MemoryRouter>);
+        rerender(
+            <MemoryRouter>
+                <ChallengeHistory />
+            </MemoryRouter>
+        );
         await screen.findByRole('heading', { name: 'Ellenfél: Friss eredmény' });
         await act(async () => finishOld({ data: [{ ...history[0], opponentName: 'Elavult eredmény' }] }));
         expect(screen.queryByText('Elavult eredmény')).not.toBeInTheDocument();
@@ -312,10 +444,16 @@ describe('community background updates and log semantics', () => {
     });
 
     it('keeps textual log meanings while hiding decorative icons and identifying table headers', async () => {
-        adminApi.getSystemLogs.mockResolvedValue({ data: [{ logId: 'one', actionType: 'USER_BANNED', details: 'Tesztművelet' }] });
+        adminApi.getSystemLogs.mockResolvedValue({
+            data: [{ logId: 'one', actionType: 'USER_BANNED', details: 'Tesztművelet' }],
+        });
         render(<SystemLogs />);
-        const table = await screen.findByRole('table', { name: 'Adminisztrációs események időpontja, végrehajtója és részletei' });
+        const table = await screen.findByRole('table', {
+            name: 'Adminisztrációs események időpontja, végrehajtója és részletei',
+        });
         expect(screen.getByText('FELFÜGGESZTÉS').querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-        within(table).getAllByRole('columnheader').forEach(header => expect(header).toHaveAttribute('scope', 'col'));
+        within(table)
+            .getAllByRole('columnheader')
+            .forEach(header => expect(header).toHaveAttribute('scope', 'col'));
     });
 });

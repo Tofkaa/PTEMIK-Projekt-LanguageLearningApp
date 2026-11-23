@@ -15,35 +15,72 @@ const AdminDashboard = () => {
     return (
         <Container fluid className="py-4 text-light" style={{ minHeight: '80vh', maxWidth: '1400px' }}>
             <div className="mb-4 border-bottom border-secondary pb-3">
-                <h1 className="h2 fw-bold m-0 text-danger"><UiIcon name="shield" className="me-1" />Adminisztrációs Központ</h1>
+                <h1 className="h2 fw-bold m-0 text-danger">
+                    <UiIcon name="shield" className="me-1" />
+                    Adminisztrációs Központ
+                </h1>
                 <p className="text-secondary m-0">Rendszerfelügyelet, tartalomkezelés és moderáció</p>
             </div>
-            
+
             <Tab.Container id="admin-sections" defaultActiveKey="users" mountOnEnter>
                 <Row>
                     {/* OLDALSÁV (Sidebar) */}
                     <Col md={3} lg={2} className="mb-4 mb-md-0">
-                        <Nav variant="pills" aria-label="Adminisztrációs funkciók" aria-orientation="vertical" className="flex-column gap-2 custom-admin-nav">
+                        <Nav
+                            variant="pills"
+                            aria-label="Adminisztrációs funkciók"
+                            aria-orientation="vertical"
+                            className="flex-column gap-2 custom-admin-nav"
+                        >
                             <Nav.Item>
-                                <Nav.Link eventKey="users" className="fw-bold text-light"><UiIcon name="people" className="me-1" />Felhasználók</Nav.Link>
-                            </Nav.Item>
-                            <Nav.Item><Nav.Link eventKey="reward-catalog" className="fw-bold text-light">Profilbolt</Nav.Link></Nav.Item>
-                            <Nav.Item><Nav.Link eventKey="dictionary" className="fw-bold text-light">Szótár és SRS</Nav.Link></Nav.Item>
-                            <Nav.Item><Nav.Link eventKey="reports" className="fw-bold text-light">Bejelentések</Nav.Link></Nav.Item>
-                            <Nav.Item>
-                                <Nav.Link eventKey="content" className="fw-bold text-light"><UiIcon name="book" className="me-1" />Tananyag CMS</Nav.Link>
-                            </Nav.Item>
-                            <Nav.Item>
-                                <Nav.Link eventKey="achievements" className="fw-bold text-light"><UiIcon name="trophy" className="me-1" />Kitüntetések</Nav.Link>
-                            </Nav.Item>
-                            <Nav.Item>
-                                <Nav.Link eventKey="classrooms" className="fw-bold text-light"><UiIcon name="school" className="me-1" />Osztálytermek</Nav.Link>
+                                <Nav.Link eventKey="users" className="fw-bold text-light">
+                                    <UiIcon name="people" className="me-1" />
+                                    Felhasználók
+                                </Nav.Link>
                             </Nav.Item>
                             <Nav.Item>
-                                <Nav.Link eventKey="logs" className="fw-bold text-light"><UiIcon name="list" className="me-1" />Rendszernapló</Nav.Link>
+                                <Nav.Link eventKey="reward-catalog" className="fw-bold text-light">
+                                    Profilbolt
+                                </Nav.Link>
                             </Nav.Item>
                             <Nav.Item>
-                                <Nav.Link eventKey="audit" className="fw-bold text-light">Auditesemények</Nav.Link>
+                                <Nav.Link eventKey="dictionary" className="fw-bold text-light">
+                                    Szótár és SRS
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="reports" className="fw-bold text-light">
+                                    Bejelentések
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="content" className="fw-bold text-light">
+                                    <UiIcon name="book" className="me-1" />
+                                    Tananyag CMS
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="achievements" className="fw-bold text-light">
+                                    <UiIcon name="trophy" className="me-1" />
+                                    Kitüntetések
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="classrooms" className="fw-bold text-light">
+                                    <UiIcon name="school" className="me-1" />
+                                    Osztálytermek
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="logs" className="fw-bold text-light">
+                                    <UiIcon name="list" className="me-1" />
+                                    Rendszernapló
+                                </Nav.Link>
+                            </Nav.Item>
+                            <Nav.Item>
+                                <Nav.Link eventKey="audit" className="fw-bold text-light">
+                                    Auditesemények
+                                </Nav.Link>
                             </Nav.Item>
                         </Nav>
                     </Col>
@@ -51,39 +88,46 @@ const AdminDashboard = () => {
                     {/* FŐ TARTALOM (Content Area) */}
                     <Col md={9} lg={10}>
                         <Tab.Content>
-                            
                             <Tab.Pane eventKey="users">
                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-info fw-bold mb-4">Felhasználók Moderációja</h2>
-                                    <UserManagement /> 
+                                    <UserManagement />
                                 </div>
                             </Tab.Pane>
-                            
-                            <Tab.Pane eventKey="reward-catalog"><div className="p-3 p-lg-4 border border-secondary rounded bg-dark shadow-sm">
-                                <RewardCatalogManager />
-                            </div></Tab.Pane>
-                            <Tab.Pane eventKey="dictionary"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
-                                <h2 className="h4 text-info fw-bold mb-4">Szótár és SRS-kezelés</h2><DictionaryManager />
-                            </div></Tab.Pane>
-                            <Tab.Pane eventKey="reports"><div className="p-4 border border-secondary rounded bg-dark shadow-sm">
-                                <h2 className="h4 text-info fw-bold mb-4">Felhasználói bejelentések</h2><UserReportManager />
-                            </div></Tab.Pane>
+
+                            <Tab.Pane eventKey="reward-catalog">
+                                <div className="p-3 p-lg-4 border border-secondary rounded bg-dark shadow-sm">
+                                    <RewardCatalogManager />
+                                </div>
+                            </Tab.Pane>
+                            <Tab.Pane eventKey="dictionary">
+                                <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                    <h2 className="h4 text-info fw-bold mb-4">Szótár és SRS-kezelés</h2>
+                                    <DictionaryManager />
+                                </div>
+                            </Tab.Pane>
+                            <Tab.Pane eventKey="reports">
+                                <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                    <h2 className="h4 text-info fw-bold mb-4">Felhasználói bejelentések</h2>
+                                    <UserReportManager />
+                                </div>
+                            </Tab.Pane>
                             <Tab.Pane eventKey="content">
-                                 <div className="p-3 p-lg-4 border border-secondary rounded bg-dark shadow-sm">
+                                <div className="p-3 p-lg-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-info fw-bold mb-4">Tananyag CMS</h2>
                                     <CourseManager />
                                 </div>
                             </Tab.Pane>
 
                             <Tab.Pane eventKey="achievements">
-                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-info fw-bold mb-4">Kitüntetés Kezelő</h2>
-                                   <AchievementManager />
+                                    <AchievementManager />
                                 </div>
                             </Tab.Pane>
 
                             <Tab.Pane eventKey="classrooms">
-                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
+                                <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-info fw-bold mb-4">Osztálytermek Moderációja</h2>
                                     <ClassroomManager />
                                 </div>
@@ -92,7 +136,7 @@ const AdminDashboard = () => {
                             <Tab.Pane eventKey="logs">
                                 <div className="p-4 border border-secondary rounded bg-dark shadow-sm">
                                     <h2 className="h4 text-danger fw-bold mb-4">Rendszernapló</h2>
-                                    <SystemLogs /> 
+                                    <SystemLogs />
                                 </div>
                             </Tab.Pane>
                             <Tab.Pane eventKey="audit">
@@ -101,7 +145,6 @@ const AdminDashboard = () => {
                                     <AuditEvents />
                                 </div>
                             </Tab.Pane>
-
                         </Tab.Content>
                     </Col>
                 </Row>

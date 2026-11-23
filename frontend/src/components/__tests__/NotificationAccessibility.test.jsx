@@ -10,33 +10,55 @@ const auth = vi.hoisted(() => ({ user: { userId: 'teacher', role: 'TEACHER' }, s
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 let streams;
-vi.mock('../../services/notificationStream', () => ({ openNotificationStream: ({ onConnected, onPing }) => {
-    const stream = { handlers: { open: onConnected, ping: onPing }, close: vi.fn() }; streams.push(stream); return stream.close;
-} }));
+vi.mock('../../services/notificationStream', () => ({
+    openNotificationStream: ({ onConnected, onPing }) => {
+        const stream = { handlers: { open: onConnected, ping: onPing }, close: vi.fn() };
+        streams.push(stream);
+        return stream.close;
+    },
+}));
 beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear(); sessionStorage.clear();
+    localStorage.clear();
+    sessionStorage.clear();
     sessionStorage.setItem('token', 'test-token');
     auth.user = { userId: 'teacher', role: 'TEACHER' };
     streams = [];
     api.get.mockResolvedValue({ data: { pendingFriendRequests: 2 } });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    sessionStorage.clear();
+});
 
 function State() {
     const { notifications, summaryRevision } = useNotifications();
-    return <><p>Kérelmek: {notifications.pendingFriends}</p><span data-testid="summary-revision">{summaryRevision}</span></>;
+    return (
+        <>
+            <p>Kérelmek: {notifications.pendingFriends}</p>
+            <span data-testid="summary-revision">{summaryRevision}</span>
+        </>
+    );
 }
 function Example({ path = '/dashboard' }) {
-    return <MemoryRouter initialEntries={[path]}><NotificationProvider>
-        <State /><AccessibilityFooter />
-    </NotificationProvider></MemoryRouter>;
+    return (
+        <MemoryRouter initialEntries={[path]}>
+            <NotificationProvider>
+                <State />
+                <AccessibilityFooter />
+            </NotificationProvider>
+        </MemoryRouter>
+    );
 }
 const openFooter = () => fireEvent.click(screen.getByText('Oldaltérkép és értesítési beállítások'));
 
 it('advances the accepted summary revision when a focus refresh returns unchanged notification counts', async () => {
-    render(<Example />);await screen.findByText('Kérelmek: 2');
-    const before=Number(screen.getByTestId('summary-revision').textContent);
+    render(<Example />);
+    await screen.findByText('Kérelmek: 2');
+    const before = Number(screen.getByTestId('summary-revision').textContent);
     await act(async () => window.dispatchEvent(new Event('focus')));
     expect(Number(screen.getByTestId('summary-revision').textContent)).toBeGreaterThan(before);
     expect(screen.getByText('Kérelmek: 2')).toBeInTheDocument();
@@ -98,7 +120,11 @@ describe('site index and controllable notification updates', () => {
 
     it('ignores an in-flight automatic response after pause and never reuses another account’s counts', async () => {
         let finish;
-        api.get.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+        api.get.mockReturnValueOnce(
+            new Promise(resolve => {
+                finish = resolve;
+            })
+        );
         const view = render(<Example />);
         openFooter();
         fireEvent.click(screen.getByRole('switch'));
@@ -130,21 +156,39 @@ describe('site index and controllable notification updates', () => {
 
 it('synchronizes server XP from an accepted notification snapshot', async () => {
     api.get.mockResolvedValue({ data: { pendingFriendRequests: 2, currentXp: 525 } });
-    render(<Example />); await screen.findByText('Kérelmek: 2');
+    render(<Example />);
+    await screen.findByText('Kérelmek: 2');
     expect(auth.syncXp).toHaveBeenCalledWith('teacher', 525);
 });
 
 it('rejects a late old-course summary and even a callback retained from the previous course', async () => {
-    const pending=[];let retained;
+    const pending = [];
+    let retained;
     api.get.mockImplementation((url, config) => new Promise(resolve => pending.push({ config, resolve })));
-    function Probe() {const value=useNotifications();useEffect(() => { retained=value.refreshNotifications; }, [value.refreshNotifications]);return <p>Due: {value.notifications.dueVocabularyCount}</p>;}
+    function Probe() {
+        const value = useNotifications();
+        useEffect(() => {
+            retained = value.refreshNotifications;
+        }, [value.refreshNotifications]);
+        return <p>Due: {value.notifications.dueVocabularyCount}</p>;
+    }
     auth.user = { userId: 'teacher', activeCourseId: 'en', activeCourseRevision: 0 };
-    const view=render(<NotificationProvider><Probe /></NotificationProvider>);
-    const oldRefresh=retained;
+    const view = render(
+        <NotificationProvider>
+            <Probe />
+        </NotificationProvider>
+    );
+    const oldRefresh = retained;
     auth.user = { ...auth.user, activeCourseId: 'de', activeCourseRevision: 1 };
-    view.rerender(<NotificationProvider><Probe /></NotificationProvider>);
+    view.rerender(
+        <NotificationProvider>
+            <Probe />
+        </NotificationProvider>
+    );
     expect(pending).toHaveLength(2);
-    await act(async () => { await oldRefresh(); });
+    await act(async () => {
+        await oldRefresh();
+    });
     expect(pending).toHaveLength(2);
     expect(pending[1].config.params.courseId).toBe('de');
     await act(() => pending[1].resolve({ data: { vocabularyCourseId: 'de', dueVocabularyCount: 3 } }));

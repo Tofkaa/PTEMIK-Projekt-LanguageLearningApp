@@ -8,14 +8,41 @@
     border-top: 1px solid var(--bs-border-color);
 }
 
-.mastery-overview { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
-.mastery-toggle.btn { padding: .25rem 0; text-align: start; white-space: normal; color: var(--app-accent-text); }
+.mastery-overview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    justify-content: space-between;
+}
+.mastery-toggle.btn {
+    padding: .25rem 0;
+    text-align: start;
+    white-space: normal;
+    color: var(--app-accent-text);
+}
 .mastery-toggle.btn:is(:hover, :focus, :active) { color: var(--app-accent-text); }
 .mastery-details { margin-top: .75rem; }
-.mastery-guide { margin: -0.5rem 0 1.5rem; font-size: .875rem; }
-.mastery-guide summary { width: fit-content; max-width: 100%; color: var(--app-accent-text); cursor: pointer; padding: .4rem 0; }
-.mastery-guide summary:focus-visible { outline: 3px solid var(--app-focus-color); outline-offset: 3px; border-radius: .25rem; }
-.mastery-guide p { max-width: 44rem; margin: .5rem 0 0; }
+.mastery-guide {
+    margin: -0.5rem 0 1.5rem;
+    font-size: .875rem;
+}
+.mastery-guide summary {
+    width: fit-content;
+    max-width: 100%;
+    color: var(--app-accent-text);
+    cursor: pointer;
+    padding: .4rem 0;
+}
+.mastery-guide summary:focus-visible {
+    outline: 3px solid var(--app-focus-color);
+    outline-offset: 3px;
+    border-radius: .25rem;
+}
+.mastery-guide p {
+    max-width: 44rem;
+    margin: .5rem 0 0;
+}
 
 .mastery-stars {
     --mastery-gold: #8a6100;
@@ -49,8 +76,15 @@
     text-align: center;
 }
 
-.mastery-star--earned { background: var(--mastery-earned-bg); border-color: var(--mastery-gold); }
-.mastery-star--interactive { padding: 0; border: 0; background: transparent; }
+.mastery-star--earned {
+    background: var(--mastery-earned-bg);
+    border-color: var(--mastery-gold);
+}
+.mastery-star--interactive {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
 .mastery-star-choice {
     display: flex;
     flex-direction: column;
@@ -66,19 +100,56 @@
     font: inherit;
     cursor: pointer;
 }
-.mastery-star--earned .mastery-star-choice { background: var(--mastery-earned-bg); border-color: var(--mastery-gold); }
+.mastery-star--earned .mastery-star-choice {
+    background: var(--mastery-earned-bg);
+    border-color: var(--mastery-gold);
+}
 .mastery-star:not(.mastery-star--earned) .mastery-star-choice:hover { background: var(--mastery-wash); }
-.mastery-star-choice[aria-pressed="true"] { border-color: var(--app-accent-text); box-shadow: inset 0 0 0 1px var(--app-accent-text); }
+.mastery-star-choice[aria-pressed="true"] {
+    border-color: var(--app-accent-text);
+    box-shadow: inset 0 0 0 1px var(--app-accent-text);
+}
 .mastery-star-choice:focus:not(:focus-visible) { outline: none; }
-.mastery-star-choice:focus-visible { outline: 3px solid var(--app-focus-color); outline-offset: 4px; }
-.mastery-star-icon { width: 2.5rem; height: 2.5rem; flex-shrink: 0; fill: none; stroke: var(--mastery-empty); stroke-width: 1.5; }
-.mastery-star--earned .mastery-star-icon { fill: var(--mastery-gold); stroke: var(--mastery-gold); }
-.mastery-star-label { font-size: .875rem; font-weight: 700; overflow-wrap: anywhere; }
-.mastery-star-status { font-size: .75rem; overflow-wrap: anywhere; }
+.mastery-star-choice:focus-visible {
+    outline: 3px solid var(--app-focus-color);
+    outline-offset: 4px;
+}
+.mastery-star-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--mastery-empty);
+    stroke-width: 1.5;
+}
+.mastery-star--earned .mastery-star-icon {
+    fill: var(--mastery-gold);
+    stroke: var(--mastery-gold);
+}
+.mastery-star-label {
+    font-size: .875rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.mastery-star-status {
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
 .mastery-star--unavailable { border-style: dashed; }
-.mastery-stars--compact { display: flex; gap: .15rem; margin: 0; }
-.mastery-stars--compact .mastery-star { border: 0; padding: 0; background: transparent; }
-.mastery-stars--compact .mastery-star-icon { width: 1.4rem; height: 1.4rem; }
+.mastery-stars--compact {
+    display: flex;
+    gap: .15rem;
+    margin: 0;
+}
+.mastery-stars--compact .mastery-star {
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+.mastery-stars--compact .mastery-star-icon {
+    width: 1.4rem;
+    height: 1.4rem;
+}
 .mastery-hero { background-image: linear-gradient(125deg, rgb(62 193 211 / 10%), transparent 70%); }
 
 @media (max-width: 360px) {
@@ -88,6 +159,9 @@
 
 @media (forced-colors: active) {
     .mastery-star-icon { stroke: CanvasText; }
-    .mastery-star--earned .mastery-star-icon { fill: Highlight; stroke: CanvasText; }
+    .mastery-star--earned .mastery-star-icon {
+        fill: Highlight;
+        stroke: CanvasText;
+    }
     .mastery-star--earned { border-color: Highlight; }
 }

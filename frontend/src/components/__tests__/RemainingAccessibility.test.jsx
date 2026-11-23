@@ -15,41 +15,80 @@ import api from '../../services/api';
 import { adminApi } from '../../services/adminApi';
 import { assignmentApi } from '../../services/assignmentApi';
 
-const auth = vi.hoisted(() => ({ user: { userId: 'me', name: 'Teszt', userTag: '42', email: 'test@example.test',
-    preferredDifficulty: 'DYNAMIC', authProvider: 'LOCAL' }, setUser: vi.fn(), logout: vi.fn() }));
-vi.mock('../../services/courseApi', () => ({ courseApi: {
-    list: async () => ({ data: { items: [{ courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true }] } }),
-} }));
+const auth = vi.hoisted(() => ({
+    user: {
+        userId: 'me',
+        name: 'Teszt',
+        userTag: '42',
+        email: 'test@example.test',
+        preferredDifficulty: 'DYNAMIC',
+        authProvider: 'LOCAL',
+    },
+    setUser: vi.fn(),
+    logout: vi.fn(),
+}));
+vi.mock('../../services/courseApi', () => ({
+    courseApi: {
+        list: async () => ({
+            data: { items: [{ courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true }] },
+        }),
+    },
+}));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: {} }) }));
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
 vi.mock('../ThemeToggle', () => ({ default: () => null }));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
-vi.mock('../../services/adminApi', () => ({ adminApi: {
-    getAllAchievements: vi.fn(), previewAchievements: vi.fn(), importAchievements: vi.fn(), toggleAchievementStatus: vi.fn(),
-    getAllClassrooms: vi.fn(), toggleClassroomStatus: vi.fn(), getSystemLogs: vi.fn(),
-} }));
-vi.mock('../../services/assignmentApi', () => ({ assignmentApi: { getAssignmentSessions: vi.fn(), getPublishedSession: vi.fn(), getSubmissionSummary: vi.fn(), gradeSession: vi.fn() } }));
+vi.mock('../../services/adminApi', () => ({
+    adminApi: {
+        getAllAchievements: vi.fn(),
+        previewAchievements: vi.fn(),
+        importAchievements: vi.fn(),
+        toggleAchievementStatus: vi.fn(),
+        getAllClassrooms: vi.fn(),
+        toggleClassroomStatus: vi.fn(),
+        getSystemLogs: vi.fn(),
+    },
+}));
+vi.mock('../../services/assignmentApi', () => ({
+    assignmentApi: {
+        getAssignmentSessions: vi.fn(),
+        getPublishedSession: vi.fn(),
+        getSubmissionSummary: vi.fn(),
+        gradeSession: vi.fn(),
+    },
+}));
 
 beforeEach(() => {
     vi.resetAllMocks();
     sessionStorage.clear();
-    adminApi.getAllAchievements.mockResolvedValue({ data: [{ achievementId: 'ach', name: 'Első lecke', active: true }] });
-    adminApi.getAllClassrooms.mockResolvedValue({ data: [{ classroomId: 'room', name: 'Angol csoport', teacherName: 'Tanár', active: true }] });
+    adminApi.getAllAchievements.mockResolvedValue({
+        data: [{ achievementId: 'ach', name: 'Első lecke', active: true }],
+    });
+    adminApi.getAllClassrooms.mockResolvedValue({
+        data: [{ classroomId: 'room', name: 'Angol csoport', teacherName: 'Tanár', active: true }],
+    });
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
     api.get.mockResolvedValue({ data: [] });
     api.put.mockResolvedValue({ data: { name: 'Új név', userTag: '99' } });
     api.post.mockResolvedValue({ data: {} });
     auth.logout.mockResolvedValue();
 });
-afterEach(() => { cleanup(); sessionStorage.clear(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
 
 describe('remaining admin operations', () => {
     it('finds an achievement by its full UUID while retaining name search', async () => {
-        adminApi.getAllAchievements.mockResolvedValue({ data: [
-            { achievementId: '11eb8d06-2316-4f7e-91ea-93e30c4b3e02', name: 'Első lecke', active: true },
-            { achievementId: '65fb2df2-1738-40ed-bf34-ebfa89b9df1f', name: 'Második lecke', active: true },
-        ] });
+        adminApi.getAllAchievements.mockResolvedValue({
+            data: [
+                { achievementId: '11eb8d06-2316-4f7e-91ea-93e30c4b3e02', name: 'Első lecke', active: true },
+                { achievementId: '65fb2df2-1738-40ed-bf34-ebfa89b9df1f', name: 'Második lecke', active: true },
+            ],
+        });
         render(<AchievementManager />);
         await screen.findByRole('button', { name: 'Felfüggesztés: Első lecke' });
         const search = screen.getByRole('searchbox', { name: 'Keresés név vagy teljes UUID szerint' });
@@ -62,7 +101,12 @@ describe('remaining admin operations', () => {
     it('labels achievement imports and preserves focus during a single status update', async () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
         let finish;
-        adminApi.toggleAchievementStatus.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+        adminApi.toggleAchievementStatus.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    finish = resolve;
+                })
+        );
         render(<AchievementManager />);
         expect(screen.getByLabelText('Kitüntetések JSON-fájlja')).toHaveAttribute('type', 'file');
         const button = await screen.findByRole('button', { name: 'Felfüggesztés: Első lecke' });
@@ -79,10 +123,14 @@ describe('remaining admin operations', () => {
     });
 
     it('keeps an invalid achievement import available for correction and retry', async () => {
-        adminApi.previewAchievements.mockRejectedValue({ response: { data: { message: 'Hiányzik a kitüntetés neve.' } } });
+        adminApi.previewAchievements.mockRejectedValue({
+            response: { data: { message: 'Hiányzik a kitüntetés neve.' } },
+        });
         render(<AchievementManager />);
         await screen.findByRole('button', { name: 'Felfüggesztés: Első lecke' });
-        fireEvent.change(screen.getByLabelText('Kitüntetések JSON-fájlja'), { target: { files: [new File(['[]'], 'ach.json', { type: 'application/json' })] } });
+        fireEvent.change(screen.getByLabelText('Kitüntetések JSON-fájlja'), {
+            target: { files: [new File(['[]'], 'ach.json', { type: 'application/json' })] },
+        });
         const submit = screen.getByRole('button', { name: 'JSON ellenőrzése és előnézet' });
         submit.focus();
         fireEvent.click(submit);
@@ -114,8 +162,12 @@ describe('remaining admin operations', () => {
 
     it('keeps the keyboard-scrollable log region mounted during a background refresh', async () => {
         let finish;
-        adminApi.getSystemLogs.mockResolvedValueOnce({ data: [] })
-            .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        adminApi.getSystemLogs.mockResolvedValueOnce({ data: [] }).mockImplementationOnce(
+            () =>
+                new Promise(resolve => {
+                    finish = resolve;
+                })
+        );
         render(<SystemLogs />);
         const region = await screen.findByRole('region', { name: 'Rendszernapló, görgethető táblázat' });
         region.focus();
@@ -131,18 +183,28 @@ describe('community ranking and challenge navigation', () => {
     it('provides a keyboard-scrollable leaderboard with explicit row and column headers', async () => {
         api.get.mockResolvedValue({ data: [{ userId: 'me', name: 'Teszt', userTag: '42', xp: 1000, rank: 1 }] });
         render(<Leaderboard />);
-        const region = await screen.findByRole('region', { name: 'Globális ranglista, XP szerint, görgethető táblázat' });
+        const region = await screen.findByRole('region', {
+            name: 'Globális ranglista, XP szerint, görgethető táblázat',
+        });
         expect(region).toHaveAttribute('tabindex', '0');
         region.focus();
         expect(region).toHaveFocus();
-        for (const header of within(region).getAllByRole('columnheader')) expect(header).toHaveAttribute('scope', 'col');
+        for (const header of within(region).getAllByRole('columnheader'))
+            expect(header).toHaveAttribute('scope', 'col');
         expect(within(region).getByRole('rowheader', { name: /Teszt/ })).toHaveAttribute('scope', 'row');
         expect(within(region).getByText('11. szint')).toHaveClass('leaderboard-level');
     });
 
     it('gives independent names and radio groups to multiple leaderboard instances', async () => {
-        api.get.mockResolvedValue({ data: [{ userId: 'me', name: 'Teszt', userTag: '42', xp: 80, rank: 1, streak: 3 }] });
-        render(<><Leaderboard /><Leaderboard defaultScope="friends" /></>);
+        api.get.mockResolvedValue({
+            data: [{ userId: 'me', name: 'Teszt', userTag: '42', xp: 80, rank: 1, streak: 3 }],
+        });
+        render(
+            <>
+                <Leaderboard />
+                <Leaderboard defaultScope="friends" />
+            </>
+        );
         const scopes = await screen.findAllByRole('group', { name: 'Ranglista köre' });
         expect(scopes).toHaveLength(2);
         const globalOne = within(scopes[0]).getByRole('radio', { name: 'Globális' });
@@ -156,7 +218,13 @@ describe('community ranking and challenge navigation', () => {
 
     it('ignores a late response for an earlier leaderboard sort', async () => {
         let finishOld;
-        api.get.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+        api.get
+            .mockImplementationOnce(
+                () =>
+                    new Promise(resolve => {
+                        finishOld = resolve;
+                    })
+            )
             .mockResolvedValueOnce({ data: [{ userId: 'new', name: 'Friss ranglista', rank: 1, streak: 8 }] });
         render(<Leaderboard />);
         fireEvent.click(screen.getByRole('radio', { name: 'Streak' }));
@@ -167,12 +235,26 @@ describe('community ranking and challenge navigation', () => {
     });
 
     it('names the challenge opponent and lesson before navigating to the correct duel', async () => {
-        api.get.mockResolvedValue({ data: [{ challengeId: 'duel', lessonId: 'lesson', lessonTitle: 'Ételek',
-            challengerName: 'Másik', opponentName: 'Teszt', isMyTurn: true }] });
-        render(<MemoryRouter><Routes>
-            <Route path="/" element={<ActiveChallenges />} />
-            <Route path="/lesson/lesson" element={<h1>Leckelejátszó</h1>} />
-        </Routes></MemoryRouter>);
+        api.get.mockResolvedValue({
+            data: [
+                {
+                    challengeId: 'duel',
+                    lessonId: 'lesson',
+                    lessonTitle: 'Ételek',
+                    challengerName: 'Másik',
+                    opponentName: 'Teszt',
+                    isMyTurn: true,
+                },
+            ],
+        });
+        render(
+            <MemoryRouter>
+                <Routes>
+                    <Route path="/" element={<ActiveChallenges />} />
+                    <Route path="/lesson/lesson" element={<h1>Leckelejátszó</h1>} />
+                </Routes>
+            </MemoryRouter>
+        );
         fireEvent.click(await screen.findByRole('button', { name: 'Játék! Másik ellen, Ételek' }));
         expect(await screen.findByRole('heading', { name: 'Leckelejátszó' })).toBeInTheDocument();
         expect(api.post).not.toHaveBeenCalled();
@@ -181,9 +263,15 @@ describe('community ranking and challenge navigation', () => {
 
 describe('persistent settings feedback and grading', () => {
     it('labels registration choices without submitting a registration', async () => {
-        render(<MemoryRouter><Register /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Register />
+            </MemoryRouter>
+        );
         await screen.findByRole('option', { name: 'Angol (en)' });
-        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en'));
+        await waitFor(() =>
+            expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en')
+        );
         expect(screen.getByRole('textbox', { name: 'Teljes név' })).toHaveAttribute('autocomplete', 'name');
         expect(screen.getByRole('textbox', { name: 'Email cím' })).toHaveAttribute('autocomplete', 'email');
         expect(screen.getByRole('button', { name: 'Belépés Google fiókkal' })).toBeInTheDocument();
@@ -196,16 +284,25 @@ describe('persistent settings feedback and grading', () => {
         expect(api.post).not.toHaveBeenCalled();
     });
     it('announces registration errors and focuses the confirmation after a successful retry', async () => {
-        api.post.mockRejectedValueOnce({ response: { data: { message: 'Ez az e-mail-cím már foglalt.' } } })
+        api.post
+            .mockRejectedValueOnce({ response: { data: { message: 'Ez az e-mail-cím már foglalt.' } } })
             .mockResolvedValueOnce({});
-        render(<MemoryRouter><Register /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Register />
+            </MemoryRouter>
+        );
         await screen.findByRole('option', { name: 'Angol (en)' });
-        await waitFor(() => expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en'));
+        await waitFor(() =>
+            expect(screen.getByRole('combobox', { name: 'Melyik nyelvet szeretnéd tanulni?' })).toHaveValue('course-en')
+        );
         fireEvent.change(screen.getByRole('textbox', { name: 'Teljes név' }), { target: { value: 'Teszt Elek' } });
         const email = screen.getByRole('textbox', { name: 'Email cím' });
         fireEvent.change(email, { target: { value: 'first@example.test' } });
         for (const label of ['Jelszó', 'Jelszó újra']) {
-            fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value: 'Example-unique-2026!' } });
+            fireEvent.change(screen.getByLabelText(label, { exact: true }), {
+                target: { value: 'Example-unique-2026!' },
+            });
         }
         fireEvent.click(screen.getByRole('checkbox'));
         fireEvent.click(screen.getByRole('button', { name: 'Regisztráció', exact: true }));
@@ -219,7 +316,11 @@ describe('persistent settings feedback and grading', () => {
         expect(api.post).toHaveBeenCalledTimes(2);
     });
     it('names login credentials and OAuth actions without repeating decorative logos', () => {
-        render(<MemoryRouter><Login /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Login />
+            </MemoryRouter>
+        );
         expect(screen.getByRole('textbox', { name: 'Email cím' })).toHaveAttribute('autocomplete', 'username');
         expect(screen.getByLabelText('Jelszó', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
         expect(screen.getByRole('button', { name: 'Belépés Google fiókkal' })).toBeInTheDocument();
@@ -227,34 +328,58 @@ describe('persistent settings feedback and grading', () => {
         expect(api.post).not.toHaveBeenCalled();
     });
     it('announces a failed OAuth callback on login instead of silently discarding its error', async () => {
-        render(<MemoryRouter initialEntries={['/oauth2/redirect']}><Routes>
-            <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
-            <Route path="/login" element={<Login />} />
-        </Routes></MemoryRouter>);
+        render(
+            <MemoryRouter initialEntries={['/oauth2/redirect']}>
+                <Routes>
+                    <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
+                    <Route path="/login" element={<Login />} />
+                </Routes>
+            </MemoryRouter>
+        );
         expect(await screen.findByRole('heading', { name: 'Bejelentkezés' })).toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveTextContent('Hiányzó belépési jóváhagyás. Indíts új közösségi belépést.');
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Hiányzó belépési jóváhagyás. Indíts új közösségi belépést.'
+        );
         expect(api.get).not.toHaveBeenCalled();
         expect(api.post).not.toHaveBeenCalled();
     });
     it('keeps learning settings feedback and focus after the former three-second deadline', async () => {
         sessionStorage.setItem('settingsActiveTab', 'learning');
-        render(<MemoryRouter><Settings /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Settings />
+            </MemoryRouter>
+        );
         fireEvent.change(screen.getByRole('combobox', { name: 'Célzott Nehézség' }), { target: { value: 'EASY' } });
         const save = screen.getByRole('button', { name: 'Beállítások Mentése' });
         save.focus();
         fireEvent.click(save);
-        await waitFor(() => expect(screen.getByRole('status', { name: 'Tanulási beállítások: állapot' })).toHaveTextContent('Tanulási beállítások elmentve!'));
+        await waitFor(() =>
+            expect(screen.getByRole('status', { name: 'Tanulási beállítások: állapot' })).toHaveTextContent(
+                'Tanulási beállítások elmentve!'
+            )
+        );
         vi.useFakeTimers();
         act(() => vi.advanceTimersByTime(30_000));
-        expect(screen.getByRole('status', { name: 'Tanulási beállítások: állapot' })).toHaveTextContent('Tanulási beállítások elmentve!');
+        expect(screen.getByRole('status', { name: 'Tanulási beállítások: állapot' })).toHaveTextContent(
+            'Tanulási beállítások elmentve!'
+        );
         expect(save).toHaveFocus();
     });
 
     it('labels password fields, announces mismatch and preserves entered values without sending', () => {
         sessionStorage.setItem('settingsActiveTab', 'security');
-        render(<MemoryRouter><Settings /></MemoryRouter>);
-        expect(screen.getByLabelText('Jelenlegi jelszó', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
-        for (const name of ['Új jelszó', 'Új jelszó megerősítése']) expect(screen.getByLabelText(name, { exact: true })).toHaveAttribute('autocomplete', 'new-password');
+        render(
+            <MemoryRouter>
+                <Settings />
+            </MemoryRouter>
+        );
+        expect(screen.getByLabelText('Jelenlegi jelszó', { exact: true })).toHaveAttribute(
+            'autocomplete',
+            'current-password'
+        );
+        for (const name of ['Új jelszó', 'Új jelszó megerősítése'])
+            expect(screen.getByLabelText(name, { exact: true })).toHaveAttribute('autocomplete', 'new-password');
         fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'new-one' } });
         fireEvent.change(screen.getByLabelText('Új jelszó megerősítése'), { target: { value: 'new-two' } });
         fireEvent.submit(screen.getByRole('button', { name: 'Jelszó frissítése' }).closest('form'));
@@ -262,37 +387,57 @@ describe('persistent settings feedback and grading', () => {
         expect(api.put).not.toHaveBeenCalled();
     });
 
-    it.each(['Az ellenőrző kód lejárt!', 'Túl sok hibás próbálkozás történt. Kérj új ellenőrző kódot.'])('retains the requested email and credentials when a code is replaced after %s', async message => {
-        sessionStorage.setItem('settingsActiveTab', 'security');
-        api.post.mockImplementation(url => url.endsWith('/verify')
-            ? Promise.reject({ response: { data: { message } } })
-            : Promise.resolve({ data: {} }));
-        render(<MemoryRouter><Settings /></MemoryRouter>);
-        fireEvent.change(screen.getByLabelText('Új e-mail cím'), { target: { value: 'new@example.test' } });
-        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)'), { target: { value: 'test-only-password' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
-        fireEvent.change(await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' }), { target: { value: '123456' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Kód megerősítése' }));
-        expect(await screen.findByRole('alert', { name: 'E-mail cím: hiba' })).toHaveTextContent(message);
-        fireEvent.click(screen.getByRole('button', { name: 'Mégse', exact: true }));
-        expect(screen.getByLabelText('Új e-mail cím')).toHaveValue('new@example.test');
-        expect(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)')).toHaveValue('test-only-password');
-        fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
-        const freshCode = await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' });
-        expect(freshCode).toHaveValue('');
-        await waitFor(() => expect(freshCode).toHaveFocus());
-        expect(api.post.mock.calls.filter(([url]) => url.endsWith('/request'))).toHaveLength(2);
-        expect(auth.logout).not.toHaveBeenCalled();
-    });
+    it.each(['Az ellenőrző kód lejárt!', 'Túl sok hibás próbálkozás történt. Kérj új ellenőrző kódot.'])(
+        'retains the requested email and credentials when a code is replaced after %s',
+        async message => {
+            sessionStorage.setItem('settingsActiveTab', 'security');
+            api.post.mockImplementation(url =>
+                url.endsWith('/verify')
+                    ? Promise.reject({ response: { data: { message } } })
+                    : Promise.resolve({ data: {} })
+            );
+            render(
+                <MemoryRouter>
+                    <Settings />
+                </MemoryRouter>
+            );
+            fireEvent.change(screen.getByLabelText('Új e-mail cím'), { target: { value: 'new@example.test' } });
+            fireEvent.change(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)'), {
+                target: { value: 'test-only-password' },
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
+            fireEvent.change(await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' }), {
+                target: { value: '123456' },
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Kód megerősítése' }));
+            expect(await screen.findByRole('alert', { name: 'E-mail cím: hiba' })).toHaveTextContent(message);
+            fireEvent.click(screen.getByRole('button', { name: 'Mégse', exact: true }));
+            expect(screen.getByLabelText('Új e-mail cím')).toHaveValue('new@example.test');
+            expect(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)')).toHaveValue('test-only-password');
+            fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
+            const freshCode = await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' });
+            expect(freshCode).toHaveValue('');
+            await waitFor(() => expect(freshCode).toHaveFocus());
+            expect(api.post.mock.calls.filter(([url]) => url.endsWith('/request'))).toHaveLength(2);
+            expect(auth.logout).not.toHaveBeenCalled();
+        }
+    );
 
     it('requires one password and an unchecked deliberate confirmation before account deletion', async () => {
         sessionStorage.setItem('settingsActiveTab', 'privacy');
-        render(<MemoryRouter><Settings /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Settings />
+            </MemoryRouter>
+        );
         const opener = screen.getByRole('button', { name: /Fiók.*törlése/i });
-        opener.focus(); fireEvent.click(opener);
+        opener.focus();
+        fireEvent.click(opener);
         const dialog = await screen.findByRole('dialog');
         const first = within(dialog).getByLabelText('Jelszó', { exact: true });
-        const confirm = within(dialog).getByRole('checkbox', { name: 'Megértettem a fióktörlés következményeit, és kérem a fiókom törlését.' });
+        const confirm = within(dialog).getByRole('checkbox', {
+            name: 'Megértettem a fióktörlés következményeit, és kérem a fiókom törlését.',
+        });
         const finalDelete = within(dialog).getByRole('button', { name: 'Igen, törlöm a fiókom!' });
         expect(finalDelete).toBeDisabled();
         expect(confirm).not.toBeChecked();
@@ -300,7 +445,9 @@ describe('persistent settings feedback and grading', () => {
         expect(first).toHaveAttribute('autocomplete', 'current-password');
         fireEvent.change(first, { target: { value: 'test-only-password' } });
         expect(finalDelete).toBeDisabled();
-        expect(within(dialog).queryByRole('button', { name: 'Megerősítő mező kitöltése az első jelszóval' })).not.toBeInTheDocument();
+        expect(
+            within(dialog).queryByRole('button', { name: 'Megerősítő mező kitöltése az első jelszóval' })
+        ).not.toBeInTheDocument();
         fireEvent.click(confirm);
         expect(finalDelete).toBeEnabled();
         expect(first).toHaveAttribute('type', 'password');
@@ -321,11 +468,17 @@ describe('persistent settings feedback and grading', () => {
 
     it('keeps the password and confirmation on rejection and sends both only on explicit final submission', async () => {
         sessionStorage.setItem('settingsActiveTab', 'privacy');
-        api.delete.mockRejectedValueOnce({ response: { data: { message: 'A megadott jelszó hibás!' } } })
+        api.delete
+            .mockRejectedValueOnce({ response: { data: { message: 'A megadott jelszó hibás!' } } })
             .mockResolvedValueOnce({});
-        render(<MemoryRouter><Settings /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <Settings />
+            </MemoryRouter>
+        );
         const opener = screen.getByRole('button', { name: /Fiók.*törlése/i });
-        opener.focus(); fireEvent.click(opener);
+        opener.focus();
+        fireEvent.click(opener);
         const dialog = await screen.findByRole('dialog');
         const password = within(dialog).getByLabelText('Jelszó', { exact: true });
         const confirmed = within(dialog).getByRole('checkbox');
@@ -353,44 +506,78 @@ describe('persistent settings feedback and grading', () => {
     it('signs out only after the password is saved and keeps an untimed accessible confirmation', async () => {
         sessionStorage.setItem('settingsActiveTab', 'security');
         let complete;
-        api.put.mockImplementationOnce(() => new Promise(resolve => { complete = resolve; }));
-        render(<MemoryRouter initialEntries={['/settings']}><Routes>
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/login" element={<Login />} />
-        </Routes></MemoryRouter>);
+        api.put.mockImplementationOnce(
+            () =>
+                new Promise(resolve => {
+                    complete = resolve;
+                })
+        );
+        render(
+            <MemoryRouter initialEntries={['/settings']}>
+                <Routes>
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/login" element={<Login />} />
+                </Routes>
+            </MemoryRouter>
+        );
         expect(screen.getByText(/minden eszközön kijelentkeztetünk, ezen az eszközön/)).toBeVisible();
-        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), { target: { value: 'old-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
+        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), {
+            target: { value: 'old-password' },
+        });
+        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), {
+            target: { value: 'Updated-unique-2026!' },
+        });
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), {
+            target: { value: 'Updated-unique-2026!' },
+        });
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó frissítése' }));
         expect(auth.logout).not.toHaveBeenCalled();
         await act(async () => complete({ data: 'saved' }));
         await screen.findByRole('heading', { name: 'Bejelentkezés' });
         expect(auth.logout).toHaveBeenCalledExactlyOnceWith();
-        vi.useFakeTimers();act(() => vi.advanceTimersByTime(30_000));
+        vi.useFakeTimers();
+        act(() => vi.advanceTimersByTime(30_000));
         expect(screen.getByRole('status')).toHaveTextContent('Minden eszközön kijelentkeztettünk.');
     });
 
     it('keeps the password form and session on a failed password change', async () => {
         sessionStorage.setItem('settingsActiveTab', 'security');
         api.put.mockRejectedValueOnce({ response: { data: { message: 'A jelenlegi jelszó hibás.' } } });
-        render(<MemoryRouter><Settings /></MemoryRouter>);
-        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), { target: { value: 'wrong-password' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
-        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), { target: { value: 'Updated-unique-2026!' } });
+        render(
+            <MemoryRouter>
+                <Settings />
+            </MemoryRouter>
+        );
+        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), {
+            target: { value: 'wrong-password' },
+        });
+        fireEvent.change(screen.getByLabelText('Új jelszó', { exact: true }), {
+            target: { value: 'Updated-unique-2026!' },
+        });
+        fireEvent.change(screen.getByLabelText('Új jelszó megerősítése', { exact: true }), {
+            target: { value: 'Updated-unique-2026!' },
+        });
         fireEvent.click(screen.getByRole('button', { name: 'Jelszó frissítése' }));
-        expect(await screen.findByRole('alert', { name: 'Jelszó: hiba' })).toHaveTextContent('A jelenlegi jelszó hibás.');
+        expect(await screen.findByRole('alert', { name: 'Jelszó: hiba' })).toHaveTextContent(
+            'A jelenlegi jelszó hibás.'
+        );
         expect(auth.logout).not.toHaveBeenCalled();
     });
 
     it('preserves the email-change confirmation on the login screen without a timed redirect', async () => {
         sessionStorage.setItem('settingsActiveTab', 'security');
-        render(<MemoryRouter initialEntries={['/settings']}><Routes>
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/login" element={<Login />} />
-        </Routes></MemoryRouter>);
+        render(
+            <MemoryRouter initialEntries={['/settings']}>
+                <Routes>
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/login" element={<Login />} />
+                </Routes>
+            </MemoryRouter>
+        );
         fireEvent.change(screen.getByLabelText('Új e-mail cím'), { target: { value: 'new@example.test' } });
-        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)'), { target: { value: 'old-password' } });
+        fireEvent.change(screen.getByLabelText('Jelenlegi jelszó (megerősítéshez)'), {
+            target: { value: 'old-password' },
+        });
         fireEvent.click(screen.getByRole('button', { name: 'Ellenőrző kód küldése' }));
         const code = await screen.findByRole('textbox', { name: '6-jegyű ellenőrző kód (OTP)' });
         expect(code).toHaveAttribute('autocomplete', 'one-time-code');
@@ -401,25 +588,40 @@ describe('persistent settings feedback and grading', () => {
         expect(auth.logout).toHaveBeenCalledTimes(1);
         vi.useFakeTimers();
         act(() => vi.advanceTimersByTime(30_000));
-        expect(screen.getByRole('status')).toHaveTextContent('E-mail cím sikeresen frissítve! Jelentkezz be az új e-mail címeddel.');
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'E-mail cím sikeresen frissítve! Jelentkezz be az új e-mail címeddel.'
+        );
     });
 
     it('requires a second factor in the password and email request forms when enabled', async () => {
         const previousUser = auth.user;
         auth.user = { ...previousUser, verified: true };
         sessionStorage.setItem('settingsActiveTab', 'security');
-        api.get.mockImplementation(async url => ({ data: url === '/users/me/totp'
-            ? { enabled: true, available: true, devices: [], remainingRecoveryCodes: 10 }
-            : [] }));
+        api.get.mockImplementation(async url => ({
+            data:
+                url === '/users/me/totp'
+                    ? { enabled: true, available: true, devices: [], remainingRecoveryCodes: 10 }
+                    : [],
+        }));
         api.put.mockRejectedValueOnce({ response: { data: { message: 'Hibás jelszó.' } } });
         try {
-            const view = render(<MemoryRouter><Settings /></MemoryRouter>);
+            const view = render(
+                <MemoryRouter>
+                    <Settings />
+                </MemoryRouter>
+            );
             await screen.findAllByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
             expect(screen.getAllByRole('heading', { name: 'Kétfaktoros hitelesítés' })).toHaveLength(1);
             auth.user = { ...auth.user, userId: 'other-verified-account' };
-            view.rerender(<MemoryRouter><Settings /></MemoryRouter>);
+            view.rerender(
+                <MemoryRouter>
+                    <Settings />
+                </MemoryRouter>
+            );
             expect(screen.getAllByRole('heading', { name: 'Kétfaktoros hitelesítés' })).toHaveLength(1);
-            const [emailFactor, passwordFactor] = await screen.findAllByLabelText('Hitelesítő alkalmazás kódja vagy mentőkód');
+            const [emailFactor, passwordFactor] = await screen.findAllByLabelText(
+                'Hitelesítő alkalmazás kódja vagy mentőkód'
+            );
             const change = (input, value) => fireEvent.change(input, { target: { value } });
             change(screen.getByLabelText('Jelenlegi jelszó', { exact: true }), 'old-password');
             change(screen.getByLabelText('Új jelszó', { exact: true }), 'Updated-unique-2026!');
@@ -429,7 +631,10 @@ describe('persistent settings feedback and grading', () => {
             expect(api.put).not.toHaveBeenCalled();
             change(passwordFactor, '123456');
             fireEvent.submit(passwordSubmit);
-            expect(api.put).toHaveBeenCalledWith('/users/me/password', expect.objectContaining({ secondFactorCode: '123456' }));
+            expect(api.put).toHaveBeenCalledWith(
+                '/users/me/password',
+                expect.objectContaining({ secondFactorCode: '123456' })
+            );
             await screen.findByText('Hibás jelszó.');
 
             change(screen.getByLabelText('Új e-mail cím'), 'new@example.test');
@@ -439,7 +644,10 @@ describe('persistent settings feedback and grading', () => {
             expect(api.post).not.toHaveBeenCalled();
             change(emailFactor, '654321');
             fireEvent.submit(emailSubmit);
-            expect(api.post).toHaveBeenCalledWith('/users/me/email-change/request', expect.objectContaining({ secondFactorCode: '654321' }));
+            expect(api.post).toHaveBeenCalledWith(
+                '/users/me/email-change/request',
+                expect.objectContaining({ secondFactorCode: '654321' })
+            );
             const addressCode = await screen.findByLabelText('6-jegyű ellenőrző kód (OTP)');
             expect(emailFactor).not.toBeInTheDocument();
             change(addressCode, '432109');
@@ -451,20 +659,46 @@ describe('persistent settings feedback and grading', () => {
     });
 
     it('retains a failed grade for retry and restores the same row after publication', async () => {
-        assignmentApi.getAssignmentSessions.mockResolvedValue({ data: [{ sessionId: 'session', studentName: 'Diák', teacherScore: null,
-            finalScore: 80, answers: [], finishedAt: '2026-10-18T12:00:00Z' }] });
+        assignmentApi.getAssignmentSessions.mockResolvedValue({
+            data: [
+                {
+                    sessionId: 'session',
+                    studentName: 'Diák',
+                    teacherScore: null,
+                    finalScore: 80,
+                    answers: [],
+                    finishedAt: '2026-10-18T12:00:00Z',
+                },
+            ],
+        });
         let rejectSave;
-        assignmentApi.gradeSession.mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject; })).mockResolvedValueOnce({});
+        assignmentApi.gradeSession
+            .mockImplementationOnce(
+                () =>
+                    new Promise((_, reject) => {
+                        rejectSave = reject;
+                    })
+            )
+            .mockResolvedValueOnce({});
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        render(<MemoryRouter initialEntries={['/assignment/task/submissions']}><Routes>
-            <Route path="/assignment/:id/submissions" element={<AssignmentSubmissions />} />
-        </Routes></MemoryRouter>);
+        render(
+            <MemoryRouter initialEntries={['/assignment/task/submissions']}>
+                <Routes>
+                    <Route path="/assignment/:id/submissions" element={<AssignmentSubmissions />} />
+                </Routes>
+            </MemoryRouter>
+        );
         const origin = await screen.findByRole('button', { name: /^Értékelés: Diák/ });
-        origin.focus(); fireEvent.click(origin);
+        origin.focus();
+        fireEvent.click(origin);
         const dialog = await screen.findByRole('dialog');
-        fireEvent.change(within(dialog).getByLabelText('Tanári Megjegyzés (Opcionális)'), { target: { value: 'Szép munka.' } });
+        fireEvent.change(within(dialog).getByLabelText('Tanári Megjegyzés (Opcionális)'), {
+            target: { value: 'Szép munka.' },
+        });
         const publish = within(dialog).getByRole('button', { name: 'Értékelés mentése' });
-        publish.focus(); fireEvent.click(publish); fireEvent.click(publish);
+        publish.focus();
+        fireEvent.click(publish);
+        fireEvent.click(publish);
         expect(assignmentApi.gradeSession).toHaveBeenCalledTimes(1);
         expect(publish).toHaveFocus();
         await act(async () => rejectSave(new Error('offline')));

@@ -8,7 +8,10 @@ beforeEach(() => {
     dialog.tabIndex = -1;
     document.body.append(dialog);
 });
-afterEach(() => { dialog.remove(); vi.restoreAllMocks(); });
+afterEach(() => {
+    dialog.remove();
+    vi.restoreAllMocks();
+});
 function tab(shiftKey = false) {
     const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
     wrapModalFocus(event, dialog);
@@ -25,7 +28,8 @@ it('keeps an empty or single-control dialog reachable', () => {
     expect(document.activeElement).toBe(dialog.firstChild);
 });
 it('uses the checked radio as the group tab stop and skips hidden controls', () => {
-    dialog.innerHTML = '<input type="radio" name="choice"><input type="radio" name="choice" checked><button>Last</button><button style="visibility:hidden">Hidden</button>';
+    dialog.innerHTML =
+        '<input type="radio" name="choice"><input type="radio" name="choice" checked><button>Last</button><button style="visibility:hidden">Hidden</button>';
     dialog.querySelector('button').focus();
     tab();
     expect(document.activeElement).toBe(dialog.querySelector('input:checked'));

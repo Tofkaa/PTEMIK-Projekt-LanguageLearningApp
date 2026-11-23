@@ -18,13 +18,13 @@ import { useAuth } from '../context/AuthContext';
  * @param {string} [props.defaultScope='global'] - The default scope of the leaderboard ('global' or 'friends').
  * @returns {JSX.Element} The rendered Leaderboard component.
  */
-const Leaderboard = ({defaultScope = 'global'}) => {
+const Leaderboard = ({ defaultScope = 'global' }) => {
     const { user } = useAuth();
     const controlId = useId();
-    
+
     const [scope, setScope] = useState(defaultScope);
     const [sortBy, setSortBy] = useState('xp');
-    
+
     const [players, setPlayers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -32,22 +32,24 @@ const Leaderboard = ({defaultScope = 'global'}) => {
     useEffect(() => {
         let active = true;
         const fetchLeaderboard = async () => {
-        setLoading(true);
-        setError('');
-        try {
-            const response = await api.get(`/leaderboard/${scope}`, {
-                params: { sortBy: sortBy, _t: Date.now() }
-            });
-            if (active) setPlayers(response.data || []);
-        } catch (err) {
-            console.error('Request failed', safeError(err));
-            if (active) setError('Nem sikerült betölteni a ranglistát.');
-        } finally {
-            if (active) setLoading(false);
-        }
+            setLoading(true);
+            setError('');
+            try {
+                const response = await api.get(`/leaderboard/${scope}`, {
+                    params: { sortBy: sortBy, _t: Date.now() },
+                });
+                if (active) setPlayers(response.data || []);
+            } catch (err) {
+                console.error('Request failed', safeError(err));
+                if (active) setError('Nem sikerült betölteni a ranglistát.');
+            } finally {
+                if (active) setLoading(false);
+            }
         };
         fetchLeaderboard();
-        return () => { active = false; };
+        return () => {
+            active = false;
+        };
     }, [scope, sortBy]);
 
     /**
@@ -56,7 +58,7 @@ const Leaderboard = ({defaultScope = 'global'}) => {
      * * @param {number} xp - The user's total XP.
      * @returns {number} The calculated level.
      */
-    const calculateLevel = (xp) => {
+    const calculateLevel = xp => {
         return Math.floor((xp || 0) / 100) + 1;
     };
 
@@ -66,46 +68,88 @@ const Leaderboard = ({defaultScope = 'global'}) => {
      * * @param {number} rank - The user's position on the leaderboard.
      * @returns {JSX.Element} The rendered rank indicator.
      */
-    const getRankIcon = (rank) => {
-    if (rank >= 1 && rank <= 3) return <><span className="visually-hidden">{rank}. hely</span><span aria-hidden="true"><UiIcon name="medal" className="me-1" />{rank}.</span></>;
+    const getRankIcon = rank => {
+        if (rank >= 1 && rank <= 3)
+            return (
+                <>
+                    <span className="visually-hidden">{rank}. hely</span>
+                    <span aria-hidden="true">
+                        <UiIcon name="medal" className="me-1" />
+                        {rank}.
+                    </span>
+                </>
+            );
         return <span className="text-secondary fw-bold px-2">{rank}.</span>;
     };
 
     return (
         <Card className="bg-dark border-secondary shadow-lg mt-4 mb-5">
             <Card.Header className="leaderboard-heading border-bottom border-secondary d-flex flex-column flex-md-row justify-content-between align-items-center p-3 gap-3">
-                <h2 className="h4 text-light mb-0 fw-bold"><UiIcon name="trophy" className="me-1" />Ranglista</h2>
-                
-                <div className="d-flex gap-2 flex-wrap justify-content-center">
-                    <fieldset className="border-0 p-0 m-0"><legend className="visually-hidden">Ranglista köre</legend><ButtonGroup size="sm">
-                        <ToggleButton
-                            id={`${controlId}-global`} type="radio" variant="outline-info" name={`${controlId}-scope`}
-                            value="global" checked={scope === 'global'} onChange={(e) => setScope(e.currentTarget.value)}
-                        >
-                            <UiIcon name="globe" className="me-1" />Globális
-                        </ToggleButton>
-                        <ToggleButton
-                            id={`${controlId}-friends`} type="radio" variant="outline-info" name={`${controlId}-scope`}
-                            value="friends" checked={scope === 'friends'} onChange={(e) => setScope(e.currentTarget.value)}
-                        >
-                            <UiIcon name="people" className="me-1" />Barátok
-                        </ToggleButton>
-                    </ButtonGroup></fieldset>
+                <h2 className="h4 text-light mb-0 fw-bold">
+                    <UiIcon name="trophy" className="me-1" />
+                    Ranglista
+                </h2>
 
-                    <fieldset className="border-0 p-0 m-0"><legend className="visually-hidden">Ranglista rendezése</legend><ButtonGroup size="sm">
-                        <ToggleButton
-                            id={`${controlId}-xp`} type="radio" variant="outline-warning" name={`${controlId}-sort`}
-                            value="xp" checked={sortBy === 'xp'} onChange={(e) => setSortBy(e.currentTarget.value)}
-                        >
-                            <UiIcon name="star" className="me-1" />XP
-                        </ToggleButton>
-                        <ToggleButton
-                            id={`${controlId}-streak`} type="radio" variant="outline-warning" name={`${controlId}-sort`}
-                            value="streak" checked={sortBy === 'streak'} onChange={(e) => setSortBy(e.currentTarget.value)}
-                        >
-                            <UiIcon name="flame" className="me-1" />Streak
-                        </ToggleButton>
-                    </ButtonGroup></fieldset>
+                <div className="d-flex gap-2 flex-wrap justify-content-center">
+                    <fieldset className="border-0 p-0 m-0">
+                        <legend className="visually-hidden">Ranglista köre</legend>
+                        <ButtonGroup size="sm">
+                            <ToggleButton
+                                id={`${controlId}-global`}
+                                type="radio"
+                                variant="outline-info"
+                                name={`${controlId}-scope`}
+                                value="global"
+                                checked={scope === 'global'}
+                                onChange={e => setScope(e.currentTarget.value)}
+                            >
+                                <UiIcon name="globe" className="me-1" />
+                                Globális
+                            </ToggleButton>
+                            <ToggleButton
+                                id={`${controlId}-friends`}
+                                type="radio"
+                                variant="outline-info"
+                                name={`${controlId}-scope`}
+                                value="friends"
+                                checked={scope === 'friends'}
+                                onChange={e => setScope(e.currentTarget.value)}
+                            >
+                                <UiIcon name="people" className="me-1" />
+                                Barátok
+                            </ToggleButton>
+                        </ButtonGroup>
+                    </fieldset>
+
+                    <fieldset className="border-0 p-0 m-0">
+                        <legend className="visually-hidden">Ranglista rendezése</legend>
+                        <ButtonGroup size="sm">
+                            <ToggleButton
+                                id={`${controlId}-xp`}
+                                type="radio"
+                                variant="outline-warning"
+                                name={`${controlId}-sort`}
+                                value="xp"
+                                checked={sortBy === 'xp'}
+                                onChange={e => setSortBy(e.currentTarget.value)}
+                            >
+                                <UiIcon name="star" className="me-1" />
+                                XP
+                            </ToggleButton>
+                            <ToggleButton
+                                id={`${controlId}-streak`}
+                                type="radio"
+                                variant="outline-warning"
+                                name={`${controlId}-sort`}
+                                value="streak"
+                                checked={sortBy === 'streak'}
+                                onChange={e => setSortBy(e.currentTarget.value)}
+                            >
+                                <UiIcon name="flame" className="me-1" />
+                                Streak
+                            </ToggleButton>
+                        </ButtonGroup>
+                    </fieldset>
                 </div>
             </Card.Header>
 
@@ -115,42 +159,76 @@ const Leaderboard = ({defaultScope = 'global'}) => {
                         <Spinner animation="border" variant="info" aria-hidden="true" /> Ranglista betöltése…
                     </div>
                 )}
-                
-                {error && <Alert variant="danger" className="m-3">{error}</Alert>}
+
+                {error && (
+                    <Alert variant="danger" className="m-3">
+                        {error}
+                    </Alert>
+                )}
 
                 {!loading && !error && players.length === 0 && (
-                    <div className="text-center p-5 text-light opacity-75">
-                        Nincs megjeleníthető adat a ranglistán.
-                    </div>
+                    <div className="text-center p-5 text-light opacity-75">Nincs megjeleníthető adat a ranglistán.</div>
                 )}
 
                 {!loading && !error && players.length > 0 && (
-                    <div className="leaderboard-scroll table-responsive" role="region" tabIndex={0}
-                        aria-label={`${scope === 'global' ? 'Globális' : 'Barátok'} ranglista, ${sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint, görgethető táblázat`}>
-                        <Table size="sm" hover variant="dark" className="leaderboard-table mb-0 text-center align-middle">
-                            <caption className="visually-hidden">{scope === 'global' ? 'Globális' : 'Barátok'} ranglista, {sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint</caption>
+                    <div
+                        className="leaderboard-scroll table-responsive"
+                        role="region"
+                        tabIndex={0}
+                        aria-label={`${scope === 'global' ? 'Globális' : 'Barátok'} ranglista, ${sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint, görgethető táblázat`}
+                    >
+                        <Table
+                            size="sm"
+                            hover
+                            variant="dark"
+                            className="leaderboard-table mb-0 text-center align-middle"
+                        >
+                            <caption className="visually-hidden">
+                                {scope === 'global' ? 'Globális' : 'Barátok'}{' ranglista, '}
+                                {sortBy === 'xp' ? 'XP' : 'napi sorozat'} szerint
+                            </caption>
                             <thead className="text-uppercase text-secondary" style={{ fontSize: '0.85rem' }}>
                                 <tr>
-                                    <th scope="col" className="py-2 border-secondary">Hely.</th>
-                                    <th scope="col" className="text-start py-2 border-secondary">Játékos</th>
-                                    <th scope="col" className="py-2 border-secondary">Szint</th>
-                                    <th scope="col" className="py-2 border-secondary">{sortBy === 'xp' ? 'Összes XP' : 'Napi Sorozat'}</th>
+                                    <th scope="col" className="py-2 border-secondary">
+                                        Hely.
+                                    </th>
+                                    <th scope="col" className="text-start py-2 border-secondary">
+                                        Játékos
+                                    </th>
+                                    <th scope="col" className="py-2 border-secondary">
+                                        Szint
+                                    </th>
+                                    <th scope="col" className="py-2 border-secondary">
+                                        {sortBy === 'xp' ? 'Összes XP' : 'Napi Sorozat'}
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {players.map((player) => {
+                                {players.map(player => {
                                     const isMe = user?.userId === player.userId;
-                                    
+
                                     return (
                                         <tr key={player.userId} className={isMe ? 'table-active' : ''}>
                                             <td className="fw-bold">{getRankIcon(player.rank)}</td>
                                             <th scope="row" className="text-start fw-normal">
-                                                <ProfileLink userId={player.userId} name={player.name} tag={player.userTag}
-                                                    picture={player.profilePictureUrl} />
-                                                {isMe && <Badge bg="info" className="ms-2">Te</Badge>}
+                                                <ProfileLink
+                                                    userId={player.userId}
+                                                    name={player.name}
+                                                    tag={player.userTag}
+                                                    picture={player.profilePictureUrl}
+                                                />
+                                                {isMe && (
+                                                    <Badge bg="info" className="ms-2">
+                                                        Te
+                                                    </Badge>
+                                                )}
                                             </th>
                                             <td>
-                                                <Badge bg="secondary" pill className="leaderboard-level px-2 py-1 border border-secondary">
+                                                <Badge
+                                                    bg="secondary"
+                                                    pill
+                                                    className="leaderboard-level px-2 py-1 border border-secondary"
+                                                >
                                                     {calculateLevel(player.xp)}. szint
                                                 </Badge>
                                             </td>

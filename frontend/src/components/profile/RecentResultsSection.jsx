@@ -15,8 +15,8 @@ const RecentResultsSection = () => {
                 const response = await api.get('/results/recent');
                 setResults(response.data);
             } catch (err) {
-                console.error("Hiba az eredmények lekérésekor:", safeError(err));
-                setError("Nem sikerült betölteni a statisztikákat.");
+                console.error('Hiba az eredmények lekérésekor:', safeError(err));
+                setError('Nem sikerült betölteni a statisztikákat.');
             } finally {
                 setIsLoading(false);
             }
@@ -26,16 +26,41 @@ const RecentResultsSection = () => {
     }, []);
 
     // Helper to get difficulty
-    const getDifficultyBadge = (difficulty) => {
+    const getDifficultyBadge = difficulty => {
         switch (difficulty) {
-            case 'HARD': return <Badge bg="danger" className="ms-2">HARD</Badge>;
-            case 'MEDIUM': return <Badge bg="warning" text="dark" className="ms-2">MEDIUM</Badge>;
-            case 'EASY': return <Badge bg="success" className="ms-2">EASY</Badge>;
-            default: return <Badge bg="info" className="ms-2">{difficulty}</Badge>;
+            case 'HARD':
+                return (
+                    <Badge bg="danger" className="ms-2">
+                        HARD
+                    </Badge>
+                );
+            case 'MEDIUM':
+                return (
+                    <Badge bg="warning" text="dark" className="ms-2">
+                        MEDIUM
+                    </Badge>
+                );
+            case 'EASY':
+                return (
+                    <Badge bg="success" className="ms-2">
+                        EASY
+                    </Badge>
+                );
+            default:
+                return (
+                    <Badge bg="info" className="ms-2">
+                        {difficulty}
+                    </Badge>
+                );
         }
     };
 
-    if (isLoading) return <div className="text-center p-3"><Spinner animation="border" variant="info" size="sm" /></div>;
+    if (isLoading)
+        return (
+            <div className="text-center p-3">
+                <Spinner animation="border" variant="info" size="sm" />
+            </div>
+        );
     if (error) return <div className="text-danger small p-3 text-center">{error}</div>;
 
     if (results.length === 0) {
@@ -48,18 +73,19 @@ const RecentResultsSection = () => {
         );
     }
 
-  return (
+    return (
         <div className="d-flex flex-column gap-3 mt-2">
             {results.map((result, idx) => (
-                <div key={idx} className="d-flex flex-wrap gap-2 justify-content-between align-items-center p-3 rounded-3 border border-secondary bg-black bg-opacity-25">
+                <div
+                    key={idx}
+                    className="d-flex flex-wrap gap-2 justify-content-between align-items-center p-3 rounded-3 border border-secondary bg-black bg-opacity-25"
+                >
                     <div>
                         <h3 className="h6 fw-bold text-light mb-1">
-                            {result.lessonTitle} 
+                            {result.lessonTitle}
                             {getDifficultyBadge(result.difficulty)}
                         </h3>
-                        <small className="text-body-secondary">
-                            {formatToLocalDisplay(result.submittedAt)}
-                        </small>
+                        <small className="text-body-secondary">{formatToLocalDisplay(result.submittedAt)}</small>
                     </div>
 
                     {/* Right side: points */}

@@ -3,7 +3,7 @@ import AchievementIcon from '../AchievementIcon';
 import { safeError } from '../../utils/safeError';
 import { useState, useEffect, useRef } from 'react';
 import { Row, Col, Spinner } from 'react-bootstrap';
-import api from '../../services/api'; 
+import api from '../../services/api';
 import { formatToLocalDisplay } from '../../utils/dateUtils';
 
 /**
@@ -20,7 +20,12 @@ const AchievementsSection = () => {
     const section = useRef(null);
     const inFlight = useRef(new Set());
     const alive = useRef(false);
-    useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+    useEffect(() => {
+        alive.current = true;
+        return () => {
+            alive.current = false;
+        };
+    }, []);
 
     // --- DATA FETCHING ---
     useEffect(() => {
@@ -30,8 +35,8 @@ const AchievementsSection = () => {
                 const response = await api.get('/achievements/me');
                 setAchievements(response.data);
             } catch (err) {
-                console.error("Error fetching achievements:", safeError(err));
-                setError("Nem sikerült betölteni a kitüntetéseket.");
+                console.error('Error fetching achievements:', safeError(err));
+                setError('Nem sikerült betölteni a kitüntetéseket.');
             } finally {
                 setIsLoading(false);
             }
@@ -52,9 +57,15 @@ const AchievementsSection = () => {
             ids.forEach(id => inFlight.current.add(id));
             try {
                 await api.post('/achievements/acknowledge', { awardIds: ids, read: true });
-                if (alive.current) setAchievements(items => items.map(a => ids.includes(a.userAchievementId) ? { ...a, unread: false } : a));
-            } catch { /* Keep the new marker; a later visit can retry without interrupting the gallery. */ }
-            finally { ids.forEach(id => inFlight.current.delete(id)); }
+                if (alive.current)
+                    setAchievements(items =>
+                        items.map(a => (ids.includes(a.userAchievementId) ? { ...a, unread: false } : a))
+                    );
+            } catch {
+                /* Keep the new marker; a later visit can retry without interrupting the gallery. */
+            } finally {
+                ids.forEach(id => inFlight.current.delete(id));
+            }
         };
         const cards = [...root.querySelectorAll('[data-unread-award]')];
         let observer;
@@ -83,7 +94,9 @@ const AchievementsSection = () => {
             window.addEventListener('scroll', checkVisible, true);
             window.addEventListener('resize', checkVisible);
         }
-        const onVisibility = () => { if (!document.hidden) checkVisible(); };
+        const onVisibility = () => {
+            if (!document.hidden) checkVisible();
+        };
         document.addEventListener('visibilitychange', onVisibility);
         return () => {
             observing = false;
@@ -96,7 +109,11 @@ const AchievementsSection = () => {
 
     // --- CONDITIONAL RENDERING ---
     if (isLoading) {
-        return <div className="text-center p-4"><Spinner animation="border" variant="info" /></div>;
+        return (
+            <div className="text-center p-4">
+                <Spinner animation="border" variant="info" />
+            </div>
+        );
     }
 
     if (error) {
@@ -108,61 +125,69 @@ const AchievementsSection = () => {
     }
 
     // Sort achievements: Unlocked trophies appear first in the grid
-    const sortedAchievements = [...achievements].sort((a, b) => 
-        (a.isUnlocked === b.isUnlocked ? 0 : a.isUnlocked ? -1 : 1)
+    const sortedAchievements = [...achievements].sort((a, b) =>
+        a.isUnlocked === b.isUnlocked ? 0 : a.isUnlocked ? -1 : 1
     );
 
     return (
         <section ref={section} aria-label="Kitüntetéseim">
-        <Row className="g-3 mt-2">
-            {sortedAchievements.map((ach) => (
-                <Col xs={12} md={6} key={ach.achievementId}>
-                    {/* Dynamic styling based on the 'isUnlocked' boolean */}
-                    <div 
-                        data-unread-award={ach.unread ? ach.userAchievementId : undefined}
-                        className={`d-flex align-items-center p-3 rounded-4 border transition-all duration-300 h-100 ${
-                            ach.isUnlocked 
-                            ? 'border-info bg-dark shadow-sm' 
-                            : 'border-secondary bg-black bg-opacity-25' 
-                        }`}
-                    >
-                        {/* Trophy Icon (Emoji or Image) */}
-                        <div 
-                            aria-hidden="true"
-                            className="d-flex justify-content-center align-items-center bg-secondary bg-opacity-25 rounded-circle me-3" 
-                            style={{ 
-                                width: '50px', 
-                                height: '50px', 
-                                fontSize: '1.8rem',
-                                flexShrink: 0,
-                                opacity: ach.isUnlocked ? 1 : 0.55,
-                                filter: ach.isUnlocked ? 'none' : 'grayscale(100%)' 
-                            }}
+            <Row className="g-3 mt-2">
+                {sortedAchievements.map(ach => (
+                    <Col xs={12} md={6} key={ach.achievementId}>
+                        {/* Dynamic styling based on the 'isUnlocked' boolean */}
+                        <div
+                            data-unread-award={ach.unread ? ach.userAchievementId : undefined}
+                            className={`d-flex align-items-center p-3 rounded-4 border transition-all duration-300 h-100 ${
+                                ach.isUnlocked
+                                    ? 'border-info bg-dark shadow-sm'
+                                    : 'border-secondary bg-black bg-opacity-25'
+                            }`}
                         >
-                            <AchievementIcon value={ach.iconUrl} />
-                        </div>
+                            {/* Trophy Icon (Emoji or Image) */}
+                            <div
+                                aria-hidden="true"
+                                className="d-flex justify-content-center align-items-center bg-secondary bg-opacity-25 rounded-circle me-3"
+                                style={{
+                                    width: '50px',
+                                    height: '50px',
+                                    fontSize: '1.8rem',
+                                    flexShrink: 0,
+                                    opacity: ach.isUnlocked ? 1 : 0.55,
+                                    filter: ach.isUnlocked ? 'none' : 'grayscale(100%)',
+                                }}
+                            >
+                                <AchievementIcon value={ach.iconUrl} />
+                            </div>
 
-                        {/* Trophy Details */}
-                        <div>
-                            <h3 className={`h6 fw-bold mb-1 ${ach.isUnlocked ? 'text-info' : 'text-light'}`}>
-                                {ach.name} {ach.unread && <span className="badge text-bg-info ms-1">Új</span>} {!ach.isUnlocked && <><UiIcon name="lock" className="ms-1 fs-6" /><span className="visually-hidden"> – még nem szerezted meg</span></>}
-                            </h3>
-                            <p className="text-body-secondary mb-0" style={{ fontSize: '0.8rem' }}>
-                                {ach.description}
-                                {!ach.isUnlocked && ach.rewardPoints > 0 && <span className="badge text-bg-info ms-2">+{ach.rewardPoints} RP</span>}
-                            </p>
-                            
-                            {/* Timestamp for earned achievements */}
-                            {ach.isUnlocked && ach.achievedAt && (
-                                <small className="text-success fw-bold mt-1 d-block" style={{ fontSize: '0.7rem' }}>
-                                    Megszerezve: {formatToLocalDisplay(ach.achievedAt, false)}
-                                </small>
-                            )}
+                            {/* Trophy Details */}
+                            <div>
+                                <h3 className={`h6 fw-bold mb-1 ${ach.isUnlocked ? 'text-info' : 'text-light'}`}>
+                                    {ach.name} {ach.unread && <span className="badge text-bg-info ms-1">Új</span>}{' '}
+                                    {!ach.isUnlocked && (
+                                        <>
+                                            <UiIcon name="lock" className="ms-1 fs-6" />
+                                            <span className="visually-hidden"> – még nem szerezted meg</span>
+                                        </>
+                                    )}
+                                </h3>
+                                <p className="text-body-secondary mb-0" style={{ fontSize: '0.8rem' }}>
+                                    {ach.description}
+                                    {!ach.isUnlocked && ach.rewardPoints > 0 && (
+                                        <span className="badge text-bg-info ms-2">+{ach.rewardPoints} RP</span>
+                                    )}
+                                </p>
+
+                                {/* Timestamp for earned achievements */}
+                                {ach.isUnlocked && ach.achievedAt && (
+                                    <small className="text-success fw-bold mt-1 d-block" style={{ fontSize: '0.7rem' }}>
+                                        Megszerezve: {formatToLocalDisplay(ach.achievedAt, false)}
+                                    </small>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                </Col>
-            ))}
-        </Row>
+                    </Col>
+                ))}
+            </Row>
         </section>
     );
 };

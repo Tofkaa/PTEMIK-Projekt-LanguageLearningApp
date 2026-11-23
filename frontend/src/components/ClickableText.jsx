@@ -6,8 +6,17 @@ import { useAuth } from '../context/AuthContext';
 import { courseTextTokens, wordKey } from '../utils/courseText';
 
 /** Only words explicitly belonging to this course's target language can enter its dictionary. */
-const ClickableText = ({ text, disabled = false, source = 'LESSON', hint = '', hintDirection,
-    onWordClick, onWordsFound, lang, languageParts }) => {
+const ClickableText = ({
+    text,
+    disabled = false,
+    source = 'LESSON',
+    hint = '',
+    hintDirection,
+    onWordClick,
+    onWordsFound,
+    lang,
+    languageParts,
+}) => {
     const { vocabularyMap: globalMap, user } = useAuth() || {};
     const course = useVocabularyCourse();
     const vocabularyMap = course.courseId === user?.activeCourseId ? globalMap : null;
@@ -28,11 +37,31 @@ const ClickableText = ({ text, disabled = false, source = 'LESSON', hint = '', h
     const tokens = useMemo(() => {
         const result = courseTextTokens(text, wordLanguage, languageParts, course.courseCode).map(token => {
             const preloaded = token.word && hintMap.get(token.word);
-            return { ...token, preloaded,
-                isClickable: !disabled && !!token.word && (!!preloaded || course.dictionaryEnabled && !(vocabularyMap?.[token.word] >= 3)) };
+            return {
+                ...token,
+                preloaded,
+                isClickable:
+                    !disabled &&
+                    !!token.word &&
+                    (!!preloaded || (course.dictionaryEnabled && !(vocabularyMap?.[token.word] >= 3))),
+            };
         });
-        return { result, validWords: course.dictionaryEnabled ? [...new Set(result.filter(token => token.isClickable).map(token => token.word))] : [] };
-    }, [text, wordLanguage, languageParts, course.courseCode, course.dictionaryEnabled, hintMap, vocabularyMap, disabled]);
+        return {
+            result,
+            validWords: course.dictionaryEnabled
+                ? [...new Set(result.filter(token => token.isClickable).map(token => token.word))]
+                : [],
+        };
+    }, [
+        text,
+        wordLanguage,
+        languageParts,
+        course.courseCode,
+        course.dictionaryEnabled,
+        hintMap,
+        vocabularyMap,
+        disabled,
+    ]);
 
     // Clear stale candidates as well, including when dictionary use becomes disabled.
     useEffect(() => {
@@ -41,14 +70,27 @@ const ClickableText = ({ text, disabled = false, source = 'LESSON', hint = '', h
 
     if (disabled) return <LanguageText text={text} lang={wordLanguage} parts={languageParts} />;
 
-    return <span lang={wordLanguage}>
-        {tokens.result.map((token, index) => token.isClickable
-            ? <SmartWord key={`${index}-${token.word}-${token.preloaded || ''}-${token.lang}`}
-                lang={token.lang} word={token.text} queryWord={token.word} source={source}
-                preloadedTranslation={token.preloaded}
-                onWordClick={() => onWordClick?.(token.word)} />
-            : <span key={index} lang={token.lang}>{token.text}</span>)}
-    </span>;
+    return (
+        <span lang={wordLanguage}>
+            {tokens.result.map((token, index) =>
+                token.isClickable ? (
+                    <SmartWord
+                        key={`${index}-${token.word}-${token.preloaded || ''}-${token.lang}`}
+                        lang={token.lang}
+                        word={token.text}
+                        queryWord={token.word}
+                        source={source}
+                        preloadedTranslation={token.preloaded}
+                        onWordClick={() => onWordClick?.(token.word)}
+                    />
+                ) : (
+                    <span key={index} lang={token.lang}>
+                        {token.text}
+                    </span>
+                )
+            )}
+        </span>
+    );
 };
 
 export default ClickableText;

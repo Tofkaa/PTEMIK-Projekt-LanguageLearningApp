@@ -26,7 +26,7 @@ const StudentAssignmentList = () => {
 
     /**
      * Fetches all currently available assignments across all joined classrooms.
-     * 
+     *
      * @async
      * @function fetchActiveAssignments
      */
@@ -36,7 +36,7 @@ const StudentAssignmentList = () => {
             const res = await assignmentApi.getStudentActiveAssignments();
             setActiveAssignments(res.data);
         } catch (error) {
-            console.error("Failed to fetch active assignments:", safeError(error));
+            console.error('Failed to fetch active assignments:', safeError(error));
         } finally {
             setIsLoading(false);
         }
@@ -65,30 +65,56 @@ const StudentAssignmentList = () => {
                                             <small className="text-secondary">{a.description}</small>
                                         </div>
                                         {a.test ? (
-                                            <Badge bg="danger" className="px-2 py-1">TESZT</Badge>
+                                            <Badge bg="danger" className="px-2 py-1">
+                                                TESZT
+                                            </Badge>
                                         ) : (
-                                            <Badge bg="success" className="px-2 py-1">GYAKORLÓ</Badge>
+                                            <Badge bg="success" className="px-2 py-1">
+                                                GYAKORLÓ
+                                            </Badge>
                                         )}
                                     </div>
 
-                                    <ListGroup variant="flush" className="bg-transparent border-top border-secondary pt-2 flex-grow-1">
-                                        <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2"><UiIcon name="clockTimer" /> Időkeret:</span>
-                                            <span className="fw-bold">{a.timeLimitMinutes ? `${a.timeLimitMinutes} perc` : 'Nincs korlátozva'}</span>
+                                    <ListGroup
+                                        variant="flush"
+                                        className="bg-transparent border-top border-secondary pt-2 flex-grow-1"
+                                    >
+                                        <ListGroup.Item
+                                            className="bg-transparent text-light border-0 p-1 d-flex align-items-center"
+                                            style={{ fontSize: '0.9rem' }}
+                                        >
+                                            <span className="text-secondary me-2">
+                                                <UiIcon name="clockTimer" /> Időkeret:
+                                            </span>
+                                            <span className="fw-bold">
+                                                {a.timeLimitMinutes ? `${a.timeLimitMinutes} perc` : 'Nincs korlátozva'}
+                                            </span>
                                         </ListGroup.Item>
-                                        <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2"><UiIcon name="clock" /> Határidő:</span>
-                                            <span className="fw-bold text-warning">{formatToLocalDisplay(a.availableUntil)}</span>
+                                        <ListGroup.Item
+                                            className="bg-transparent text-light border-0 p-1 d-flex align-items-center"
+                                            style={{ fontSize: '0.9rem' }}
+                                        >
+                                            <span className="text-secondary me-2">
+                                                <UiIcon name="clock" /> Határidő:
+                                            </span>
+                                            <span className="fw-bold text-warning">
+                                                {formatToLocalDisplay(a.availableUntil)}
+                                            </span>
                                         </ListGroup.Item>
-                                        <ListGroup.Item className="bg-transparent text-light border-0 p-1 d-flex align-items-center" style={{ fontSize: '0.9rem' }}>
-                                            <span className="text-secondary me-2"><UiIcon name="book" /> Feladatok:</span>
+                                        <ListGroup.Item
+                                            className="bg-transparent text-light border-0 p-1 d-flex align-items-center"
+                                            style={{ fontSize: '0.9rem' }}
+                                        >
+                                            <span className="text-secondary me-2">
+                                                <UiIcon name="book" /> Feladatok:
+                                            </span>
                                             <span>{a.exerciseCount} db kérdés</span>
                                         </ListGroup.Item>
                                     </ListGroup>
 
                                     <div className="mt-3">
-                                        <Button 
-                                            variant="primary" 
+                                        <Button
+                                            variant="primary"
                                             className="w-100 fw-bold"
                                             onClick={() => navigate(`/assignment/${a.assignmentId}/start`)}
                                         >

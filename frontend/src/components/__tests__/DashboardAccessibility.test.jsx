@@ -5,35 +5,69 @@ import Dashboard from '../../pages/Dashboard';
 import NavigationBar from '../NavigationBar';
 import api from '../../services/api';
 
-vi.mock('../../services/courseApi', () => ({ courseApi: {
-    list: async () => ({ data: { items: [
-        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
-        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
-    ] } }),
-    adminList: async () => ({ data: { items: [
-        { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
-        { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
-    ] } }),
-} }));
+vi.mock('../../services/courseApi', () => ({
+    courseApi: {
+        list: async () => ({
+            data: {
+                items: [
+                    { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+                    { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+                ],
+            },
+        }),
+        adminList: async () => ({
+            data: {
+                items: [
+                    { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
+                    { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+                ],
+            },
+        }),
+    },
+}));
 vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 vi.mock('../Leaderboard', () => ({ default: () => null }));
 vi.mock('../TutorialTour', () => ({ default: () => null }));
 vi.mock('../ThemeToggle', () => ({ default: () => null }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({
-    user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseId: 'course-en', activeCourseCode: 'en' },
-    changeLanguage: vi.fn(), logout: vi.fn(),
-}) }));
-vi.mock('../../context/NotificationContext', () => ({ useNotifications: () => ({ notifications: { rewardBalance: 42 } }) }));
+vi.mock('../../context/AuthContext', () => ({
+    useAuth: () => ({
+        user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseId: 'course-en', activeCourseCode: 'en' },
+        changeLanguage: vi.fn(),
+        logout: vi.fn(),
+    }),
+}));
+vi.mock('../../context/NotificationContext', () => ({
+    useNotifications: () => ({ notifications: { rewardBalance: 42 } }),
+}));
 
 it('announces the current RP balance on the link that opens the shop', () => {
-    render(<MemoryRouter><NavigationBar /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: 'Profilbolt, egyenleg 42 jutalompont' }))
-        .toHaveAttribute('href', '/profile/shop');
+    render(
+        <MemoryRouter>
+            <NavigationBar />
+        </MemoryRouter>
+    );
+    expect(screen.getByRole('link', { name: 'Profilbolt, egyenleg 42 jutalompont' })).toHaveAttribute(
+        'href',
+        '/profile/shop'
+    );
 });
 
 const lessons = [
-    { lessonId: 'intro', title: 'Bemutatkozás', description: 'Köszönés és bemutatkozás.', topicName: 'Alapok', completed: true, completedDifficulty: 'EASY' },
-    { lessonId: 'food', title: 'Ételek', description: 'Ételek neveinek gyakorlása.', topicName: 'Alapok', completed: false },
+    {
+        lessonId: 'intro',
+        title: 'Bemutatkozás',
+        description: 'Köszönés és bemutatkozás.',
+        topicName: 'Alapok',
+        completed: true,
+        completedDifficulty: 'EASY',
+    },
+    {
+        lessonId: 'food',
+        title: 'Ételek',
+        description: 'Ételek neveinek gyakorlása.',
+        topicName: 'Alapok',
+        completed: false,
+    },
 ];
 beforeEach(() => {
     vi.clearAllMocks();
@@ -42,23 +76,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function openDashboard() {
-    render(<MemoryRouter initialEntries={['/dashboard']}><Routes>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/lesson/:id" element={<LessonDestination />} />
-    </Routes></MemoryRouter>);
+    render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+            <Routes>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/lesson/:id" element={<LessonDestination />} />
+            </Routes>
+        </MemoryRouter>
+    );
 }
 
 function LessonDestination() {
     const { search } = useLocation();
-    return <><h1>Leckelejátszó</h1><p>{search}</p></>;
+    return (
+        <>
+            <h1>Leckelejátszó</h1>
+            <p>{search}</p>
+        </>
+    );
 }
 
 describe('dashboard screen reader context', () => {
     it('counts only available completed levels and hides the row when none are available', async () => {
-        api.get.mockResolvedValueOnce({ data: [
-            { ...lessons[0], availableDifficulties: ['EASY', 'MEDIUM'], completedDifficulties: ['EASY', 'HARD'] },
-            { ...lessons[1], availableDifficulties: ['HARD'], completedDifficulties: ['HARD'] },
-        ] });
+        api.get.mockResolvedValueOnce({
+            data: [
+                { ...lessons[0], availableDifficulties: ['EASY', 'MEDIUM'], completedDifficulties: ['EASY', 'HARD'] },
+                { ...lessons[1], availableDifficulties: ['HARD'], completedDifficulties: ['HARD'] },
+            ],
+        });
         openDashboard();
         expect(await screen.findByText('Mastery-csillagok')).toBeInTheDocument();
         expect(screen.getByText('2 / 3')).toBeInTheDocument();
@@ -71,8 +116,14 @@ describe('dashboard screen reader context', () => {
         expect(screen.queryByText('Mastery-csillagok')).not.toBeInTheDocument();
     });
     it('provides one shared, initially collapsed explanation instead of repeating the rules on cards', async () => {
-        api.get.mockResolvedValue({ data: lessons.map(lesson => ({ ...lesson, difficulty: 'MEDIUM',
-            availableDifficulties: ['EASY', 'MEDIUM', 'HARD'], completedDifficulties: lesson.completed ? ['EASY'] : [] })) });
+        api.get.mockResolvedValue({
+            data: lessons.map(lesson => ({
+                ...lesson,
+                difficulty: 'MEDIUM',
+                availableDifficulties: ['EASY', 'MEDIUM', 'HARD'],
+                completedDifficulties: lesson.completed ? ['EASY'] : [],
+            })),
+        });
         openDashboard();
         await screen.findByRole('button', { name: 'Folytatás: Ételek' });
         const explanation = screen.getByText('Hogyan működnek a csillagok?').closest('details');
@@ -81,26 +132,51 @@ describe('dashboard screen reader context', () => {
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     });
     it('recommends a missing star with an explicit replay level instead of repeating the profile level', async () => {
-        api.get.mockResolvedValue({ data: [{ ...lessons[0], difficulty: 'MEDIUM',
-            availableDifficulties: ['EASY', 'MEDIUM', 'HARD'], completedDifficulties: ['EASY', 'MEDIUM'] }] });
+        api.get.mockResolvedValue({
+            data: [
+                {
+                    ...lessons[0],
+                    difficulty: 'MEDIUM',
+                    availableDifficulties: ['EASY', 'MEDIUM', 'HARD'],
+                    completedDifficulties: ['EASY', 'MEDIUM'],
+                },
+            ],
+        });
         openDashboard();
         const action = await screen.findByRole('button', { name: 'Következő csillag: Bemutatkozás, Profi szint' });
-        expect(screen.getByRole('heading', { name: 'Már csak egy csillag hiányzik ebből a leckéből!' })).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { name: 'Már csak egy csillag hiányzik ebből a leckéből!' })
+        ).toBeInTheDocument();
         fireEvent.click(action);
         expect(screen.getByText('?difficulty=HARD')).toBeInTheDocument();
     });
 
     it('prioritises a new lesson over mastery replays', async () => {
-        api.get.mockResolvedValue({ data: lessons.map(lesson => ({ ...lesson, difficulty: 'MEDIUM',
-            availableDifficulties: ['EASY', 'MEDIUM', 'HARD'], completedDifficulties: lesson.completed ? ['EASY'] : [] })) });
+        api.get.mockResolvedValue({
+            data: lessons.map(lesson => ({
+                ...lesson,
+                difficulty: 'MEDIUM',
+                availableDifficulties: ['EASY', 'MEDIUM', 'HARD'],
+                completedDifficulties: lesson.completed ? ['EASY'] : [],
+            })),
+        });
         openDashboard();
         expect(await screen.findByRole('button', { name: 'Folytatás: Ételek' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Következő csillag/ })).not.toBeInTheDocument();
     });
 
     it('celebrates a fully mastered course and offers replay even when the profile level is unavailable', async () => {
-        api.get.mockResolvedValue({ data: [{ ...lessons[0], difficulty: 'HARD', mastered: true,
-            availableDifficulties: ['EASY', 'MEDIUM'], completedDifficulties: ['EASY', 'MEDIUM'] }] });
+        api.get.mockResolvedValue({
+            data: [
+                {
+                    ...lessons[0],
+                    difficulty: 'HARD',
+                    mastered: true,
+                    availableDifficulties: ['EASY', 'MEDIUM'],
+                    completedDifficulties: ['EASY', 'MEDIUM'],
+                },
+            ],
+        });
         openDashboard();
         const action = await screen.findByRole('button', { name: 'Szabad gyakorlás: Bemutatkozás, Kezdő szint' });
         expect(screen.getByRole('heading', { name: 'Minden csillagot megszereztél!' })).toBeInTheDocument();
@@ -131,8 +207,14 @@ describe('dashboard screen reader context', () => {
         expect(screen.getByRole('heading', { level: 3, name: 'Alapok' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { level: 4, name: 'Ételek' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Teljesítményed' })).toHaveAccessibleName('Teljesítményed');
-        expect(screen.getByRole('progressbar', { name: 'Elvégzett leckék aránya' })).toHaveAttribute('aria-valuenow', '50');
-        expect(screen.getByRole('progressbar', { name: 'Előrehaladás a következő szintig' })).toHaveAttribute('aria-valuenow', '20');
+        expect(screen.getByRole('progressbar', { name: 'Elvégzett leckék aránya' })).toHaveAttribute(
+            'aria-valuenow',
+            '50'
+        );
+        expect(screen.getByRole('progressbar', { name: 'Előrehaladás a következő szintig' })).toHaveAttribute(
+            'aria-valuenow',
+            '20'
+        );
     });
 
     it.each([
@@ -146,7 +228,11 @@ describe('dashboard screen reader context', () => {
     });
 
     it('keeps navigation names free of decorative icons and exposes the selected language', async () => {
-        render(<MemoryRouter><NavigationBar /></MemoryRouter>);
+        render(
+            <MemoryRouter>
+                <NavigationBar />
+            </MemoryRouter>
+        );
         expect(screen.getByRole('button', { name: 'Navigációs menü' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAccessibleName('Dashboard');
         expect(screen.getByRole('link', { name: 'Osztálytermek' })).toHaveAccessibleName('Osztálytermek');

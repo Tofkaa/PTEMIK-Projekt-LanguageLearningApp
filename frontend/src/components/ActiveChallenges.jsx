@@ -10,7 +10,7 @@ import ProfileLink from './profile/ProfileLink';
  * and accurately handles timestamp display via centralized utilities.
  */
 
-import { useState, useEffect, useRef} from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, Button, Spinner, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -24,49 +24,72 @@ import { formatToLocalDisplay } from '../utils/dateUtils';
  */
 const ActiveChallenges = () => {
     const navigate = useNavigate();
-    const { user } = useAuth(); 
+    const { user } = useAuth();
     const [query, setQuery] = useState('');
     const [direction, setDirection] = useState('DESC');
-    const list = useCursorList((params, signal) => api.get('/challenges/active', { params, signal }), { q: query, direction }, user?.userId);
+    const list = useCursorList(
+        (params, signal) => api.get('/challenges/active', { params, signal }),
+        { q: query, direction },
+        user?.userId
+    );
     const { items: challenges, isLoading: loading } = list;
     const { notifications } = useNotifications();
     const reload = list.reload;
     const previousCount = useRef(notifications.pendingChallenges);
     useEffect(() => {
         if (previousCount.current === notifications.pendingChallenges) return;
-        previousCount.current = notifications.pendingChallenges; reload();
+        previousCount.current = notifications.pendingChallenges;
+        reload();
     }, [notifications.pendingChallenges, reload]);
 
     /**
      * Navigates the user to the lesson player to execute their turn in a duel.
-     * 
+     *
      * @param {Object} challenge - The target challenge data object.
      */
-    const handlePlayChallenge = (challenge) => {
+    const handlePlayChallenge = challenge => {
         navigate(`/lesson/${challenge.lessonId}?challengeId=${challenge.challengeId}`);
     };
 
-    if (loading) return <div role="status" className="text-center p-4"><Spinner animation="border" variant="warning" aria-hidden="true" /> Aktív kihívások betöltése…</div>;
+    if (loading)
+        return (
+            <div role="status" className="text-center p-4">
+                <Spinner animation="border" variant="warning" aria-hidden="true" /> Aktív kihívások betöltése…
+            </div>
+        );
 
     return (
         <div className="p-3">
-            <ListToolbar list={list} label="Aktív kihívások" query={query} setQuery={setQuery} direction={direction} setDirection={setDirection} />
+            <ListToolbar
+                list={list}
+                label="Aktív kihívások"
+                query={query}
+                setQuery={setQuery}
+                direction={direction}
+                setDirection={setDirection}
+            />
             {!list.pending && challenges.length === 0 && <p>Nincs megjeleníthető kihívás.</p>}
             <h2 className="h5 text-light mb-4">Aktív Kihívások ({challenges.length})</h2>
             <Row>
-                {challenges.map((challenge) => {
+                {challenges.map(challenge => {
                     const iAmChallenger = challenge.challengerId === user?.userId;
                     const opponent = iAmChallenger ? 'opponent' : 'challenger';
                     return (
                         <Col md={12} key={challenge.challengeId} className="mb-3">
-                            <Card className={`bg-dark border-${challenge.isMyTurn ? 'warning' : 'secondary'} shadow-sm`}>
+                            <Card
+                                className={`bg-dark border-${challenge.isMyTurn ? 'warning' : 'secondary'} shadow-sm`}
+                            >
                                 <Card.Body className="d-flex flex-wrap gap-3 justify-content-between align-items-center">
                                     <div>
                                         <h3 className="h5 text-light mb-1 fw-bold">
                                             <UiIcon name={iAmChallenger ? 'target' : 'flame'} className="me-1" />
                                             {iAmChallenger && 'Kihívtad: '}
-                                            <ProfileLink userId={challenge[opponent + 'Id']} name={challenge[opponent + 'Name']}
-                                                picture={challenge[opponent + 'PictureUrl']} available={challenge[opponent + 'Available']} />
+                                            <ProfileLink
+                                                userId={challenge[opponent + 'Id']}
+                                                name={challenge[opponent + 'Name']}
+                                                picture={challenge[opponent + 'PictureUrl']}
+                                                available={challenge[opponent + 'Available']}
+                                            />
                                             {!iAmChallenger && ' kihívott téged!'}
                                         </h3>
                                         <p className="mb-1">Lecke: {challenge.lessonTitle || 'Kihívásfeladat'}</p>
@@ -76,10 +99,15 @@ const ActiveChallenges = () => {
                                     </div>
                                     <div className="d-flex flex-column align-items-end gap-2">
                                         <small className="text-danger">
-                                            Lejár: {formatToLocalDisplay(challenge.expiresAt, false)} 
+                                            Lejár: {formatToLocalDisplay(challenge.expiresAt, false)}
                                         </small>
                                         {challenge.isMyTurn && (
-                                            <Button aria-label={`Játék! ${iAmChallenger ? challenge.opponentName : challenge.challengerName} ellen, ${challenge.lessonTitle || 'Kihívásfeladat'}`} variant="warning" className="fw-bold px-4" onClick={() => handlePlayChallenge(challenge)} >
+                                            <Button
+                                                aria-label={`Játék! ${iAmChallenger ? challenge.opponentName : challenge.challengerName} ellen, ${challenge.lessonTitle || 'Kihívásfeladat'}`}
+                                                variant="warning"
+                                                className="fw-bold px-4"
+                                                onClick={() => handlePlayChallenge(challenge)}
+                                            >
                                                 Játék! <UiIcon name="play" />
                                             </Button>
                                         )}
