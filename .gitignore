@@ -1,5 +1,6 @@
 # Titkosított Docker környezeti változók
 .env
+.env.release
 
 # Local database backups
 *.dump

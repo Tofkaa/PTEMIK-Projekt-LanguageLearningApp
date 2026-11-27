@@ -1,0 +1,39 @@
+name: languageapp-release
+
+services:
+  db:
+    container_name: !reset null
+    image: ${COMPOSE_PROJECT_NAME}-postgres
+    ports: !reset []
+    networks: !override [data]
+  db-bootstrap:
+    image: ${COMPOSE_PROJECT_NAME}-postgres
+  backend:
+    container_name: !reset null
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    ports: !reset []
+    networks: !override [edge, data]
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+      OAUTH_AUTHORIZATION_BASE_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?Set the verified SMTP sender address}
+  frontend:
+    container_name: !reset null
+    image: ${COMPOSE_PROJECT_NAME}-frontend
+    ports: !reset []
+    volumes: !reset []
+    build:
+      target: release
+      args:
+        VITE_OAUTH_AUTHORIZATION_BASE_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+    environment:
+      RELEASE_TRUSTED_PROXY_ADDRESS: ${RELEASE_TRUSTED_PROXY_ADDRESS:?Set the immediate ingress IP}
+    networks: !override
+      edge:
+      ingress:
+        aliases: ["${COMPOSE_PROJECT_NAME}-frontend"]
+
+networks:
+  ingress:
+    external: true
+    name: ${RELEASE_INGRESS_NETWORK:?Set the dedicated ingress network name}

@@ -32,6 +32,8 @@ tartalmazza. Utóbbi a `python scripts/generate_api_reference.py` paranccsal fri
 
 ## Telepítés Dockerrel
 
+Privát HTTPS proxy mögötti telepítéshez lásd a [kiadási útmutatót](developer/deployment.md).
+
 Az alábbi lépések egy saját gépen futó, oktatói kipróbálásra használható példányt állítanak össze. A parancsok Windows PowerShellhez készültek; a Docker a Java-, Node.js- és adatbázis-környezetet is felépíti, ezért ezeket a futtatáshoz nem kell külön telepíteni.
 
 ### 1. Előfeltételek

@@ -27,6 +27,8 @@ def check():
         "SMTP_USERNAME": "fixture",
         "SMTP_PASSWORD": secrets.token_urlsafe(32),
         "SMTP_FROM_ADDRESS": "sender@example.test",
+        "RELEASE_INGRESS_NETWORK": "languageapp-release-fixture-ingress",
+        "RELEASE_TRUSTED_PROXY_ADDRESS": "192.0.2.9",
         "FRONTEND_URL": "https://localhost",
         "CLOUDINARY_URL": "cloudinary://fixture:fixture@example",
         "GOOGLE_CLIENT_ID": "fixture",
@@ -41,7 +43,7 @@ def check():
         envfile = temporary / "fixture.env"
         envfile.write_text("".join(k + "=" + v + "\n" for k, v in values.items()), encoding="utf-8")
 
-        def config(dev=False):
+        def config(dev=False, release=False):
             args = [
                 "docker",
                 "compose",
@@ -54,6 +56,8 @@ def check():
             ]
             if dev:
                 args += ["-f", str(q.ROOT / "docker-compose.dev.yml")]
+            if release:
+                args += ["-p", "languageapp-release-check", "-f", str(q.ROOT / "docker-compose.release.yml")]
             result = subprocess.run(
                 args + ["config", "--format", "json"],
                 cwd=q.ROOT,
@@ -66,6 +70,20 @@ def check():
 
         base = config()
         dev = config(True)
+        release = config(release=True)
+        release_services = release["services"]
+        assert all(not service.get("ports") and not service.get("container_name") for service in release_services.values())
+        assert not release_services["frontend"].get("volumes")
+        assert release_services["frontend"]["build"]["target"] == "release"
+        assert release_services["frontend"]["image"] == "languageapp-release-check-frontend"
+        assert release_services["frontend"]["networks"]["ingress"]["aliases"] == ["languageapp-release-check-frontend"]
+        assert set(release_services["frontend"]["networks"]) == {"edge", "ingress"}
+        assert set(release_services["backend"]["networks"]) == {"edge", "data"}
+        assert set(release_services["db"]["networks"]) == {"data"}
+        assert release["networks"]["ingress"]["external"]
+        assert release["volumes"]["postgres_data"]["name"] == "languageapp-release-check_postgres_data"
+        assert release_services["backend"]["environment"]["OAUTH_AUTHORIZATION_BASE_URL"] == values["FRONTEND_URL"]
+        assert release_services["frontend"]["build"]["args"]["VITE_OAUTH_AUTHORIZATION_BASE_URL"] == values["FRONTEND_URL"]
         services = base["services"]
         assert services["backend"]["environment"]["SMTP_FROM_ADDRESS"] == "sender@example.test"
         assert dev["services"]["backend"]["environment"]["SMTP_FROM_ADDRESS"] == "sender@example.test"
