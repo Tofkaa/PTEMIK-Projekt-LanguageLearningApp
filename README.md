@@ -85,7 +85,8 @@ Nyisd meg a létrehozott `.env` fájlt egy szövegszerkesztőben, és töltsd ki
 | `JWT_SECRET` | Saját gépen generált, Base64-kódolt aláírókulcs; generálása lentebb. |
 | `FRONTEND_URL` | A mellékelt Dockeres telepítésnél `https://localhost`. Ez az e-mailes linkek és az engedélyezett böngészős eredet alapja. |
 | `OAUTH_AUTHORIZATION_BASE_URL` | Alaptelepítésnél `https://localhost`, a Google/Discord hitelesítés nyilvános eredete. A frontend buildje és a backend callbackje ugyanazt kapja. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | A rendelkezésre álló SMTP-szolgáltatás beállításai. Teszteléshez Mailtrap sandbox használható. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Az SMTP-szolgáltató kapcsolati adatai. A backend STARTTLS-t és ellenőrizhető szervertanúsítványt igényel. Teszteléshez Mailtrap sandbox használható. |
+| `SMTP_FROM_ADDRESS` | Éles környezetben a szolgáltatónál hitelesített feladói cím. Üres értéknél a meglévő `SMTP_USERNAME` lesz a feladó. |
 | `CLOUDINARY_URL` | A képfeltöltést biztosító Cloudinary-fiók kapcsolati adata, a mintában jelzett formátumban. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | A Google OAuth-alkalmazás saját vagy külön biztosított azonosítói. |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | A Discord OAuth-alkalmazás saját vagy külön biztosított azonosítói. |

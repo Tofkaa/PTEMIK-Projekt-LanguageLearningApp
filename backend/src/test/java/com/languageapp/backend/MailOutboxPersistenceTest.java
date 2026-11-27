@@ -20,7 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.*;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.*;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
 
@@ -38,7 +37,7 @@ import static org.mockito.Mockito.*;
         matches ="jdbc:postgresql://[^/]+/languageapp_mail_outbox_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties = {"spring.datasource.url=${MAIL_OUTBOX_TEST_DATABASE_URL}", "spring.jpa.hibernate" +
         ".ddl-auto=validate", "spring.jpa.show-sql=false", "app.mail.outbox.enabled=false", "management.health.mail" +
-        ".enabled=false"})
+        ".enabled=false", "app.mail.from-address=fixture@example.test"})
 class MailOutboxPersistenceTest {
     @Autowired
     MailOutboxQueue queue;
@@ -133,7 +132,6 @@ class MailOutboxPersistenceTest {
             real.send((MimeMessage) call.getArgument(0));
             return null;
         }).when(sender).send(any(MimeMessage.class));
-        ReflectionTestUtils.setField(transport, "from", "fixture@example.test");
     }
 
     @AfterEach

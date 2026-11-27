@@ -3,7 +3,6 @@ package com.languageapp.backend.mail;
 import com.languageapp.backend.observability.OperationsMetrics;
 import jakarta.mail.*;
 import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.*;
 import org.springframework.mail.javamail.*;
@@ -15,15 +14,21 @@ import java.util.*;
  * One bounded SMTP attempt, never sleep/retry here and never claim inbox delivery.
  */
 @Service
-@RequiredArgsConstructor
 public class SmtpMailTransport {
     public record Failure(String category, boolean retryable) {
     }
 
     private final JavaMailSender sender;
     private final OperationsMetrics metrics;
-    @Value("${spring.mail.username:noreply@languageapp.com}")
-    private String from;
+    private final String from;
+
+    public SmtpMailTransport(JavaMailSender sender, OperationsMetrics metrics,
+            @Value("${app.mail.from-address:}") String fromAddress,
+            @Value("${spring.mail.username:noreply@languageapp.com}") String smtpUsername) {
+        this.sender = sender;
+        this.metrics = metrics;
+        this.from = fromAddress.isBlank() ? smtpUsername : fromAddress.strip();
+    }
 
     public void send(UUID id, MailPayload payload) throws MessagingException {
         var work = metrics.begin(OperationsMetrics.Operation.MAIL);

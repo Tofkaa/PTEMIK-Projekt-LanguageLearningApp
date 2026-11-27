@@ -26,6 +26,7 @@ def check():
         "SMTP_PORT": "9",
         "SMTP_USERNAME": "fixture",
         "SMTP_PASSWORD": secrets.token_urlsafe(32),
+        "SMTP_FROM_ADDRESS": "sender@example.test",
         "FRONTEND_URL": "https://localhost",
         "CLOUDINARY_URL": "cloudinary://fixture:fixture@example",
         "GOOGLE_CLIENT_ID": "fixture",
@@ -66,6 +67,8 @@ def check():
         base = config()
         dev = config(True)
         services = base["services"]
+        assert services["backend"]["environment"]["SMTP_FROM_ADDRESS"] == "sender@example.test"
+        assert dev["services"]["backend"]["environment"]["SMTP_FROM_ADDRESS"] == "sender@example.test"
         assert not services["db"].get("ports") and not services["backend"].get("ports")
         assert {p["target"] for p in services["frontend"]["ports"]} == {80, 443}
         assert (

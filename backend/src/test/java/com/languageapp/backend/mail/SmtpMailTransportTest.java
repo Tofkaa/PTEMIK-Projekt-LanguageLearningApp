@@ -7,7 +7,7 @@ import org.eclipse.angus.mail.smtp.SMTPAddressFailedException;
 import org.junit.jupiter.api.*;
 import org.springframework.mail.*;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import java.util.*;
 
@@ -16,12 +16,12 @@ import static org.mockito.Mockito.*;
 
 class SmtpMailTransportTest {
     final JavaMailSender sender = mock(JavaMailSender.class);
-    final SmtpMailTransport transport = new SmtpMailTransport(sender, mock(OperationsMetrics.class));
+    final SmtpMailTransport transport = new SmtpMailTransport(sender, mock(OperationsMetrics.class),
+            "sender@example.test", "service-login");
 
     @BeforeEach
     void setup() {
         when(sender.createMimeMessage()).thenAnswer(call -> new MimeMessage(Session.getInstance(new Properties())));
-        ReflectionTestUtils.setField(transport, "from", "sender@example.test");
     }
 
     @Test
@@ -35,6 +35,46 @@ class SmtpMailTransportTest {
         verify(sender, times(2)).send(captured.capture());
         assertEquals(captured.getAllValues().get(0).getMessageID(), captured.getAllValues().get(1).getMessageID());
         assertEquals(id.toString(), captured.getValue().getHeader("X-LanguageApp-Delivery-ID", null));
+        assertEquals("sender@example.test", captured.getValue().getFrom()[0].toString());
+    }
+
+    @Test
+    void keepsTheExistingSenderWhenTheNewSettingIsBlank() throws Exception {
+        var legacy = new SmtpMailTransport(sender, mock(OperationsMetrics.class), "", "old@example.test");
+        legacy.send(UUID.randomUUID(), new MailPayload("to@example.test", "test", "html", "secret"));
+        var message = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender).send(message.capture());
+        assertEquals("old@example.test", message.getValue().getFrom()[0].toString());
+    }
+
+    @Test
+    void productionTransportRejectsAnSmtpServerWithoutStartTls() throws Exception {
+        var configuration = new Properties();
+        var source = SmtpMailTransport.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+        try (var input = source.resolve("application.properties").toURL().openStream()) {
+            configuration.load(input);
+        }
+        var mailProperties = new Properties();
+        var prefix = "spring.mail.properties.";
+        configuration.stringPropertyNames().stream().filter(key -> key.startsWith(prefix))
+                .forEach(key -> mailProperties.setProperty(key.substring(prefix.length()), configuration.getProperty(key)));
+        assertEquals("true", mailProperties.getProperty("mail.smtp.ssl.checkserveridentity"));
+
+        try (var smtp = new FakeSmtpServer()) {
+            var real = new JavaMailSenderImpl();
+            real.setHost("127.0.0.1");
+            real.setPort(smtp.port());
+            real.setUsername("service-login");
+            real.setPassword("fixture-password");
+            real.setJavaMailProperties(mailProperties);
+            var production = new SmtpMailTransport(real, mock(OperationsMetrics.class), "sender@example.test",
+                    real.getUsername());
+            var failure = assertThrows(MailSendException.class, () -> production.send(UUID.randomUUID(),
+                    new MailPayload("to@example.test", "test", "html", "secret")));
+            assertTrue(failure.getMessage().contains("STARTTLS"));
+            assertTrue(smtp.attempts.isEmpty());
+            assertTrue(production.classify(failure).retryable());
+        }
     }
 
     @Test
