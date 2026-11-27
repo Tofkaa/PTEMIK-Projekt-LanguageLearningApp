@@ -22,6 +22,8 @@ docker compose -p languageapp-release --env-file .env.release -f docker-compose.
 
 Indításkor az adatbázis előkészítője létrehozza az elkülönített alkalmazásszerepkört. A Flyway a backend indulásakor fut. Frissítéskor a backenddel együtt alkosd újra a frontendet, hogy az Nginx feloldja az új upstream címet. A böngészőből ellenőrizd a bejelentkezést, egy teljes leckét, a szótárat és az értesítéseket. A két OAuth-szolgáltatónál a callback a publikus origin alatt a `/login/oauth2/code/google`, illetve a `/login/oauth2/code/discord`.
 
+A 12 témás angol, német és spanyol kezdő tananyaghoz kövesd a [v2 seed útmutatóját](curriculum/beginner-v2.md). A seed verzióját az első indítás előtt válaszd ki. A v2-höz szükséges kép- és hangfájlok útvonalát és tartalmát külön lista rögzíti.
+
 ## Első admin és audit
 
 Védett előéles környezetben regisztrálj egy saját üzemeltetői fiókot, és igazold az e-mail-címét. Az adatbázis-admin egy ellenőrzött tranzakcióban adjon `ADMIN` szerepet a fiók pontos `user_id` értéke alapján. A frissítés feltétele legyen az aktív és igazolt állapot, a tranzakció lezárása előtt pedig ellenőrizze, hogy csak a kiválasztott fiók változott. Dokumentáld a közvetlen adatbázis-műveletet, majd az első admin jelentkezzen be újra és kapcsolja be a 2FA-t. A tananyagot a CMS-ből importáld, előnézet és ellenőrzés után tedd közzé.

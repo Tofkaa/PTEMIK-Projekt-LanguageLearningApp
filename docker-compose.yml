@@ -68,6 +68,7 @@ services:
         condition: service_completed_successfully
     environment:
       - APP_DB_POOL_MAX=${APP_DB_POOL_MAX:-12}
+      - APP_BOOTSTRAP_SEED_VERSION=${APP_BOOTSTRAP_SEED_VERSION:-1}
       - APP_DB_CONNECTION_LIMIT=${APP_DB_CONNECTION_LIMIT:-16}
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/${DB_NAME}
       - SPRING_DATASOURCE_USERNAME=${APP_DB_USER:-languageapp_runtime}

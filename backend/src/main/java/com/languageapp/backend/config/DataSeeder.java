@@ -11,6 +11,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class DataSeeder implements CommandLineRunner {
     private final SeedBootstrap bootstrap;
-    @Value("${app.bootstrap.seed.enabled:true}") private boolean enabled;
-    @Override public void run(String... args) { if(enabled)bootstrap.initialize(); }
+    @Value("${app.bootstrap.seed.enabled:true}")
+    private boolean enabled;
+    @Value("${app.bootstrap.seed.version:1}")
+    private int version;
+
+    @Override
+    public void run(String... args) {
+        if (enabled) bootstrap.initialize(version);
+    }
 }

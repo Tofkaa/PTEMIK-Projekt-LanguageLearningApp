@@ -67,9 +67,22 @@ public class SeedBootstrap {
     }
 
     public Result initialize() {
+        return initialize(1);
+    }
+
+    public Result initialize(int version) {
         // Validate the whole immutable bundle before registering or writing any seed unit.
-        Plan plan = load();
+        Plan plan = load(version);
         locked(() -> {
+            if (Boolean.TRUE.equals(jdbc.queryForObject(
+                    "select exists(select 1 from bootstrap_seed_history where seed_key in ('v1/manifest','v2/manifest') " +
+                            "and seed_key <> ?)", Boolean.class, plan.prefix + "/manifest"))) {
+                throw new IllegalStateException("This database already uses a different seed version.");
+            }
+            if (version == 2 && !complete(plan.prefix + "/manifest", plan.checksum) && Boolean.TRUE.equals(
+                    jdbc.queryForObject("select exists(select 1 from courses)", Boolean.class))) {
+                throw new IllegalStateException("Seed version 2 requires a fresh database.");
+            }
             register(plan.prefix + "/manifest", plan.checksum);
             for (Source source : plan.manifest.resources())
                 register(plan.prefix + "/resource/" + source.path(), source.sha256());
@@ -183,11 +196,12 @@ public class SeedBootstrap {
                     checksum);
     }
 
-    private Plan load() {
+    private Plan load(int version) {
+        if (version != 1 && version != 2) throw new IllegalArgumentException("Unsupported bootstrap seed version");
         try {
-            byte[] header = read("data/bootstrap-v1.json");
+            byte[] header = read("data/bootstrap-v" + version + ".json");
             Manifest manifest = json.readValue(header, Manifest.class);
-            if (manifest.version() != 1 || manifest.courses() == null || manifest.courses().isEmpty() ||
+            if (manifest.version() != version || manifest.courses() == null || manifest.courses().isEmpty() ||
                     manifest.courses().size() > 20 || manifest.resources() == null || manifest.resources().isEmpty() ||
                     manifest.resources().size() > 20)
                 throw new IllegalStateException("Unsupported bootstrap manifest");

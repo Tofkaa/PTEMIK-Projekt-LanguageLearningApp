@@ -569,6 +569,32 @@ class MigrationBootstrapPersistenceTest {
     }
 
     @Test
+    void beginnerSeedHasTheFullCourseSetAndCanBeRestartedWithoutMixingVersions() {
+        bootstrap.initialize(2);
+        assertEquals(3, count("courses"));
+        assertEquals(36, count("lesson_topics"));
+        assertEquals(324, count("lessons"));
+        assertEquals(9720, count("exercises"));
+        assertEquals(18, count("achievements"));
+        assertEquals(List.of(4, 8, 12, 16, 20), jdbc.queryForList("""
+                select distinct jsonb_array_length(correct_answer->'pairs') as size
+                from exercises where type='WORD_MATCHING' order by size
+                """, Integer.class));
+        assertEquals(132, jdbc.queryForObject("select count(*) from exercises where type='IMAGE_SELECT'", Integer.class));
+        assertEquals(66, jdbc.queryForObject("select count(*) from exercises where audio_url is not null", Integer.class));
+        assertEquals(0, bootstrap.initialize(2).created());
+        assertThrows(IllegalStateException.class, bootstrap::initialize);
+        assertEquals(9720, count("exercises"));
+    }
+
+    @Test
+    void beginnerSeedDoesNotModifyAnExistingInstallation() throws Exception {
+        bootstrap.initialize();
+        assertThrows(IllegalStateException.class, () -> bootstrap.initialize(2));
+        completeSeedCounts();
+    }
+
+    @Test
     void twoIndependentSeedersDoNotDuplicateTopicsCoursesExercisesOrAwards() throws Exception {
         var second = new SeedBootstrap(jdbc, json, curriculum, topics, awards, manager);
         together(() -> bootstrap.initialize(), () -> second.initialize());
