@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ImageCropControls from '../ImageCropControls';
 import LearningFeedback from '../LearningFeedback';
+import ProfilePictureSettings from '../ProfilePictureSettings';
 import Profile from '../../pages/Profile';
 import Settings from '../../pages/Settings';
 import api from '../../services/api';
@@ -14,7 +15,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: {
 }, setUser: vi.fn(), logout: vi.fn() }) }));
 vi.mock('../profile/AchievementSection', () => ({ default: () => null }));
 vi.mock('../profile/RecentResultsSection', () => ({ default: () => null }));
-vi.mock('../../services/api', () => ({ default: { post: vi.fn(), get: vi.fn().mockResolvedValue({ data: {} }) } }));
+vi.mock('../../services/api', () => ({ default: { delete: vi.fn(), post: vi.fn(), get: vi.fn().mockResolvedValue({ data: {} }) } }));
 vi.mock('../../utils/cropImage', () => ({ default: vi.fn() }));
 vi.mock('react-easy-crop', () => ({ default: function MockCropper({ onCropComplete, onMediaLoaded, onCropSizeChange, crop }) {
     useEffect(() => {
@@ -54,6 +55,22 @@ it('exposes the profile picture as a named native link', () => {
     render(<MemoryRouter><Profile /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1, name: 'Felhasználói Profil' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Profilkép módosítása' })).toHaveAttribute('href', '/settings');
+});
+
+it('requires confirmation before removing the current profile picture', async () => {
+    api.delete.mockResolvedValue({ status: 204 });
+    function ProfilePicture() {
+        const [user, setUser] = useState({ userId: 'test-user', profilePictureUrl: '/avatar.png' });
+        return <ProfilePictureSettings user={user} setUser={setUser} />;
+    }
+    render(<ProfilePicture />);
+    fireEvent.click(screen.getByRole('button', { name: 'Profilkép törlése' }));
+    const dialog = screen.getByRole('dialog', { name: 'Profilkép törlése' });
+    expect(api.delete).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Törlés', exact: true }));
+    expect(await screen.findByText('A profilképet eltávolítottuk.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Profilkép törlése' })).not.toBeInTheDocument();
+    expect(api.delete).toHaveBeenCalledWith('/users/me/profile-picture', { skipGlobalError: true });
 });
 
 it('opens the account settings from the avatar even when another tab was last visited', async () => {

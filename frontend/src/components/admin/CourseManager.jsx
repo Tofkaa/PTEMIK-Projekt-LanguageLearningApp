@@ -9,6 +9,7 @@ import { safeImageUrl } from '../../utils/contentUrl';
 import ListNavigation from '../ListNavigation';
 import AdminContentFeedback from './AdminContentFeedback';
 import CoursePackageImport from './CoursePackageImport';
+import CourseLanguageFilter from '../CourseLanguageFilter';
 import CurriculumManager from './CurriculumManager';
 import { downloadAdminJson } from './adminContentFiles';
 
@@ -29,7 +30,8 @@ const formOf = course => Object.fromEntries(fields.map(field => [field, course[f
 export default function CourseManager() {
     const [query, setQuery] = useState('');
     const [state, setState] = useState('ALL');
-    const list = useCursorList(courseApi.adminList, { q: query, state }, '', courseSearchValues);
+    const [language, setLanguage] = useState('');
+    const list = useCursorList(courseApi.adminList, { q: query, state, language: language || undefined }, '', courseSearchValues);
     const [editor, setEditor] = useState(null);
     const [original, setOriginal] = useState(null);
     const [action, setAction] = useState(null);
@@ -210,7 +212,7 @@ export default function CourseManager() {
                         <CoursePackageImport onImported={imported} />
                     </div>
                     <Row className="mb-3 g-2">
-                        <Col md={8}>
+                        <Col md={6}>
                             <Form.Control
                                 type="search"
                                 aria-label="Kurzusok keresése"
@@ -219,7 +221,7 @@ export default function CourseManager() {
                                 onChange={event => setQuery(event.target.value)}
                             />
                         </Col>
-                        <Col md={4}>
+                        <Col md={3}>
                             <Form.Select
                                 aria-label="Kurzusállapot szűrése"
                                 value={state}
@@ -232,6 +234,9 @@ export default function CourseManager() {
                                     </option>
                                 ))}
                             </Form.Select>
+                        </Col>
+                        <Col md={3}>
+                            <CourseLanguageFilter value={language} onChange={setLanguage} admin />
                         </Col>
                     </Row>
                     <ListNavigation list={list} label="Kurzusok" position="top" />

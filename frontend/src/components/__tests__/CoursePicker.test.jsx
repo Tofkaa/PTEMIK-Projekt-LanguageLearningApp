@@ -4,10 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Form } from 'react-bootstrap';
 import CoursePicker from '../CoursePicker';
 import { courseApi } from '../../services/courseApi';
+import api from '../../services/api';
 
 const auth = vi.hoisted(() => ({ user: { userId: 'one' } }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../services/courseApi', () => ({ courseApi: { list: vi.fn(), adminList: vi.fn() } }));
+vi.mock('../../services/api', () => ({ default: { get: vi.fn() } }));
 const courses = [
     { courseId: 'general', title: 'Általános angol', languageCode: 'en', defaultCourse: true },
     { courseId: 'business', title: 'Üzleti angol', languageCode: 'en' },
@@ -30,6 +32,20 @@ it('uses distinct UUID values for two courses sharing a language and chooses the
     expect(screen.getByRole('option', { name: 'Üzleti angol (en)' })).toHaveValue('business');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'business' } });
     expect(screen.getByRole('combobox')).toHaveValue('business');
+});
+
+it('applies the selected language to the paginated query and retains the selected course', async () => {
+    api.get.mockResolvedValue({ data: [{ code: 'en', name: 'Angol' }, { code: 'de', name: 'Német' }] });
+    courseApi.list.mockImplementation(async params => ({ data: { items: params.language === 'de'
+        ? [{ courseId: 'german', title: 'Német alapok', languageCode: 'de' }]
+        : courses } }));
+    render(<Selection />);
+    const filter = await screen.findByRole('combobox', { name: 'Kurzus szűrése nyelv szerint' });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Kurzus' })).toHaveValue('general'));
+    fireEvent.change(filter, { target: { value: 'de' } });
+    expect(await screen.findByRole('option', { name: 'Német alapok (de)' })).toHaveValue('german');
+    expect(screen.getByRole('combobox', { name: 'Kurzus' })).toHaveValue('general');
+    expect(courseApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ language: 'de' }), expect.any(AbortSignal));
 });
 
 it('keeps the external form label attached to the select and gives the search its own ID', async () => {

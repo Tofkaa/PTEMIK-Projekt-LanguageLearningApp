@@ -13,9 +13,11 @@ import ThemeToggle from './ThemeToggle.jsx';
 import StreakIndicator from './StreakIndicator';
 import UiIcon from './UiIcon';
 import { getUnseenIds, getScopedCounter, setScopedCounter } from '../utils/viewedStore.js';
+import CourseLanguageFilter from './CourseLanguageFilter';
 
 function CourseDropdown({ user, onChange }) {
-    const list = useCursorList(courseApi.list, { includeEnrolled: true }, user.userId);
+    const [language, setLanguage] = useState('');
+    const list = useCursorList(courseApi.list, { includeEnrolled: true, language: language || undefined }, user.userId);
     const [changing, setChanging] = useState(false);
     const [open, setOpen] = useState(false);
     const code = user.activeCourseCode || '';
@@ -47,15 +49,21 @@ function CourseDropdown({ user, onChange }) {
             onToggle={setOpen}
             title={
                 <>
-                    <span aria-hidden="true" className="me-2">
-                        <UiIcon name="globe" /> {code.toUpperCase()}
-                    </span>
-                    <span className="visually-hidden">
-                        {code ? `Tanult nyelv: ${activeCourseName}` : 'Kurzus kiválasztása'}
+                    <span className="course-switcher-label">
+                        <UiIcon name="globe" />
+                        <span className="text-truncate">
+                            {user.activeCourseId ? `Kurzus: ${activeCourseName}` : 'Kurzus kiválasztása'}
+                        </span>
                     </span>
                 </>
             }
         >
+            {open && (
+                <div className="px-3 pt-2 pb-1">
+                    <CourseLanguageFilter value={language} onChange={setLanguage} includeEnrolled
+                        disabled={changing} scope={user.userId} />
+                </div>
+            )}
             {list.visibleItems
                 .filter(course => course.courseId)
                 .map(course => (
@@ -75,7 +83,7 @@ function CourseDropdown({ user, onChange }) {
                 </div>
             )}
             {!list.pending && !list.error && !list.items.length && (
-                <div className="px-3 py-2">Nincs elérhető kurzus.</div>
+                    <div className="px-3 py-2">{language ? 'Ezen a nyelven nincs elérhető kurzus.' : 'Nincs elérhető kurzus.'}</div>
             )}
             {list.error && (
                 <NavDropdown.Item as="button" onClick={list.reload}>

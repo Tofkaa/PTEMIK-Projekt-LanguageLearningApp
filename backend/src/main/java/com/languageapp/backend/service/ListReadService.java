@@ -20,6 +20,10 @@ import java.util.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true, timeout = 10)
 public class ListReadService {
+    private static final String VISIBLE_COURSES = "c.is_active and (c.status='PUBLISHED' or c.status='ARCHIVED' " +
+            "and exists(select 1 from course_enrollments e where e.user_id=:owner and e.course_id=c.course_id))";
+
+    public record CourseLanguage(String code, String name) { }
     private final CursorLists lists;
     private final ObjectMapper json;
     private final UserRepository users;
@@ -82,14 +86,16 @@ public class ListReadService {
     }
 
     public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail) {
+        return courses(q, enrolledEmail, null);
+    }
+
+    public CursorPage<com.languageapp.backend.dto.response.CourseResponse> courses(ListQuery q, String enrolledEmail,
+            String language) {
         q.states("ALL");
         var parameters = args(q);
-        UUID owner = enrolledEmail == null ? null : users.findCourseSelection(enrolledEmail)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found")).userId();
-        parameters.put("owner", owner);
-        return read("courses c", search("c.title", "c.language_name", "c.language_code") +
-                        " and c.is_active and (c.status='PUBLISHED' or c.status='ARCHIVED' and exists(select 1 from " +
-                        "course_enrollments e where e.user_id=:owner and e.course_id=c.course_id))",
+        parameters.put("owner", courseOwner(enrolledEmail));
+        return read("courses c", search("c.title", "c.language_name", "c.language_code") + " and " + VISIBLE_COURSES
+                        + courseLanguageFilter(parameters, language),
                 "c.course_id", "case when c.is_default then '0' else '1' end || lower(c.title)", "text",
                 "'courseId',c.course_id,'title',c.title,'languageCode',c.language_code,'languageName',c" +
                         ".language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c.status," +
@@ -98,11 +104,16 @@ public class ListReadService {
     }
 
     public CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> adminCourses(ListQuery q) {
+        return adminCourses(q, null);
+    }
+
+    public CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> adminCourses(ListQuery q,
+            String language) {
         q.states("ALL", "DRAFT", "PUBLISHED", "ARCHIVED", "DISABLED");
         var parameters = args(q);
         return read("courses c",
                 searchWithIds(q, parameters, search("c.title", "c.language_name", "c.language_code"), "c.course_id") +
-                        " and (:state='ALL' or c.status=:state)",
+                        " and (:state='ALL' or c.status=:state)" + courseLanguageFilter(parameters, language),
                 "c.course_id", "case when c.is_default then '0' else '1' end || lower(c.title)", "text",
                 "'courseId',c.course_id,'version',c.row_version,'title',c.title,'languageCode',c.language_code," +
                         "'languageName',c.language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c" +
@@ -111,6 +122,26 @@ public class ListReadService {
                         "'languageLocked',(exists(select 1 from lesson_topics t where t.course_id=c.course_id) or " +
                         "exists(select 1 from course_enrollments e where e.course_id=c.course_id))",
                 parameters, q, com.languageapp.backend.dto.response.CourseAdminResponse.class);
+    }
+
+    public List<CourseLanguage> courseLanguages(boolean admin, String enrolledEmail) {
+        return jdbc.query("select lower(c.language_code) as code, min(c.language_name) as name from courses c where "
+                        + (admin ? "true" : VISIBLE_COURSES.replace(":owner", "?"))
+                        + " group by lower(c.language_code) order by name, code",
+                (rs, index) -> new CourseLanguage(rs.getString("code"), rs.getString("name")),
+                admin ? new Object[0] : new Object[]{courseOwner(enrolledEmail)});
+    }
+
+    private UUID courseOwner(String enrolledEmail) {
+        return enrolledEmail == null ? null : users.findCourseSelection(enrolledEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found")).userId();
+    }
+
+    private String courseLanguageFilter(Map<String, Object> parameters, String language) {
+        if (language == null || language.isBlank()) return "";
+        parameters.put("language", com.languageapp.backend.validation.CourseSettingsRules.language(language)
+                .toLowerCase(Locale.ROOT));
+        return " and lower(c.language_code)=:language";
     }
 
     public CursorPage<LogRow> logs(ListQuery q) {

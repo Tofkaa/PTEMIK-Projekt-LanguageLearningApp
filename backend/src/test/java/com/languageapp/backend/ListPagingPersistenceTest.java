@@ -133,6 +133,28 @@ class ListPagingPersistenceTest {
     }
 
     @Test
+    void languageFilterIsExactAcrossPagesAndDoesNotExposeDraftLanguages() {
+        for (String[] row : List.of(new String[]{"en", "English", " A", "PUBLISHED"},
+                new String[]{"en", "English", " B", "PUBLISHED"},
+                new String[]{"en-US", "US English", " C", "PUBLISHED"},
+                new String[]{"fr-CA", "Canadian French", " D", "DRAFT"})) {
+            jdbc.update("insert into courses(course_id,language_code,language_name,title,is_active,status) values(?,?,?,?,?,?)",
+                    UUID.randomUUID(), row[0], row[1], prefix + row[2], row[3].equals("PUBLISHED"), row[3]);
+        }
+        var firstPage = lists.courses(q(null, 1, prefix, "ALL", "ASC"), null, "EN");
+        assertTrue(firstPage.hasMore());
+        assertEquals("en", firstPage.items().getFirst().languageCode());
+        var lastPage = lists.courses(q(firstPage.nextCursor(), 1, prefix, "ALL", "ASC"), null, "en");
+        assertFalse(lastPage.hasMore());
+        assertEquals(prefix + " B", lastPage.items().getFirst().title());
+        assertThrows(com.languageapp.backend.exception.BadRequestException.class,
+                () -> lists.courses(q(firstPage.nextCursor(), 1, prefix, "ALL", "ASC"), null, "en-US"));
+        assertEquals(2, lists.adminCourses(q(null, 25, prefix, "PUBLISHED", "ASC"), "en").items().size());
+        assertFalse(lists.courseLanguages(false, null).stream().anyMatch(item -> item.code().equals("fr-ca")));
+        assertTrue(lists.courseLanguages(true, null).stream().anyMatch(item -> item.code().equals("fr-ca")));
+    }
+
+    @Test
     void stableTiesAndInsertBeforeBoundaryNeverDuplicateOrSkipExistingUsers() {
         List<UUID> expected = new ArrayList<>();
         for (int i = 0; i < 7; i++) expected.add(person(prefix + " same", Role.STUDENT).getUserId());

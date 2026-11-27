@@ -8,11 +8,13 @@ import { safeError } from '../utils/safeError';
 import getCroppedImg from '../utils/cropImage.js';
 import ImageCropControls from './ImageCropControls';
 import LearningFeedback from './LearningFeedback';
+import ConfirmActionDialog from './ConfirmActionDialog';
 
 /** Owns the file, crop and upload lifecycle, including modal focus restoration. */
 export default function ProfilePictureSettings({ user, setUser }) {
     const [isUploadingImage, setIsUploadingImage] = useState(false);
     const [imageMessage, setImageMessage] = useState({ type: '', text: '' });
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const fileInputRef = useRef(null);
 
     const [imageSrc, setImageSrc] = useState(null);
@@ -114,6 +116,12 @@ export default function ProfilePictureSettings({ user, setUser }) {
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
+    const removePicture = async () => {
+        await api.delete('/users/me/profile-picture', { skipGlobalError: true });
+        setUser(current => current?.userId === user.userId ? { ...current, profilePictureUrl: null } : current);
+        setImageMessage({ type: 'success', text: 'A profilképet eltávolítottuk.' });
+    };
+
     return (
         <>
             <LearningFeedback
@@ -176,8 +184,21 @@ export default function ProfilePictureSettings({ user, setUser }) {
                     >
                         Kép módosítása
                     </Button>
+                    {user.profilePictureUrl && (
+                        <Button variant="outline-danger" size="sm" disabled={isUploadingImage} className="mt-2 ms-2"
+                            onClick={() => setConfirmDelete(true)}>
+                            <UiIcon name="trash" className="me-1" /> Profilkép törlése
+                        </Button>
+                    )}
                 </Col>
             </Row>
+
+            {confirmDelete && (
+                <ConfirmActionDialog title="Profilkép törlése" confirmLabel="Törlés" onConfirm={removePicture}
+                    onClose={() => setConfirmDelete(false)} errorMessage="Nem sikerült törölni a profilképet. Próbáld újra!">
+                    A profilodon az alapértelmezett ikon jelenik meg.
+                </ConfirmActionDialog>
+            )}
 
             {/* --- PROFILE PICTURE CROPPING AND ZOOMING MODAL --- */}
             <Modal

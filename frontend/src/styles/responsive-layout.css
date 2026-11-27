@@ -219,6 +219,36 @@
     overflow-y: auto;
 }
 
+.tour-language-selector .dropdown-item {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.tour-language-selector > .dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.65rem;
+    min-block-size: 2.75rem;
+    max-inline-size: min(15rem, calc(100vw - 3rem));
+    border: 1px solid var(--app-accent-text);
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-tertiary-bg);
+    color: var(--app-accent-text);
+    font-weight: 600;
+}
+
+.course-switcher-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-inline-size: 0;
+}
+
+.course-switcher-label > svg {
+    flex-shrink: 0;
+}
+
 @media (max-width: 575.98px) {
     .nav-tabs[role='tablist'] {
         flex-wrap: nowrap;

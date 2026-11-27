@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -18,10 +19,20 @@ public class CourseController {
     public CursorPage<CourseResponse> courses(@RequestParam Map<String, String> params,
             @RequestParam(defaultValue = "false") boolean includeEnrolled,
             org.springframework.security.core.Authentication authentication) {
-        String email = includeEnrolled && authentication != null && authentication.isAuthenticated()
+        return lists.courses(ListQuery.of(params, "ASC"), enrolledEmail(includeEnrolled, authentication),
+                params.get("language"));
+    }
+
+    @GetMapping("/languages")
+    public List<ListReadService.CourseLanguage> languages(@RequestParam(defaultValue = "false") boolean includeEnrolled,
+            org.springframework.security.core.Authentication authentication) {
+        return lists.courseLanguages(false, enrolledEmail(includeEnrolled, authentication));
+    }
+
+    private String enrolledEmail(boolean includeEnrolled, org.springframework.security.core.Authentication authentication) {
+        return includeEnrolled && authentication != null && authentication.isAuthenticated()
                 &&
                 !(authentication instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) ?
                 authentication.getName() : null;
-        return lists.courses(ListQuery.of(params, "ASC"), email);
     }
 }

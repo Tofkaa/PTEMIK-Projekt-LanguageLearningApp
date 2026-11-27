@@ -32,6 +32,9 @@ import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -83,6 +86,10 @@ class SecurityFoundationsPersistenceTest {
     ExerciseRepository exercises;
     @Autowired
     tools.jackson.databind.ObjectMapper transportJson;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired
+    ProfileMediaCleanup mediaCleanup;
     @MockitoBean
     DataSeeder seeder;
     @MockitoBean
@@ -95,6 +102,8 @@ class SecurityFoundationsPersistenceTest {
     AssignmentExpiryScheduler expiry;
     @MockitoBean
     ChallengeScheduler challenges;
+    @MockitoBean
+    ProfileMediaCleanupScheduler mediaCleanupScheduler;
     MockMvc mvc;
     TransactionTemplate tx;
 
@@ -331,6 +340,37 @@ class SecurityFoundationsPersistenceTest {
                                 profilePng())))
                 .andExpect(status().isUnauthorized());
         org.mockito.Mockito.verifyNoInteractions(images);
+    }
+
+    @Test
+    void profilePictureDeletionQueuesOnlyTheAuthenticatedUsersManagedImageExactlyOnce() throws Exception {
+        var f = fixture();
+        String id = "languageapp/profiles/" + UUID.randomUUID();
+        String url = "https://res.cloudinary.com/test/image/upload/" + id + ".png";
+        String external = "https://cdn.discordapp.com/avatars/example/avatar.png";
+        tx.executeWithoutResult(status -> {
+            users.findById(f.student.getUserId()).orElseThrow().setProfilePictureUrl(url);
+            users.findById(f.outsider.getUserId()).orElseThrow().setProfilePictureUrl(external);
+        });
+        when(images.managedProfilePublicId(url)).thenReturn(Optional.of(id));
+
+        mvc.perform(delete("/api/users/me/profile-picture")).andExpect(status().isUnauthorized());
+        String auth = auth(f.student);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(delete("/api/users/me/profile-picture").header("Authorization", auth))
+                    .andExpect(status().isNoContent());
+        }
+        assertNull(users.findById(f.student.getUserId()).orElseThrow().getProfilePictureUrl());
+        assertEquals(external, users.findById(f.outsider.getUserId()).orElseThrow().getProfilePictureUrl());
+        assertEquals(1, jdbc.queryForObject("select count(*) from media_deletion_tasks where public_id=?", Integer.class, id));
+        verify(images, never()).deleteProfileImage(id);
+        mediaCleanup.drain();
+        verify(images).deleteProfileImage(id);
+        assertEquals(0, jdbc.queryForObject("select count(*) from media_deletion_tasks where public_id=?", Integer.class, id));
+
+        mvc.perform(delete("/api/users/me/profile-picture").header("Authorization", auth(f.outsider)))
+                .andExpect(status().isNoContent());
+        assertNull(users.findById(f.outsider.getUserId()).orElseThrow().getProfilePictureUrl());
     }
 
     @Test

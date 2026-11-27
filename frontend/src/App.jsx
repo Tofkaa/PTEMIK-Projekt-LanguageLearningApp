@@ -5,7 +5,6 @@ import { AchievementFeedbackProvider } from './context/AchievementFeedbackContex
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Container } from 'react-bootstrap';
 import Login from './pages/Login.jsx';
-import Register from './pages/Register.jsx';
 import PrivateRoute from './components/PrivateRoute.jsx';
 import GuestRoute from './components/GuestRoute.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -29,6 +28,7 @@ import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
 import AppLayout from './components/AppLayout.jsx';
 import RouteContent from './components/RouteContent.jsx';
 
+const Register = lazy(() => import('./pages/Register.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
 const Lesson = lazy(() => import('./pages/LessonPlayer.jsx'));
 const Profile = lazy(() => import('./pages/Profile.jsx'));

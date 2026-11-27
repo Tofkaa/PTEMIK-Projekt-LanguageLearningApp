@@ -28,7 +28,12 @@ public class AdminController {
     @GetMapping("/courses")
     public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(
             @RequestParam java.util.Map<String, String> params) {
-        return lists.adminCourses(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"));
+        return lists.adminCourses(com.languageapp.backend.dto.request.ListQuery.of(params, "ASC"), params.get("language"));
+    }
+
+    @GetMapping("/courses/languages")
+    public List<com.languageapp.backend.service.ListReadService.CourseLanguage> courseLanguages() {
+        return lists.courseLanguages(true, null);
     }
 
     // --- CURRICULUM MANAGEMENT ---

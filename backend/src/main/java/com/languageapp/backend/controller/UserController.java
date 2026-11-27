@@ -79,6 +79,12 @@ public class UserController {
         return ResponseEntity.ok(newImageUrl);
     }
 
+    @DeleteMapping("/me/profile-picture")
+    public ResponseEntity<Void> deleteProfilePicture(Authentication authentication) {
+        userService.deleteProfilePicture(authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     /**
      * Updates the authenticated user's display name and regenerates their tag.
      */

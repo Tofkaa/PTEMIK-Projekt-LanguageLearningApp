@@ -210,6 +210,16 @@ public class UserService {
         }
     }
 
+    @Transactional
+    public void deleteProfilePicture(String email) {
+        var user = userRepository.findByEmailForAuthentication(email)
+                .filter(User::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("Aktív felhasználó nem található."));
+        if (user.getProfilePictureUrl() == null) return;
+        mediaCleanup.enqueue(user.getProfilePictureUrl());
+        user.setProfilePictureUrl(null);
+    }
+
     /**
      * Updates the user's display name and generates a new unique 4-digit userTag.
      */

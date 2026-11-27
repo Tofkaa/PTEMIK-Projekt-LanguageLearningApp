@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-31 controller, 192 explicit HTTP-végpont.
+31 controller, 195 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -180,6 +180,15 @@ public ResponseEntity<AuditReadService.Export> export(
 @GetMapping("/courses")
 public com.languageapp.backend.dto.response.CursorPage<com.languageapp.backend.dto.response.CourseAdminResponse> courses(
         @RequestParam java.util.Map<String, String> params
+);
+```
+
+### GET `/api/admin/courses/languages`
+
+```java
+@GetMapping("/courses/languages")
+public List<com.languageapp.backend.service.ListReadService.CourseLanguage> courseLanguages(
+
 );
 ```
 
@@ -1086,6 +1095,16 @@ public CursorPage<CourseResponse> courses(
 );
 ```
 
+### GET `/api/courses/languages`
+
+```java
+@GetMapping("/languages")
+public List<ListReadService.CourseLanguage> languages(
+        @RequestParam(defaultValue = "false") boolean includeEnrolled,
+        org.springframework.security.core.Authentication authentication
+);
+```
+
 
 ## CurriculumEditorController
 
@@ -1891,6 +1910,15 @@ public ResponseEntity<UserResponse> updateActiveCourse(
 @PostMapping(value = "/me/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 public ResponseEntity<String> uploadProfilePicture(
         @RequestParam("file") MultipartFile file,
+        Authentication authentication
+);
+```
+
+### DELETE `/api/users/me/profile-picture`
+
+```java
+@DeleteMapping("/me/profile-picture")
+public ResponseEntity<Void> deleteProfilePicture(
         Authentication authentication
 );
 ```

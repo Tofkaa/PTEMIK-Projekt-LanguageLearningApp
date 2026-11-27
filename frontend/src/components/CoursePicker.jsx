@@ -5,6 +5,7 @@ import useCursorList from '../hooks/useCursorList';
 import { COURSE_STATUS_NAMES } from '../utils/courseStatus';
 import { courseApi } from '../services/courseApi';
 import { useAuth } from '../context/AuthContext';
+import CourseLanguageFilter from './CourseLanguageFilter';
 
 /** Bounded catalog pages; UUID values also distinguish courses teaching the same language. */
 export default function CoursePicker({
@@ -21,9 +22,10 @@ export default function CoursePicker({
     const selectId = id || generatedId;
     const { user } = useAuth() || {};
     const [query, setQuery] = useState('');
+    const [language, setLanguage] = useState('');
     const list = useCursorList(
         admin ? courseApi.adminList : courseApi.list,
-        { q: query, includeEnrolled },
+        { q: query, includeEnrolled, language: language || undefined },
         `${user?.userId || 'guest'}:${admin}`,
         courseSearchValues
     );
@@ -33,8 +35,8 @@ export default function CoursePicker({
         return () => window.removeEventListener('course-catalog-updated', list.reload);
     }, [list.reload]);
     useEffect(() => {
-        if (!value && !query && firstId) onChange(firstId);
-    }, [value, query, firstId, onChange]);
+        if (!value && !query && !language && firstId) onChange(firstId);
+    }, [value, query, language, firstId, onChange]);
 
     return (
         <div>
@@ -49,10 +51,15 @@ export default function CoursePicker({
                     className="mb-2"
                 />
             </Form.Group>
+            <div className="mb-2">
+                <CourseLanguageFilter value={language} onChange={setLanguage} admin={admin}
+                    includeEnrolled={includeEnrolled} disabled={disabled} scope={user?.userId} />
+            </div>
             <Form.Group controlId={selectId}>
                 <Form.Select
                     value={value}
                     required
+                    className="border-info fw-semibold"
                     disabled={disabled || list.pending}
                     onChange={event => {
                         if (event.target.value) onChange(event.target.value);
