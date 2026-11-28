@@ -16,6 +16,7 @@ import { downloadAdminJson } from './adminContentFiles';
 const empty = {
     version: 0,
     title: '',
+    description: '',
     languageCode: '',
     languageName: '',
     flagUrl: '',
@@ -415,6 +416,18 @@ export default function CourseManager() {
                                         />
                                     </Form.Group>
                                 ))}
+                                <Form.Group controlId="course-description" className="mb-3">
+                                    <Form.Label>Kurzusbemutató (opcionális)</Form.Label>
+                                    <Form.Control
+                                        as="textarea"
+                                        rows={4}
+                                        maxLength={2000}
+                                        value={editor.description}
+                                        disabled={busy}
+                                        onChange={event => field('description', event.target.value)}
+                                    />
+                                    <Form.Text>A tanulók ezt olvassák beiratkozás előtt.</Form.Text>
+                                </Form.Group>
                                 {original?.languageLocked && (
                                     <p className="small">
                                         A célnyelv tananyag vagy korábbi tanuló mellett már nem írható át; másik

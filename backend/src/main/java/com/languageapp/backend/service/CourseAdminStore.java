@@ -123,6 +123,7 @@ public class CourseAdminStore {
         state.put("dictionaryEnabled", course.isDictionaryEnabled());
         state.put("dictionaryLanguageCode", course.translationLanguage());
         state.put("dictionaryProbeWord", course.getDictionaryProbeWord());
+        state.put("descriptionConfigured", course.getDescription() != null);
         state.put("defaultCourse", course.isDefaultCourse());
         state.put("status", course.getStatus().name());
         state.put("version", course.getVersion());
@@ -151,11 +152,14 @@ public class CourseAdminStore {
     private CourseAdminResponse view(Course c) {
         return new CourseAdminResponse(c.getCourseId(), c.getVersion(), c.getTitle(), c.getLanguageCode(),
                 c.getLanguageName(), c.getFlagUrl(), c.getStatus(), c.isDefaultCourse(), c.isDictionaryEnabled(),
-                c.translationLanguage(), c.getDictionaryProbeWord(), material(c.getCourseId()));
+                c.translationLanguage(), c.getDictionaryProbeWord(), material(c.getCourseId()), c.getDescription());
     }
 
     private void apply(Course c, CourseSettingsRequest r) {
         c.setTitle(r.title());
+        if (r.description() != null) {
+            c.setDescription(r.description().isEmpty() ? null : r.description());
+        }
         c.setLanguageCode(r.languageCode());
         c.setLanguageName(r.languageName());
         c.setFlagUrl(r.flagUrl());

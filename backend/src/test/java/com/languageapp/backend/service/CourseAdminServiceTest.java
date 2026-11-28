@@ -18,7 +18,7 @@ class CourseAdminServiceTest {
 
     CourseAdminResponse snapshot(boolean dictionary, String word) {
         return new CourseAdminResponse(id, 3, "Italian", "it", "Olasz", null, CourseStatus.DRAFT, false, dictionary,
-                "it", word, false);
+                "it", word, false, null);
     }
 
     @Test

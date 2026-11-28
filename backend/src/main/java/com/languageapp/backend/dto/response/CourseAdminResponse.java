@@ -5,4 +5,4 @@ import java.util.UUID;
 
 public record CourseAdminResponse(UUID courseId, long version, String title, String languageCode, String languageName,
         String flagUrl, CourseStatus status, boolean defaultCourse, boolean dictionaryEnabled,
-        String dictionaryLanguageCode, String dictionaryProbeWord, boolean languageLocked) { }
+        String dictionaryLanguageCode, String dictionaryProbeWord, boolean languageLocked, String description) { }

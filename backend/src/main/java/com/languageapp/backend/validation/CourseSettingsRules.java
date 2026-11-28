@@ -41,7 +41,17 @@ public final class CourseSettingsRules {
                 fail("A próbaszó tartalmazzon betűt a kurzus nyelvén.");
         }
         return new CourseSettingsRequest(value.version(), title, tag, name, flag, value.dictionaryEnabled(), source,
-                probe);
+                probe, description(value.description()));
+    }
+
+    private static String description(String value) {
+        if (value == null) return null;
+        String normalized = value.replace("\r\n", "\n").replace('\r', '\n');
+        if (normalized.length() > 2000
+                || normalized.chars().anyMatch(c -> c < 32 && c != '\n' && c != '\t' || c == 127)) {
+            fail("A kurzusbemutató legfeljebb 2000 karakter lehet, és csak szöveget tartalmazhat.");
+        }
+        return normalized.strip();
     }
 
     public static String language(String value) {

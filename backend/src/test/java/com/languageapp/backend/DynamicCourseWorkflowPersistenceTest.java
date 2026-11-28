@@ -1,6 +1,8 @@
 package com.languageapp.backend;
 
 import com.languageapp.backend.config.DataSeeder;
+import com.languageapp.backend.dto.request.CourseSettingsRequest;
+import com.languageapp.backend.dto.request.ListQuery;
 import com.languageapp.backend.dto.request.ExerciseSubmission;
 import com.languageapp.backend.dto.request.LessonSubmitRequest;
 import com.languageapp.backend.entity.*;
@@ -31,8 +33,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @EnabledIfEnvironmentVariable(named="DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",
@@ -1281,6 +1285,55 @@ class DynamicCourseWorkflowPersistenceTest {
         String probeWord = pilot.course().dictionaryProbeWord();
         assertEquals("jelentés: " + probeWord,
                 vocabulary.lookupAndSaveWord(learner.getEmail(), probeWord, "LESSON", courseId).getTranslation());
+    }
+
+    @Test
+    void courseOverviewRespectsVisibilityAndUsesTheSavedDescription() throws Exception {
+        String admin = actor();
+        String title = "Bemutató " + UUID.randomUUID();
+        var draft = courseAdmin.create(
+                new CourseSettingsRequest(0, title, "es", "Spanyol", null, false, null, null, null), admin);
+        UUID id = draft.courseId();
+        String description = "Első bekezdés.\nMásodik bekezdés.";
+        var edited = courseAdmin.update(id,
+                new CourseSettingsRequest(draft.version(), title, "es", "Spanyol", null, false, null, null,
+                        "  " + description.replace("\n", "\r\n") + "  "), admin);
+        assertEquals(description, edited.description());
+        var saved = courseAdmin.update(id,
+                new CourseSettingsRequest(edited.version(), title, "es", "Spanyol", null, false, null, null), admin);
+        assertEquals(description, saved.description());
+        assertEquals(description, cmsEditor.exportCourse(id).course().description());
+        var query = ListQuery.of(Map.of("q", title), "ASC");
+        assertEquals(description, lists.adminCourses(query).items().getFirst().description());
+
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String overview = "/api/courses/" + id + "/overview";
+        mvc.perform(get(overview)).andExpect(status().isNotFound());
+        jdbc.update("update courses set status='PUBLISHED',is_active=true where course_id=?", id);
+        jdbc.update("insert into lesson_topics(topic_id,course_id,name,is_active) values(?,?,?,?),(?,?,?,?)",
+                UUID.randomUUID(), id, "Köszönés", true, UUID.randomUUID(), id, "Rejtett téma", false);
+        mvc.perform(get(overview)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value(description))
+                .andExpect(jsonPath("$.topics.length()").value(1))
+                .andExpect(jsonPath("$.topics[0]").value("Köszönés"));
+
+        var learner = account(course("en"));
+        assertFalse(lists.courses(query, learner.getEmail()).items().getFirst().enrolled());
+        jdbc.update("insert into course_enrollments(user_id,course_id) values (?,?)", learner.getUserId(), id);
+        assertTrue(lists.courses(query, learner.getEmail()).items().getFirst().enrolled());
+        assertFalse(lists.courses(query, null).items().getFirst().enrolled());
+        jdbc.update("update courses set status='ARCHIVED' where course_id=?", id);
+        mvc.perform(get(overview)).andExpect(status().isNotFound());
+        var session = sessions.createSession(learner.getUserId());
+        var principal = org.springframework.security.core.userdetails.User.withUsername(learner.getEmail())
+                .password("unused").roles("STUDENT").build();
+        String bearer = "Bearer " + jwt.generateSessionToken(principal, session.id());
+        mvc.perform(get(overview).header("Authorization", bearer)).andExpect(status().isOk());
+        jdbc.update("update courses set status='DISABLED',is_active=false where course_id=?", id);
+        mvc.perform(get(overview).header("Authorization", bearer)).andExpect(status().isNotFound());
+        var cleared = courseAdmin.update(id,
+                new CourseSettingsRequest(saved.version(), title, "es", "Spanyol", null, false, null, null, ""), admin);
+        assertNull(cleared.description());
     }
 
     @Test

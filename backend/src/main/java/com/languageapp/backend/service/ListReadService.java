@@ -1,6 +1,7 @@
 package com.languageapp.backend.service;
 
 import com.languageapp.backend.dto.request.ListQuery;
+import com.languageapp.backend.dto.response.CourseOverview;
 import com.languageapp.backend.dto.response.CursorPage;
 import com.languageapp.backend.dto.response.ListViews.*;
 import com.languageapp.backend.exception.ResourceNotFoundException;
@@ -20,8 +21,10 @@ import java.util.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true, timeout = 10)
 public class ListReadService {
-    private static final String VISIBLE_COURSES = "c.is_active and (c.status='PUBLISHED' or c.status='ARCHIVED' " +
-            "and exists(select 1 from course_enrollments e where e.user_id=:owner and e.course_id=c.course_id))";
+    private static final String COURSE_ENROLLMENT =
+            "exists(select 1 from course_enrollments e where e.user_id=:owner and e.course_id=c.course_id)";
+    private static final String VISIBLE_COURSES =
+            "c.is_active and (c.status='PUBLISHED' or c.status='ARCHIVED' and " + COURSE_ENROLLMENT + ")";
 
     public record CourseLanguage(String code, String name) { }
     private final CursorLists lists;
@@ -99,7 +102,7 @@ public class ListReadService {
                 "c.course_id", "case when c.is_default then '0' else '1' end || lower(c.title)", "text",
                 "'courseId',c.course_id,'title',c.title,'languageCode',c.language_code,'languageName',c" +
                         ".language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c.status," +
-                        "'dictionaryEnabled',c.dictionary_enabled",
+                        "'dictionaryEnabled',c.dictionary_enabled,'enrolled'," + COURSE_ENROLLMENT,
                 parameters, q, com.languageapp.backend.dto.response.CourseResponse.class);
     }
 
@@ -119,6 +122,7 @@ public class ListReadService {
                         "'languageName',c.language_name,'flagUrl',c.flag_url,'defaultCourse',c.is_default,'status',c" +
                         ".status,'dictionaryEnabled',c.dictionary_enabled,'dictionaryLanguageCode',coalesce(c" +
                         ".dictionary_language_code,c.language_code),'dictionaryProbeWord',c.dictionary_probe_word," +
+                        "'description',c.description," +
                         "'languageLocked',(exists(select 1 from lesson_topics t where t.course_id=c.course_id) or " +
                         "exists(select 1 from course_enrollments e where e.course_id=c.course_id))",
                 parameters, q, com.languageapp.backend.dto.response.CourseAdminResponse.class);
@@ -130,6 +134,21 @@ public class ListReadService {
                         + " group by lower(c.language_code) order by name, code",
                 (rs, index) -> new CourseLanguage(rs.getString("code"), rs.getString("name")),
                 admin ? new Object[0] : new Object[]{courseOwner(enrolledEmail)});
+    }
+
+    public CourseOverview courseOverview(UUID id, String enrolledEmail) {
+        return jdbc.query("""
+                select c.title, c.description, array(
+                    select t.name from lesson_topics t
+                    where t.course_id=c.course_id and t.is_active
+                    order by t.name, t.topic_id
+                ) as topics
+                from courses c
+                where c.course_id=? and
+                """ + VISIBLE_COURSES.replace(":owner", "?"),
+                (rs, index) -> new CourseOverview(id, rs.getString("title"), rs.getString("description"),
+                        Arrays.asList((String[]) rs.getArray("topics").getArray())), id, courseOwner(enrolledEmail))
+                .stream().findFirst().orElseThrow(() -> new ResourceNotFoundException("A kurzus nem érhető el."));
     }
 
     private UUID courseOwner(String enrolledEmail) {

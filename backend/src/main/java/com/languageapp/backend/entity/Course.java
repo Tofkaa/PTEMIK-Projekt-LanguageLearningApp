@@ -28,6 +28,9 @@ public class Course {
     @Column(name = "title", nullable = false, length = 150)
     private String title;
 
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
     @Column(name = "is_default", nullable = false)
     private boolean defaultCourse;
 

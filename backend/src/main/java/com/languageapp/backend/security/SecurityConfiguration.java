@@ -81,7 +81,8 @@ public class SecurityConfiguration {
                                 "/actuator/health/readiness").permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers("/api/auth/**").permitAll() // Public endpoints (login, register)
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/courses", "/api/courses/languages").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/courses",
+                                "/api/courses/languages", "/api/courses/{id}/overview").permitAll()
                         .requestMatchers("/api/admin/curriculum/import/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/courses", "/api/admin/courses/**", "/api/admin/reward-catalog",
                                 "/api/admin/reward-catalog/**").hasRole("ADMIN")

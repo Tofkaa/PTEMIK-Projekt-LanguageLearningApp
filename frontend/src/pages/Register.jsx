@@ -1,5 +1,6 @@
 import UiIcon from '../components/UiIcon';
 import CoursePicker from '../components/CoursePicker';
+import { CourseIntroPreview } from '../components/CourseIntro';
 import { oauthAuthorizationUrl } from '../utils/oauthAuthorization';
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/passwordPolicy';
 import { readInvitation } from '../utils/invitationIntent';
@@ -279,6 +280,7 @@ const Register = () => {
                                         onChange={setCourseId}
                                         disabled={isSubmitting}
                                     />
+                                    {courseId && <CourseIntroPreview courseId={courseId} />}
                                 </Form.Group>
 
                                 <Form.Group

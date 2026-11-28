@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/courses")
@@ -27,6 +28,12 @@ public class CourseController {
     public List<ListReadService.CourseLanguage> languages(@RequestParam(defaultValue = "false") boolean includeEnrolled,
             org.springframework.security.core.Authentication authentication) {
         return lists.courseLanguages(false, enrolledEmail(includeEnrolled, authentication));
+    }
+
+    @GetMapping("/{id}/overview")
+    public CourseOverview overview(@PathVariable UUID id,
+            org.springframework.security.core.Authentication authentication) {
+        return lists.courseOverview(id, enrolledEmail(true, authentication));
     }
 
     private String enrolledEmail(boolean includeEnrolled, org.springframework.security.core.Authentication authentication) {

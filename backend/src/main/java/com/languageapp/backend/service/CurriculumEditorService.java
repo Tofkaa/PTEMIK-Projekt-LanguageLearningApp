@@ -245,7 +245,7 @@ public class CurriculumEditorService {
         var course = courseStore.get(id);
         var settings = new CourseSettingsRequest(0, course.title(), course.languageCode(), course.languageName(),
                 course.flagUrl(), course.dictionaryEnabled(), course.dictionaryLanguageCode(),
-                course.dictionaryProbeWord());
+                course.dictionaryProbeWord(), course.description());
         var definitions = topics.findByCourse_CourseId(id).stream()
                 .filter(LessonTopic::isActive)
                 .sorted(Comparator.comparing(LessonTopic::getName).thenComparing(LessonTopic::getTopicId))

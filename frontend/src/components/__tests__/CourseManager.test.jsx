@@ -55,11 +55,15 @@ it('creates a draft with explicit settings instead of choosing from a fixed lang
     fireEvent.change(within(dialog).getByLabelText('Kurzus címe'), { target: { value: 'Francia kezdők' } });
     fireEvent.change(within(dialog).getByLabelText('Tanult nyelv kódja'), { target: { value: 'fr' } });
     fireEvent.change(within(dialog).getByLabelText('Tanult nyelv magyar neve'), { target: { value: 'Francia' } });
+    fireEvent.change(within(dialog).getByLabelText('Kurzusbemutató (opcionális)'), {
+        target: { value: 'Köszönés és bemutatkozás.\nNapi beszélgetések.' },
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mentés' }));
     await waitFor(() =>
         expect(courseApi.create).toHaveBeenCalledWith(
             expect.objectContaining({
                 title: 'Francia kezdők',
+                description: 'Köszönés és bemutatkozás.\nNapi beszélgetések.',
                 languageCode: 'fr',
                 dictionaryEnabled: false,
                 version: 0,

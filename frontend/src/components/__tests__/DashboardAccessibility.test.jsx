@@ -1,17 +1,19 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dashboard from '../../pages/Dashboard';
 import NavigationBar from '../NavigationBar';
 import api from '../../services/api';
 
+const changeLanguage = vi.hoisted(() => vi.fn());
 vi.mock('../../services/courseApi', () => ({
     courseApi: {
         list: async () => ({
             data: {
                 items: [
-                    { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true },
-                    { courseId: 'course-es', title: 'Spanyol', languageCode: 'es' },
+                    { courseId: 'course-en', title: 'Angol', languageCode: 'en', defaultCourse: true, enrolled: true },
+                    { courseId: 'course-es', title: 'Spanyol', languageCode: 'es', enrolled: false },
+                    { courseId: 'course-de', title: 'Német', languageCode: 'de', enrolled: true },
                 ],
             },
         }),
@@ -32,7 +34,7 @@ vi.mock('../ThemeToggle', () => ({ default: () => null }));
 vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({
         user: { userId: 'student', name: 'Teszt', xp: 120, activeCourseId: 'course-en', activeCourseCode: 'en' },
-        changeLanguage: vi.fn(),
+        changeLanguage,
         logout: vi.fn(),
     }),
 }));
@@ -71,9 +73,43 @@ const lessons = [
 ];
 beforeEach(() => {
     vi.clearAllMocks();
+    changeLanguage.mockResolvedValue(true);
     api.get.mockResolvedValue({ data: lessons });
 });
 afterEach(cleanup);
+
+it('shows the overview before first enrollment and switches returning learners directly', async () => {
+    api.get.mockImplementation(async url => ({
+        data: url === '/courses/course-es/overview'
+            ? { title: 'Spanyol', description: 'Spanyol az alapoktól.', topics: ['Köszönés', 'Utazás'] }
+            : [],
+    }));
+    render(<MemoryRouter><NavigationBar /></MemoryRouter>);
+    const switcher = screen.getByRole('button', { name: 'Kurzus: Angol' });
+    fireEvent.click(switcher);
+    fireEvent.click(await screen.findByText('Spanyol (es)'));
+    let intro = await screen.findByRole('dialog', { name: 'Spanyol' });
+    expect(await within(intro).findByText('Spanyol az alapoktól.')).toBeVisible();
+    expect(within(intro).getByText('Utazás')).toBeVisible();
+    expect(changeLanguage).not.toHaveBeenCalled();
+    fireEvent.click(within(intro).getByRole('button', { name: 'Mégse' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(changeLanguage).not.toHaveBeenCalled();
+
+    fireEvent.click(switcher);
+    fireEvent.click(screen.getByText('Spanyol (es)'));
+    intro = await screen.findByRole('dialog', { name: 'Spanyol' });
+    const enroll = within(intro).getByRole('button', { name: 'Beiratkozom' });
+    await waitFor(() => expect(enroll).toBeEnabled());
+    fireEvent.click(enroll);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(changeLanguage).toHaveBeenCalledExactlyOnceWith('course-es');
+
+    fireEvent.click(switcher);
+    fireEvent.click(await screen.findByText('Német (de)'));
+    await waitFor(() => expect(changeLanguage).toHaveBeenNthCalledWith(2, 'course-de'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
 
 function openDashboard() {
     render(

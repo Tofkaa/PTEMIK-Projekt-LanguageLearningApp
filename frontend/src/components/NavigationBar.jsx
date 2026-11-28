@@ -14,93 +14,126 @@ import StreakIndicator from './StreakIndicator';
 import UiIcon from './UiIcon';
 import { getUnseenIds, getScopedCounter, setScopedCounter } from '../utils/viewedStore.js';
 import CourseLanguageFilter from './CourseLanguageFilter';
+import { CourseIntroDialog } from './CourseIntro';
 
 function CourseDropdown({ user, onChange }) {
     const [language, setLanguage] = useState('');
     const list = useCursorList(courseApi.list, { includeEnrolled: true, language: language || undefined }, user.userId);
     const [changing, setChanging] = useState(false);
     const [open, setOpen] = useState(false);
+    const [intro, setIntro] = useState(null);
     const code = user.activeCourseCode || '';
     const activeCourseName = courseDisplayName({ courseName: user.activeCourseName, courseCode: code });
-    async function selectCourse(id) {
-        if (changing || list.pending || id === user.activeCourseId) return;
+    async function selectCourse(id, joining = false) {
+        if (changing || id === user.activeCourseId) return false;
         setChanging(true);
         try {
-            if (await onChange(id)) {
-                setOpen(false);
+            if (!(await onChange(id))) return false;
+            setOpen(false);
+            if (joining) {
+                setIntro(null);
+                list.reload();
+            } else {
                 document.getElementById('language-nav-dropdown')?.focus();
             }
+            return true;
         } finally {
             setChanging(false);
         }
+    }
+
+    function openIntro(courseId, title, joining) {
+        document.getElementById('language-nav-dropdown')?.focus();
+        setOpen(false);
+        setIntro({ courseId, title, joining });
     }
     useEffect(() => {
         window.addEventListener('course-catalog-updated', list.reload);
         return () => window.removeEventListener('course-catalog-updated', list.reload);
     }, [list.reload]);
     return (
-        <NavDropdown
-            className="tour-language-selector mx-2"
-            id="language-nav-dropdown"
-            align="end"
-            menuVariant="dark"
-            autoClose="outside"
-            show={open}
-            onToggle={setOpen}
-            title={
-                <>
-                    <span className="course-switcher-label">
-                        <UiIcon name="globe" />
-                        <span className="text-truncate">
-                            {user.activeCourseId ? `Kurzus: ${activeCourseName}` : 'Kurzus kiválasztása'}
+        <>
+            <NavDropdown
+                className="tour-language-selector mx-2"
+                id="language-nav-dropdown"
+                align="end"
+                menuVariant="dark"
+                autoClose="outside"
+                show={open}
+                onToggle={setOpen}
+                title={
+                    <>
+                        <span className="course-switcher-label">
+                            <UiIcon name="globe" />
+                            <span className="text-truncate">
+                                {user.activeCourseId ? `Kurzus: ${activeCourseName}` : 'Kurzus kiválasztása'}
+                            </span>
                         </span>
-                    </span>
-                </>
-            }
-        >
-            {open && (
-                <div className="px-3 pt-2 pb-1">
-                    <CourseLanguageFilter value={language} onChange={setLanguage} includeEnrolled
-                        disabled={changing} scope={user.userId} />
-                </div>
-            )}
-            {list.visibleItems
-                .filter(course => course.courseId)
-                .map(course => (
-                    <NavDropdown.Item
-                        key={course.courseId}
-                        active={course.courseId === user.activeCourseId}
-                        disabled={changing || list.pending}
-                        aria-current={course.courseId === user.activeCourseId ? 'true' : undefined}
-                        onClick={() => void selectCourse(course.courseId)}
-                    >
-                        {course.title} ({course.languageCode})
+                    </>
+                }
+            >
+                {open && (
+                    <div className="px-3 pt-2 pb-1">
+                        <CourseLanguageFilter value={language} onChange={setLanguage} includeEnrolled
+                            disabled={changing} scope={user.userId} />
+                    </div>
+                )}
+                {list.visibleItems
+                    .filter(course => course.courseId)
+                    .map(course => (
+                        <NavDropdown.Item
+                            key={course.courseId}
+                            active={course.courseId === user.activeCourseId}
+                            disabled={changing || list.pending}
+                            aria-current={course.courseId === user.activeCourseId ? 'true' : undefined}
+                            onClick={() => {
+                                if (course.courseId !== user.activeCourseId && !course.enrolled) {
+                                    openIntro(course.courseId, course.title, true);
+                                } else {
+                                    void selectCourse(course.courseId);
+                                }
+                            }}
+                        >
+                            {course.title} ({course.languageCode})
+                        </NavDropdown.Item>
+                    ))}
+                {list.pending && (
+                    <div role="status" className="px-3 py-2">
+                        Kurzusok betöltése…
+                    </div>
+                )}
+                {!list.pending && !list.error && !list.items.length && (
+                        <div className="px-3 py-2">{language ? 'Ezen a nyelven nincs elérhető kurzus.' : 'Nincs elérhető kurzus.'}</div>
+                )}
+                {list.error && (
+                    <NavDropdown.Item as="button" onClick={list.reload}>
+                        Kurzusok újratöltése
                     </NavDropdown.Item>
-                ))}
-            {list.pending && (
-                <div role="status" className="px-3 py-2">
-                    Kurzusok betöltése…
-                </div>
+                )}
+                {list.hasPrevious && (
+                    <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.previous()}>
+                        Előző kurzusoldal
+                    </NavDropdown.Item>
+                )}
+                {list.hasNext && (
+                    <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.next()}>
+                        Következő kurzusoldal
+                    </NavDropdown.Item>
+                )}
+                {user.activeCourseId && (
+                    <>
+                        <NavDropdown.Divider />
+                        <NavDropdown.Item as="button" disabled={changing}
+                            onClick={() => openIntro(user.activeCourseId, activeCourseName, false)}>
+                            Aktív kurzus bemutatója
+                        </NavDropdown.Item>
+                    </>
+                )}
+            </NavDropdown>
+            {intro && (
+                <CourseIntroDialog {...intro} onJoin={id => selectCourse(id, true)} onClose={() => setIntro(null)} />
             )}
-            {!list.pending && !list.error && !list.items.length && (
-                    <div className="px-3 py-2">{language ? 'Ezen a nyelven nincs elérhető kurzus.' : 'Nincs elérhető kurzus.'}</div>
-            )}
-            {list.error && (
-                <NavDropdown.Item as="button" onClick={list.reload}>
-                    Kurzusok újratöltése
-                </NavDropdown.Item>
-            )}
-            {list.hasPrevious && (
-                <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.previous()}>
-                    Előző kurzusoldal
-                </NavDropdown.Item>
-            )}
-            {list.hasNext && (
-                <NavDropdown.Item as="button" disabled={list.pending || changing} onClick={() => list.next()}>
-                    Következő kurzusoldal
-                </NavDropdown.Item>
-            )}
-        </NavDropdown>
+        </>
     );
 }
 

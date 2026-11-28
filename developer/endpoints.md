@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-31 controller, 195 explicit HTTP-végpont.
+31 controller, 196 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -1101,6 +1101,16 @@ public CursorPage<CourseResponse> courses(
 @GetMapping("/languages")
 public List<ListReadService.CourseLanguage> languages(
         @RequestParam(defaultValue = "false") boolean includeEnrolled,
+        org.springframework.security.core.Authentication authentication
+);
+```
+
+### GET `/api/courses/{id}/overview`
+
+```java
+@GetMapping("/{id}/overview")
+public CourseOverview overview(
+        @PathVariable UUID id,
         org.springframework.security.core.Authentication authentication
 );
 ```
