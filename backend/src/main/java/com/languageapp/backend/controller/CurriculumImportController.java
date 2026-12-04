@@ -13,6 +13,11 @@ import org.springframework.web.bind.annotation.*;
 public class CurriculumImportController {
     private final CurriculumImportService imports;
 
+    @GetMapping("/limits")
+    public CurriculumImportService.Limits limits() {
+        return imports.limits();
+    }
+
     @PostMapping("/template")
     public java.util.Map<String, Object> template(@RequestBody CurriculumImportService.Request request) {
         return imports.template(request);

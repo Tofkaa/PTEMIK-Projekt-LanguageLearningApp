@@ -15,6 +15,9 @@ import { adminApi } from '../../services/adminApi';
 export default function CurriculumImporter({ onImported, mode = 'file', scope }) {
     const { level, languageCode } = scope;
     const visual = mode === 'visual';
+    const [limits, setLimits] = useState(null);
+    const [limitsFailed, setLimitsFailed] = useState(false);
+    const [limitsAttempt, setLimitsAttempt] = useState(0);
     const [draft, setDraft] = useState(() => [newCurriculumItem(level)]);
     const [firstOrder, setFirstOrder] = useState('');
     const [file, setFile] = useState(null);
@@ -48,6 +51,21 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
         setProblem(describeCurriculumError(message, formRef.current));
     };
     useEffect(() => {
+        if (!visual) return;
+        let active = true;
+        adminApi.getCurriculumImportLimits().then(
+            ({ data }) => {
+                if (active) setLimits(data);
+            },
+            () => {
+                if (active) setLimitsFailed(true);
+            }
+        );
+        return () => {
+            active = false;
+        };
+    }, [visual, limitsAttempt]);
+    useEffect(() => {
         const field = problem?.target;
         if (busy || !field?.isConnected) return;
         for (let parent = field.parentElement; parent; parent = parent.parentElement) {
@@ -70,7 +88,7 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
         }
     };
     const check = async () => {
-        if (busy || (!visual && !file)) return;
+        if (busy || (visual ? !limits : !file)) return;
         clearPreview();
         if (visual) {
             const invalid = validateCurriculumFields(formRef.current);
@@ -84,6 +102,12 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
             const document = visual
                 ? curriculumDocument(level, draft, languageCode, firstOrder)
                 : await readJsonFile(file);
+            if (visual && new Blob([JSON.stringify(document)]).size > limits.documentBytes) {
+                const maxBytes = limits.documentBytes.toLocaleString('hu-HU');
+                throw new Error(
+                    `A csomag meghaladja a ${maxBytes} bájtos méretkorlátot. Rövidítsd a szövegeket, vagy oszd fel a csomagot.`
+                );
+            }
             const request = { ...target(), document };
             const { data } = await adminApi.previewImport(request);
             setPreview({ request, data });
@@ -160,7 +184,7 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
                 <h3 className="h5">{visual ? 'Kitöltés űrlapon' : 'Tananyag importálása'}</h3>
                 <AdminContentFeedback error={problem?.message} success={success} onDismiss={dismiss} />
                 <p>Az ellenőrzött csomag új elemeket ad a kiválasztott célhoz.</p>
-                {visual ? (
+                {visual && limits && (
                     <Form
                         id={formId}
                         ref={formRef}
@@ -175,6 +199,7 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
                                 level={level}
                                 language={languageCode}
                                 items={draft}
+                                limits={limits}
                                 firstOrder={firstOrder}
                                 onFirstOrderChange={next => {
                                     setFirstOrder(next);
@@ -187,7 +212,25 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
                             />
                         </fieldset>
                     </Form>
-                ) : (
+                )}
+                {visual && limitsFailed && (
+                    <Alert variant="danger">
+                        A szerkesztő korlátait nem sikerült betölteni.{' '}
+                        <Button
+                            variant="outline-danger"
+                            onClick={() => {
+                                setLimitsFailed(false);
+                                setLimitsAttempt(attempt => attempt + 1);
+                            }}
+                        >
+                            Újrapróbálás
+                        </Button>
+                    </Alert>
+                )}
+                {visual && !limits && !limitsFailed && (
+                    <p role="status">A szerkesztő korlátainak betöltése…</p>
+                )}
+                {!visual && (
                     <>
                         <Button variant="outline-info" disabled={busy} onClick={() => download()} className="mb-3">
                             Verziózott JSON-minta letöltése
@@ -229,7 +272,7 @@ export default function CurriculumImporter({ onImported, mode = 'file', scope })
                         type={visual ? 'submit' : 'button'}
                         form={visual ? formId : undefined}
                         onClick={visual ? undefined : check}
-                        aria-disabled={(!visual && !file) || busy}
+                        aria-disabled={(visual ? !limits : !file) || busy}
                         aria-busy={busy}
                     >
                         {visual ? 'Tananyag ellenőrzése és előnézet' : 'Import ellenőrzése és előnézet'}

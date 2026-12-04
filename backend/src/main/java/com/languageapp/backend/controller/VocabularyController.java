@@ -2,7 +2,6 @@ package com.languageapp.backend.controller;
 
 import com.languageapp.backend.dto.request.DynamicPracticeSubmitRequest;
 import com.languageapp.backend.dto.request.VocabularyLookupRequest;
-import com.languageapp.backend.dto.request.VocabularyPracticeRequest;
 import com.languageapp.backend.dto.response.DynamicExerciseDTO;
 import com.languageapp.backend.dto.response.VocabularyDetailDTO;
 import com.languageapp.backend.dto.response.VocabularyResponse;
@@ -72,21 +71,6 @@ public class VocabularyController {
                 request.getSource(), request.getCourseId()
         );
 
-        return ResponseEntity.ok(response);
-    }
-
-    @PostMapping("/{id}/practice")
-    @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<VocabularyResponse> recordPractice(
-            @PathVariable UUID id,
-            Authentication authentication,
-            @Valid @RequestBody VocabularyPracticeRequest request) {
-
-        VocabularyResponse response = vocabularyService.recordPracticeResult(
-                id,
-                authentication.getName(),
-                request.getIsCorrect(), request.getCourseId()
-        );
         return ResponseEntity.ok(response);
     }
 

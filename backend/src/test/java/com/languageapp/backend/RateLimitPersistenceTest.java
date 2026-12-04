@@ -78,6 +78,23 @@ class RateLimitPersistenceTest {
     }
 
     @Test
+    void rejectedProviderReservationRollsBackEveryEarlierBucket() {
+        var requests = budget(5);
+        var characters = budget(20);
+        var exhausted = budget(20);
+        store.checkWeighted(exhausted, 20);
+        store.checkWeighted(requests, 1);
+        long before = stored(requests);
+        assertThrows(TooManyRequestsException.class, () -> store.reserveAtomically(List.of(
+                new RequestBudgetStore.Charge(requests, 1),
+                new RequestBudgetStore.Charge(characters, 4),
+                new RequestBudgetStore.Charge(exhausted, 4))));
+        assertEquals(before, stored(requests));
+        assertEquals(0, jdbc.queryForObject("select count(*) from request_budgets where bucket_key=?",
+                Integer.class, characters.key()));
+    }
+
+    @Test
     void concurrentReplicasAndRecreatedLimiterShareOneAdmissionBudget() throws Exception {
         var b = budget(8);
         var replica = new RequestBudgetStore(jdbc);

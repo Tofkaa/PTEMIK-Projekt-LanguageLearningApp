@@ -885,7 +885,12 @@ class DynamicPracticePersistenceTest {
     void aWordPracticedElsewhereCannotEarnDuplicateXpOrThePerfectBonus() {
         Fixture f = fixture(1, true);
         var start = service.start(f.email, f.course);
-        vocabulary.recordPracticeResult(f.words.getFirst(), f.email, true);
+        tx.executeWithoutResult(status -> {
+            var reviewed = words.findById(f.words.getFirst()).orElseThrow();
+            reviewed.setSrsLevel(1);
+            reviewed.setLastPracticedAt(NOW);
+            reviewed.setNextPracticeAt(NOW.plusSeconds(86_400));
+        });
         var before = words.findById(f.words.getFirst()).orElseThrow().getNextPracticeAt();
         clearInvocations(achievements);
         assertEquals(0, service.submit(f.email, submit(start.attemptId(), true)).earnedXp());

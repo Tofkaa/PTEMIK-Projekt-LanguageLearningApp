@@ -80,7 +80,7 @@ class TranslationIsolationPersistenceTest {
     void setup() {
         tx = new TransactionTemplate(manager);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
                     "Provider must never run inside a DB transaction");
             Map<String, String> values = new LinkedHashMap<>();
@@ -127,7 +127,7 @@ class TranslationIsolationPersistenceTest {
                 user.getActiveCourse().getCourseId()).size());
         assertEquals(2, words.findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(user.getUserId(),
                 user.getActiveCourse().getCourseId(), "pear").orElseThrow().getSrsLevel());
-        verify(translations, times(2)).translateAll(anyString(), anyList());
+        verify(translations, times(2)).translateForLearner(anyString(), anyList(), any(UUID.class));
     }
 
     @Test
@@ -137,7 +137,7 @@ class TranslationIsolationPersistenceTest {
         var entered = new CountDownLatch(2);
         var release = new CountDownLatch(1);
         var workers = Executors.newFixedThreadPool(2);
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             entered.countDown();
             assertTrue(release.await(10, TimeUnit.SECONDS));
@@ -176,7 +176,7 @@ class TranslationIsolationPersistenceTest {
     @Test
     void courseChangeDuringProviderWaitRejectsTheLateWrite() {
         User user = account();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             tx.executeWithoutResult(s -> {
                 var other = new Course();
                 other.setLanguageCode(UUID.randomUUID().toString().substring(0, 8));
@@ -196,7 +196,7 @@ class TranslationIsolationPersistenceTest {
     void deactivationDuringProviderWaitCannotCreateVocabulary() {
         User user = account();
         long before = words.count();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             tx.executeWithoutResult(s -> users.findForSessionUpdate(user.getUserId()).orElseThrow().setActive(false));
             return Map.of("apple", "alma");
         });
@@ -208,7 +208,7 @@ class TranslationIsolationPersistenceTest {
     void unavailableTranslationReturns503AndDoesNotSaveAnyNewWord() throws Exception {
         User user = account();
         long before = words.count();
-        when(translations.translateAll(anyString(), anyList())).thenThrow(new TranslationUnavailableException());
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenThrow(new TranslationUnavailableException());
         mvc.perform(post("/api/vocabulary/lookup").header("Authorization", access(user)).contentType("application/json")
                         .content("{\"word\":\"apple\",\"courseId\":\"" + user.getActiveCourse().getCourseId() + "\"}"))
                 .andExpect(status().isServiceUnavailable()).andExpect(header().string("Retry-After", "30"));
@@ -272,7 +272,7 @@ class TranslationIsolationPersistenceTest {
             entry.setSrsLevel(5);
         });
         var concurrent = Executors.newSingleThreadExecutor();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             concurrent.submit(() -> tx.executeWithoutResult(
                             s -> words.findById(original.getVocabularyId()).orElseThrow().setSrsLevel(6)))
                     .get(5, TimeUnit.SECONDS);

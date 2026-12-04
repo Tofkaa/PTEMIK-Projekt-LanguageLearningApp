@@ -10,10 +10,6 @@ export const vocabularyApi = {
         api.post('/vocabulary/lookup', { word, source, courseId: config?.courseId }, config),
 
 
-    recordPractice: (vocabularyId, isCorrect, courseId) =>
-        api.post(`/vocabulary/${vocabularyId}/practice`, { isCorrect, courseId }),
-
-
     getDueVocabulary: courseId =>
         api.get('/vocabulary/due', { params: { courseId } }),
 

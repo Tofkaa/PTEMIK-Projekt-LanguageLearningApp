@@ -51,6 +51,19 @@ function AuditAction({ action }) {
 }
 
 const difficulties = { EASY: 'Könnyű', MEDIUM: 'Közepes', HARD: 'Nehéz' };
+const translationActions = new Set(['DICTIONARY_PROVIDER_REQUEST', 'DICTIONARY_PROVIDER_LIMITED']);
+const translationSources = {
+    PERSONAL_CARD: 'Szótárhub, saját kártya',
+    WORD_LOOKUP: 'Szótári szókeresés',
+    KNOWN_WORDS: 'Ismert szavak kötegelt felvétele',
+    ADMIN_DICTIONARY_PREVIEW: 'Admin szótári előnézet',
+    ADMIN_COURSE_PROBE: 'Admin kurzus szótári próbája',
+};
+const translationReasons = {
+    LEARNER_QUOTA: 'Tanulói fordítási keret',
+    PROVIDER_QUOTA: 'Szolgáltatói fordítási keret',
+    PROVIDER_UNAVAILABLE: 'A fordítás sikertelen volt',
+};
 
 function AuditDetail({ event, close }) {
     const [result, setResult] = useState(null);
@@ -69,6 +82,7 @@ function AuditDetail({ event, close }) {
     }, [event.eventId]);
 
     const detail = result?.data;
+    const translation = translationActions.has(detail?.action) ? detail.after : null;
     return (
         <Modal show onHide={close} size="lg" aria-labelledby="audit-detail-title" contentClassName="bg-dark text-light">
             <Modal.Header closeButton closeLabel="Bezárás" closeVariant="white">
@@ -107,7 +121,7 @@ function AuditDetail({ event, close }) {
                             {detail.reason && (
                                 <>
                                     <dt>Indoklás</dt>
-                                    <dd className="text-break">{detail.reason}</dd>
+                                    <dd className="text-break">{translationReasons[detail.reason] || detail.reason}</dd>
                                 </>
                             )}
                         </dl>
@@ -129,23 +143,46 @@ function AuditDetail({ event, close }) {
                                     Céllecke: <strong>{detail.after.lessonTitle}</strong>
                                 </p>
                             )}
-                        <Row>
-                            {[
-                                ['before', 'Korábbi értékek'],
-                                ['after', 'Új értékek'],
-                            ].map(([key, label]) => (
-                                <Col md={6} key={key}>
-                                    <h3 className="h6">{label}</h3>
-                                    {detail[key] ? (
-                                        <pre className="bg-black p-3 rounded text-wrap text-break">
-                                            {JSON.stringify(detail[key], null, 2)}
-                                        </pre>
-                                    ) : (
-                                        <p className="text-secondary">Nincs rögzített érték.</p>
-                                    )}
-                                </Col>
-                            ))}
-                        </Row>
+                        {translation ? (
+                            <dl className="mb-0">
+                                <dt>Forrás</dt>
+                                <dd>{translationSources[translation.source] || translation.source}</dd>
+                                <dt>Keresés</dt>
+                                <dd className="text-break">{translation.queries.join(' · ')}</dd>
+                                <dt>Szolgáltató és nyelvirány</dt>
+                                <dd>
+                                    {translation.provider} · {translation.sourceLanguage} → {translation.targetLanguage}
+                                </dd>
+                                <dt>Kérés kezdete</dt>
+                                <dd>{formatToLocalTimestamp(translation.requestedAt)}</dd>
+                                <dt>Hálózati azonosító</dt>
+                                <dd className="text-break">{translation.network}</dd>
+                                {translation.requestId && (
+                                    <>
+                                        <dt>HTTP-kérés azonosítója</dt>
+                                        <dd className="text-break">{translation.requestId}</dd>
+                                    </>
+                                )}
+                            </dl>
+                        ) : (
+                            <Row>
+                                {[
+                                    ['before', 'Korábbi értékek'],
+                                    ['after', 'Új értékek'],
+                                ].map(([key, label]) => (
+                                    <Col md={6} key={key}>
+                                        <h3 className="h6">{label}</h3>
+                                        {detail[key] ? (
+                                            <pre className="bg-black p-3 rounded text-wrap text-break">
+                                                {JSON.stringify(detail[key], null, 2)}
+                                            </pre>
+                                        ) : (
+                                            <p className="text-secondary">Nincs rögzített érték.</p>
+                                        )}
+                                    </Col>
+                                ))}
+                            </Row>
+                        )}
                     </>
                 )}
             </Modal.Body>

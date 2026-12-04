@@ -22,7 +22,7 @@ class AnswerPayloadFilterTest {
     @ValueSource(strings = {"/api/assignments/sessions/session/exercises/exercise/check", "/api/exercises/id/check",
             "/api/lessons/id/attempts/a/exercises/e/check",
             "/api/lessons/id/submit", "/api/assignments/sessions/id/submit", "/api/assignments/sessions/id/draft",
-            "/api/vocabulary/lookup", "/api/vocabulary/id/practice", "/api/vocabulary/known-batch", "/api/vocabulary" +
+            "/api/vocabulary/lookup", "/api/vocabulary/known-batch", "/api/vocabulary" +
             "/practice/submit"})
     void oversizedAnswerPathsAreRejectedBeforeTheController(String path) throws Exception {
         var request = new MockHttpServletRequest(path.endsWith("draft") ? "PUT" : "POST", path);

@@ -51,18 +51,38 @@ it('distinguishes cache-only suggestions from explicitly requested external help
     fireEvent.change(screen.getByLabelText('Idegen nyelvű szó'), { target: { value: 'apple' } });
     fireEvent.click(screen.getByRole('button', { name: 'Eltárolt jelentés' }));
     await screen.findByText(/nincs eltárolt jelentés/i);
-    expect(api.post).toHaveBeenNthCalledWith(1, '/vocabulary/suggest', {
-        courseId: 'course',
-        word: 'apple',
-        external: false,
-    });
+    expect(api.post).toHaveBeenNthCalledWith(
+        1,
+        '/vocabulary/suggest',
+        { courseId: 'course', word: 'apple', external: false },
+        { skipGlobalError: true }
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Szótári segítség' }));
     await waitFor(() => expect(screen.getByLabelText('Magyar jelentés')).toHaveValue('alma'));
-    expect(api.post).toHaveBeenNthCalledWith(2, '/vocabulary/suggest', {
-        courseId: 'course',
-        word: 'apple',
-        external: true,
-    });
+    expect(api.post).toHaveBeenNthCalledWith(
+        2,
+        '/vocabulary/suggest',
+        { courseId: 'course', word: 'apple', external: true },
+        { skipGlobalError: true }
+    );
+    expect(screen.getByRole('button', { name: 'Szótári segítség' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Eltárolt jelentés' }));
+    expect(api.post).toHaveBeenCalledTimes(2);
+});
+it('honors the server retry delay without blocking manual entry', async () => {
+    api.post.mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '25' } } });
+    render(<PersonalVocabularyEditor courseId="course" onSaved={vi.fn()} onClose={vi.fn()} />);
+    const word = screen.getByLabelText('Idegen nyelvű szó');
+    const help = screen.getByRole('button', { name: 'Szótári segítség' });
+    fireEvent.change(word, { target: { value: '123!!!' } });
+    expect(help).toBeDisabled();
+    fill();
+    fireEvent.click(help);
+    expect(await screen.findByRole('alert')).toHaveTextContent('25 másodperc');
+    fireEvent.change(word, { target: { value: 'pear' } });
+    expect(help).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Eltárolt jelentés' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mentés' })).toBeEnabled();
 });
 it('identifies a meaning loaded from an owned legacy card instead of calling it a shared suggestion', async () => {
     api.post.mockResolvedValue({ data: { translation: 'légy', source: 'OWN_CARD' } });

@@ -1,6 +1,9 @@
 package com.languageapp.backend.service;
 
 import com.languageapp.backend.exception.TranslationUnavailableException;
+import com.languageapp.backend.exception.TooManyRequestsException;
+import com.languageapp.backend.security.RequestBudgetStore;
+import com.languageapp.backend.security.RequestBudgetStore.Charge;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -21,8 +24,15 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.NEVER)
 public class SharedDictionaryService {
+    private static final int LEARNER_TERMS = 40;
+    private static final int ACCOUNT_CHARACTERS = 1_000;
+    private static final int REFILL_SECONDS = 86_400;
+    private static final RequestBudgetStore.Budget LEARNER_CHARACTERS =
+            RequestBudgetStore.budget("learner-translation-characters", "global", "all", 7_000, REFILL_SECONDS);
     private final TranslationClient provider;
     private final SharedDictionaryStore store;
+    private final RequestBudgetStore budgets;
+    private final TranslationAudit audit;
 
     public Map<String, String> cachedAll(String language, List<String> words) {
         return store.cached(language.strip().toLowerCase(Locale.ROOT), words);
@@ -39,6 +49,14 @@ public class SharedDictionaryService {
      * @throws TranslationUnavailableException when resolution fails or times out
      */
     public Map<String, String> translateAll(String language, List<String> words) {
+        return translateAll(language, words, null);
+    }
+
+    public Map<String, String> translateForLearner(String language, List<String> words, UUID accountId) {
+        return translateAll(language, words, Objects.requireNonNull(accountId));
+    }
+
+    private Map<String, String> translateAll(String language, List<String> words, UUID accountId) {
         for (String word : words)
             com.languageapp.backend.validation.AnswerLimits.requireWord(VocabularyWordKey.of(word));
         String source = language.strip().toLowerCase(Locale.ROOT);
@@ -55,15 +73,30 @@ public class SharedDictionaryService {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!pending.isEmpty()) {
             List<String> owned = new ArrayList<>();
-            for (var item : pending.entrySet().stream().limit(4).toList()) {
-                var value = store.claim(source, item.getValue(), owner);
-                if (value.translation() != null) {
-                    result.put(item.getKey(), value.translation());
-                    pending.remove(item.getKey());
-                } else if (value.owned()) owned.add(item.getValue());
-            }
-            if (!owned.isEmpty()) {
-                try {
+            try {
+                for (var item : pending.entrySet().stream().limit(4).toList()) {
+                    var value = store.claim(source, item.getValue(), owner);
+                    if (value.translation() != null) {
+                        result.put(item.getKey(), value.translation());
+                        pending.remove(item.getKey());
+                    } else if (value.owned()) owned.add(item.getValue());
+                }
+                if (!owned.isEmpty()) {
+                    if (accountId != null) {
+                        int characters = owned.stream().mapToInt(word -> word.codePointCount(0, word.length())).sum();
+                        String account = accountId.toString();
+                        try {
+                            budgets.reserveAtomically(List.of(
+                                    new Charge(RequestBudgetStore.budget("learner-translation-terms", "account",
+                                            account, LEARNER_TERMS, REFILL_SECONDS), owned.size()),
+                                    new Charge(RequestBudgetStore.budget("learner-translation-characters", "account",
+                                            account, ACCOUNT_CHARACTERS, REFILL_SECONDS), characters),
+                                    new Charge(LEARNER_CHARACTERS, characters)));
+                        } catch (TooManyRequestsException limited) {
+                            audit.denied(audit.capture(), source, owned, "LEARNER_QUOTA");
+                            throw limited;
+                        }
+                    }
                     var values = provider.translateAll(source, owned);
                     for (String word : owned) {
                         String translated = values.get(word);
@@ -78,10 +111,16 @@ public class SharedDictionaryService {
                             result.put(item.getKey(), saved.translation());
                             pending.remove(item.getKey());
                         }
-                } catch (RuntimeException failure) {
-                    for (String word : owned) store.release(source, word, owner);
-                    throw failure;
                 }
+            } catch (RuntimeException failure) {
+                for (String word : owned) {
+                    try {
+                        store.release(source, word, owner);
+                    } catch (RuntimeException cleanupFailure) {
+                        if (cleanupFailure != failure) failure.addSuppressed(cleanupFailure);
+                    }
+                }
+                throw failure;
             }
             if (pending.isEmpty()) break;
             if (System.nanoTime() >= deadline) throw new TranslationUnavailableException();

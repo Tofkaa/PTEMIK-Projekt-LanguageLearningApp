@@ -19,6 +19,7 @@ export const adminApi = {
     exportAudit: params => api.post('/admin/audit/export', null, { params }),
 
     // --- TANANYAG CMS ---
+    getCurriculumImportLimits: () => api.get('/admin/curriculum/import/limits', { skipGlobalError: true }),
     previewImport: data => api.post('/admin/curriculum/import/preview', data, { skipGlobalError: true }),
     commitImport: data => api.post('/admin/curriculum/import/commit', data, { skipGlobalError: true }),
     importTemplate: data => api.post('/admin/curriculum/import/template', data, { skipGlobalError: true }),

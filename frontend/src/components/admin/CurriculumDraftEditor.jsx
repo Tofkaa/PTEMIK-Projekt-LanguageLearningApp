@@ -4,13 +4,13 @@ import ExerciseEditor from './ExerciseEditor';
 import { newCurriculumItem } from './curriculumDraft';
 
 const levels = {
-    FULL_TOPIC: { label: 'Témakör', field: 'topicName', child: 'lessons', childLevel: 'LESSON' },
-    LESSON: { label: 'Lecke', field: 'title', child: 'exercises', childLevel: 'EXERCISE' },
-    EXERCISE: { label: 'Feladat' },
+    FULL_TOPIC: { label: 'Témakör', field: 'topicName', child: 'lessons', childLevel: 'LESSON', count: 'topics' },
+    LESSON: { label: 'Lecke', field: 'title', child: 'exercises', childLevel: 'EXERCISE', count: 'lessons' },
+    EXERCISE: { label: 'Feladat', count: 'exercises' },
 };
 
-function CurriculumItems({ level, items, onChange, language, root, path = '$.items' }) {
-    const { label, field, child, childLevel } = levels[level];
+function CurriculumItems({ level, items, onChange, language, remaining, root, path = '$.items' }) {
+    const { label, field, child, childLevel, count } = levels[level];
     const replace = (index, next) => onChange(items.map((item, row) => (row === index ? next : item)));
     const move = (index, delta) => {
         const next = [...items];
@@ -55,6 +55,7 @@ function CurriculumItems({ level, items, onChange, language, root, path = '$.ite
                                     level={childLevel}
                                     items={item[child]}
                                     language={language}
+                                    remaining={remaining}
                                     path={`${path}[${index}].${child}`}
                                     onChange={next => replace(index, { ...item, [child]: next })}
                                 />
@@ -99,7 +100,7 @@ function CurriculumItems({ level, items, onChange, language, root, path = '$.ite
             <Button
                 size="sm"
                 variant="outline-info"
-                disabled={items.length >= (root && level === 'FULL_TOPIC' ? 100 : 1000)}
+                disabled={remaining[count] <= 0}
                 onClick={() => onChange([...items, newCurriculumItem(level)])}
             >
                 {label} hozzáadása
@@ -111,11 +112,21 @@ function CurriculumItems({ level, items, onChange, language, root, path = '$.ite
 export default function CurriculumDraftEditor({
     level,
     items,
+    limits,
     language,
     onItemsChange,
     firstOrder,
     onFirstOrderChange,
 }) {
+    const topics = level === 'FULL_TOPIC' ? items : [];
+    const lessons = level === 'LESSON' ? items : topics.flatMap(topic => topic.lessons);
+    const exerciseCount =
+        level === 'EXERCISE' ? items.length : lessons.reduce((total, lesson) => total + lesson.exercises.length, 0);
+    const remaining = {
+        topics: limits.topics - topics.length,
+        lessons: limits.lessons - lessons.length,
+        exercises: limits.exercises - exerciseCount,
+    };
     return (
         <>
             <div className="admin-editor-fields mb-3">
@@ -136,7 +147,20 @@ export default function CurriculumDraftEditor({
                     />
                 )}
             </div>
-            <CurriculumItems root level={level} items={items} language={language.trim()} onChange={onItemsChange} />
+            <p className="small" aria-live="polite">
+                A csomagban eddig{' '}
+                {level === 'FULL_TOPIC' && `${topics.length}/${limits.topics} témakör, `}
+                {level !== 'EXERCISE' && `${lessons.length}/${limits.lessons} lecke, `}
+                {exerciseCount}/{limits.exercises} feladat.
+            </p>
+            <CurriculumItems
+                root
+                level={level}
+                items={items}
+                language={language.trim()}
+                remaining={remaining}
+                onChange={onItemsChange}
+            />
         </>
     );
 }

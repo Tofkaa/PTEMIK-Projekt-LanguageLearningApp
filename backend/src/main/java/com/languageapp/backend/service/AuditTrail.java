@@ -79,6 +79,16 @@ public class AuditTrail {
         }
     }
 
+    public void translationOutcome(UUID actorId, String action, boolean succeeded, Map<String, ?> details,
+                                   String reason) {
+        try {
+            independent.executeWithoutResult(status -> insert(actorId, null, action, "EXTERNAL_TRANSLATION",
+                    null, null, succeeded ? "SUCCEEDED" : "FAILED", null, details, reason));
+        } catch (RuntimeException failure) {
+            signalFailure(failure);
+        }
+    }
+
     private void append(UUID actorId, String process, String action, String objectType, UUID objectId, UUID subjectId,
                         String outcome, Map<String, ?> before, Map<String, ?> after, String reason) {
         try {

@@ -19,7 +19,7 @@ public final class AnswerPayloadFilter extends OncePerRequestFilter {
     private static final Pattern CHECK = Pattern.compile(
             "/api/(?:exercises/[^/]+/check|assignments/sessions/[^/]+/exercises/[^/]+/check|lessons/[^/]+/attempts" +
                     "/[^/]+/exercises/[^/]+/(?:check|match)|vocabulary/" +
-                    "(?:lookup|[^/]+/practice|practice/[^/]+/exercises/[^/]+/match)|assignments/sessions/[^/]+/grade)");
+                    "(?:lookup|practice/[^/]+/exercises/[^/]+/match)|assignments/sessions/[^/]+/grade)");
     private static final Pattern BATCH = Pattern.compile(
             "/api/(?:lessons/[^/]+/submit|assignments/sessions/[^/]+/(?:submit|draft)|vocabulary/" +
                     "(?:known-batch|practice/submit)|admin/curriculum/" +

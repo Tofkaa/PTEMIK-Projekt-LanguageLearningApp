@@ -9,6 +9,7 @@ import com.languageapp.backend.entity.*;
 import com.languageapp.backend.exception.*;
 import com.languageapp.backend.repository.*;
 import com.languageapp.backend.scheduler.*;
+import com.languageapp.backend.security.RequestBudgetStore;
 import com.languageapp.backend.service.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
@@ -34,8 +35,10 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -68,6 +71,10 @@ class DynamicCourseWorkflowPersistenceTest {
     AdminService audit;
     @Autowired
     SharedDictionaryService dictionary;
+    @Autowired
+    TranslationAudit translationAudit;
+    @Autowired
+    RequestBudgetStore requestBudgets;
     @Autowired
     AdminDictionaryStore dictionaryAdmin;
     @Autowired
@@ -199,6 +206,90 @@ class DynamicCourseWorkflowPersistenceTest {
                 "select count(*) from audit_events where object_type='EXERCISE' and object_id=? and " +
                         "action='EXERCISE_ANSWERS_UPDATED'",
                 Integer.class, exerciseId));
+    }
+
+    @Test
+    void legacyVocabularyPracticeRouteIsUnavailable() throws Exception {
+        UUID course = course("en");
+        var learner = account(course);
+        var card = personalCards.create(learner.getEmail(),
+                new PersonalVocabularyService.Save(course, "apple", "alma", null));
+        var session = sessions.createSession(learner.getUserId());
+        var principal = org.springframework.security.core.userdetails.User.withUsername(learner.getEmail())
+                .password("").roles("STUDENT").build();
+        String bearer = "Bearer " + jwt.generateSessionToken(principal, session.id());
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+
+        mvc.perform(post("/api/vocabulary/{id}/practice", card.vocabularyId()).header("Authorization", bearer)
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isNotFound());
+        assertEquals(0, words.findById(card.vocabularyId()).orElseThrow().getSrsLevel());
+    }
+
+    @Test
+    void learnerTranslationBudgetAppliesToAllDictionaryRoutesAndKeepsCachedHelpAvailable() throws Exception {
+        String language = "t" + UUID.randomUUID().toString().substring(0, 7);
+        UUID course = course(language);
+        var learner = account(course);
+        var session = sessions.createSession(learner.getUserId());
+        var principal = org.springframework.security.core.userdetails.User.withUsername(learner.getEmail())
+                .password("").roles("STUDENT").build();
+        String bearer = "Bearer " + jwt.generateSessionToken(principal, session.id());
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String suggest = "/api/vocabulary/suggest";
+        var cached = new PersonalVocabularyService.Suggest(course, "apple", true);
+        var missing = new PersonalVocabularyService.Suggest(course, "pear", true);
+        requestBudgets.checkWeighted(RequestBudgetStore.budget("learner-translation-terms", "account",
+                learner.getUserId().toString(), 40, 86_400), 39);
+
+        mvc.perform(post(suggest).contentType("application/json").content(json.writeValueAsBytes(cached)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(suggest).header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(new PersonalVocabularyService.Suggest(course, "123!!!", true))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(suggest).header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(cached)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.translation").value("jelentés: apple"));
+        mvc.perform(post(suggest).header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(missing)))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        mvc.perform(post(suggest).header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(missing)))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(post("/api/vocabulary/lookup").header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("courseId", course, "word", "pear"))))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(post("/api/vocabulary/known-batch").header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("courseId", course, "words",
+                                List.of("pear", "example@example.test")))))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(post(suggest).header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(new PersonalVocabularyService.Suggest(course, " APPLE ", true))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.translation").value("jelentés: apple"));
+        verify(provider, times(1)).translateAll(eq(language), anyList());
+        var events = jdbc.queryForList("""
+                select after_state::text from audit_events
+                where actor_id=? and action='DICTIONARY_PROVIDER_LIMITED' and outcome='FAILED'
+                order by event_number
+                """, String.class, learner.getUserId()).stream().map(json::readTree).toList();
+        assertEquals(3, events.size());
+        assertEquals("PERSONAL_CARD", events.getFirst().path("source").asText());
+        assertEquals("pear", events.getFirst().path("queries").get(0).asText());
+        assertTrue(events.getFirst().path("network").asText().matches("[0-9a-f]{32}"));
+        assertEquals(events.getFirst().path("network"), events.getLast().path("network"));
+        assertEquals("[maszkolva]", events.getLast().path("queries").get(1).asText());
+
+        var longRequests = account(course);
+        requestBudgets.checkWeighted(RequestBudgetStore.budget("learner-translation-characters", "account",
+                longRequests.getUserId().toString(), 1_000, 86_400), 997);
+        assertThrows(TooManyRequestsException.class,
+                () -> personalCards.suggest(personalCards.context(longRequests.getEmail(), missing), missing));
+        verify(provider, times(1)).translateAll(eq(language), anyList());
+
+        var other = account(course);
+        assertEquals("jelentés: pear",
+                personalCards.suggest(personalCards.context(other.getEmail(), missing), missing).get("translation"));
+        verify(provider).translateAll(language, List.of("pear"));
     }
 
     @Test
@@ -487,8 +578,6 @@ class DynamicCourseWorkflowPersistenceTest {
                 com.languageapp.backend.dto.request.ListQuery.of(Map.of(), "ASC"), "ALL", true).items().isEmpty());
         assertTrue(lists.vocabulary(user.getEmail(), course,
                 com.languageapp.backend.dto.request.ListQuery.of(Map.of(), "ASC")).items().getFirst().suspended());
-        assertThrows(ConflictException.class,
-                () -> vocabulary.recordPracticeResult(card.getVocabularyId(), user.getEmail(), true, course));
         assertThrows(BadRequestException.class, () -> dictionary.translateAll(language, List.of("apple")));
         assertTrue(dictionary.cachedAll(language, List.of("apple")).isEmpty());
         var paused = words.findById(card.getVocabularyId()).orElseThrow();
@@ -880,6 +969,78 @@ class DynamicCourseWorkflowPersistenceTest {
     }
 
     @Test
+    void cmsImportsMaximumSizeAndItemCountsInOneBatch() throws Exception {
+        UUID courseId = course("it");
+        String email = actor();
+        var session = sessions.createSession(users.findByEmail(email).orElseThrow().getUserId());
+        var principal = org.springframework.security.core.userdetails.User.withUsername(email).password("")
+                .roles("ADMIN").build();
+        String bearer = "Bearer " + jwt.generateSessionToken(principal, session.id());
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String path = "/api/admin/curriculum/import";
+        mvc.perform(get(path + "/limits").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topics").value(100))
+                .andExpect(jsonPath("$.lessons").value(1000))
+                .andExpect(jsonPath("$.exercises").value(1000))
+                .andExpect(jsonPath("$.documentBytes").value(2_000_000));
+
+        var document = json.createObjectNode().put("schemaVersion", 1).put("level", "FULL_TOPIC");
+        var topics = document.putArray("items");
+        var lessonsToPad = new ArrayList<tools.jackson.databind.node.ObjectNode>();
+        for (int topicIndex = 1; topicIndex <= 100; topicIndex++) {
+            var lessons = topics.addObject().put("topicName", "Téma " + topicIndex).putArray("lessons");
+            for (int lessonIndex = 1; lessonIndex <= 10; lessonIndex++) {
+                var lesson = lessons.addObject().put("title", "Lecke " + lessonIndex).put("language", "it")
+                        .put("orderIndex", lessonIndex).put("description", "");
+                lesson.putArray("exercises").add(json.valueToTree(exercise("it")));
+                lessonsToPad.add(lesson);
+            }
+        }
+
+        // ASCII descriptions add one byte per character without exceeding the per-field limit.
+        int remainingBytes = 2_000_000 - json.writeValueAsBytes(document).length;
+        for (var lesson : lessonsToPad) {
+            int bytes = Math.min(10_000, remainingBytes);
+            if (bytes == 0) break;
+            lesson.put("description", "x".repeat(bytes));
+            remainingBytes -= bytes;
+        }
+        assertEquals(2_000_000, json.writeValueAsBytes(document).length);
+        var request = new CurriculumImportService.Request("FULL_TOPIC", courseId, null, null, document);
+        var lastLesson = lessonsToPad.getLast();
+        lastLesson.put("description", "x");
+        assertEquals(2_000_001, json.writeValueAsBytes(document).length);
+        mvc.perform(post(path + "/preview").header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(request)))
+                .andExpect(status().isBadRequest());
+        lastLesson.put("description", "");
+
+        int topicsBefore = count("lesson_topics");
+        int lessonsBefore = count("lessons");
+        int exercisesBefore = count("exercises");
+        var response = mvc.perform(post(path + "/preview").header("Authorization", bearer)
+                        .contentType("application/json").content(json.writeValueAsBytes(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.topics").value(100))
+                .andExpect(jsonPath("$.lessons").value(1000))
+                .andExpect(jsonPath("$.exercises").value(1000))
+                .andReturn().getResponse();
+        assertEquals(topicsBefore, count("lesson_topics"));
+        assertEquals(lessonsBefore, count("lessons"));
+        assertEquals(exercisesBefore, count("exercises"));
+
+        String token = json.readTree(response.getContentAsByteArray()).path("previewToken").asText();
+        var commit = new CurriculumImportService.Commit(request, token);
+        mvc.perform(post(path + "/commit").header("Authorization", bearer).contentType("application/json")
+                        .content(json.writeValueAsBytes(commit)))
+                .andExpect(status().isOk());
+        assertEquals(topicsBefore + 100, count("lesson_topics"));
+        assertEquals(lessonsBefore + 1000, count("lessons"));
+        assertEquals(exercisesBefore + 1000, count("exercises"));
+    }
+
+    @Test
     void previewDoesNotWriteAndCommitIsAppendOnlyAndReplayProtected() {
         var id = course("it");
         var actor = actor();
@@ -1025,7 +1186,7 @@ class DynamicCourseWorkflowPersistenceTest {
             var v = words.findById(first.getVocabularyId()).orElseThrow();
             v.setSrsLevel(5);
         });
-        var restarted = new SharedDictionaryService(provider, dictionaryStore);
+        var restarted = new SharedDictionaryService(provider, dictionaryStore, requestBudgets, translationAudit);
         assertEquals("jelentés: mela", restarted.translateAll(language, List.of("mela")).get("mela"));
         var second = vocabulary.lookupAndSaveWord(ub.getEmail(), "MELA", "LESSON", b);
         assertNotEquals(first.getVocabularyId(), second.getVocabularyId());
@@ -1081,7 +1242,7 @@ class DynamicCourseWorkflowPersistenceTest {
             assertTrue(entered.await(5, TimeUnit.SECONDS));
             assertEquals(0, pool.getHikariPoolMXBean().getActiveConnections());
             var second = worker.submit(
-                    () -> new SharedDictionaryService(provider, dictionaryStore).translateAll(language,
+                    () -> new SharedDictionaryService(provider, dictionaryStore, requestBudgets, translationAudit).translateAll(language,
                             List.of("MELA")));
             release.countDown();
             assertEquals("alma", first.get(8, TimeUnit.SECONDS).get("mela"));
@@ -1505,6 +1666,20 @@ class DynamicCourseWorkflowPersistenceTest {
         assertEquals("jelentés: mela", result.getTranslation());
         assertNotNull(words.findById(result.getVocabularyId()).orElseThrow().getSharedTranslationId());
         verifyNoInteractions(provider);
+    }
+
+    @Test
+    void sharedLookupReleasesEarlierLeasesWhenAWordCannotBeClaimed() {
+        String language = "x-" + UUID.randomUUID();
+        dictionaryStore.claim(language, "pear", UUID.randomUUID());
+        jdbc.update("update dictionary_translations set invalidated=true,lease_owner=null,lease_until=null " +
+                        "where source_language=? and word_key=?", language, "pear");
+        assertThrows(BadRequestException.class,
+                () -> dictionary.translateAll(language, List.of("apple", "pear")));
+        verifyNoInteractions(provider);
+
+        var next = dictionaryStore.claim(language, "apple", UUID.randomUUID());
+        assertTrue(next.owned());
     }
 
     @Test

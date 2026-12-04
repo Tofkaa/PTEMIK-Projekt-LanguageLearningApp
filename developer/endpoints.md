@@ -1220,6 +1220,15 @@ public CourseAdminResponse importCourse(
 
 [Forrás](../backend/src/main/java/com/languageapp/backend/controller/CurriculumImportController.java)
 
+### GET `/api/admin/curriculum/import/limits`
+
+```java
+@GetMapping("/limits")
+public CurriculumImportService.Limits limits(
+
+);
+```
+
 ### POST `/api/admin/curriculum/import/template`
 
 ```java
@@ -2148,17 +2157,6 @@ public Object suggest(
 public ResponseEntity<VocabularyResponse> lookupWord(
         Authentication authentication,
         @Valid @RequestBody VocabularyLookupRequest request
-);
-```
-
-### POST `/api/vocabulary/{id}/practice`
-
-```java
-@PostMapping("/{id}/practice")
-public ResponseEntity<VocabularyResponse> recordPractice(
-        @PathVariable UUID id,
-        Authentication authentication,
-        @Valid @RequestBody VocabularyPracticeRequest request
 );
 ```
 

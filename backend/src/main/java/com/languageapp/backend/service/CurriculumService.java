@@ -50,7 +50,8 @@ public class CurriculumService {
     }
 
     private void importCurriculumForActor(List<TopicImportRequest> requests, UUID actor) {
-        com.languageapp.backend.validation.CurriculumRules.list(requests, 100);
+        com.languageapp.backend.validation.CurriculumRules.list(requests,
+                com.languageapp.backend.validation.CurriculumRules.MAX_TOPICS);
         int total = 0;
         int totalLessons = 0;
         for (var request : requests) {

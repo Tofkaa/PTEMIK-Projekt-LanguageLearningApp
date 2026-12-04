@@ -38,7 +38,7 @@ public class DictionaryPreviewTokens {
     public Proposal verify(String token, UUID actor, UUID id) {
         try {
             if (token == null || token.length() > 4096) throw new IllegalArgumentException();
-            String[] parts = token.split("\\.");
+            String[] parts = token.split("\\.", -1);
             if (parts.length != 2 || !MessageDigest.isEqual(sign(parts[0]).getBytes(StandardCharsets.US_ASCII),
                     parts[1].getBytes(StandardCharsets.US_ASCII))) throw new IllegalArgumentException();
             var value = json.readValue(Base64.getUrlDecoder().decode(parts[0]), Proposal.class);

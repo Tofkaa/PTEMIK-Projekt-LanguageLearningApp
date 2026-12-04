@@ -26,6 +26,7 @@ class TranslationClientTest {
     TranslationPayloadReader reader = new TranslationPayloadReader(
             tools.jackson.databind.json.JsonMapper.builder().build());
     RequestBudgetStore budgets = mock(RequestBudgetStore.class);
+    TranslationAudit audit = mock(TranslationAudit.class);
     AtomicInteger calls = new AtomicInteger(), active = new AtomicInteger(), maximum = new AtomicInteger();
     AtomicReference<String> body = new AtomicReference<>(translation("alma"));
     AtomicInteger status = new AtomicInteger(200);
@@ -68,7 +69,7 @@ class TranslationClientTest {
 
     private TranslationClient newClient(Clock clock, String key, int timeout) {
         URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/get");
-        return new TranslationClient(clock, endpoint, key, timeout, budgets, reader, http);
+        return new TranslationClient(clock, endpoint, key, timeout, budgets, reader, http, audit);
     }
 
     private static String translation(String value) {
@@ -81,6 +82,20 @@ class TranslationClientTest {
         http.close();
         server.stop(0);
         providerThreads.shutdownNow();
+    }
+
+    @Test
+    void auditsOnlyProviderAttemptsAndKeepsTheirOriginalCallerAndResult() {
+        var origin = new TranslationAudit.Origin(UUID.randomUUID(), "PERSONAL_CARD", "network", "request");
+        when(audit.capture()).thenReturn(origin);
+        assertEquals("alma", client.translateAll("en", List.of("apple")).get("apple"));
+        assertEquals("alma", client.translateAll("en", List.of("apple")).get("apple"));
+        verify(audit).attempted(eq(origin), eq("en"), eq("apple"), any(Instant.class), eq(true));
+
+        status.set(503);
+        assertThrows(TranslationUnavailableException.class, () -> client.translateAll("en", List.of("pear")));
+        verify(audit).attempted(eq(origin), eq("en"), eq("pear"), any(Instant.class), eq(false));
+        assertEquals(2, calls.get());
     }
 
     @Test

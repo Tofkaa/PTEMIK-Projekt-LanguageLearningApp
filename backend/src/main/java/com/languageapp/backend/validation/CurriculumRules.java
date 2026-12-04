@@ -9,6 +9,7 @@ import java.util.*;
  * Schema checks for the exercise types implemented by the learning UI.
  */
 public final class CurriculumRules {
+    public static final int MAX_TOPICS = 100;
     public static final int MAX_ITEMS = 1000;
     private static final Set<String> TYPES = Set.of("TRANSLATION", "MULTIPLE_CHOICE", "WORD_BANK", "IMAGE_CHOICE",
             "IMAGE_SELECT", WordMatching.TYPE);

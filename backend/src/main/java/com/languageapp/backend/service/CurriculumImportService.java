@@ -24,6 +24,9 @@ import javax.crypto.spec.SecretKeySpec;
 @Service
 @RequiredArgsConstructor
 public class CurriculumImportService {
+    private static final int MAX_DOCUMENT_BYTES = 2_000_000;
+    private static final Limits LIMITS = new Limits(CurriculumRules.MAX_TOPICS, CurriculumRules.MAX_ITEMS,
+            CurriculumRules.MAX_ITEMS, MAX_DOCUMENT_BYTES);
     private final JdbcTemplate jdbc;
     private final CourseRepository courses;
     private final CurriculumService curriculum;
@@ -38,6 +41,13 @@ public class CurriculumImportService {
     }
 
     public record Commit(Request request, String previewToken) {
+    }
+
+    public record Limits(int topics, int lessons, int exercises, int documentBytes) {
+    }
+
+    public Limits limits() {
+        return LIMITS;
     }
 
     public record Preview(UUID courseId, String courseTitle, String languageCode, String level, boolean legacy,
@@ -68,9 +78,12 @@ public class CurriculumImportService {
             throw new BadRequestException("Előbb ellenőrizd az import előnézetét.");
         lock();
         var plan = plan(commit.request());
+        String receiptKey;
         try {
-            String[] parts = commit.previewToken().split("\\.");
-            if (parts.length != 2 || !MessageDigest.isEqual(sign(parts[0]).getBytes(StandardCharsets.US_ASCII),
+            String[] parts = commit.previewToken().split("\\.", -1);
+            if (parts.length != 2) throw new IllegalArgumentException();
+            String signature = sign(parts[0]);
+            if (!MessageDigest.isEqual(signature.getBytes(StandardCharsets.US_ASCII),
                     parts[1].getBytes(StandardCharsets.US_ASCII))) throw new IllegalArgumentException();
             String[] values = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8).split(":");
             if (values.length != 4 || Long.parseLong(values[0]) != plan.courseVersion() ||
@@ -78,13 +91,14 @@ public class CurriculumImportService {
                     || !values[2].equals(hash(json.writeValueAsBytes(commit.request()))) ||
                     !values[3].equals(hash(actor.getBytes(StandardCharsets.UTF_8))))
                 throw new IllegalArgumentException();
+            receiptKey = hash((parts[0] + "." + signature).getBytes(StandardCharsets.US_ASCII));
         } catch (RuntimeException invalid) {
             throw new ConflictException("Az előnézet lejárt vagy az import/kurzus megváltozott. Kérj új előnézetet.");
         }
         // Store the receipt in the import transaction so a failed write does not consume the preview token.
         int inserted = jdbc.update(
                 "insert into curriculum_import_receipts(token_hash,course_id) values(?,?) on conflict do nothing",
-                hash(commit.previewToken().getBytes(StandardCharsets.UTF_8)), plan.preview().courseId());
+                receiptKey, plan.preview().courseId());
         if (inserted == 0)
             throw new ConflictException("Ezt az előnézetet már importáltad. Frissítsd a tananyaglistát.");
         Request request = commit.request();
@@ -126,7 +140,7 @@ public class CurriculumImportService {
     private Plan plan(Request r) {
         if (r == null || r.level() == null || !Set.of("FULL_TOPIC", "LESSON", "EXERCISE").contains(r.level()) ||
                 r.document() == null) throw new BadRequestException("Hiányzó importadat vagy ismeretlen importszint.");
-        if (json.writeValueAsBytes(r.document()).length > 2_000_000)
+        if (json.writeValueAsBytes(r.document()).length > LIMITS.documentBytes())
             throw new BadRequestException("Az import legfeljebb 2 MB lehet.");
         UUID course = courseId(r);
         if (course == null) throw new BadRequestException("Válassz célkurzust.");
@@ -142,7 +156,12 @@ public class CurriculumImportService {
                 throw new BadRequestException("$.level: a fájl importszintje nem egyezik a kiválasztott céllal.");
             items = items.path("items");
         }
-        if (!items.isArray() || items.isEmpty() || items.size() > (r.level().equals("FULL_TOPIC") ? 100 : 1000))
+        int maxItems = switch (r.level()) {
+            case "FULL_TOPIC" -> LIMITS.topics();
+            case "LESSON" -> LIMITS.lessons();
+            default -> LIMITS.exercises();
+        };
+        if (!items.isArray() || items.isEmpty() || items.size() > maxItems)
             throw new BadRequestException("$.items: nem üres, méretkorlátos lista szükséges.");
         List<TopicImportRequest> topics = new ArrayList<>();
         List<LessonImportRequest> lessons = new ArrayList<>();
@@ -184,8 +203,9 @@ public class CurriculumImportService {
             }
         }
         if (!r.level().equals("EXERCISE")) for (var lesson : lessons) exercises.addAll(lesson.getExercises());
-        if (lessons.size() > 1000 || exercises.size() > 1000)
-            throw new BadRequestException("Egy import legfeljebb 1000 leckét és 1000 feladatot tartalmazhat.");
+        if (lessons.size() > LIMITS.lessons() || exercises.size() > LIMITS.exercises())
+            throw new BadRequestException("Egy import legfeljebb %d leckét és %d feladatot tartalmazhat."
+                    .formatted(LIMITS.lessons(), LIMITS.exercises()));
         return new Plan(
                 new Preview(course, target.getTitle(), target.getLanguageCode(), r.level(), legacy, topics.size(),
                         lessons.size(), exercises.size(), List.copyOf(titles),
@@ -232,7 +252,7 @@ public class CurriculumImportService {
     private void validateLessons(JsonNode nodes, List<LessonImportRequest> lessons, String language, String path,
             boolean versioned) {
         try {
-            CurriculumRules.list(lessons, 1000);
+            CurriculumRules.list(lessons, LIMITS.lessons());
         } catch (BadRequestException bad) {
             throw at(path, bad);
         }
@@ -251,7 +271,7 @@ public class CurriculumImportService {
                 throw new BadRequestException("language: a lecke nyelve egyezzen a kurzus célnyelvével.");
             if (versioned && lesson.getLanguage() == null)
                 throw new BadRequestException("language: célnyelvi nyelvkód szükséges.");
-            CurriculumRules.list(lesson.getExercises(), 1000);
+            CurriculumRules.list(lesson.getExercises(), LIMITS.exercises());
         } catch (BadRequestException bad) {
             throw at(here, bad);
         }

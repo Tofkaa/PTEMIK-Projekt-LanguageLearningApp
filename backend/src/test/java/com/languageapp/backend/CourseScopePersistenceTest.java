@@ -90,13 +90,15 @@ class CourseScopePersistenceTest {
     void setup() {
         tx = new TransactionTemplate(manager);
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        org.mockito.stubbing.Answer<Map<String, String>> translate = call -> {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(),
                     "Provider must never run inside a DB transaction");
             Map<String, String> values = new LinkedHashMap<>();
             for (String word : call.<List<String>>getArgument(1)) values.put(word, "Meaning: " + word);
             return values;
-        });
+        };
+        when(translations.translateAll(anyString(), anyList())).thenAnswer(translate);
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(translate);
     }
 
     User account() {
@@ -242,7 +244,7 @@ class CourseScopePersistenceTest {
         assertThrows(BadRequestException.class,
                 () -> service.lookupAndSaveWord(learner.getEmail(), "mela", "LESSON", published.courseId()));
         service.addKnownWordsBatch(learner.getEmail(), List.of("mela"), published.courseId());
-        verify(translations, never()).translateAll(anyString(), anyList());
+        verify(translations, never()).translateForLearner(anyString(), anyList(), any(UUID.class));
         tx.executeWithoutResult(s -> {
             var entry = new StudentVocabulary();
             entry.setUser(em.getReference(User.class, learner.getUserId()));
@@ -254,7 +256,7 @@ class CourseScopePersistenceTest {
         });
         assertEquals("alma",
                 service.lookupAndSaveWord(learner.getEmail(), "mela", "LESSON", published.courseId()).getTranslation());
-        verify(translations, never()).translateAll(anyString(), anyList());
+        verify(translations, never()).translateForLearner(anyString(), anyList(), any(UUID.class));
     }
 
     @Test
@@ -506,7 +508,7 @@ class CourseScopePersistenceTest {
     void explicitLookupKeepsItsCourseDuringASlowProviderCall() {
         User u = account();
         Course b = otherCourse();
-        when(translations.translateAll(anyString(), anyList())).thenAnswer(call -> {
+        when(translations.translateForLearner(anyString(), anyList(), any(UUID.class))).thenAnswer(call -> {
             assertEquals(u.getActiveCourse().getLanguageCode(), call.getArgument(0));
             profiles.changeActiveCourse(u.getEmail(), b.getLanguageCode(), 0, UUID.randomUUID());
             return Map.of("apple", "alma");
@@ -519,17 +521,13 @@ class CourseScopePersistenceTest {
     }
 
     @Test
-    void knownBatchAndReadsUseExplicitCourseAndPracticeRejectsMismatchedScope() {
+    void knownBatchAndReadsUseExplicitCourse() {
         User u = account();
         Course b = otherCourse();
         UUID a = u.getActiveCourse().getCourseId();
         profiles.changeActiveCourse(u.getEmail(), b.getLanguageCode(), 0, UUID.randomUUID());
         service.addKnownWordsBatch(u.getEmail(), List.of("pear"), a);
-        var word = words.findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(u.getUserId(), a, "pear").orElseThrow();
-        assertThrows(ConflictException.class,
-                () -> service.recordPracticeResult(word.getVocabularyId(), u.getEmail(), true, b.getCourseId()));
-        service.recordPracticeResult(word.getVocabularyId(), u.getEmail(), true, a);
-        assertEquals(1, service.getVocabularyMap(u.getEmail(), a).size());
+        assertTrue(words.findByUser_UserIdAndCourse_CourseIdAndWordIgnoreCase(u.getUserId(), a, "pear").isPresent());
         assertTrue(service.getVocabularyMap(u.getEmail(), b.getCourseId()).isEmpty());
         assertEquals(1, service.getDetailedVocabularyForUser(u.getEmail(), a).size());
         assertTrue(service.getDetailedVocabularyForUser(u.getEmail(), b.getCourseId()).isEmpty());

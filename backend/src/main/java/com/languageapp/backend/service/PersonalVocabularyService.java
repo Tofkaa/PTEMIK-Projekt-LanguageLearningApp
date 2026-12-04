@@ -189,7 +189,8 @@ public class PersonalVocabularyService {
         return budgets.limits(user.getUserId());
     }
 
-    public record Context(String language, boolean enabled, String word, String storedTranslation, String provider) {
+    public record Context(UUID userId, String language, boolean enabled, String word, String storedTranslation,
+                          String provider) {
     }
 
     /**
@@ -215,7 +216,7 @@ public class PersonalVocabularyService {
                         where v.vocabulary_id=? and not v.personal_meaning and not d.invalidated and d.translation=?
                         """, (row, index) -> row.getString(1), stored.id(), stored.translation()).stream()
                 .filter(Objects::nonNull).findFirst().orElse(null);
-        return new Context(course.translationLanguage(), course.isDictionaryEnabled(), key,
+        return new Context(user.getUserId(), course.translationLanguage(), course.isDictionaryEnabled(), key,
                 stored == null ? null : stored.translation(), provider);
     }
 
@@ -236,8 +237,11 @@ public class PersonalVocabularyService {
         if (!context.enabled()) {
             throw new BadRequestException("Ehhez a kurzushoz a külső szótár nincs bekapcsolva.");
         }
+        if (key.codePoints().noneMatch(Character::isLetter)) {
+            throw new BadRequestException("Szótári segítséghez legalább egy betűt tartalmazó szót vagy kifejezést adj meg.");
+        }
         return sharedSuggestion(context.language(), key,
-                dictionary.translateAll(context.language(), List.of(key)).get(key));
+                dictionary.translateForLearner(context.language(), List.of(key), context.userId()).get(key));
     }
 
     private Map<String, String> sharedSuggestion(String language, String key, String translation) {

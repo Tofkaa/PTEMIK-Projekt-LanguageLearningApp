@@ -42,6 +42,7 @@ vi.mock('../../services/adminApi', () => ({
         toggleTopicStatus: vi.fn(),
         toggleLessonStatus: vi.fn(),
         toggleExerciseStatus: vi.fn(),
+        getCurriculumImportLimits: vi.fn(),
         previewImport: vi.fn(),
         commitImport: vi.fn(),
         importTemplate: vi.fn(),
@@ -89,6 +90,9 @@ const friend = { friendshipId: 'friendship', friendId: 'friend', name: 'TesztelÅ
 
 beforeEach(() => {
     vi.resetAllMocks();
+    adminApi.getCurriculumImportLimits.mockResolvedValue({
+        data: { topics: 100, lessons: 1000, exercises: 1000, documentBytes: 2_000_000 },
+    });
     adminApi.getAllTopics.mockResolvedValue({ data: structuredClone([topic]) });
     adminApi.getLessons.mockImplementation(async () => {
         const response = await adminApi.getAllTopics.mock.results.at(-1)?.value;

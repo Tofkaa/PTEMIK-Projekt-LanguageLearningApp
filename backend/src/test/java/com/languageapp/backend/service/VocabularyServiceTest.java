@@ -4,7 +4,6 @@ import com.languageapp.backend.dto.response.VocabularyResponse;
 import com.languageapp.backend.entity.Course;
 import com.languageapp.backend.entity.StudentVocabulary;
 import com.languageapp.backend.entity.User;
-import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.StudentVocabularyRepository;
 import com.languageapp.backend.repository.UserRepository;
@@ -18,7 +17,6 @@ import org.mockito.Spy;
 
 import java.time.Instant;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +31,6 @@ import static org.mockito.Mockito.*;
 class VocabularyServiceTest {
     @org.mockito.Mock
     private com.languageapp.backend.service.CourseAccess courseAccess;
-    @Mock
-    private AchievementService achievementService;
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-10-16T16:00:00Z"), ZoneOffset.UTC);
 
@@ -77,23 +73,6 @@ class VocabularyServiceTest {
     }
 
     @Test
-    void recordPracticeResult_CorrectAnswer_ShouldIncreaseLevelAndAdvanceDate() {
-        when(userRepository.findByEmailForAuthentication(USER_EMAIL)).thenReturn(Optional.of(testUser));
-        // Arrange
-        when(vocabularyRepository.findById(VOCAB_ID)).thenReturn(Optional.of(testVocabulary));
-        when(vocabularyRepository.save(any(StudentVocabulary.class))).thenAnswer(i -> i.getArguments()[0]);
-
-        // Act
-        VocabularyResponse response = vocabularyService.recordPracticeResult(VOCAB_ID, USER_EMAIL, true);
-
-        // Assert
-        assertEquals(1, response.getSrsLevel(), "Az SRS szintnek 1-re kell nőnie");
-        assertTrue(response.getNextPracticeAt().isAfter(clock.instant().plus(23, ChronoUnit.HOURS)),
-                "A következő gyakorlásnak kb. 1 nap múlva kell lennie");
-        verify(vocabularyRepository, times(1)).save(testVocabulary);
-    }
-
-    @Test
     void getDueVocabularyForToday_ShouldReturnDueItems() {
         // Arrange
         when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(testUser));
@@ -129,40 +108,6 @@ class VocabularyServiceTest {
         verify(vocabularyRepository, never())
                 .findAllByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqualOrderByNextPracticeAtAsc(any(),
                         any(), any());
-    }
-
-    @Test
-    void recordPracticeResult_IncorrectAnswer_ShouldResetLevel() {
-        when(userRepository.findByEmailForAuthentication(USER_EMAIL)).thenReturn(Optional.of(testUser));
-        // Arrange
-        testVocabulary.setSrsLevel(3); // Már egy haladó szinten van
-        when(vocabularyRepository.findById(VOCAB_ID)).thenReturn(Optional.of(testVocabulary));
-        when(vocabularyRepository.save(any(StudentVocabulary.class))).thenAnswer(i -> i.getArguments()[0]);
-
-        // Act
-        VocabularyResponse response = vocabularyService.recordPracticeResult(VOCAB_ID, USER_EMAIL, false);
-
-        // Assert
-        assertEquals(0, response.getSrsLevel(), "Hibás válasz esetén a szintnek le kell nullázódnia");
-        // Mivel 0-s szintnél 0 napot adunk hozzá, a nextPracticeAt a jelenlegi időponthoz nagyon közeli kell legyen
-        assertTrue(response.getNextPracticeAt().isBefore(clock.instant().plus(1, ChronoUnit.MINUTES)));
-    }
-
-    @Test
-    void recordPracticeResult_WrongUser_ShouldThrowForbiddenException() {
-        var other = new User();
-        other.setUserId(UUID.randomUUID());
-        when(userRepository.findByEmailForAuthentication("hacker@gmail.com")).thenReturn(Optional.of(other));
-        // Arrange
-        when(vocabularyRepository.findById(VOCAB_ID)).thenReturn(Optional.of(testVocabulary));
-
-        // Act & Assert
-        assertThrows(ForbiddenException.class, () -> {
-            vocabularyService.recordPracticeResult(VOCAB_ID, "hacker@gmail.com", true);
-        });
-
-        // Biztosítjuk, hogy illetéktelen hívásnál soha ne hívódjon meg a mentés
-        verify(vocabularyRepository, never()).save(any());
     }
 
     @Test

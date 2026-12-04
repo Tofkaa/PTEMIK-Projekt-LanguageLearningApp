@@ -35,6 +35,7 @@ public class TranslationClient {
     private final int timeoutMillis;
     private final HttpClient http;
     private final TranslationPayloadReader json;
+    private final TranslationAudit audit;
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
             PARALLELISM,
             PARALLELISM,
@@ -66,19 +67,20 @@ public class TranslationClient {
     @org.springframework.beans.factory.annotation.Autowired
     public TranslationClient(Clock clock, @Value("${app.translation.google-api-key:}") String apiKey,
             @Value("${app.translation.timeout-ms:4000}") int timeoutMillis, RequestBudgetStore budgets,
-            TranslationPayloadReader json,
+            TranslationPayloadReader json, TranslationAudit audit,
             @org.springframework.beans.factory.annotation.Qualifier("translationHttpClient") HttpClient http) {
-        this(clock, URI.create(ENDPOINT), apiKey, timeoutMillis, budgets, json, http);
+        this(clock, URI.create(ENDPOINT), apiKey, timeoutMillis, budgets, json, http, audit);
     }
 
     TranslationClient(Clock clock, URI endpoint, String apiKey, int timeoutMillis, RequestBudgetStore budgets,
-            TranslationPayloadReader json, HttpClient http) {
+            TranslationPayloadReader json, HttpClient http, TranslationAudit audit) {
         this.clock = clock;
         this.endpoint = endpoint;
         this.apiKey = apiKey.strip();
         this.budgets = budgets;
         this.json = json;
         this.http = http;
+        this.audit = audit;
         if (timeoutMillis < 100 || timeoutMillis > 10000)
             throw new IllegalArgumentException("Invalid dictionary timeout");
         this.timeoutMillis = timeoutMillis;
@@ -101,6 +103,7 @@ public class TranslationClient {
     private Map<String, String> translateAll(String language, List<String> words, boolean fresh) {
         if (words.isEmpty()) return Map.of();
         if (apiKey.isEmpty()) throw new TranslationUnavailableException();
+        var origin = audit.capture();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         Iterator<String> next = new LinkedHashSet<>(words).iterator();
         Map<String, CompletableFuture<String>> pending = new LinkedHashMap<>();
@@ -108,7 +111,7 @@ public class TranslationClient {
         while (next.hasNext() || !pending.isEmpty()) {
             while (next.hasNext() && pending.size() < PARALLELISM) {
                 String word = next.next();
-                pending.put(word, start(new Key(language, word, fresh ? UUID.randomUUID() : null)));
+                pending.put(word, start(new Key(language, word, fresh ? UUID.randomUUID() : null), origin));
             }
             var first = pending.entrySet().iterator().next();
             try {
@@ -129,7 +132,7 @@ public class TranslationClient {
         return Map.copyOf(result);
     }
 
-    private CompletableFuture<String> start(Key key) {
+    private CompletableFuture<String> start(Key key, TranslationAudit.Origin origin) {
         synchronized (gate) {
             Instant now = clock.instant();
             Cached hit = cache.get(key);
@@ -150,12 +153,16 @@ public class TranslationClient {
                 workers.execute(() -> {
                     try {
                         // Reserve shared quota before the HTTP call. Cache hits and joined requests reuse earlier work.
-                        budgets.check(
-                                List.of(RequestBudgetStore.budget("translation-provider", "global", endpoint.getHost(),
-                                        120, 60)));
-                        budgets.checkWeighted(GOOGLE_CHARACTER_BUDGET,
-                                key.word().codePointCount(0, key.word().length()));
-                        String translation = fetch(key);
+                        try {
+                            budgets.check(List.of(RequestBudgetStore.budget("translation-provider", "global",
+                                    endpoint.getHost(), 120, 60)));
+                            budgets.checkWeighted(GOOGLE_CHARACTER_BUDGET,
+                                    key.word().codePointCount(0, key.word().length()));
+                        } catch (TooManyRequestsException limited) {
+                            audit.denied(origin, key.language(), List.of(key.word()), "PROVIDER_QUOTA");
+                            throw limited;
+                        }
+                        String translation = fetch(key, origin);
                         synchronized (gate) {
                             if (key.freshRequest() == null)
                                 cache.put(key, new Cached(translation, clock.instant().plusSeconds(600)));
@@ -185,14 +192,16 @@ public class TranslationClient {
         }
     }
 
-    private String fetch(Key key) {
+    private String fetch(Key key, TranslationAudit.Origin origin) {
         byte[] payload = json.write(
                 Map.of("q", key.word(), "source", key.language(), "target", "hu", "format", "text"));
         var request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(timeoutMillis))
                 .header("Content-Type", "application/json; charset=utf-8")
                 .header("X-Goog-Api-Key", apiKey)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
+        Instant startedAt = clock.instant();
         var response = http.sendAsync(request, info -> new LimitedBody());
+        boolean succeeded = false;
         try {
             var received = response.get(timeoutMillis, TimeUnit.MILLISECONDS);
             if (received.statusCode() != 200) throw new TranslationUnavailableException();
@@ -204,6 +213,7 @@ public class TranslationClient {
             String text = value.asText().trim();
             if (text.isBlank() || text.length() > 200 || text.codePoints().anyMatch(Character::isISOControl))
                 throw new TranslationUnavailableException();
+            succeeded = true;
             return text;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -212,6 +222,7 @@ public class TranslationClient {
             throw new TranslationUnavailableException();
         } finally {
             if (!response.isDone()) response.cancel(true);
+            audit.attempted(origin, key.language(), key.word(), startedAt, succeeded);
         }
     }
 

@@ -34,6 +34,37 @@ const filters = {
 const change = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const exportName = 'Szűrt események exportálása';
 
+it('shows where and what an account requested from external translation', async () => {
+    const translated = {
+        ...event,
+        action: 'DICTIONARY_PROVIDER_REQUEST',
+        objectType: 'EXTERNAL_TRANSLATION',
+        objectId: null,
+        after: {
+            source: 'PERSONAL_CARD',
+            queries: ['green apple'],
+            provider: 'GOOGLE_TRANSLATE',
+            sourceLanguage: 'en',
+            targetLanguage: 'hu',
+            requestedAt: event.occurredAt,
+            network: 'network-fingerprint',
+            requestId: 'http-request-id',
+        },
+    };
+    api.get.mockImplementation(async path => {
+        if (path === '/admin/audit/events') return { data: { items: [translated] } };
+        if (path === `/admin/audit/events/${event.eventId}`) return { data: translated };
+        return { data: {} };
+    });
+    render(<AuditEvents />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Megtekintés' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Külső fordító hívása' });
+    expect(await within(dialog).findByText('Szótárhub, saját kártya')).toBeInTheDocument();
+    expect(within(dialog).getByText('green apple')).toBeInTheDocument();
+    expect(within(dialog).getByText('network-fingerprint')).toBeInTheDocument();
+    expect(within(dialog).getByText('http-request-id')).toBeInTheDocument();
+});
+
 it.each([false, true])('filters and reads an audit event and respects export access (%s)', async allowed => {
     api.get.mockImplementation(async path => {
         if (path === '/admin/audit/events') return { data: { items: [event] } };

@@ -4,7 +4,6 @@ import com.languageapp.backend.dto.response.VocabularyDetailDTO;
 import com.languageapp.backend.dto.response.VocabularyResponse;
 import com.languageapp.backend.entity.StudentVocabulary;
 import com.languageapp.backend.entity.User;
-import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.StudentVocabularyRepository;
 import com.languageapp.backend.repository.UserRepository;
@@ -15,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -31,7 +29,6 @@ public class VocabularyService {
     private final VocabularyLookupStore lookupStore;
     private final SharedDictionaryService translations;
     private final StreakService streakService;
-    private final AchievementService achievementService;
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NEVER)
     public VocabularyResponse lookupAndSaveWord(String email, String word, String source) {
@@ -53,59 +50,14 @@ public class VocabularyService {
             translation = translations.cachedAll(snapshot.language(), List.of(normalized)).get(normalized);
             if (translation == null) throw new com.languageapp.backend.exception.BadRequestException(
                     "Ehhez a kurzushoz a külső szótár nincs bekapcsolva, és nincs eltárolt közös fordítás.");
-        } else translation = translations.translateAll(snapshot.language(), List.of(normalized)).get(normalized);
+        } else translation = translations.translateForLearner(snapshot.language(), List.of(normalized),
+                snapshot.userId()).get(normalized);
         return lookupStore.saveLookup(email, snapshot, normalized, translation, source);
     }
 
     /**
      * Processes the training results and updates the SRS levels.
      */
-    @Transactional
-    public VocabularyResponse recordPracticeResult(UUID vocabularyId, String email, boolean isCorrect) {
-        return recordPracticeResult(vocabularyId, email, isCorrect, null);
-    }
-
-    @Transactional
-    public VocabularyResponse recordPracticeResult(UUID vocabularyId, String email, boolean isCorrect, UUID courseId) {
-        User owner = userRepository.findByEmailForAuthentication(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        StudentVocabulary voc = vocabularyRepository.findById(vocabularyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Szó nem található"));
-
-        if (!voc.getUser().getUserId().equals(owner.getUserId())) {
-            throw new ForbiddenException("Nincs jogosultságod módosítani ezt a szót");
-        }
-
-        if (courseId != null && !courseId.equals(voc.getCourse().getCourseId()))
-            throw new com.languageapp.backend.exception.ConflictException("A szó másik kurzushoz tartozik.");
-        courseAccess.requireLearning(owner.getUserId(), voc.getCourse().getCourseId());
-        if (voc.isSuspended()) throw new com.languageapp.backend.exception.ConflictException(
-                "Ez a fordítás felülvizsgálat alatt áll, átmenetileg nem gyakorolható.");
-        voc.setLastPracticedAt(clock.instant());
-
-        if (isCorrect) {
-            voc.setSrsLevel(Math.min(6, voc.getSrsLevel() + 1));
-        } else {
-            voc.setSrsLevel(0);
-        }
-
-        int daysToAdd = switch (voc.getSrsLevel()) {
-            case 0 -> 0;
-            case 1 -> 1;
-            case 2 -> 3;
-            case 3 -> 7;
-            case 4 -> 14;
-            case 5 -> 30;
-            default -> 90;
-        };
-
-        voc.setNextPracticeAt(clock.instant().plus(daysToAdd, ChronoUnit.DAYS));
-        StudentVocabulary updatedVoc = vocabularyRepository.save(voc);
-
-        achievementService.checkAndAwardAchievements(voc.getUser(), -1);
-        return buildVocabularyResponse(updatedVoc, false);
-    }
-
     /**
      * Retrieves the words that the student needs to repeat up to the current time.
      * Results are in ascending order of next practice time (oldest due first).
@@ -212,7 +164,7 @@ public class VocabularyService {
         List<String> missing = normalized.stream().filter(word -> !snapshot.existing().containsKey(word)).toList();
         if (missing.isEmpty()) return;
         if (!snapshot.dictionaryEnabled()) return;
-        var translated = translations.translateAll(snapshot.language(), missing);
+        var translated = translations.translateForLearner(snapshot.language(), missing, snapshot.userId());
         lookupStore.saveKnown(email, snapshot, translated);
     }
 

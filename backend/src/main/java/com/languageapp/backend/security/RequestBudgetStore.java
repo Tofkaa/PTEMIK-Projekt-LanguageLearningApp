@@ -26,6 +26,12 @@ public class RequestBudgetStore {
         }
     }
 
+    public record Charge(Budget budget, int units) {
+        public Charge {
+            if (units < 1 || units > budget.capacity()) throw new IllegalArgumentException("Invalid budget usage");
+        }
+    }
+
     public static Budget budget(String action, String scope, String identity, int capacity, int seconds) {
         try {
             byte[] bytes = (action + "\0" + scope + "\0" + identity).getBytes(StandardCharsets.UTF_8);
@@ -53,6 +59,13 @@ public class RequestBudgetStore {
     public void checkWeighted(Budget budget, int units) {
         if (units < 1 || units > budget.capacity()) throw new IllegalArgumentException("Invalid budget usage");
         admit(budget, units, now());
+    }
+
+    /** Reserve a provider call only when every applicable bucket admits it. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 3)
+    public void reserveAtomically(List<Charge> charges) {
+        long now = now();
+        for (var charge : charges) admit(charge.budget(), charge.units(), now);
     }
 
     private void admit(Budget budget, int units, long now) {

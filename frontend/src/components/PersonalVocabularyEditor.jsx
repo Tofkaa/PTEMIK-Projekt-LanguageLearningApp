@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import api from '../services/api';
+import { rateLimitMessage } from '../utils/rateLimitMessage';
 import GoogleTranslationAttribution from './GoogleTranslationAttribution';
 
 export default function PersonalVocabularyEditor({ courseId, card, notice = '', onClose, onSaved }) {
@@ -11,24 +12,39 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [hint, setHint] = useState('');
+    const [retryAt, setRetryAt] = useState(0);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const active = useRef(true);
-    const suggestion = useRef(0);
+    const suggesting = useRef(false);
+    const suggestions = useRef(new Map());
     useEffect(() => {
         active.current = true;
         return () => {
             active.current = false;
         };
     }, []);
+    useEffect(() => {
+        if (!retryAt) return;
+        const timer = setTimeout(() => setRetryAt(0), Math.max(0, retryAt - Date.now()));
+        return () => clearTimeout(timer);
+    }, [retryAt]);
     const message = e => e.response?.data?.message || 'A művelet nem sikerült. Próbáld újra.';
+    const eligibleWord = /\p{L}/u.test(word);
     const suggest = async external => {
-        const request = ++suggestion.current;
+        if (suggesting.current || (external && (!eligibleWord || retryAt > Date.now()))) return;
+        suggesting.current = true;
         setBusy(true);
         setError('');
         setHint('');
         try {
-            const { data } = await api.post('/vocabulary/suggest', { courseId, word, external });
-            if (!active.current || request !== suggestion.current) return;
+            const key = JSON.stringify([courseId, word.trim().toLowerCase().normalize('NFC')]);
+            let data = suggestions.current.get(key);
+            if (!data) {
+                if (external) setRetryAt(Date.now() + 3000);
+                ({ data } = await api.post('/vocabulary/suggest', { courseId, word, external }, { skipGlobalError: true }));
+                if (data.translation) suggestions.current.set(key, data);
+            }
+            if (!active.current) return;
             if (data.translation) {
                 setTranslation(data.translation);
                 setProvider(data.provider);
@@ -43,9 +59,17 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                 );
             }
         } catch (e) {
-            if (active.current && request === suggestion.current) setError(message(e));
+            if (!active.current) return;
+            const status = e.response?.status;
+            if (status === 429 || (external && status === 503)) {
+                const header = Number(e.response.headers?.['retry-after']);
+                const seconds = Number.isFinite(header) && header > 0 && header <= 86400 ? header : 60;
+                setRetryAt(Date.now() + seconds * 1000);
+            }
+            setError(status === 429 ? rateLimitMessage(e) : message(e));
         } finally {
-            if (active.current && request === suggestion.current) setBusy(false);
+            suggesting.current = false;
+            if (active.current) setBusy(false);
         }
     };
     const save = async event => {
@@ -114,7 +138,6 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                             disabled={busy || Boolean(card && !card.manuallyAdded)}
                             aria-describedby="personal-word-help"
                             onChange={e => {
-                                ++suggestion.current;
                                 setWord(e.target.value);
                                 setHint('');
                             }}
@@ -193,12 +216,15 @@ export default function PersonalVocabularyEditor({ courseId, card, notice = '', 
                         <Button
                             type="button"
                             variant="outline-info"
-                            disabled={busy || !word.trim()}
+                            disabled={busy || !eligibleWord || Boolean(retryAt)}
                             onClick={() => suggest(true)}
                         >
                             Szótári segítség
                         </Button>
                     </div>
+                    {retryAt > 0 && !error && (
+                        <Form.Text>A szótári segítséghez még várni kell.</Form.Text>
+                    )}
                     {card && typeof card.personalMeaning === 'boolean' && (
                         <Alert variant="secondary" className="mt-3 mb-0">
                             {card.personalMeaning

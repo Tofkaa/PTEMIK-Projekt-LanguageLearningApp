@@ -3,7 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CurriculumImporter from '../admin/CurriculumImporter';
 import { adminApi } from '../../services/adminApi';
 vi.mock('../../services/adminApi', () => ({
-    adminApi: { previewImport: vi.fn(), commitImport: vi.fn(), importTemplate: vi.fn() },
+    adminApi: {
+        getCurriculumImportLimits: vi.fn(),
+        previewImport: vi.fn(),
+        commitImport: vi.fn(),
+        importTemplate: vi.fn(),
+    },
 }));
 const scope = { level: 'FULL_TOPIC', courseId: 'it', languageCode: 'it', path: ['Olasz'] };
 const document = { schemaVersion: 1, level: 'FULL_TOPIC', items: [{ topicName: 'Alapok' }] };
@@ -22,6 +27,9 @@ const upload = content =>
     });
 beforeEach(() => {
     vi.resetAllMocks();
+    adminApi.getCurriculumImportLimits.mockResolvedValue({
+        data: { topics: 100, lessons: 1000, exercises: 1000, documentBytes: 2_000_000 },
+    });
     adminApi.previewImport.mockResolvedValue({ data: preview });
     adminApi.commitImport.mockResolvedValue({});
 });
@@ -119,7 +127,7 @@ it('points at the third task’s missing answer and then the fourth task’s mis
             onImported={vi.fn()}
         />
     );
-    const add = screen.getByRole('button', { name: 'Feladat hozzáadása' });
+    const add = await screen.findByRole('button', { name: 'Feladat hozzáadása' });
     const task = index => within(screen.getByRole('group', { name: `${index}. feladat` }));
     const fill = (group, label, value) => fireEvent.change(group.getByLabelText(label), { target: { value } });
 
@@ -173,6 +181,7 @@ it('shows a nested server validation error with the question label and focuses i
         },
     });
     render(<CurriculumImporter scope={scope} mode="visual" onImported={vi.fn()} />);
+    await screen.findByLabelText('Témakör neve');
     const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fill('Témakör neve', 'Alapok');
     fireEvent.click(screen.getByRole('button', { name: 'Lecke hozzáadása' }));
@@ -191,6 +200,7 @@ it('exports the exact visual draft sent to the core, including image and audio m
     const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     try {
         render(<CurriculumImporter scope={scope} mode="visual" onImported={vi.fn()} />);
+        await screen.findByLabelText('Témakör neve');
         const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
         fill('Témakör neve', 'Alapok');
@@ -260,4 +270,48 @@ it('exports the exact visual draft sent to the core, including image and audio m
         download.mockRestore();
         vi.unstubAllGlobals();
     }
+});
+
+it('shares the server quotas across topics and restores capacity when a lesson is removed', async () => {
+    adminApi.getCurriculumImportLimits.mockResolvedValue({
+        data: { topics: 2, lessons: 2, exercises: 1, documentBytes: 2_000_000 },
+    });
+    render(<CurriculumImporter scope={scope} mode="visual" onImported={vi.fn()} />);
+    const addTopic = await screen.findByRole('button', { name: 'Témakör hozzáadása' });
+    fireEvent.click(addTopic);
+    expect(addTopic).toBeDisabled();
+    const addLessons = screen.getAllByRole('button', { name: 'Lecke hozzáadása' });
+    addLessons.forEach(button => fireEvent.click(button));
+    addLessons.forEach(button => expect(button).toBeDisabled());
+    const addExercises = screen.getAllByRole('button', { name: 'Feladat hozzáadása' });
+    fireEvent.click(addExercises[0]);
+    addExercises.forEach(button => expect(button).toBeDisabled());
+    expect(screen.getByText('A csomagban eddig 2/2 témakör, 2/2 lecke, 1/1 feladat.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lecke eltávolítása' })[0]);
+    addLessons.forEach(button => expect(button).toBeEnabled());
+    expect(addExercises[1]).toBeEnabled();
+});
+
+it('checks the UTF-8 size of the visual document before requesting a preview', async () => {
+    const topicName = 'Árvíztűrő tükörfúrógép';
+    const serialized = JSON.stringify({
+        schemaVersion: 1,
+        level: 'FULL_TOPIC',
+        items: [{ topicName, description: '', lessons: [] }],
+    });
+    adminApi.getCurriculumImportLimits.mockResolvedValue({
+        data: { topics: 100, lessons: 1000, exercises: 1000, documentBytes: new Blob([serialized]).size - 1 },
+    });
+    render(<CurriculumImporter scope={scope} mode="visual" onImported={vi.fn()} />);
+    const name = await screen.findByLabelText('Témakör neve');
+    const previewButton = screen.getByRole('button', { name: 'Tananyag ellenőrzése és előnézet' });
+    fireEvent.change(name, { target: { value: topicName } });
+    fireEvent.click(previewButton);
+    expect(await screen.findByRole('alert')).toHaveTextContent('méretkorlátot');
+    expect(adminApi.previewImport).not.toHaveBeenCalled();
+
+    fireEvent.change(name, { target: { value: topicName.slice(0, -1) } });
+    fireEvent.click(previewButton);
+    expect(await screen.findByRole('region', { name: 'Import előnézete' })).toBeInTheDocument();
 });
