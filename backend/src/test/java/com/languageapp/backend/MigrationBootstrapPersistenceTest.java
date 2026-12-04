@@ -184,7 +184,7 @@ class MigrationBootstrapPersistenceTest {
                 count("achievements"));
     }
 
-    private static final int CURRENT_MIGRATION_COUNT = 18;
+    private static final int CURRENT_MIGRATION_COUNT = 19;
 
     @Test
     void rewardMigrationRetainsPriorIndependentAndMasteryHistoryWithoutCreditingIt() throws Exception {
