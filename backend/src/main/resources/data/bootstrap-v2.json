@@ -23,17 +23,17 @@
     {
       "path": "data/beginner-en.json",
       "kind": "curriculum",
-      "sha256": "8f4fc62ddf9700b58349ba754a9b82a2294a572a4145e75d10694e2fa71e6955"
+      "sha256": "9e215e5fc78204698ad95c6b23aa2c8c75e500525225047e7d868d1ecec11743"
     },
     {
       "path": "data/beginner-de.json",
       "kind": "curriculum",
-      "sha256": "88eaecb32ba7d1a23d93a09eda062160b6457050624bfe5de821b848d626560b"
+      "sha256": "1ccec88fd11ad46011cdd37c098e46a1a02d2fe4736755f8957cd8ca16fd28bd"
     },
     {
       "path": "data/beginner-es.json",
       "kind": "curriculum",
-      "sha256": "768debb41bdc6c68bfaccdcfa3cacec5ab52c1e9e8db674327350d615608ac8f"
+      "sha256": "ea507b10470e572d8cfeb527de6b02121a8c9c0f8fc140643b6e11303d2817ac"
     }
   ]
 }

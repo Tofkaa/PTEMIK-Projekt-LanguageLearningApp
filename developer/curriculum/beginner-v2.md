@@ -6,7 +6,7 @@ A témakörök a bemutatkozást, családot, számokat és időt, napi rutint, ot
 
 ## Média
 
-A [médiaforráslistán](beginner-v2-media.md) 44 közös kép és 66 nyelvenkénti hangfelvétel szerepel. A képfeladat négy egyértelműen elkülöníthető képet vár. A hangfeladatnál a megadott szöveg egyben az írott alternatíva. A fájlok helyi útvonala `/media/images/beginner-v2/…` és `/media/audio/beginner-v2/…`. Saját kiszolgálás esetén az útvonalnak megfelelő fájlok a `frontend/public/media/` alá kerülhetnek az image építése előtt. Végleges külső eléréseknél a seedben szereplő útvonalakat az első telepítés előtt kell ellenőrizni és rögzíteni.
+A [médiaforráslista](beginner-v2-media.md) 44 közös kép és 66 hangfelvétel nyilvános Cloudinary-címét tartalmazza. A képfeladat négy egyértelműen elkülöníthető képet vár. A hangfeladatnál a megadott szöveg egyben az írott alternatíva. Ha egy MP3 helyére új felvétel kerül, a seed generálása előtt ellenőrizd a kézbesítési címet és frissítsd a [hangverziók listáját](beginner-v2-audio-versions.json).
 
 ## Indítás és ellenőrzés
 

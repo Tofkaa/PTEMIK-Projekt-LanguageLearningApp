@@ -29,6 +29,18 @@ IMAGE_SUBJECTS = {
     "egeszseg": (1, 3, 6, 7),
     "utazas": (0, 1, 3, 4),
 }
+IMAGE_DELIVERY_BASE = "https://res.cloudinary.com/qhsdvy6g/image/upload"
+AUDIO_DELIVERY_BASE = "https://res.cloudinary.com/qhsdvy6g/video/upload"
+IMAGE_VERSIONS = {
+    "etel-1.webp": "v1795968873",
+    "etel-2.webp": "v1795968873",
+    "etel-3.webp": "v1795968873",
+    "etel-4.webp": "v1795968874",
+    "kozlekedes-1.webp": "v1795968874",
+    "kozlekedes-2.webp": "v1795968874",
+    "kozlekedes-3.webp": "v1795968874",
+    "kozlekedes-4.webp": "v1795968875",
+}
 
 
 def vocabulary():
@@ -97,26 +109,33 @@ def matching(level, rows, size):
                     {"pairs": pairs})
 
 
+def image_url(slug, number):
+    filename = f"{slug}-{number}.webp"
+    version = IMAGE_VERSIONS.get(filename)
+    suffix = f"{version}/{filename}" if version else filename
+    return f"{IMAGE_DELIVERY_BASE}/{suffix}"
+
+
 def image_choice(slug, rows, lang, index):
     subjects = IMAGE_SUBJECTS[slug]
-    cards = [{"id": str(i + 1), "url": f"/media/images/beginner-v2/{slug}-{i + 1}.webp", "alt": rows[row][0]}
+    cards = [{"id": str(i + 1), "url": image_url(slug, i + 1), "alt": rows[row][0]}
              for i, row in enumerate(subjects)]
     goal = subjects[index]
     return exercise("IMAGE_SELECT", "EASY", rows[goal][1], lang, "hu", {"answer": str(index + 1)},
                     imageOptions=rotate(cards, index))
 
 
-def listening(slug, rows, lang, clip):
+def listening(rows, lang, clip, public_id, version):
     row = rows[7 if clip == 1 else 48]
     peers = rows[:10] if clip == 1 else rows[40:]
     item = choices("EASY", row, peers, clip, lang)
-    item["audioUrl"] = f"/media/audio/beginner-v2/{lang}/{slug}-{clip}.mp3"
+    item["audioUrl"] = f"{AUDIO_DELIVERY_BASE}/v{version}/beginner-v2-{lang}-{public_id}.mp3"
     item["content"].update(question="Hallgasd meg a hangot, és válaszd ki a magyar jelentést!", questionLang="hu",
                            audioTranscript=row[1], audioAlternative=row[1], audioLang=lang, audioAlternativeLang=lang)
     return item
 
 
-def make_topic(slug, definition, lang):
+def make_topic(slug, definition, lang, audio_versions):
     title, sections, multilingual = definition
     column = LANGUAGES.index(lang) + 1
     rows = [(row[0], row[column]) for row in multilingual]
@@ -149,7 +168,9 @@ def make_topic(slug, definition, lang):
         if position in (0, 1, 2, 3):
             items[0] = image_choice(slug, rows, lang, position)
         if position in (0, 4):
-            items[1] = listening(slug, rows, lang, 1 if position == 0 else 2)
+            clip = 1 if position == 0 else 2
+            public_id = f"{slug}-{clip}"
+            items[1] = listening(rows, lang, clip, public_id, audio_versions[public_id])
         if position >= 4:
             size = PAIR_SIZES[position - 4]
             pool = rotate(rows, (position - 4) * 7 + 28)
@@ -189,6 +210,13 @@ def manifest_digest(text):
 
 def build():
     topics = vocabulary()
+    audio_versions = json.loads((SOURCE / "beginner-v2-audio-versions.json").read_text(encoding="utf-8"))
+    expected_audio = {f"{slug}-{clip}" for slug in topics for clip in (1, 2)}
+    if set(audio_versions) != set(LANGUAGES) or any(
+            set(entries) != expected_audio or any(not version.isascii() or not version.isdecimal()
+                                                   for version in entries.values())
+            for entries in audio_versions.values()):
+        raise ValueError("Expected a numeric Cloudinary audio version for every v2 clip")
     bundle = json.loads((DATA / "bootstrap-v1.json").read_text(encoding="utf-8"))
     bundle["version"] = VERSION
     bundle["resources"] = [entry for entry in bundle["resources"] if entry["kind"] == "achievements"]
@@ -200,14 +228,15 @@ def build():
              "", "| Útvonal | Látható tartalom |", "| --- | --- |"]
     for slug, (_, _, rows) in topics.items():
         for number, row in enumerate(IMAGE_SUBJECTS[slug], start=1):
-            media.append(f"| `/media/images/beginner-v2/{slug}-{number}.webp` | {rows[row][0]} |")
+            media.append(f"| `{image_url(slug, number)}` | {rows[row][0]} |")
     media += ["", "## Hangok", "", "Tiszta beszéd, háttérzene nélkül. A felvétel a mondatot a megadott nyelven mondja.",
               "", "| Útvonal | Felolvasandó szöveg |", "| --- | --- |"]
     files = {}
     for lang in LANGUAGES:
         pilot = json.loads((SOURCE / f"{lang}-introductions-pilot.json").read_text(encoding="utf-8"))["topics"][0]
         pilot["courseCode"] = lang
-        full = [pilot] + [make_topic(slug, definition, lang) for slug, definition in topics.items()]
+        full = [pilot] + [make_topic(slug, definition, lang, audio_versions[lang])
+                          for slug, definition in topics.items()]
         lessons = [lesson for topic in full for lesson in topic["lessons"]]
         assert len(full) == 12 and len(lessons) == 108
         words = {normalized(row[LANGUAGES.index(lang) + 1]) for _, _, entries in topics.values() for row in entries}
