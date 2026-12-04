@@ -3,8 +3,10 @@ import api from './api';
 export const adminApi = {
     // --- FELHASZNÁLÓK ---
     getAllUsers: (params, signal) => api.get('/admin/users', { params, signal }),
-    updateUserRole: (userId, newRole, reason) =>
-        api.put(`/admin/users/${userId}/role`, null, { params: { newRole, reason } }),
+    getRoleChangeImpact: (userId, signal) =>
+        api.get(`/admin/users/${userId}/role-impact`, { signal, skipGlobalError: true }),
+    updateUserRole: (userId, newRole, reason, transition) =>
+        api.put(`/admin/users/${userId}/role`, null, { params: { newRole, reason, ...transition } }),
     toggleUserStatus: (userId, isActive, reason) =>
         api.put(`/admin/users/${userId}/status`, null, { params: { isActive, reason } }),
 
@@ -55,4 +57,5 @@ export const adminApi = {
     // --- OSZTÁLYTERMEK ---
     getAllClassrooms: (params, signal) => api.get('/admin/classrooms', { params, signal }),
     toggleClassroomStatus: (id, isActive) => api.put(`/admin/classrooms/${id}/status?isActive=${isActive}`),
+    reassignClassroom: (id, params) => api.put(`/admin/classrooms/${id}/teacher`, null, { params }),
 };

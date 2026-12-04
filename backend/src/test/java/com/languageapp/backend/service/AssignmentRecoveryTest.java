@@ -65,6 +65,7 @@ class AssignmentRecoveryTest {
         student.setEmail("student@example.test");
         User teacher = new User();
         teacher.setEmail("teacher@example.test");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         Classroom room = new Classroom();
         room.setCourse(new com.languageapp.backend.entity.Course());
         room.getCourse().setCourseId(UUID.randomUUID());
@@ -93,6 +94,8 @@ class AssignmentRecoveryTest {
         lenient().when(sessionRepository.findAssignmentId(session.getSessionId()))
                 .thenReturn(Optional.of(assignment.getAssignmentId()));
         lenient().when(sessionRepository.findStudentId(session.getSessionId()))
+                .thenReturn(Optional.of(student.getUserId()));
+        lenient().when(sessionRepository.findOwnedStudentId(session.getSessionId(), student.getEmail()))
                 .thenReturn(Optional.of(student.getUserId()));
         lenient().when(userRepository.findForLearningUpdate(student.getUserId())).thenReturn(Optional.of(student));
         lenient().when(sessionRepository.findLockedById(session.getSessionId())).thenReturn(Optional.of(session));
@@ -258,6 +261,14 @@ class AssignmentRecoveryTest {
         var request = ArgumentCaptor.forClass(LessonSubmitRequest.class);
         verify(evaluationService).calculateEvaluationDetails(any(), request.capture(), any());
         assertEquals("allowed late", request.getValue().getAnswers().getFirst().getAnswer());
+    }
+
+    @Test
+    void foreignStudentSessionIsRejectedBeforeLocking() {
+        assertThrows(BadRequestException.class,
+                () -> service.recoverSession(session.getSessionId(), "other@example.test"));
+        verifyNoInteractions(userRepository, assignmentRepository);
+        verify(sessionRepository, never()).findLockedById(any());
     }
 
     @Test

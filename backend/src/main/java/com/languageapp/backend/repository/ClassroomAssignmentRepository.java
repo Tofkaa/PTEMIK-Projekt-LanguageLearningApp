@@ -37,6 +37,7 @@ public interface ClassroomAssignmentRepository extends JpaRepository<ClassroomAs
             "LEFT JOIN AssignmentAccommodation ac ON ac.assignment = a AND ac.user.userId = :studentId " +
             "WHERE a.classroom.isActive=true AND m.user.userId = :studentId AND m.status = com.languageapp.backend" +
             ".enums.MembershipStatus.ACCEPTED " +
+            "AND m.user.role = com.languageapp.backend.enums.Role.STUDENT " +
             "AND (COALESCE(ac.availableUntilOverride, a.availableUntil) IS NULL " +
             "OR COALESCE(ac.availableUntilOverride, a.availableUntil) > :now) " +
             "AND NOT EXISTS (SELECT s.sessionId FROM AssignmentSession s " +

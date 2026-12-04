@@ -104,7 +104,8 @@ class FriendshipServiceTest {
     @Test
     void acceptRequest_AsReceiver_ShouldChangeStatusToAccepted() {
         // Arrange
-        when(friendshipRepository.findById(pendingRequest.getFriendshipId())).thenReturn(Optional.of(pendingRequest));
+        when(friendshipRepository.findForModerationByFriendshipIdAndFriend_UserId(pendingRequest.getFriendshipId(),
+                target.getUserId())).thenReturn(Optional.of(pendingRequest));
 
         // Act (A target user ID-jával hívjuk meg)
         friendshipService.acceptRequest(pendingRequest.getFriendshipId(), target.getUserId());
@@ -120,9 +121,6 @@ class FriendshipServiceTest {
     // --- 4. TESZT: Biztonság - Küldő próbálja elfogadni a saját kérését ---
     @Test
     void acceptRequest_AsSender_ShouldThrowSecurityException() {
-        // Arrange
-        when(friendshipRepository.findById(pendingRequest.getFriendshipId())).thenReturn(Optional.of(pendingRequest));
-
         // Act & Assert (A sender user ID-jával hívjuk meg a címzetté helyett)
         assertThrows(BadRequestException.class, () ->
                 friendshipService.acceptRequest(pendingRequest.getFriendshipId(), sender.getUserId())

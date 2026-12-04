@@ -73,6 +73,7 @@ class AssignmentRecoveryPersistenceTest {
             String key = UUID.randomUUID().toString().substring(0, 8);
             User teacher = new User();
             teacher.setName("Teacher");
+            teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
             teacher.setEmail("t" + key + "@example.test");
             em.persist(teacher);
             User student = new User();

@@ -90,7 +90,9 @@ public class NotificationController {
                 tPendingIds, tUngradedIds, sActiveIds, sGradedIds,
                 now.toEpochMilli(), dueVocabCount, user.xp(), rewards.balance(userId), selectedCourseId, activeCourseId,
                 user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(),
-                user.dictionaryEnabled()
+                user.dictionaryEnabled(), authentication.getAuthorities().stream()
+                        .map(authority -> authority.getAuthority()).filter(role -> role.startsWith("ROLE_"))
+                        .findFirst().map(role -> role.substring(5)).orElse(null)
         ));
     }
 

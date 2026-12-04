@@ -87,7 +87,7 @@ class ClassroomServiceTest {
         request.setDescription("Leírás");
         request.setCourseCode("en");
 
-        when(userRepository.findByEmail(teacher.getEmail())).thenReturn(Optional.of(teacher));
+        when(userRepository.findByEmailForAuthentication(teacher.getEmail())).thenReturn(Optional.of(teacher));
         when(courseRepository.findByLanguageCode("en")).thenReturn(Optional.of(course));
 
         // Trükk: azt mondjuk, hogy a generált kód még nem létezik az adatbázisban
@@ -112,7 +112,7 @@ class ClassroomServiceTest {
     void createClassroom_AsStudent_ShouldThrowBadRequestException() {
         // Arrange
         student.setRole(Role.STUDENT); // Diák próbál osztályt csinálni
-        when(userRepository.findByEmail(student.getEmail())).thenReturn(Optional.of(student));
+        when(userRepository.findByEmailForAuthentication(student.getEmail())).thenReturn(Optional.of(student));
 
         ClassroomCreateRequest request = new ClassroomCreateRequest();
 
@@ -172,7 +172,7 @@ class ClassroomServiceTest {
         pendingMember.setStatus(MembershipStatus.PENDING);
 
         when(classroomRepository.findById(classroom.getClassroomId())).thenReturn(Optional.of(classroom));
-        when(classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+        when(classroomMemberRepository.findForModerationByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
                 student.getUserId())).thenReturn(Optional.of(pendingMember));
 
         // Act (isApproved = true)

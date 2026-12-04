@@ -3,7 +3,9 @@ package com.languageapp.backend.repository;
 import com.languageapp.backend.entity.Friendship;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.enums.FriendshipStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,6 +16,9 @@ import java.util.UUID;
 
 @Repository
 public interface FriendshipRepository extends JpaRepository<Friendship, UUID> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Friendship> findForModerationByFriendshipIdAndFriend_UserId(UUID friendshipId, UUID receiverId);
 
     /**
      * Retrieves all friend requests received by a specific user with a given status (e.g., PENDING).

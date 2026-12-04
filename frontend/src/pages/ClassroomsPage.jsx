@@ -1,8 +1,9 @@
-import React from 'react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import TeacherClassrooms from '../components/TeacherClassrooms';
 import StudentClassrooms from '../components/StudentClassrooms';
-import { Container } from 'react-bootstrap'; // Ha bootstrapet használsz a layoutra
+import { Button, Container } from 'react-bootstrap';
+import OwnSubmissionHistory from '../components/OwnSubmissionHistory';
 
 /**
  * Main routing component for the Classrooms module.
@@ -10,6 +11,7 @@ import { Container } from 'react-bootstrap'; // Ha bootstrapet használsz a layo
  */
 const ClassroomsPage = () => {
     const { user } = useAuth();
+    const [showHistory, setShowHistory] = useState(false);
 
     if (!user) {
         return (
@@ -29,7 +31,14 @@ const ClassroomsPage = () => {
             <h1 className="mb-4 fw-bold">Osztálytermek</h1>
             
             {isTeacher ? (
-                <TeacherClassrooms />
+                <>
+                    <Button variant="outline-info" className="mb-3" aria-expanded={showHistory}
+                        onClick={() => setShowHistory(value => !value)}>
+                        Korábbi saját beadások
+                    </Button>
+                    {showHistory && <OwnSubmissionHistory key={user.userId} userId={user.userId} />}
+                    <TeacherClassrooms />
+                </>
             ) : (
                 <StudentClassrooms />
             )}

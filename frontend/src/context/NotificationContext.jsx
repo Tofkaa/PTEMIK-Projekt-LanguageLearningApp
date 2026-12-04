@@ -51,10 +51,11 @@ const mapSummaryData = (data) => ({
 });
 
 export const NotificationProvider = ({ children }) => {
-    const { user, syncXp, syncCourseSelection } = useAuth();
+    const { user, syncXp, syncCourseSelection, refreshProfile } = useAuth();
     const userId = user?.userId;
 
     const courseId = user?.activeCourseId;
+    const role = user?.role?.replace('ROLE_', '');
     const authEpoch = getAuthEpoch();
     const scope = JSON.stringify([authEpoch, userId, courseId, user?.activeCourseRevision]);
     const currentScope = useRef(scope);
@@ -85,6 +86,7 @@ export const NotificationProvider = ({ children }) => {
             if (requestId !== requestCounterRef.current || currentScope.current !== scope || getAuthEpoch() !== authEpoch) return;
 
             const data = response.data;
+            if (data.role && role && data.role !== role) void refreshProfile?.();
             if (syncCourseSelection?.(userId, data)) return false;
             if (data.vocabularyCourseId && data.vocabularyCourseId !== courseId) return false;
             syncXp?.(userId, data.currentXp);
@@ -98,7 +100,7 @@ export const NotificationProvider = ({ children }) => {
             }
             return false;
         }
-    }, [userId, courseId, scope, authEpoch, syncXp, syncCourseSelection]);
+    }, [userId, courseId, role, scope, authEpoch, syncXp, syncCourseSelection, refreshProfile]);
 
     useEffect(() => {
         if (!userId || !autoRefreshEnabled) return;

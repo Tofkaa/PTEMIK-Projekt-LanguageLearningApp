@@ -39,6 +39,7 @@ class ClassroomReportingTest {
 
         User teacher = new User();
         teacher.setEmail("owner@example.test");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         Classroom room = new Classroom();
         room.setTeacher(teacher);
         when(classrooms.findById(roomId)).thenReturn(Optional.of(room));

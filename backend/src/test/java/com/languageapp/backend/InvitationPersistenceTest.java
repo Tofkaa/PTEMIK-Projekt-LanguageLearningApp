@@ -219,6 +219,47 @@ class InvitationPersistenceTest {
     }
 
     @Test
+    void classroomModerationOnlyChangesPendingMemberships() {
+        Fixture f = fixture();
+        var room = classrooms.findById(f.classroomId()).orElseThrow();
+        UUID studentId = f.student().getUserId();
+        String teacher = f.teacher().getEmail();
+        classroomService.joinClassroom(room.getInviteCode(), f.student().getEmail());
+        classroomService.moderateJoinRequest(f.classroomId(), studentId, teacher, true);
+
+        assertThrows(ConflictException.class,
+                () -> classroomService.moderateJoinRequest(f.classroomId(), studentId, teacher, false));
+        assertEquals(MembershipStatus.ACCEPTED, memberships
+                .findByClassroom_ClassroomIdAndUser_UserId(f.classroomId(), studentId).orElseThrow().getStatus());
+        classroomService.kickStudent(f.classroomId(), studentId, teacher);
+        assertFalse(memberships.existsByClassroom_ClassroomIdAndUser_UserId(f.classroomId(), studentId));
+    }
+
+    @Test
+    void concurrentFriendshipModerationAcceptsOnlyOnce() throws Exception {
+        Fixture f = fixture();
+        UUID sender = f.student().getUserId(), receiver = f.other().getUserId();
+        friendships.requestFromProfile(f.student().getEmail(), receiver);
+        UUID request = connections.findConnectionsBetween(sender, receiver).getFirst().getFriendshipId();
+        var ready = new CyclicBarrier(2);
+        Callable<Boolean> approve = () -> {
+            ready.await(5, TimeUnit.SECONDS);
+            try {
+                friendships.acceptRequest(request, receiver);
+                return true;
+            } catch (BadRequestException alreadyProcessed) {
+                return false;
+            }
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(approve);
+            var second = pool.submit(approve);
+            assertNotEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+        }
+        assertEquals(FriendshipStatus.ACCEPTED, connections.findById(request).orElseThrow().getStatus());
+    }
+
+    @Test
     void profileRequestAndProgressRequireAcceptedFriendship() throws Exception {
         Fixture f = fixture();
         UUID viewer = f.student.getUserId(), target = f.other.getUserId();

@@ -39,6 +39,7 @@ class TeacherGradingTest {
         AssignmentTestModules.wire(service, null, sessions, java.time.Clock.systemUTC(), null, null, sse);
         var teacher = new User();
         teacher.setEmail("teacher@example.test");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         var student = new User();
         student.setEmail("student@example.test");
         var room = new Classroom();
@@ -52,7 +53,7 @@ class TeacherGradingTest {
         session.setUser(student);
         session.setFinishedAt(Instant.parse("2026-10-26T12:00:00Z"));
         session.setDraftRevision(3);
-        lenient().when(sessions.findAssignmentId(session.getSessionId()))
+        lenient().when(sessions.findOwnedTeachingAssignmentId(session.getSessionId(), teacher.getEmail()))
                 .thenReturn(Optional.of(task.getAssignmentId()));
         lenient().when(assignments.findForStudentWork(task.getAssignmentId())).thenReturn(Optional.of(task));
         lenient().when(sessions.findLockedById(session.getSessionId())).thenReturn(Optional.of(session));

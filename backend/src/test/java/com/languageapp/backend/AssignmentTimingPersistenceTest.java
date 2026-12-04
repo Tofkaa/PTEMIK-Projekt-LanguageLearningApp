@@ -59,6 +59,7 @@ class AssignmentTimingPersistenceTest {
         Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         User teacher = new User();
         teacher.setName("Timing teacher");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         teacher.setEmail("t" + suffix + "@test.invalid");
         em.persist(teacher);
         User student = new User();

@@ -115,10 +115,17 @@ public class AdminController {
             @PathVariable UUID userId,
             @RequestParam Role newRole,
             @RequestParam(required = false) AccountChangeReason reason,
+            @RequestParam(required = false) Role expectedRole,
+            @RequestParam(required = false) UUID successorId,
             Authentication authentication) {
 
-        adminService.updateUserRole(userId, newRole, authentication.getName(), reason);
+        adminService.updateUserRole(userId, newRole, authentication.getName(), reason, expectedRole, successorId);
         return ResponseEntity.ok("User role updated successfully.");
+    }
+
+    @GetMapping("/users/{userId}/role-impact")
+    public AdminService.RoleChangeImpact roleChangeImpact(@PathVariable UUID userId) {
+        return adminService.roleChangeImpact(userId);
     }
 
     @PutMapping("/users/{userId}/status")
@@ -176,6 +183,13 @@ public class AdminController {
             Authentication auth) {
         adminService.toggleClassroomStatus(id, isActive, auth.getName());
         return ResponseEntity.ok("Classroom status updated.");
+    }
+
+    @PutMapping("/classrooms/{id}/teacher")
+    public ResponseEntity<Void> reassignClassroom(@PathVariable UUID id, @RequestParam UUID expectedTeacherId,
+            @RequestParam UUID successorId, @RequestParam AccountChangeReason reason, Authentication auth) {
+        adminService.reassignClassroom(id, expectedTeacherId, successorId, auth.getName(), reason);
+        return ResponseEntity.noContent().build();
     }
 
     // --- SYSTEM LOGS ---

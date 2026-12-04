@@ -145,20 +145,10 @@ public class FriendshipService {
      */
     @Transactional
     public void acceptRequest(UUID friendshipId, UUID receiverId) {
-        Friendship friendship = friendshipRepository.findById(friendshipId)
-                .orElseThrow(() -> new BadRequestException("Friend request not found."));
-
-        // Security check: Only the designated recipient can accept the request
-        if (!friendship.getFriend().getUserId().equals(receiverId)) {
-            throw new BadRequestException("You are not authorized to accept this request.");
-        }
+        Friendship friendship = pendingRequestForUpdate(friendshipId, receiverId);
 
         ConnectionChecks.requireVerified(friendship.getFriend());
         ConnectionChecks.requireAvailableTarget(friendship.getUser());
-
-        if (friendship.getStatus() == FriendshipStatus.ACCEPTED) {
-            throw new BadRequestException("This request has already been accepted.");
-        }
 
         friendship.setStatus(FriendshipStatus.ACCEPTED);
         friendshipRepository.save(friendship);
@@ -175,19 +165,19 @@ public class FriendshipService {
      */
     @Transactional
     public void rejectRequest(UUID friendshipId, UUID receiverId) {
-        Friendship friendship = friendshipRepository.findById(friendshipId)
-                .orElseThrow(() -> new BadRequestException("Friend request not found."));
+        Friendship friendship = pendingRequestForUpdate(friendshipId, receiverId);
+        friendshipRepository.delete(friendship);
+        log.info("friendship.rejected");
+    }
 
-        // Security check: Only the designated recipient can reject the request
-        if (!friendship.getFriend().getUserId().equals(receiverId)) {
-            throw new BadRequestException("You are not authorized to reject this request.");
-        }
+    private Friendship pendingRequestForUpdate(UUID friendshipId, UUID receiverId) {
+        Friendship friendship = friendshipRepository
+                .findForModerationByFriendshipIdAndFriend_UserId(friendshipId, receiverId)
+                .orElseThrow(() -> new BadRequestException("A barátkérelem nem érhető el."));
         if (friendship.getStatus() != FriendshipStatus.PENDING) {
             throw new BadRequestException("Ez a kérelem már nem függőben lévő kérelem.");
         }
-
-        friendshipRepository.delete(friendship);
-        log.info("friendship.rejected");
+        return friendship;
     }
 
     /**

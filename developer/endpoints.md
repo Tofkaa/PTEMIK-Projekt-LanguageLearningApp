@@ -3,7 +3,7 @@
 Generált fájl; frissítés: `python scripts/generate_api_reference.py`.
 Ellenőrzés: `python scripts/generate_api_reference.py --check`.
 
-31 controller, 196 explicit HTTP-végpont.
+31 controller, 199 explicit HTTP-végpont.
 
 A deklaráció mutatja a query-, útvonal-, body-, cookie- és headerparamétereket,
 valamint a Java-választípust. Az `Authentication`, `Principal` és servletparaméterek
@@ -283,7 +283,18 @@ public ResponseEntity<String> updateUserRole(
         @PathVariable UUID userId,
         @RequestParam Role newRole,
         @RequestParam(required = false) AccountChangeReason reason,
+        @RequestParam(required = false) Role expectedRole,
+        @RequestParam(required = false) UUID successorId,
         Authentication authentication
+);
+```
+
+### GET `/api/admin/users/{userId}/role-impact`
+
+```java
+@GetMapping("/users/{userId}/role-impact")
+public AdminService.RoleChangeImpact roleChangeImpact(
+        @PathVariable UUID userId
 );
 ```
 
@@ -365,6 +376,19 @@ public ResponseEntity<com.languageapp.backend.dto.response.CursorPage<com.langua
 public ResponseEntity<String> toggleClassroomStatus(
         @PathVariable UUID id,
         @RequestParam boolean isActive,
+        Authentication auth
+);
+```
+
+### PUT `/api/admin/classrooms/{id}/teacher`
+
+```java
+@PutMapping("/classrooms/{id}/teacher")
+public ResponseEntity<Void> reassignClassroom(
+        @PathVariable UUID id,
+        @RequestParam UUID expectedTeacherId,
+        @RequestParam UUID successorId,
+        @RequestParam AccountChangeReason reason,
         Authentication auth
 );
 ```
@@ -681,6 +705,16 @@ public ResponseEntity<List<AssignmentResponse>> getClassroomAssignments(
 @GetMapping("/active")
 public ResponseEntity<List<AssignmentResponse>> getMyActiveAssignments(
         Authentication auth
+);
+```
+
+### GET `/api/assignments/my-history`
+
+```java
+@GetMapping("/my-history")
+public ResponseEntity<CursorPage<AssignmentService.OwnSubmission>> ownSubmissionHistory(
+        Authentication auth,
+        @RequestParam Map<String, String> params
 );
 ```
 

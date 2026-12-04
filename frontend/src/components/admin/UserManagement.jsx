@@ -2,7 +2,7 @@ import UiIcon from '../UiIcon';
 import useCursorList from '../../hooks/useCursorList';
 import ListNavigation from '../ListNavigation';
 import ListToolbar from '../ListToolbar';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Table, Badge, Button, Form, Modal } from 'react-bootstrap';
 import LoadingTableRows from '../LoadingTableRows';
 import { adminApi } from '../../services/adminApi';
@@ -11,16 +11,11 @@ import { useAuth } from '../../context/AuthContext';
 import LearningFeedback from '../LearningFeedback';
 import TotpRecoveryDialog from './TotpRecoveryDialog';
 import { Link } from 'react-router-dom';
+import { CHANGE_REASONS } from './accountChangeReasons';
 
 const isDeletedUser = user => user?.role?.replace('ROLE_', '') === 'DELETED';
 const ROLE_LABELS = { STUDENT: 'Diák', TEACHER: 'Tanár', ADMIN: 'Admin', DELETED: 'Törölt' };
 const ROLE_COLORS = { STUDENT: 'info', TEACHER: 'success', ADMIN: 'warning', DELETED: 'secondary' };
-const CHANGE_REASONS = {
-    ACCESS_REVIEW: 'Hozzáférés felülvizsgálata',
-    VERIFIED_REQUEST: 'Ellenőrzött kérés',
-    SECURITY_OR_POLICY_INCIDENT: 'Biztonsági vagy szabályzati ügy',
-    ADMINISTRATIVE_CORRECTION: 'Adminisztrációs hiba javítása',
-};
 
 const UserManagement = () => {
     const { user: currentUser } = useAuth();
@@ -34,15 +29,34 @@ const UserManagement = () => {
     const [recoveryTarget, setRecoveryTarget] = useState(null);
     const [change, setChange] = useState(null);
     const [reason, setReason] = useState('');
+    const [impact, setImpact] = useState(null);
+    const [successorId, setSuccessorId] = useState('');
     const mutationPending = useRef(false);
     const id = useId();
     const rowActionsDisabled = isRefreshing || busyUserId !== null || change !== null || recoveryTarget !== null;
     const isRoleChange = change?.role !== undefined;
+    const previousRole = change?.target.role?.replace('ROLE_', '');
+    const leavingTeacher = isRoleChange && previousRole === 'TEACHER' && change.role !== 'TEACHER';
+    const leavingStudent = isRoleChange && previousRole === 'STUDENT' && change.role !== 'STUDENT';
+    const impactUserId = leavingTeacher || leavingStudent ? change.target.userId : null;
     const changeTitle = isRoleChange
         ? 'Jogosultság módosítása'
         : change?.active
           ? 'Fiók visszaállítása'
           : 'Fiók felfüggesztése';
+
+    useEffect(() => {
+        if (!impactUserId) return;
+        const controller = new AbortController();
+        adminApi.getRoleChangeImpact(impactUserId, controller.signal)
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setImpact({ data });
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setImpact({ error: true });
+            });
+        return () => controller.abort();
+    }, [impactUserId]);
 
     const handleRoleChange = (userId, newRole) => {
         if (mutationPending.current || rowActionsDisabled || userId === currentUser?.userId) return;
@@ -51,6 +65,8 @@ const UserManagement = () => {
         const currentRole = target.role?.replace('ROLE_', '');
         if (!Object.hasOwn(ROLE_LABELS, newRole) || newRole === currentRole) return;
         setReason('');
+        setImpact(null);
+        setSuccessorId('');
         setChange({ target, role: newRole });
     };
 
@@ -64,7 +80,8 @@ const UserManagement = () => {
 
     const submitChange = async event => {
         event.preventDefault();
-        if (!change || !Object.hasOwn(CHANGE_REASONS, reason) || mutationPending.current) return;
+        if (!change || !Object.hasOwn(CHANGE_REASONS, reason) || mutationPending.current ||
+                (impactUserId && !impact?.data)) return;
         const {
             target: { userId },
             role,
@@ -76,7 +93,12 @@ const UserManagement = () => {
         setMessage({ text: '', type: '' });
         try {
             if (isRoleChange) {
-                await adminApi.updateUserRole(userId, role, reason);
+                if (impactUserId) {
+                    await adminApi.updateUserRole(userId, role, reason, {
+                        expectedRole: previousRole,
+                        ...(successorId.trim() && { successorId: successorId.trim() }),
+                    });
+                } else await adminApi.updateUserRole(userId, role, reason);
                 setMessage({ text: 'Jogosultság sikeresen frissítve!', type: 'success' });
             } else {
                 await adminApi.toggleUserStatus(userId, active, reason);
@@ -90,7 +112,8 @@ const UserManagement = () => {
             window.dispatchEvent(new Event('adminActionOccurred'));
         } catch (error) {
             setMessage({
-                text: isRoleChange ? 'Hiba a jogosultság módosításakor.' : 'Hiba a státusz módosításakor.',
+                text: error.response?.data?.message ||
+                    (isRoleChange ? 'Hiba a jogosultság módosításakor.' : 'Hiba a státusz módosításakor.'),
                 type: 'danger',
                 error,
             });
@@ -190,6 +213,9 @@ const UserManagement = () => {
                                                 )}
                                             </div>
                                             <div className="text-light small">{u.email}</div>
+                                            {u.role?.replace('ROLE_', '') === 'TEACHER' && (
+                                                <div className="small text-body-secondary text-break">{u.userId}</div>
+                                            )}
                                             {u.active && u.verified && !isDeleted && (
                                                 <Link
                                                     className="link-info small"
@@ -340,6 +366,46 @@ const UserManagement = () => {
                                     Új jogosultság: <strong>{ROLE_LABELS[change.role]}</strong>
                                 </p>
                             )}
+                            {impactUserId && !impact && <p role="status">Osztálytermi hatások betöltése…</p>}
+                            {impact?.error && impactUserId && (
+                                <p role="alert">A hatások nem tölthetők be. Nyisd meg újra a módosítást.</p>
+                            )}
+                            {impactUserId && impact?.data && leavingStudent && (
+                                <p>
+                                    A diáktagságok szünetelnek. A saját lezárt beadások elérhetők maradnak.
+                                    Folyamatban lévő próbálkozások száma {impact.data.pendingStudentAttempts}.
+                                </p>
+                            )}
+                            {impactUserId && impact?.data && leavingTeacher && (
+                                <>
+                                    <p>
+                                        A tanári hozzáférés megszűnik. A kiosztott feladatok az eredeti határidőkkel futnak tovább.
+                                    </p>
+                                    <p>Érintett aktív osztálytermek száma {impact.data.classrooms.length}.</p>
+                                    {impact.data.classrooms.length > 0 && (
+                                        <>
+                                            <ul>
+                                                {impact.data.classrooms.map(room => (
+                                                    <li key={room.classroomId}>
+                                                        {room.name} · {room.pendingGrades} függő értékelés
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                            <Form.Group controlId={`${id}-successor`} className="mb-3">
+                                                <Form.Label>Átvevő tanár UUID-ja (opcionális)</Form.Label>
+                                                <Form.Control
+                                                    value={successorId}
+                                                    onChange={event => setSuccessorId(event.target.value)}
+                                                    pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+                                                />
+                                                <Form.Text>
+                                                    Az összes felsorolt osztály átadható egy aktív, megerősített tanárnak.
+                                                </Form.Text>
+                                            </Form.Group>
+                                        </>
+                                    )}
+                                </>
+                            )}
                             <Form.Group controlId={`${id}-change-reason`}>
                                 <Form.Label>Indoklás</Form.Label>
                                 <Form.Select value={reason} onChange={event => setReason(event.target.value)} required>
@@ -359,7 +425,7 @@ const UserManagement = () => {
                             <Button
                                 type="submit"
                                 variant={change.active === false ? 'danger' : 'primary'}
-                                disabled={!Object.hasOwn(CHANGE_REASONS, reason)}
+                                disabled={!Object.hasOwn(CHANGE_REASONS, reason) || Boolean(impactUserId && !impact?.data)}
                             >
                                 Módosítás megerősítése
                             </Button>

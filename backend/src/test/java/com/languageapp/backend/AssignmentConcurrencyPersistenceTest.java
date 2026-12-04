@@ -84,6 +84,7 @@ class AssignmentConcurrencyPersistenceTest {
             String key = UUID.randomUUID().toString().substring(0, 8);
             User teacher = new User();
             teacher.setName("Lock teacher");
+            teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
             teacher.setEmail("t" + key + "@example.test");
             em.persist(teacher);
             Course course = new Course();

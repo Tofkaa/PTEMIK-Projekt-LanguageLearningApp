@@ -62,6 +62,7 @@ class AssignmentAccommodationTest {
         teacher = new User();
         teacher.setUserId(UUID.randomUUID());
         teacher.setEmail("teacher@test.invalid");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         student = new User();
         student.setUserId(UUID.randomUUID());
         student.setEmail("student@test.invalid");

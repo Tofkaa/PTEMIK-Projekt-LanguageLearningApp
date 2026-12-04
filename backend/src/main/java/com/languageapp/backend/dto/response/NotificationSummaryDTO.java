@@ -31,6 +31,7 @@ public class NotificationSummaryDTO {
     private String activeCourseFlagUrl;
     private com.languageapp.backend.enums.CourseStatus activeCourseStatus;
     private Boolean activeCourseDictionaryEnabled;
+    private String role;
 
     public int getTotal() {
         return pendingFriendRequests + pendingChallenges +

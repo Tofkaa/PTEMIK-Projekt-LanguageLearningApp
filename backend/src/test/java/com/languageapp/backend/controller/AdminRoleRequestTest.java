@@ -57,7 +57,8 @@ class AdminRoleRequestTest {
                                         "ACCESS_REVIEW")
                                 .principal(authentication))
                 .andExpect(status().isOk());
-        verify(service).updateUserRole(userId, Role.STUDENT, "admin@example.test", AccountChangeReason.ACCESS_REVIEW);
+        verify(service).updateUserRole(userId, Role.STUDENT, "admin@example.test",
+                AccountChangeReason.ACCESS_REVIEW, null, null);
     }
 
     @Test

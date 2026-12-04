@@ -19,6 +19,10 @@ public interface LessonAttemptRepository extends JpaRepository<LessonAttempt, UU
     void deleteByUserUserId(@Param("id") UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from LessonAttempt a where a.attemptId = :id")
-    Optional<LessonAttempt> findForSubmission(@Param("id") UUID id);
+    @Query("select a from LessonAttempt a where a.attemptId = :id and a.user.userId = :userId")
+    Optional<LessonAttempt> findForSubmission(@Param("id") UUID id, @Param("userId") UUID userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from LessonAttempt a where a.attemptId = :id and a.user.email = :email")
+    Optional<LessonAttempt> findForMatching(@Param("id") UUID id, @Param("email") String email);
 }

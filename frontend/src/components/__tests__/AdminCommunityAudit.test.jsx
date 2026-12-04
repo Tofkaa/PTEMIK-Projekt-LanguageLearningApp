@@ -16,6 +16,7 @@ vi.mock('../../services/adminApi', () => ({
     adminApi: {
         getAllUsers: vi.fn(),
         updateUserRole: vi.fn(),
+        getRoleChangeImpact: vi.fn(),
         toggleUserStatus: vi.fn(),
         getSystemLogs: vi.fn(),
         getAuditEvents: vi.fn(),
@@ -63,6 +64,7 @@ beforeEach(() => {
         },
     }));
     adminApi.updateUserRole.mockResolvedValue({});
+    adminApi.getRoleChangeImpact.mockResolvedValue({ data: { pendingStudentAttempts: 0, classrooms: [] } });
     adminApi.toggleUserStatus.mockResolvedValue({});
     adminApi.getSystemLogs.mockResolvedValue({ data: [] });
     adminApi.getAuditEvents.mockResolvedValue({ data: { items: [] } });
@@ -81,15 +83,33 @@ afterEach(() => {
 const roleName = 'Jogosultság: Anna (anna@example.test)';
 const suspendName = 'Felfüggesztés: Anna (anna@example.test)';
 
-function confirmAccountChange(reason = 'ACCESS_REVIEW') {
+async function confirmAccountChange(reason = 'ACCESS_REVIEW') {
     const dialog = screen.getByRole('dialog');
     const submit = within(dialog).getByRole('button', { name: 'Módosítás megerősítése' });
     expect(submit).toBeDisabled();
     fireEvent.change(within(dialog).getByRole('combobox', { name: 'Indoklás' }), { target: { value: reason } });
+    await waitFor(() => expect(submit).toBeEnabled());
     fireEvent.click(submit);
 }
 
 describe('admin user operations preserve the working context', () => {
+    it('shows affected classrooms and submits the optional successor with a demotion', async () => {
+        const successorId = '6f96a125-3cc8-4aa5-9341-ea38ec467025';
+        adminApi.getAllUsers.mockResolvedValue({ data: { items: [{ ...users[1], role: 'TEACHER' }] } });
+        adminApi.getRoleChangeImpact.mockResolvedValue({
+            data: { pendingStudentAttempts: 0, classrooms: [{ classroomId: 'room', name: 'Nyelvi csoport', pendingGrades: 2 }] },
+        });
+        render(<UserManagement />);
+        fireEvent.change(await screen.findByRole('combobox', { name: roleName }), { target: { value: 'STUDENT' } });
+        expect(await screen.findByText(/Nyelvi csoport · 2 függő értékelés/)).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Átvevő tanár UUID-ja (opcionális)'), { target: { value: successorId } });
+        await confirmAccountChange();
+        expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'STUDENT', 'ACCESS_REVIEW', {
+            expectedRole: 'TEACHER',
+            successorId,
+        });
+    });
+
     it('filters the paged user list by role and displays color-coded role badges', async () => {
         render(<UserManagement />);
         expect(await screen.findByRole('combobox', { name: 'Rang szerinti szűrés' })).toHaveValue('ALL');
@@ -138,11 +158,13 @@ describe('admin user operations preserve the working context', () => {
         fireEvent.change(select, { target: { value: 'TEACHER' } });
         expect(screen.getByRole('dialog', { name: 'Jogosultság módosítása' })).toBeInTheDocument();
         expect(adminApi.updateUserRole).not.toHaveBeenCalled();
-        confirmAccountChange();
+        await confirmAccountChange();
         fireEvent.change(select, { target: { value: 'ADMIN' } });
         fireEvent.click(screen.getByRole('button', { name: suspendName }));
         fireEvent.click(screen.getByRole('button', { name: 'Felhasználók frissítése' }));
-        expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'TEACHER', 'ACCESS_REVIEW');
+        expect(adminApi.updateUserRole).toHaveBeenCalledExactlyOnceWith('student', 'TEACHER', 'ACCESS_REVIEW', {
+            expectedRole: 'STUDENT',
+        });
         expect(adminApi.toggleUserStatus).not.toHaveBeenCalled();
         expect(select).toHaveFocus();
         expect(select).toHaveAttribute('aria-busy', 'true');
@@ -162,12 +184,12 @@ describe('admin user operations preserve the working context', () => {
         const select = await screen.findByRole('combobox', { name: roleName });
         select.focus();
         fireEvent.change(select, { target: { value: 'TEACHER' } });
-        confirmAccountChange();
+        await confirmAccountChange();
         expect(await screen.findByRole('alert')).toHaveTextContent('Hiba a jogosultság módosításakor.');
         expect(select).toHaveValue('STUDENT');
         expect(select).toHaveFocus();
         fireEvent.change(select, { target: { value: 'TEACHER' } });
-        confirmAccountChange();
+        await confirmAccountChange();
         await screen.findByText('Jogosultság sikeresen frissítve!');
         expect(select).toHaveValue('TEACHER');
         expect(select).toHaveFocus();
@@ -187,7 +209,7 @@ describe('admin user operations preserve the working context', () => {
         action.focus();
         fireEvent.click(action);
         expect(screen.getByRole('dialog', { name: 'Fiók felfüggesztése' })).toBeInTheDocument();
-        confirmAccountChange('SECURITY_OR_POLICY_INCIDENT');
+        await confirmAccountChange('SECURITY_OR_POLICY_INCIDENT');
         fireEvent.click(action);
         expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith(
             'student',
@@ -209,7 +231,7 @@ describe('admin user operations preserve the working context', () => {
         const action = await screen.findByRole('button', { name: suspendName });
         action.focus();
         fireEvent.click(action);
-        confirmAccountChange();
+        await confirmAccountChange();
         expect(await screen.findByRole('alert')).toHaveTextContent('Hiba a státusz módosításakor.');
         expect(action).toHaveAccessibleName(suspendName);
         expect(action).toHaveFocus();
@@ -279,7 +301,7 @@ describe('admin user operations preserve the working context', () => {
         const row = restore.closest('tr');
         expect(within(row).getByText('Felfüggesztve')).toBeInTheDocument();
         fireEvent.click(restore);
-        confirmAccountChange('VERIFIED_REQUEST');
+        await confirmAccountChange('VERIFIED_REQUEST');
         await waitFor(() =>
             expect(adminApi.toggleUserStatus).toHaveBeenCalledExactlyOnceWith('student', true, 'VERIFIED_REQUEST')
         );

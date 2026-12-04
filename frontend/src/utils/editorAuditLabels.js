@@ -12,4 +12,5 @@ export const editorAuditLabels = {
     COURSE_STATUS_CHANGED: 'Kurzusállapot módosítva',
     COURSE_DEFAULT_CHANGED: 'Alapértelmezett kurzus módosítva',
     ACHIEVEMENT_UPDATED: 'Kitüntetés módosítva',
+    CLASSROOM_TEACHER_CHANGED: 'Osztályterem átadva',
 };

@@ -106,6 +106,13 @@ public class AssignmentController {
         return ResponseEntity.ok(assignmentService.getActiveAssignmentsForStudent(auth.getName()));
     }
 
+    @GetMapping("/my-history")
+    public ResponseEntity<CursorPage<AssignmentService.OwnSubmission>> ownSubmissionHistory(
+            Authentication auth, @RequestParam Map<String, String> params) {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(assignmentService.ownSubmissionHistory(
+                auth.getName(), com.languageapp.backend.dto.request.ListQuery.of(params, "DESC")));
+    }
+
     /**
      * Student starts or resumes an assignment.
      */

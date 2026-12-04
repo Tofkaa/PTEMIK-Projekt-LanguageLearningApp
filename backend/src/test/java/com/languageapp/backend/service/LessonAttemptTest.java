@@ -114,7 +114,8 @@ class LessonAttemptTest {
         lenient().when(users.findForLearningUpdate(user.getUserId())).thenReturn(Optional.of(user));
         lenient().when(lessons.findById(lesson.getLessonId())).thenReturn(Optional.of(lesson));
         lenient().when(lessons.findByTopic_Course_CourseId(any())).thenReturn(List.of(lesson));
-        lenient().when(attempts.findForSubmission(attempt.getAttemptId())).thenReturn(Optional.of(attempt));
+        lenient().when(attempts.findForSubmission(attempt.getAttemptId(), user.getUserId()))
+                .thenReturn(Optional.of(attempt));
         lenient().when(attempts.save(any())).thenAnswer(inv -> {
             LessonAttempt a = inv.getArgument(0);
             if (a.getAttemptId() == null) a.setAttemptId(UUID.randomUUID());

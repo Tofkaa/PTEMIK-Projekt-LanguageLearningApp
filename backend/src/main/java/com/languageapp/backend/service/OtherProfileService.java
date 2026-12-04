@@ -131,14 +131,19 @@ public class OtherProfileService {
 
     private List<Room> commonClassrooms(UUID viewerId, UUID otherId) {
         return jdbc.query("""
-                select c.classroom_id, c.name from classrooms c where c.is_active
-                  and (c.teacher_id=? or exists(select 1 from classroom_members m
-                      where m.classroom_id=c.classroom_id and m.user_id=? and m.status='ACCEPTED'))
-                  and (c.teacher_id=? or exists(select 1 from classroom_members m
-                      where m.classroom_id=c.classroom_id and m.user_id=? and m.status='ACCEPTED'))
+                select c.classroom_id, c.name from classrooms c
+                join users viewer on viewer.user_id=? and viewer.is_active
+                join users profile on profile.user_id=? and profile.is_active
+                where c.is_active
+                  and ((viewer.role='TEACHER' and c.teacher_id=viewer.user_id) or
+                       (viewer.role='STUDENT' and exists(select 1 from classroom_members m
+                           where m.classroom_id=c.classroom_id and m.user_id=viewer.user_id and m.status='ACCEPTED')))
+                  and ((profile.role='TEACHER' and c.teacher_id=profile.user_id) or
+                       (profile.role='STUDENT' and exists(select 1 from classroom_members m
+                           where m.classroom_id=c.classroom_id and m.user_id=profile.user_id and m.status='ACCEPTED')))
                 order by c.name, c.classroom_id
                 """, (rs, row) -> new Room(rs.getObject("classroom_id", UUID.class), rs.getString("name")),
-                viewerId, viewerId, otherId, otherId);
+                viewerId, otherId);
     }
 
     private List<Person> mutualFriends(User viewer, User other) {

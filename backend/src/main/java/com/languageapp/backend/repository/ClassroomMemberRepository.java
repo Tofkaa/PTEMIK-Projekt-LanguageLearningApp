@@ -2,7 +2,9 @@ package com.languageapp.backend.repository;
 
 import com.languageapp.backend.entity.ClassroomMember;
 import com.languageapp.backend.enums.MembershipStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +18,7 @@ public interface ClassroomMemberRepository extends JpaRepository<ClassroomMember
     @Query("SELECT new com.languageapp.backend.dto.projection.PendingJoinNotification(m.classroom.classroomId, m.user" +
             ".userId) " +
             "FROM ClassroomMember m WHERE m.classroom.teacher.userId = :teacherId " +
+            "AND m.classroom.teacher.role = com.languageapp.backend.enums.Role.TEACHER " +
             "AND m.status = com.languageapp.backend.enums.MembershipStatus.PENDING " +
             "ORDER BY m.classroom.classroomId, m.user.userId")
     List<com.languageapp.backend.dto.projection.PendingJoinNotification> findPendingNotificationReferences(
@@ -28,6 +31,9 @@ public interface ClassroomMemberRepository extends JpaRepository<ClassroomMember
     List<ClassroomMember> findAllByClassroom_ClassroomIdAndStatus(UUID classroomId, MembershipStatus status);
 
     Optional<ClassroomMember> findByClassroom_ClassroomIdAndUser_UserId(UUID classroomId, UUID userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<ClassroomMember> findForModerationByClassroom_ClassroomIdAndUser_UserId(UUID classroomId, UUID userId);
 
     int countByClassroom_ClassroomIdAndStatus(UUID classroomId, MembershipStatus status);
 

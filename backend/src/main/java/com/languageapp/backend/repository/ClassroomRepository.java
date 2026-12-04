@@ -34,4 +34,8 @@ public interface ClassroomRepository extends JpaRepository<Classroom, UUID> {
     @Query("select c from Classroom c where c.classroomId=:id")
     Optional<Classroom> findForInvitationUpdate(@Param("id") UUID id);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Classroom c where c.teacher.userId=:teacher order by c.classroomId")
+    List<Classroom> findOwnedForTransfer(@Param("teacher") UUID teacherId);
+
 }

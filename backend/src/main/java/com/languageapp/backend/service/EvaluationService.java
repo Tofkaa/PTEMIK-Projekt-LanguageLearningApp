@@ -72,8 +72,8 @@ public class EvaluationService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         if (request.getAttemptId() == null) throw new ForbiddenException("Start a lesson attempt before submitting");
-        LessonAttempt attempt = attemptRepository.findForSubmission(request.getAttemptId())
-                .orElseThrow(() -> new ResourceNotFoundException("Lesson attempt not found"));
+        LessonAttempt attempt = attemptRepository.findForSubmission(request.getAttemptId(), userId)
+                .orElseThrow(() -> new ForbiddenException("A leckepróba nem érhető el."));
         if (!attempt.getUser().getUserId().equals(userId) || !attempt.getLesson().getLessonId().equals(lessonId)
                 || !Objects.equals(attempt.getChallengeId(), challengeId))
             throw new ForbiddenException("This attempt belongs to another user, lesson or challenge");
@@ -427,8 +427,8 @@ public class EvaluationService {
     @Transactional
     public WordMatching.Status moveLessonPair(UUID lessonId, UUID attemptId, UUID exerciseId, String email,
             WordMatching.Move move) {
-        var attempt = attemptRepository.findForSubmission(attemptId)
-                .orElseThrow(() -> new ResourceNotFoundException("Lesson attempt not found"));
+        var attempt = attemptRepository.findForMatching(attemptId, email)
+                .orElseThrow(() -> new ForbiddenException("A leckepróba nem érhető el."));
         if (!attempt.getUser().getEmail().equals(email) || !attempt.getLesson().getLessonId().equals(lessonId)
                 || attempt.getChallengeId() != null || attempt.getSubmissionResult() != null)
             throw new ForbiddenException("A páronkénti visszajelzés nem érhető el ehhez a próbálkozáshoz.");

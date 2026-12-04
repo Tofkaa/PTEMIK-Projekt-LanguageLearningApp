@@ -38,6 +38,7 @@ class AdminServiceTest {
 
     @Mock private com.languageapp.backend.security.TotpService totp;
     @Mock private AuditTrail auditTrail;
+    @Mock private SseService sse;
     @InjectMocks
     private AdminService adminService;
 

@@ -20,6 +20,7 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
     @Query("SELECT new com.languageapp.backend.dto.projection.SubmissionNotification(" +
             "s.assignment.classroom.classroomId, s.assignment.assignmentId, s.sessionId) " +
             "FROM AssignmentSession s WHERE s.assignment.classroom.teacher.userId = :teacherId " +
+            "AND s.assignment.classroom.teacher.role = com.languageapp.backend.enums.Role.TEACHER " +
             "AND s.assignment.classroom.isActive=true AND s.isGraded = false AND s.finishedAt IS NOT NULL " +
             "AND s.draftTeacherScore IS NULL AND s.finalScore IS NOT NULL ORDER BY s.startedAt DESC, s.sessionId")
     List<com.languageapp.backend.dto.projection.SubmissionNotification> findUngradedNotificationReferences(
@@ -62,6 +63,14 @@ public interface AssignmentSessionRepository extends JpaRepository<AssignmentSes
 
     @Query("SELECT s.user.userId FROM AssignmentSession s WHERE s.sessionId = :id")
     Optional<UUID> findStudentId(@Param("id") UUID id);
+
+    @Query("select s.user.userId from AssignmentSession s where s.sessionId = :id and s.user.email = :email")
+    Optional<UUID> findOwnedStudentId(@Param("id") UUID id, @Param("email") String email);
+
+    @Query("select s.assignment.assignmentId from AssignmentSession s where s.sessionId = :id " +
+            "and s.assignment.classroom.teacher.email = :email and s.assignment.classroom.teacher.isActive=true " +
+            "and s.assignment.classroom.teacher.role=com.languageapp.backend.enums.Role.TEACHER")
+    Optional<UUID> findOwnedTeachingAssignmentId(@Param("id") UUID id, @Param("email") String email);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM AssignmentSession s WHERE s.sessionId = :id")

@@ -74,6 +74,7 @@ class AssignmentServiceTest {
         teacher = new User();
         teacher.setUserId(UUID.randomUUID());
         teacher.setEmail("tanar@test.com");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
 
         student = new User();
         student.setUserId(UUID.randomUUID());

@@ -61,6 +61,8 @@ class AccountPolicyPersistenceTest {
     WebApplicationContext context;
     @Autowired
     PasswordEncoder encoder;
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
     @MockitoBean
     DataSeeder seeder;
     @MockitoBean
@@ -230,6 +232,147 @@ class AccountPolicyPersistenceTest {
                 () -> admins.updateUserRole(target.getUserId(), Role.STUDENT, a.getEmail(), ACCESS_REVIEW));
         assertThrows(ConflictException.class,
                 () -> admins.toggleUserStatus(target.getUserId(), true, a.getEmail(), ACCESS_REVIEW));
+    }
+
+    @Test
+    void classroomRoleTransitionsPreserveHistoryRevokeTeacherReadsAndAuditTransfer() throws Exception {
+        var admin = user(Role.ADMIN, true);
+        var teacher = user(Role.TEACHER, true);
+        var student = user(Role.STUDENT, true);
+        var successor = user(Role.TEACHER, true);
+        record Work(UUID room, UUID assignment, UUID finished, UUID running) {}
+        var work = tx.execute(status -> {
+            var room = new Classroom();
+            room.setName("Átadható osztály");
+            room.setInviteCode(UUID.randomUUID().toString().substring(0, 8));
+            room.setTeacher(em.getReference(User.class, teacher.getUserId()));
+            room.setCourse(em.getReference(Course.class, teacher.getActiveCourse().getCourseId()));
+            em.persist(room);
+            var member = new ClassroomMember();
+            member.setClassroom(room);
+            member.setUser(em.getReference(User.class, student.getUserId()));
+            member.setStatus(MembershipStatus.ACCEPTED);
+            em.persist(member);
+            var assignment = new ClassroomAssignment();
+            assignment.setClassroom(room);
+            assignment.setTitle("Korábbi beadás");
+            assignment.setTest(true);
+            em.persist(assignment);
+            var finished = new AssignmentSession();
+            finished.setAssignment(assignment);
+            finished.setUser(member.getUser());
+            finished.setStartedAt(java.time.Instant.now().minusSeconds(600));
+            finished.setFinishedAt(java.time.Instant.now().minusSeconds(120));
+            finished.setFinalScore(60);
+            finished.setDraftTeacherScore(90);
+            em.persist(finished);
+            var running = new AssignmentSession();
+            running.setAssignment(assignment);
+            running.setUser(member.getUser());
+            running.setStartedAt(java.time.Instant.now());
+            em.persist(running);
+            return new Work(room.getClassroomId(), assignment.getAssignmentId(), finished.getSessionId(),
+                    running.getSessionId());
+        });
+        String adminToken = auth(admin), teacherToken = auth(teacher), studentToken = auth(student);
+        String members = "/api/classrooms/" + work.room() + "/members";
+        String statistics = "/api/assignments/classroom/" + work.room() + "/statistics";
+        String published = "/api/assignments/sessions/" + work.finished() + "/published";
+        mvc.perform(get(members).param("status", "ACCEPTED").header("Authorization", teacherToken))
+                .andExpect(status().isOk());
+        mvc.perform(get(published).header("Authorization", teacherToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.teacherScore").value(90));
+        mvc.perform(get("/api/admin/users/{id}/role-impact", student.getUserId()).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pendingStudentAttempts").value(1));
+        mvc.perform(get("/api/admin/users/{id}/role-impact", teacher.getUserId()).header("Authorization", adminToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.classrooms[0].pendingGrades").value(1));
+
+        mvc.perform(put("/api/admin/users/{id}/role", student.getUserId()).header("Authorization", adminToken)
+                        .param("newRole", "TEACHER").param("expectedRole", "STUDENT").param("reason", "ACCESS_REVIEW"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/classrooms/student").header("Authorization", studentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post("/api/assignments/{id}/start", work.assignment()).header("Authorization", studentToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/assignments/sessions/{id}", work.running()).header("Authorization", studentToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/assignments/my-history").header("Authorization", studentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].sessionId").value(work.finished().toString()));
+        mvc.perform(get(published).header("Authorization", studentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.resultsAvailable").value(false))
+                .andExpect(jsonPath("$.teacherScore").doesNotExist());
+
+        mvc.perform(put("/api/admin/users/{id}/role", teacher.getUserId()).header("Authorization", adminToken)
+                        .param("newRole", "STUDENT").param("expectedRole", "TEACHER").param("reason", "ACCESS_REVIEW"))
+                .andExpect(status().isOk());
+        mvc.perform(get(members).param("status", "ACCEPTED").header("Authorization", teacherToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(statistics).header("Authorization", teacherToken)).andExpect(status().isForbidden());
+        mvc.perform(get(published).header("Authorization", teacherToken)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/users/{id}/role", student.getUserId()).header("Authorization", adminToken)
+                        .param("newRole", "STUDENT").param("expectedRole", "TEACHER").param("reason", "ACCESS_REVIEW"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/classrooms/student").header("Authorization", studentToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].classroomId").value(work.room().toString()));
+        mvc.perform(get("/api/assignments/{id}", work.assignment()).header("Authorization", studentToken))
+                .andExpect(status().isOk());
+
+        mvc.perform(put("/api/admin/classrooms/{id}/teacher", work.room()).header("Authorization", adminToken)
+                        .param("expectedTeacherId", teacher.getUserId().toString())
+                        .param("successorId", successor.getUserId().toString()).param("reason", "ACCESS_REVIEW"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(published).header("Authorization", auth(successor)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.teacherScore").value(90));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_events where action='CLASSROOM_TEACHER_CHANGED' and object_id=?
+                    and actor_id=? and before_state->>'teacherId'=? and after_state->>'teacherId'=? and reason=?
+                """, Integer.class, work.room(), admin.getUserId(), teacher.getUserId().toString(),
+                successor.getUserId().toString(), "ACCESS_REVIEW"));
+        assertEquals(1, jdbc.queryForObject("""
+                select count(*) from audit_events where action='ROLE_CHANGED' and object_id=? and actor_id=?
+                    and before_state->>'role'='TEACHER' and after_state->>'role'='STUDENT'
+                """, Integer.class, teacher.getUserId(), admin.getUserId()));
+    }
+
+    @Test
+    void roleChangeAndOptionalClassroomTransferCommitTogether() throws Exception {
+        var admin = user(Role.ADMIN, true);
+        var teacher = user(Role.TEACHER, true);
+        var successor = user(Role.TEACHER, true);
+        var invalid = user(Role.STUDENT, true);
+        UUID roomId = tx.execute(status -> {
+            var room = new Classroom();
+            room.setName("Átadás szerepkörváltáskor");
+            room.setInviteCode(UUID.randomUUID().toString().substring(0, 8));
+            room.setTeacher(em.getReference(User.class, teacher.getUserId()));
+            room.setCourse(em.getReference(Course.class, teacher.getActiveCourse().getCourseId()));
+            em.persist(room);
+            return room.getClassroomId();
+        });
+        String adminToken = auth(admin);
+        String rolePath = "/api/admin/users/" + teacher.getUserId() + "/role";
+        mvc.perform(put(rolePath).header("Authorization", adminToken)
+                        .param("expectedRole", "TEACHER").param("newRole", "STUDENT")
+                        .param("reason", "ACCESS_REVIEW").param("successorId", invalid.getUserId().toString()))
+                .andExpect(status().isBadRequest());
+        assertEquals("TEACHER", jdbc.queryForObject("select role from users where user_id=?", String.class,
+                teacher.getUserId()));
+        assertEquals(teacher.getUserId(), jdbc.queryForObject("select teacher_id from classrooms where classroom_id=?",
+                UUID.class, roomId));
+
+        mvc.perform(put(rolePath).header("Authorization", adminToken)
+                        .param("expectedRole", "TEACHER").param("newRole", "STUDENT")
+                        .param("reason", "ACCESS_REVIEW").param("successorId", successor.getUserId().toString()))
+                .andExpect(status().isOk());
+        assertEquals("STUDENT", jdbc.queryForObject("select role from users where user_id=?", String.class,
+                teacher.getUserId()));
+        assertEquals(successor.getUserId(), jdbc.queryForObject("select teacher_id from classrooms where classroom_id=?",
+                UUID.class, roomId));
+        assertEquals(2, jdbc.queryForObject("""
+                select count(*) from audit_events where actor_id=? and
+                    ((action='ROLE_CHANGED' and object_id=?) or
+                     (action='CLASSROOM_TEACHER_CHANGED' and object_id=?))
+                """, Integer.class, admin.getUserId(), teacher.getUserId(), roomId));
     }
 
     @Test

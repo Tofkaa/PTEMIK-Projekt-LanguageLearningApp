@@ -19,6 +19,8 @@ export const assignmentApi = {
         api.get(`/assignments/${assignmentId}/sessions`, { params, signal }),
     getPublishedSession: (id, signal) =>
         api.get(`/assignments/sessions/${id}/published`, { signal, skipGlobalError: true }),
+    getOwnSubmissionHistory: (params, signal) =>
+        api.get('/assignments/my-history', { params, signal, skipGlobalError: true }),
     getSubmissionSummary: id => api.get(`/assignments/${id}/submission-summary`),
     gradeSession: (sessionId, data) =>
         api.post(`/assignments/sessions/${sessionId}/grade`, data, { timeout: 15000, skipGlobalError: true }),

@@ -473,6 +473,7 @@ export const AuthProvider = ({ children }) => {
                 refreshVocabulary: () => fetchVocabularyMap(authSnapshot()),
                 changeLanguage,
                 updateProfile,
+                refreshProfile,
                 syncXp,
                 syncCourseSelection,
             }}

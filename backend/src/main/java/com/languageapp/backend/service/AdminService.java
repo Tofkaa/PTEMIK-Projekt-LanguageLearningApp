@@ -36,6 +36,9 @@ public class AdminService {
     private final ClassroomRepository classroomRepository;
     private final com.languageapp.backend.security.TotpService totp;
     private final AuditTrail auditTrail;
+    private final InvitationLinkRepository invitations;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final SseService sse;
 
     public record UserAdminDTO(UUID userId, String name, String userTag, String email, Instant createdAt,
                                boolean active, Role role) {
@@ -83,6 +86,12 @@ public class AdminService {
 
     @Transactional
     public void updateUserRole(UUID targetUserId, Role newRole, String adminEmail, AccountChangeReason reason) {
+        updateUserRole(targetUserId, newRole, adminEmail, reason, null, null);
+    }
+
+    @Transactional
+    public void updateUserRole(UUID targetUserId, Role newRole, String adminEmail, AccountChangeReason reason,
+            Role expectedRole, UUID successorId) {
         if (newRole == null || newRole == Role.DELETED)
             throw new com.languageapp.backend.exception.BadRequestException(
                     "Törölt állapot nem adható jogosultságként.");
@@ -95,19 +104,94 @@ public class AdminService {
         if (targetUser.getUserId().equals(admin.getUserId()) && newRole != Role.ADMIN)
             throw new com.languageapp.backend.exception.ForbiddenException(
                     "Saját adminjogosultságodat nem szüntetheted meg. Kérj meg egy másik adminisztrátort.");
+        if (expectedRole != null && targetUser.getRole() != expectedRole)
+            throw new ConflictException("A szerepkör közben megváltozott. Nyisd meg újra a módosítást.");
         if (targetUser.getRole() == newRole) return;
         protectLastAdmin(targetUser, newRole != Role.ADMIN);
         requireAccountChangeReason(reason);
+        if (successorId != null) {
+            if (targetUser.getRole() != Role.TEACHER || newRole == Role.TEACHER)
+                throw new BadRequestException("Osztályátadás tanári szerepkör megszüntetésekor kérhető.");
+            User successor = transferRecipient(successorId, targetUserId);
+            var rooms = classroomRepository.findOwnedForTransfer(targetUserId);
+            if (rooms.isEmpty()) throw new ConflictException("A fióknak már nincs aktív osztályterme.");
+            for (var room : rooms) transferClassroom(room, successor, admin, reason);
+        }
         String oldRole = targetUser.getRole().name();
         targetUser.setRole(newRole);
         userRepository.save(targetUser);
         totp.clearLoginState(targetUserId);
+        sse.sendPingAfterCommit(targetUser.getEmail());
         auditTrail.success(admin.getUserId(), "ROLE_CHANGED", "ACCOUNT", targetUserId,
                 Map.of("role", oldRole), Map.of("role", newRole.name()), reason.name());
 
         logAdminAction(admin, "ROLE_CHANGED", targetUserId,
                 "Jogosultság módosítva: " + oldRole + " -> " + newRole.name() + " (" + targetUser.getEmail() +
                         ") [ID: " + targetUserId + "]");
+    }
+
+    public record AffectedClassroom(UUID classroomId, String name, long pendingGrades) {}
+
+    public record RoleChangeImpact(Role currentRole, long pendingStudentAttempts, List<AffectedClassroom> classrooms) {}
+
+    @Transactional(readOnly = true)
+    public RoleChangeImpact roleChangeImpact(UUID userId) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("A fiók nem található."));
+        long attempts = jdbc.queryForObject("""
+                select count(*) from assignment_sessions s
+                join classroom_assignments a on a.assignment_id=s.assignment_id
+                join classrooms c on c.classroom_id=a.classroom_id
+                join classroom_members m on m.classroom_id=c.classroom_id and m.user_id=s.user_id
+                where s.user_id=? and s.finished_at is null and a.is_active and c.is_active and m.status='ACCEPTED'
+                """, Long.class, userId);
+        var rooms = jdbc.query("""
+                select c.classroom_id,c.name,(select count(*) from assignment_sessions s
+                    join classroom_assignments a on a.assignment_id=s.assignment_id
+                    where a.classroom_id=c.classroom_id and a.is_active and s.finished_at is not null
+                        and (s.draft_teacher_score is not null or (s.final_score is not null and not s.is_graded))
+                    ) pending_grades
+                from classrooms c where teacher_id=? and is_active order by name,classroom_id
+                """, (rs, row) -> new AffectedClassroom(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3)),
+                userId);
+        return new RoleChangeImpact(user.getRole(), attempts, rooms);
+    }
+
+    @Transactional
+    public void reassignClassroom(UUID classroomId, UUID expectedTeacherId, UUID successorId, String email,
+            AccountChangeReason reason) {
+        User admin = adminMutationActor(email);
+        requireAccountChangeReason(reason);
+        User successor = transferRecipient(successorId, expectedTeacherId);
+        var room = classroomRepository.findForInvitationUpdate(classroomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Az aktív osztályterem nem található."));
+        if (!room.getTeacher().getUserId().equals(expectedTeacherId))
+            throw new ConflictException("Az osztályterem tanára időközben megváltozott.");
+        sse.sendPingAfterCommit(room.getTeacher().getEmail());
+        transferClassroom(room, successor, admin, reason);
+    }
+
+    private User transferRecipient(UUID successorId, UUID currentTeacherId) {
+        if (successorId.equals(currentTeacherId)) throw new BadRequestException("Válassz másik tanárt.");
+        return userRepository.findForSessionUpdate(successorId)
+                .filter(user -> user.isActive() && user.isVerified() && user.getRole() == Role.TEACHER)
+                .orElseThrow(() -> new BadRequestException("Az átvevő aktív, megerősített tanári fiók legyen."));
+    }
+
+    private void transferClassroom(com.languageapp.backend.entity.Classroom room, User successor, User admin,
+            AccountChangeReason reason) {
+        UUID previous = room.getTeacher().getUserId();
+        room.setTeacher(successor);
+        invitations.findScopeForUpdate("classroom:" + room.getClassroomId()).ifPresent(link -> {
+            link.setOwner(successor);
+            link.setToken(null);
+            link.setRevokedAt(clock.instant());
+            link.setUpdatedAt(clock.instant());
+        });
+        auditTrail.successForSubject(admin.getUserId(), "CLASSROOM_TEACHER_CHANGED", "CLASSROOM",
+                room.getClassroomId(), successor.getUserId(), Map.of("teacherId", previous),
+                Map.of("teacherId", successor.getUserId()), reason.name());
+        sse.sendPingAfterCommit(successor.getEmail());
     }
 
     @Transactional

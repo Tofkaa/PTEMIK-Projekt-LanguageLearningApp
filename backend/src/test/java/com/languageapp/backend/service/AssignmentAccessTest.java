@@ -62,6 +62,7 @@ class AssignmentAccessTest {
         studentId = UUID.randomUUID();
         var teacher = new User();
         teacher.setEmail("owner@example.test");
+        teacher.setRole(com.languageapp.backend.enums.Role.TEACHER);
         var room = new Classroom();
         room.setClassroomId(classroomId);
         room.setTeacher(teacher);
