@@ -2,3 +2,10 @@
 # Current ignored key and live localhost TLS public key differ (verified 2026-10-28).
 # Only this exact historical commit/path/rule/line is ignored; new keys still fail.
 372fbbe299600969b5fbc1fc6ba8a473be5eeb13:frontend/ssl/cert.key:private-key:1
+
+# Two historical matches detected the public JWT lifetime property name in test code.
+922bbf8f5b573a2a673323afed5da75467701ede:backend/src/test/java/com/languageapp/backend/security/JwtSecretConfigurationTest.java:generic-api-key:61
+922bbf8f5b573a2a673323afed5da75467701ede:backend/src/test/java/com/languageapp/backend/security/JwtSecretConfigurationTest.java:generic-api-key:71
+
+# Retired rewards JWT fixture. The test now shares the existing public signing fixture.
+9c50a1eaf28facbbab18313ff04c52e6ebf4f25b:backend/src/test/java/com/languageapp/backend/service/RewardPersistenceTest.java:generic-api-key:55

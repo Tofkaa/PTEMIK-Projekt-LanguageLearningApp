@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         matches ="jdbc:postgresql://[^/]+/languageapp_reward_check_[a-zA-Z0-9_]+")
 @SpringBootTest(properties = {"spring.datasource.url=${REWARD_TEST_DATABASE_URL}",
         "spring.jpa.hibernate.ddl-auto=validate", "spring.jpa.show-sql=false",
-        "jwt.secret=UmV3YXJkIHN5c3RlbSBpbnRlZ3JhdGlvbiB0ZXN0IGtleSBmb3IgZGV2ZWxvcG1lbnQgb25seQ=="})
+        "jwt.secret=U2VjdXJpdHkgZm91bmRhdGlvbnMgdGVzdCBvbmx5IHNpZ25pbmcga2V5IG5vdCBmb3IgZGVwbG95bWVudCE="})
 class RewardPersistenceTest {
     private static final UUID FRAME = UUID.fromString("16000000-0000-4000-8000-000000000001");
     private static final UUID BACKGROUND = UUID.fromString("16000000-0000-4000-8000-000000000004");

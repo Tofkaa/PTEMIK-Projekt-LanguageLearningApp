@@ -9,16 +9,21 @@ import org.springframework.context.annotation.Configuration;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class JwtSecretConfigurationTest {
+    private static final String JWT_EXPIRATION_PROPERTY = "jwt.expiration=";
+    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
+
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(JwtOnly.class).withPropertyValues("jwt.expiration=900000");
 
     @Configuration(proxyBeanMethods = false)
     static class JwtOnly {
-        @Bean Clock clock() { return Clock.systemUTC(); }
+        @Bean Clock clock() { return Clock.fixed(NOW, ZoneOffset.UTC); }
         @Bean JwtService jwtService(Clock clock) { return new JwtService(clock); }
     }
 
@@ -58,7 +63,7 @@ class JwtSecretConfigurationTest {
     @ValueSource(strings = {"", "0", "-1", "1.5", "abc", "9223372036854775808"})
     void invalidAccessTokenLifetimeFailsAtStartup(String value) {
         String testKey = Base64.getEncoder().encodeToString(new byte[64]);
-        runner.withPropertyValues("jwt.secret=" + testKey, "jwt.expiration=" + value).run(context -> {
+        runner.withPropertyValues("jwt.secret=" + testKey, JWT_EXPIRATION_PROPERTY + value).run(context -> {
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("JWT_ACCESS_TOKEN_TTL_MS");
         });
@@ -68,14 +73,12 @@ class JwtSecretConfigurationTest {
     @ValueSource(longs = {900000L, 60000L})
     void issuedTokenUsesConfiguredLifetime(long lifetime) {
         String testKey = Base64.getEncoder().encodeToString(new byte[64]);
-        runner.withPropertyValues("jwt.secret=" + testKey, "jwt.expiration=" + lifetime).run(context -> {
+        runner.withPropertyValues("jwt.secret=" + testKey, JWT_EXPIRATION_PROPERTY + lifetime).run(context -> {
             assertThat(context).hasNotFailed();
             var service = context.getBean(JwtService.class);
             var user = org.springframework.security.core.userdetails.User.withUsername("test@example.test")
                     .password("unused").roles("STUDENT").build();
-            long remaining = service.expiresAt(service.generateToken(user)).toEpochMilli()
-                    - Clock.systemUTC().instant().toEpochMilli();
-            assertThat(remaining).isBetween(lifetime - 2000, lifetime);
+            assertThat(service.expiresAt(service.generateToken(user))).isEqualTo(NOW.plusMillis(lifetime));
         });
     }
 }
