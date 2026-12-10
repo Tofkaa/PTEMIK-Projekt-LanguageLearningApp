@@ -156,9 +156,10 @@ class SseTransportPersistenceTest {
             assertTrue(jdbc.queryForObject("select pg_terminate_backend(?)", Boolean.class, oldPid));
             await(() -> metric.find("app.sse.bus.failures").counter() != null &&
                     metric.find("app.sse.bus.failures").counter().count() > 0);
-            await(() -> second.isConnected() && !Objects.equals(oldPid, jdbc.queryForObject(
-                    "select pid from pg_stat_activity where datname=current_database() and application_name=?",
-                    Integer.class, second.applicationName())));
+            await(() -> second.isConnected() && Boolean.TRUE.equals(jdbc.queryForObject("""
+                    select exists (select 1 from pg_stat_activity
+                        where datname = current_database() and application_name = ? and pid <> ?)
+                    """, Boolean.class, second.applicationName(), oldPid)));
             await(() -> remoteEmitter.pings.get() >= 2);
             int recovered = remoteEmitter.pings.get();
             node.sendPing(account.email());
