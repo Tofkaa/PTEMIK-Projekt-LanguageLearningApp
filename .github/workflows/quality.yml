@@ -81,7 +81,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: docker build -t quality-postgres database
-      - run: docker build -t quality-backend backend
+      - name: Build backend image
+        shell: bash
+        run: |
+          set -o pipefail
+          build_log="$(mktemp)"
+          trap 'rm -f "$build_log"' EXIT
+          for attempt in 1 2 3; do
+            if docker build -t quality-backend backend 2>&1 | tee "$build_log"; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]] || ! grep -Eq 'repo\.maven\.apache\.org.*status code: 429' "$build_log"; then
+              exit 1
+            fi
+            echo "Maven Central rate limited dependency downloads. Retrying backend image build."
+            sleep "$((attempt * 15))"
+          done
       - run: docker build -t quality-frontend frontend
       - name: Verify retained and redacted edge diagnostics
         run: python scripts/check_nginx_logging.py quality-frontend --output .quality-reports/images/nginx-log-policy.json
