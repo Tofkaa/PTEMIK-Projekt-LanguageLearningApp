@@ -348,7 +348,7 @@ describe('admin user operations preserve the working context', () => {
         within(table)
             .getAllByRole('columnheader')
             .forEach(header => expect(header).toHaveAttribute('scope', 'col'));
-        expect(within(table).getAllByRole('rowheader')).toHaveLength(2);
+        expect(await within(table).findAllByRole('rowheader')).toHaveLength(2);
         expect(screen.getByRole('region')).toHaveAttribute('tabindex', '0');
         search.focus();
         fireEvent.change(search, { target: { value: 'anna@' } });
