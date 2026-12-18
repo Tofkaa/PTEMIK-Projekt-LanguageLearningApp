@@ -380,7 +380,7 @@ const VocabularySession = ({ courseId }) => {
                 <Button
                     variant="success"
                     size="lg"
-                    className="rounded-pill fw-bold shadow-sm"
+                    className="rounded-pill fw-bold shadow-sm mt-4"
                     onClick={() => navigate('/hub')}
                 >
                     Vissza a Szótárba

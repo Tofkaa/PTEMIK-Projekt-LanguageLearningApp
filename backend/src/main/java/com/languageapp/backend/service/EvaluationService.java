@@ -173,7 +173,8 @@ public class EvaluationService {
 
         // --- 1. XP ALLOCATION LOGIC ---
         // Only award XP if the user passed and hadn't already completed this lesson (at this difficulty) in the past
-        if (passed && !progress.getIsCompleted()) {
+        boolean firstLevelPass = passed && !progress.getIsCompleted();
+        if (firstLevelPass) {
             xpEarned = potentialXp;
             user.setXp(user.getXp() + xpEarned);
             log.info("lesson.xp.awarded");
@@ -225,6 +226,10 @@ public class EvaluationService {
                 ? learningRewards.lesson(user, lesson, userProgress, receivedAt)
                 : List.<com.languageapp.backend.dto.response.RewardCredit>of();
         var courseLessons = lessonRepository.findByTopic_Course_CourseId(lesson.getTopic().getCourse().getCourseId());
+        boolean lessonMastered = masteryService.isMastered(lesson, userProgress);
+        // A replay or a level retired since allocation cannot complete the current mastery.
+        boolean masteryJustEarned = firstLevelPass && lessonMastered
+                && masteryService.availableLevels(lesson).contains(currentAttemptDifficulty);
         LessonSubmitResponse response = LessonSubmitResponse.builder()
                 .newAchievements(newAchievements)
                 .resultId(savedResult.getResultId())
@@ -243,7 +248,8 @@ public class EvaluationService {
                 .isLevelUp(isLevelUp)
                 .isLevelDown(isLevelDown)
                 .manualPractice(attempt.isManualPractice())
-                .lessonMastered(masteryService.isMastered(lesson, userProgress))
+                .lessonMastered(lessonMastered)
+                .masteryJustEarned(masteryJustEarned)
                 .topicMastered(
                         masteryService.isTopicMastered(lesson.getTopic().getTopicId(), courseLessons, userProgress))
                 .build();

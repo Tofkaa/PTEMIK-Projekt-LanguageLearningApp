@@ -185,6 +185,7 @@ class LessonAttemptTest {
         assertEquals(67, response.getScore());
         assertTrue(response.isLessonMastered());
         assertTrue(response.isTopicMastered());
+        assertTrue(response.isMasteryJustEarned());
         assertEquals(20, response.getXpEarned());
         assertEquals(20, user.getXp());
         assertSame(response, evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, request));
@@ -197,11 +198,15 @@ class LessonAttemptTest {
     }
 
     @Test
-    void anotherAttemptAtAnAlreadyPassedLevelDoesNotAwardXp() {
+    void repeatingAMasteredTopicKeepsMasteryWithoutAnotherCelebrationOrXp() {
         attempt.setManualPractice(true);
         pass("EASY");
-        assertEquals(0,
-                evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, answers()).getXpEarned());
+        pass("MEDIUM");
+        var response = evaluation.evaluateLesson(user.getUserId(), lesson.getLessonId(), null, answers());
+        assertTrue(response.isLessonMastered());
+        assertTrue(response.isTopicMastered());
+        assertFalse(response.isMasteryJustEarned());
+        assertEquals(0, response.getXpEarned());
         assertEquals(0, user.getXp());
         verify(learningRewards).lesson(eq(user), eq(lesson), anyList(), any());
     }

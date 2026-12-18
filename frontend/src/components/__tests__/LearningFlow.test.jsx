@@ -743,6 +743,25 @@ describe('lesson focus and feedback', () => {
         screen.getAllByText('Mother').forEach(answer => expect(answer).toHaveAttribute('lang', 'en'));
         expect(screen.getByText('(Üresen hagyva)')).toHaveAttribute('lang', 'hu');
     });
+    it.each([true, false])('celebrates topic mastery only when newly earned (%s)', async masteryJustEarned => {
+        api.post.mockResolvedValueOnce({
+            data: { attemptId: 'mastery-attempt', exercises: [questions[0]], difficulty: 'EASY' },
+        });
+        await openLesson();
+        typeAnswer('apple');
+        activate('Ellenőrzés');
+        await screen.findByRole('button', { name: 'Befejezés és Értékelés' });
+        api.post.mockResolvedValueOnce({
+            data: { ...lessonResult, lessonMastered: true, topicMastered: true, masteryJustEarned },
+        });
+        activate('Befejezés és Értékelés');
+        await screen.findByRole('heading', { name: 'Sikeres Lecke!' });
+        expect(screen.queryAllByRole('heading', { name: 'Témakörmastery teljesítve!' })).toHaveLength(
+            masteryJustEarned ? 1 : 0
+        );
+        expect(screen.queryByText('Leckemastery teljesítve!')).not.toBeInTheDocument();
+    });
+
     it('keeps feedback focus, then focuses each new question and the result', async () => {
         await openLesson();
         expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();

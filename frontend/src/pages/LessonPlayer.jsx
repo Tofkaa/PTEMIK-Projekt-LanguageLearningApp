@@ -420,7 +420,7 @@ const LessonPlayer = () => {
                     />
                     <EarnedAchievements awards={lessonResult.newAchievements} />
                     <StreakCelebration awardedDay={lessonResult.streakAwardedDay} />
-                    {(lessonResult.lessonMastered || lessonResult.topicMastered) && (
+                    {lessonResult.masteryJustEarned && (
                         <div className="border border-success rounded p-3 mt-3">
                             <h2 className="h4">
                                 {lessonResult.topicMastered ? 'Témakörmastery teljesítve!' : 'Leckemastery teljesítve!'}

@@ -36,5 +36,6 @@ public class LessonSubmitResponse {
     private boolean manualPractice;
     private boolean lessonMastered;
     private boolean topicMastered;
+    private boolean masteryJustEarned;
     private List<AchievementFeedback> newAchievements;
 }
