@@ -4,7 +4,7 @@ Az alap Compose és a `docker-compose.release.yml` együtt indítja a Linux-kont
 
 ## Első kiadás és indítás
 
-Friss telepítéshez válassz két külön, egyedi szerepnevet (`DB_USER`, `APP_DB_USER`). Használj kisbetűt, számot és aláhúzást, kezdőbetűvel, legfeljebb 63 karakterrel. A kiadási ellenőrzés elutasítja a fejlesztői mintaneveket. Meglévő adatbázis esetén a fájl átírása önmagában nem nevezi át a szerepeket.
+Friss, önálló PostgreSQL-klaszterhez válassz három külön, egyedi szerepnevet (`DB_USER`, `MIGRATION_DB_USER`, `APP_DB_USER`). Használj kisbetűt, számot és aláhúzást, kezdőbetűvel, legfeljebb 63 karakterrel. A kiadási ellenőrzés elutasítja a fejlesztői mintaneveket. Meglévő adatbázis esetén a fájl átírása önmagában nem nevezi át a szerepeket. A régi, alkalmazás által birtokolt adatbázisra ez az eljárás közvetlenül nem használható. A kiadási bootstrap a klaszter alapértelmezett adatbázisain is korlátozza a kapcsolódást.
 
 Nyilvános megnyitás előtt ellenőrizd a belépésre képes szerepeket és a tulajdonjogokat a privát adatbázisban.
 
@@ -16,14 +16,14 @@ SELECT schemaname, tableowner, count(*) FROM pg_tables
 WHERE schemaname = 'public' GROUP BY schemaname, tableowner;
 ```
 
-A jelenlegi bootstrap a Flyway miatt az alkalmazásnak adja az adatbázis és a séma tulajdonjogát. A szűkített jogosultságú kiadáshoz külön migrációs szerep és a tulajdonjogok újbóli ellenőrzése szükséges. A naplóba ne kerüljön teljes Compose-konfiguráció vagy környezeti változólista.
+A kiadásban az admin birtokolja az adatbázist, a migrációs fiók a public sémát és a táblákat. A backend olvashatja a Flyway előzményeit, az alkalmazástáblákon SELECT, INSERT, UPDATE és DELETE joga van. A fejlesztői indítás változatlan. A naplóba ne kerüljön teljes Compose-konfiguráció vagy környezeti változólista. [Hozzáférések és helyreállítás](release-access.md)
 
 Docker Compose 2.24.4 vagy újabb szükséges. Hozz létre külön `.env.release` fájlt a gyökér `.env.example` alapján. A projekt nevét tartsd állandóan, mert a PostgreSQL-volume ehhez a névhez tartozik. [Compose-fájlok összevonása](https://docs.docker.com/reference/compose-file/merge/)
 
 - `FRONTEND_URL` legyen a tényleges publikus HTTPS-origin, záró perjel nélkül. A kiadási Compose ebből állítja be az e-mailes linkek és az OAuth-visszahívások eredetét.
 - `RELEASE_INGRESS_NETWORK` legyen az előre létrehozott, dedikált Docker bridge hálózat neve. Ha a proxy telepítője még nem hozta létre, a `docker network create <hálózatnév>` paranccsal hozd létre. Ehhez csatlakozzon az azonnali proxy és a frontend.
 - `RELEASE_TRUSTED_PROXY_ADDRESS` legyen a proxy stabil IP-címe ezen a hálózaton. A proxy a bejövő `X-Forwarded-For` értéket írja felül, vagy utolsó címként adja hozzá az általa ellenőrzött klienscímet. Köztes proxy esetén a publikus proxy és a közvetlen proxy közötti bizalmat is konfigurálni kell.
-- A `DB_PASSWORD` és az `APP_DB_PASSWORD` két külön, legalább 32 karakteres véletlen jelszó. A `JWT_SECRET` értékéhez 64, a `MAIL_OUTBOX_KEY` és az `APP_TOTP_KEY` értékéhez külön-külön 32 véletlen bájtot kódolj Base64 formátumban. Az outbox és a TOTP kulcsait a mentéstől elkülönítve is őrizd meg. Linuxon a konfiguráció csak a telepítő fióknak legyen olvasható (`chmod 600 .env.release`). A shell azonos nevű változói felülírhatják az env fájlt.
+- A `DB_PASSWORD`, `MIGRATION_DB_PASSWORD` és `APP_DB_PASSWORD` három külön, legalább 32 karakteres véletlen jelszó. A `JWT_SECRET` értékéhez 64, a `MAIL_OUTBOX_KEY` és az `APP_TOTP_KEY` értékéhez külön-külön 32 véletlen bájtot kódolj Base64 formátumban. Az outbox és a TOTP kulcsait a mentéstől elkülönítve is őrizd meg. Linuxon a konfiguráció csak a telepítő fióknak legyen olvasható (`chmod 600 .env.release`). A shell azonos nevű változói felülírhatják az env fájlt.
 - Friss éles volume-on **az első indítás előtt** állítsd be az `APP_BOOTSTRAP_SEED_VERSION=2` értéket. Tartsd meg újraindításkor is. A korábban v1-gyel feltöltött adatbázis átállítása külön tartalommigrációt igényel.
 - Töltsd ki az SMTP, Google és Discord OAuth, Cloudinary és Google Translate éles hozzáféréseit. Az `SMTP_FROM_ADDRESS` a hitelesített feladói cím, az SMTP-hez STARTTLS szükséges. A `VITE_` változók a böngészőbe kerülnek.
 
@@ -38,9 +38,11 @@ docker compose -p languageapp-release --env-file .env.release -f docker-compose.
 docker compose -p languageapp-release --env-file .env.release -f docker-compose.yml -f docker-compose.release.yml build
 docker compose -p languageapp-release --env-file .env.release -f docker-compose.yml -f docker-compose.release.yml up -d --no-build --wait --wait-timeout 180
 docker compose -p languageapp-release --env-file .env.release -f docker-compose.yml -f docker-compose.release.yml ps -a
+docker compose -p languageapp-release --env-file .env.release -f docker-compose.yml -f docker-compose.release.yml \
+  exec -T db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/verify-release.sql
 ```
 
-Indításkor az adatbázis előkészítője létrehozza az elkülönített alkalmazásszerepkört. A Flyway a backend indulásakor fut. Frissítéskor a backenddel együtt alkosd újra a frontendet, hogy az Nginx feloldja az új upstream címet. A böngészőből ellenőrizd a bejelentkezést, egy teljes leckét, a szótárat és az értesítéseket. A két OAuth-szolgáltatónál a callback a publikus origin alatt a `/login/oauth2/code/google`, illetve a `/login/oauth2/code/discord`.
+Az előkészítés után a `migrate` egyszer lefuttatja a Flyway-t a backend képfájljával. A webalkalmazás csak sikeres migráció után indul, és ellenőrzi a jogosultságokat, az előzményeket és a sémát. Frissítéskor a backenddel együtt alkosd újra a frontendet, hogy az Nginx feloldja az új upstream címet. A böngészőből ellenőrizd a bejelentkezést, egy teljes leckét, a szótárat és az értesítéseket. A két OAuth-szolgáltatónál a callback a publikus origin alatt a `/login/oauth2/code/google`, illetve a `/login/oauth2/code/discord`.
 
 A 12 témás angol, német és spanyol kezdő tananyaghoz kövesd a [v2 seed útmutatóját](curriculum/beginner-v2.md). A seed verzióját az első indítás előtt válaszd ki. A v2-höz szükséges kép- és hangfájlok útvonalát és tartalmát külön lista rögzíti.
 
@@ -78,4 +80,4 @@ Példa napi ütemezéshez Linuxon, a telepítés könyvtárának és a csatolás
 15 2 * * * cd /srv/languageapp && mountpoint -q /mnt/languageapp-backup && /usr/bin/python3 scripts/release_backup.py backup /mnt/languageapp-backup || echo 'LanguageApp backup failed' >&2
 ```
 
-A visszaállítást először friss, elkülönített adatbázison próbáld. Az alkalmazásszerepkört hozd létre a bootstrap lépéssel, add neki a céladatbázist és a `public` sémát, majd futtasd a `pg_restore --no-owner --role=<alkalmazásszerepkör> --exit-on-error` parancsot az új célra. Ellenőrizd a Flyway-történetet, a tananyagot és egy használható tesztfiókot, mielőtt a publikus forgalmat átirányítod. Régebbi image-re váltás előtt ellenőrizd, hogy az kompatibilis-e az adatbázis sémájával.
+A tényleges visszaállításhoz friss, elkülönített klaszteren először csak a db és db-bootstrap induljon. Az üres adatbázisba az adminnal, a migrációs szerep nevében töltsd vissza a saját, megbízható dumpot (`pg_restore --no-owner --no-acl --role=<migrációs_szerep> --single-transaction --exit-on-error`). Ezután a migrate osztja ki újra a táblajogokat. Futtasd a fenti ellenőrzéseket, ellenőrizd a tananyagot és a belépést, mielőtt a publikus forgalmat átirányítod. Régebbi image-re váltás előtt ellenőrizd, hogy az kompatibilis-e az adatbázis sémájával.

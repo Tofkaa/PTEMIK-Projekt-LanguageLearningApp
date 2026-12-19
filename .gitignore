@@ -1,6 +1,8 @@
-# Titkosított Docker környezeti változók
+# Helyi, egyszerű szövegként tárolt Docker-beállítások és privát mentések
 .env
 .env.release
+.env.release.*
+*.dpapi
 
 # Local database backups
 *.dump

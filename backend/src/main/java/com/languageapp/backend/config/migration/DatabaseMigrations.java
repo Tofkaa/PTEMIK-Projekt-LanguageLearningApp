@@ -21,6 +21,26 @@ public class DatabaseMigrations {
                     "Application startup requires Flyway and Hibernate validate; runtime schema creation/update is " +
                             "disabled.");
         var contract = new SchemaContract(json);
+        if (environment.getProperty("app.database.validate-only", Boolean.class, false)) {
+            return flyway -> {
+                try (var connection = source.getConnection()) {
+                    if (flag(connection, """
+                            SELECT rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
+                                OR has_database_privilege(current_database(), 'CREATE')
+                                OR has_schema_privilege('public', 'CREATE')
+                                OR has_table_privilege('public.flyway_schema_history', 'INSERT,UPDATE,DELETE,TRUNCATE')
+                                OR EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND tableowner=current_user)
+                            FROM pg_roles WHERE rolname=current_user
+                            """))
+                        throw new IllegalStateException("Overprivileged release database role");
+                    Flyway.configure().configuration(flyway.getConfiguration())
+                            .ignoreMigrationPatterns(new String[0]).load().validate();
+                    contract.verify(connection, false);
+                } catch (java.sql.SQLException failure) {
+                    throw new IllegalStateException("Release schema verification failed", failure);
+                }
+            };
+        }
         // Startup DDL must not consume the application's small request pool (Flyway can need two connections itself).
         var migrationSource = new org.springframework.jdbc.datasource.DriverManagerDataSource(
                 environment.getRequiredProperty("spring.datasource.url"),

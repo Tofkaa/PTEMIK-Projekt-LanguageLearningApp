@@ -10,7 +10,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class BackendApplication {
 
-	public static void main(String[] args) {
+	public static void main(String[] args) throws java.sql.SQLException {
+		if (java.util.Arrays.equals(args, new String[]{"--migrate-only"})) {
+			com.languageapp.backend.config.migration.ReleaseMigration.run();
+			return;
+		}
 		SpringApplication.run(BackendApplication.class, args);
 	}
 

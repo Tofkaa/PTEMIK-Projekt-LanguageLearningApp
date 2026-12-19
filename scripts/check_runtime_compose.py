@@ -17,6 +17,8 @@ def check():
         "DB_PASSWORD": secrets.token_urlsafe(40),
         "DB_NAME": "runtime_fixture",
         "APP_DB_USER": "app_runtime",
+        "MIGRATION_DB_USER": "schema_owner",
+        "MIGRATION_DB_PASSWORD": secrets.token_urlsafe(40),
         "APP_DB_PASSWORD": secrets.token_urlsafe(40),
         "APP_DB_CONNECTION_LIMIT": "16",
         "APP_DB_POOL_MAX": "12",
@@ -74,6 +76,15 @@ def check():
         dev = config(True)
         release = config(release=True)
         release_services = release["services"]
+        migration = release_services["migrate"]
+        assert set(migration["networks"]) == {"data"}
+        assert migration["command"] == ["--migrate-only"]
+        assert migration["environment"]["SPRING_DATASOURCE_PASSWORD"] == values["MIGRATION_DB_PASSWORD"]
+        assert release_services["backend"]["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+        assert release_services["backend"]["environment"]["APP_DATABASE_VALIDATE_ONLY"] == "true"
+        for service in ("backend", "frontend"):
+            for key in ("DB_PASSWORD", "MIGRATION_DB_PASSWORD"):
+                assert values[key] not in json.dumps(release_services[service])
         assert release_services["db"]["environment"]["POSTGRES_USER"] == values["DB_USER"]
         assert release_services["db-bootstrap"]["environment"]["POSTGRES_APP_USER"] == values["APP_DB_USER"]
         assert release_services["backend"]["environment"]["SPRING_DATASOURCE_USERNAME"] == values["APP_DB_USER"]

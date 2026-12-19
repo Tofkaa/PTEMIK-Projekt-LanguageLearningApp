@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def invalid_fields(values):
     required = """
-        DB_NAME DB_USER DB_PASSWORD APP_DB_USER APP_DB_PASSWORD JWT_SECRET
+        DB_NAME DB_USER DB_PASSWORD APP_DB_USER APP_DB_PASSWORD MIGRATION_DB_USER MIGRATION_DB_PASSWORD JWT_SECRET
         APP_TOTP_KEY MAIL_OUTBOX_KEY APP_BOOTSTRAP_SEED_VERSION FRONTEND_URL
         RELEASE_INGRESS_NETWORK RELEASE_TRUSTED_PROXY_ADDRESS SMTP_HOST SMTP_PORT
         SMTP_FROM_ADDRESS SMTP_USERNAME SMTP_PASSWORD CLOUDINARY_URL GOOGLE_TRANSLATE_API_KEY
@@ -25,18 +25,30 @@ def invalid_fields(values):
         errors.add("APP_BOOTSTRAP_SEED_VERSION")
     reserved = {"postgres", "root", "admin", "app_user", "languageapp_user", "languageapp_runtime",
                 "bootstrap_admin", "app_runtime", "public"}
-    for name in ("DB_USER", "APP_DB_USER"):
+    roles = ("DB_USER", "APP_DB_USER", "MIGRATION_DB_USER")
+    for name in roles:
         role = values.get(name, "")
         if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", role) or role.startswith("pg_") or role in reserved:
             errors.add(name)
-    if values.get("DB_USER") == values.get("APP_DB_USER"):
-        errors.update(["DB_USER", "APP_DB_USER"])
-    for name in ("DB_PASSWORD", "APP_DB_PASSWORD"):
+        if any(role == values.get(other) for other in roles if name != other):
+            errors.add(name)
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", values.get("DB_NAME", "")) or values.get("DB_NAME") in {
+        "postgres", "template0", "template1"
+    }:
+        errors.add("DB_NAME")
+    for name in ("DB_PASSWORD", "APP_DB_PASSWORD", "MIGRATION_DB_PASSWORD"):
         if len(values.get(name, "").strip()) < 32:
             errors.add(name)
-    keys = ["DB_PASSWORD", "APP_DB_PASSWORD", "JWT_SECRET", "APP_TOTP_KEY", "MAIL_OUTBOX_KEY"]
+    keys = ["DB_PASSWORD", "APP_DB_PASSWORD", "MIGRATION_DB_PASSWORD", "JWT_SECRET", "APP_TOTP_KEY", "MAIL_OUTBOX_KEY"]
     if values.get("MAIL_OUTBOX_PREVIOUS_KEY"):
         keys.append("MAIL_OUTBOX_PREVIOUS_KEY")
+    # These build arguments are available to every visitor. Reject accidental secret reuse.
+    sensitive = keys + ["GOOGLE_CLIENT_SECRET", "DISCORD_CLIENT_SECRET", "GOOGLE_TRANSLATE_API_KEY",
+                        "CLOUDINARY_URL", "SMTP_PASSWORD"]
+    for field in ("FRONTEND_URL", "VITE_APP_SECURITY_EXERCISE_SALT"):
+        public = values.get(field, "")
+        if any(values.get(key) and values[key] in public for key in sensitive):
+            errors.add(field)
     for name in keys:
         value = values.get(name, "")
         if any(value == values.get(other) for other in keys if other != name):

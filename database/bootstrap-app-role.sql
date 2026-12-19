@@ -19,6 +19,34 @@ SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLIC
 \gexec
 SELECT format('ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT CONNECTION LIMIT %s PASSWORD %L', :'app_role', :'app_connections'::integer, :'app_password')
 \gexec
+\if :split
+\getenv migrator MIGRATION_DB_USER
+\getenv migration_password MIGRATION_DB_PASSWORD
+SELECT set_config('languageapp.bootstrap.migrator', :'migrator', true);
+DO $guard$
+BEGIN
+ IF EXISTS (SELECT FROM pg_roles WHERE rolcanlogin AND rolname NOT IN
+     (current_user, current_setting('languageapp.bootstrap.role'), current_setting('languageapp.bootstrap.migrator')))
+ OR EXISTS (SELECT FROM pg_roles WHERE rolname=current_setting('languageapp.bootstrap.migrator')
+     AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
+          OR oid IN (SELECT member FROM pg_auth_members)))
+ OR EXISTS (SELECT FROM pg_database WHERE datname=current_database() AND datdba<>current_user::regrole)
+ THEN RAISE EXCEPTION 'Expected a dedicated release cluster owned by the bootstrap administrator'; END IF;
+END $guard$;
+SELECT format('CREATE ROLE %I LOGIN NOINHERIT', :'migrator')
+ WHERE NOT EXISTS(SELECT FROM pg_roles WHERE rolname=:'migrator')
+\gexec
+SELECT format('ALTER ROLE %I LOGIN NOINHERIT CONNECTION LIMIT 4 PASSWORD %L', :'migrator', :'migration_password')
+\gexec
+SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC',datname)
+ FROM pg_database WHERE datname IN (current_database(),'postgres','template1')
+\gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO %I, %I',current_database(),:'migrator',:'app_role')
+\gexec
+ALTER SCHEMA public OWNER TO :"migrator";
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO :"app_role";
+\else
 SELECT format('ALTER DATABASE %I OWNER TO %I',current_database(),:'app_role')
 \gexec
 ALTER SCHEMA public OWNER TO :"app_role";
@@ -37,4 +65,5 @@ SELECT format('ALTER %s %I.%I(%s) OWNER TO %I',CASE p.prokind WHEN 'p' THEN 'PRO
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'
  AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')
 \gexec
+\endif
 COMMIT;

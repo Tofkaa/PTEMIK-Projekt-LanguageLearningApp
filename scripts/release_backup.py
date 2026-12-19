@@ -31,16 +31,21 @@ def restore(db, archive):
     # Keep the source database untouched. Only restore trusted archives from this installation.
     name = "languageapp_restore_" + secrets.token_hex(8)
     owner = db('psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
-               '-c "SELECT rolname FROM pg_database JOIN pg_roles ON datdba=pg_roles.oid '
-               'WHERE datname=current_database() AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb"',
+               '-c "SELECT rolname FROM pg_namespace JOIN pg_roles ON nspowner=pg_roles.oid '
+               'WHERE nspname=\'public\' AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb"',
                capture_output=True, text=True).stdout.strip()
     if not owner:
         raise SystemExit("Cannot determine the application database owner.")
     with archive.open("rb") as stream:
-        db('createdb -U "$POSTGRES_USER" --owner="$1" "$2"', owner, name)
+        db('createdb -U "$POSTGRES_USER" "$1"', name)
         print("Verification database:", name, flush=True)
         db('psql -X -U "$POSTGRES_USER" -d "$2" -v ON_ERROR_STOP=1 -v owner="$1"', owner, name,
-           text=True, input='ALTER SCHEMA public OWNER TO :"owner"; REVOKE CREATE ON SCHEMA public FROM PUBLIC;')
+           text=True, input= """
+               SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC',current_database())
+               \\gexec
+               ALTER SCHEMA public OWNER TO :"owner";
+               REVOKE ALL ON SCHEMA public FROM PUBLIC;
+           """)
         db('pg_restore -U "$POSTGRES_USER" --role="$1" -d "$2" '
            '--exit-on-error --single-transaction --no-owner --no-acl', owner, name, stdin=stream)
     db('psql -X -U "$POSTGRES_USER" -d "$1" -v ON_ERROR_STOP=1', name, text=True, input="""
