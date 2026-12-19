@@ -4,6 +4,20 @@ Az alap Compose és a `docker-compose.release.yml` együtt indítja a Linux-kont
 
 ## Első kiadás és indítás
 
+Friss telepítéshez válassz két külön, egyedi szerepnevet (`DB_USER`, `APP_DB_USER`). Használj kisbetűt, számot és aláhúzást, kezdőbetűvel, legfeljebb 63 karakterrel. A kiadási ellenőrzés elutasítja a fejlesztői mintaneveket. Meglévő adatbázis esetén a fájl átírása önmagában nem nevezi át a szerepeket.
+
+Nyilvános megnyitás előtt ellenőrizd a belépésre képes szerepeket és a tulajdonjogokat a privát adatbázisban.
+
+```sql
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+FROM pg_roles WHERE rolcanlogin ORDER BY rolname;
+SELECT datname, pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database();
+SELECT schemaname, tableowner, count(*) FROM pg_tables
+WHERE schemaname = 'public' GROUP BY schemaname, tableowner;
+```
+
+A jelenlegi bootstrap a Flyway miatt az alkalmazásnak adja az adatbázis és a séma tulajdonjogát. A szűkített jogosultságú kiadáshoz külön migrációs szerep és a tulajdonjogok újbóli ellenőrzése szükséges. A naplóba ne kerüljön teljes Compose-konfiguráció vagy környezeti változólista.
+
 Docker Compose 2.24.4 vagy újabb szükséges. Hozz létre külön `.env.release` fájlt a gyökér `.env.example` alapján. A projekt nevét tartsd állandóan, mert a PostgreSQL-volume ehhez a névhez tartozik. [Compose-fájlok összevonása](https://docs.docker.com/reference/compose-file/merge/)
 
 - `FRONTEND_URL` legyen a tényleges publikus HTTPS-origin, záró perjel nélkül. A kiadási Compose ebből állítja be az e-mailes linkek és az OAuth-visszahívások eredetét.

@@ -74,6 +74,14 @@ def check():
         dev = config(True)
         release = config(release=True)
         release_services = release["services"]
+        assert release_services["db"]["environment"]["POSTGRES_USER"] == values["DB_USER"]
+        assert release_services["db-bootstrap"]["environment"]["POSTGRES_APP_USER"] == values["APP_DB_USER"]
+        assert release_services["backend"]["environment"]["SPRING_DATASOURCE_USERNAME"] == values["APP_DB_USER"]
+        assert release["networks"]["data"]["internal"]
+        assert set(release_services["frontend"]["build"]["args"]) == {
+            "VITE_OAUTH_AUTHORIZATION_BASE_URL", "VITE_APP_SECURITY_EXERCISE_SALT"
+        }
+        assert set(release_services["frontend"]["environment"]) == {"RELEASE_TRUSTED_PROXY_ADDRESS"}
         assert all(not service.get("ports") and not service.get("container_name") for service in release_services.values())
         assert not release_services["frontend"].get("volumes")
         assert release_services["frontend"]["build"]["target"] == "release"

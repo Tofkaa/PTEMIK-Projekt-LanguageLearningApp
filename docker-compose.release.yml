@@ -4,18 +4,22 @@ services:
   db:
     container_name: !reset null
     environment:
+      POSTGRES_USER: ${DB_USER:?Set a dedicated release administrator role}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a dedicated release database administrator password}
     image: ${COMPOSE_PROJECT_NAME}-postgres
     ports: !reset []
     networks: !override [data]
   db-bootstrap:
     image: ${COMPOSE_PROJECT_NAME}-postgres
+    environment:
+      POSTGRES_APP_USER: ${APP_DB_USER:?Set a dedicated release application role}
   backend:
     container_name: !reset null
     image: ${COMPOSE_PROJECT_NAME}-backend
     ports: !reset []
     networks: !override [edge, data]
     environment:
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:?Set a dedicated release application role}
       APP_TOTP_KEY: ${APP_TOTP_KEY:?Set an independent release TOTP key}
       APP_BOOTSTRAP_SEED_VERSION: ${APP_BOOTSTRAP_SEED_VERSION:?Choose the seed version before first startup}
       FRONTEND_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}

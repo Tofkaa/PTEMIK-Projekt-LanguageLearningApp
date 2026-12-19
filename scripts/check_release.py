@@ -23,6 +23,12 @@ def invalid_fields(values):
     errors = {name for name in required if not values.get(name, "").strip()}
     if values.get("APP_BOOTSTRAP_SEED_VERSION") != "2":
         errors.add("APP_BOOTSTRAP_SEED_VERSION")
+    reserved = {"postgres", "root", "admin", "app_user", "languageapp_user", "languageapp_runtime",
+                "bootstrap_admin", "app_runtime", "public"}
+    for name in ("DB_USER", "APP_DB_USER"):
+        role = values.get(name, "")
+        if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", role) or role.startswith("pg_") or role in reserved:
+            errors.add(name)
     if values.get("DB_USER") == values.get("APP_DB_USER"):
         errors.update(["DB_USER", "APP_DB_USER"])
     for name in ("DB_PASSWORD", "APP_DB_PASSWORD"):
