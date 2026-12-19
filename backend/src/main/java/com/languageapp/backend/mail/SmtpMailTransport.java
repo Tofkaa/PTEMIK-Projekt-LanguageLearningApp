@@ -36,7 +36,11 @@ public class SmtpMailTransport {
         try {
             MimeMessage message = sender.createMimeMessage();
             var helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(from);
+            try {
+                helper.setFrom(from, "LanguageApp");
+            } catch (java.io.UnsupportedEncodingException failure) {
+                throw new MessagingException("Cannot encode sender name", failure);
+            }
             helper.setTo(payload.recipient());
             helper.setSubject(payload.subject());
             helper.setText(payload.html(), true);

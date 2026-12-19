@@ -35,7 +35,7 @@ class SmtpMailTransportTest {
         verify(sender, times(2)).send(captured.capture());
         assertEquals(captured.getAllValues().get(0).getMessageID(), captured.getAllValues().get(1).getMessageID());
         assertEquals(id.toString(), captured.getValue().getHeader("X-LanguageApp-Delivery-ID", null));
-        assertEquals("sender@example.test", captured.getValue().getFrom()[0].toString());
+        assertEquals("LanguageApp <sender@example.test>", captured.getValue().getFrom()[0].toString());
     }
 
     @Test
@@ -44,7 +44,7 @@ class SmtpMailTransportTest {
         legacy.send(UUID.randomUUID(), new MailPayload("to@example.test", "test", "html", "secret"));
         var message = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(message.capture());
-        assertEquals("old@example.test", message.getValue().getFrom()[0].toString());
+        assertEquals("LanguageApp <old@example.test>", message.getValue().getFrom()[0].toString());
     }
 
     @Test
