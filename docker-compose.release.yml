@@ -3,6 +3,8 @@ name: languageapp-release
 services:
   db:
     container_name: !reset null
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a dedicated release database administrator password}
     image: ${COMPOSE_PROJECT_NAME}-postgres
     ports: !reset []
     networks: !override [data]
@@ -14,6 +16,8 @@ services:
     ports: !reset []
     networks: !override [edge, data]
     environment:
+      APP_TOTP_KEY: ${APP_TOTP_KEY:?Set an independent release TOTP key}
+      APP_BOOTSTRAP_SEED_VERSION: ${APP_BOOTSTRAP_SEED_VERSION:?Choose the seed version before first startup}
       FRONTEND_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
       OAUTH_AUTHORIZATION_BASE_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
       SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?Set the verified SMTP sender address}

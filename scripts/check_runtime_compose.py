@@ -22,6 +22,8 @@ def check():
         "APP_DB_POOL_MAX": "12",
         "JWT_SECRET": base64.b64encode(secrets.token_bytes(48)).decode(),
         "MAIL_OUTBOX_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+        "APP_TOTP_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+        "APP_BOOTSTRAP_SEED_VERSION": "2",
         "SMTP_HOST": "127.0.0.1",
         "SMTP_PORT": "9",
         "SMTP_USERNAME": "fixture",
@@ -83,6 +85,8 @@ def check():
         assert release["networks"]["ingress"]["external"]
         assert release["volumes"]["postgres_data"]["name"] == "languageapp-release-check_postgres_data"
         assert release_services["backend"]["environment"]["OAUTH_AUTHORIZATION_BASE_URL"] == values["FRONTEND_URL"]
+        assert release_services["backend"]["environment"]["APP_BOOTSTRAP_SEED_VERSION"] == "2"
+        assert release_services["backend"]["environment"]["APP_TOTP_KEY"] == values["APP_TOTP_KEY"]
         assert release_services["frontend"]["build"]["args"]["VITE_OAUTH_AUTHORIZATION_BASE_URL"] == values["FRONTEND_URL"]
         services = base["services"]
         assert services["backend"]["environment"]["SMTP_FROM_ADDRESS"] == "sender@example.test"
