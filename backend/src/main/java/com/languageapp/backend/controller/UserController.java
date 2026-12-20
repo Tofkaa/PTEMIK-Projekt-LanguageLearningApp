@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST controller for managing user profiles and tracking progress.
@@ -30,7 +31,7 @@ public class UserController {
      */
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUserProfile(Authentication authentication) {
-        log.info("REST request to get profile for authenticated user");
+        log.debug("REST request to get profile for authenticated user");
         return ResponseEntity.ok(userService.getUserProfile(authentication.getName()));
     }
 
@@ -39,7 +40,7 @@ public class UserController {
      */
     @GetMapping("/me/progress")
     public ResponseEntity<List<ProgressResponse>> getCurrentUserProgress(Authentication authentication) {
-        log.info("REST request to get progress for authenticated user");
+        log.debug("REST request to get progress for authenticated user");
         return ResponseEntity.ok(userService.getUserProgress(authentication.getName()));
     }
 
@@ -50,6 +51,20 @@ public class UserController {
     }
 
     /**
+     * Updates the authenticated user's active learning language (Course).
+     */
+    @PatchMapping("/me/active-course")
+    public ResponseEntity<UserResponse> updateActiveCourse(
+            @RequestParam(required=false) java.util.UUID courseId, @RequestParam(required=false) String courseCode,
+            @RequestParam long expectedRevision, @RequestParam java.util.UUID intentId,
+            Authentication authentication) {
+
+        log.info("profile.course.requested");
+        UserResponse updatedUser = userService.changeActiveCourse(authentication.getName(), courseId, courseCode, expectedRevision, intentId);
+        return ResponseEntity.ok(updatedUser);
+    }
+
+    /**
      * Uploads and updates the authenticated user's profile picture.
      */
     @PostMapping(value = "/me/profile-picture", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -57,14 +72,17 @@ public class UserController {
             @RequestParam("file") MultipartFile file,
             Authentication authentication) {
 
-        if (file.isEmpty() || file.getContentType() == null || !file.getContentType().startsWith("image/")) {
-            return ResponseEntity.badRequest().body("Érvénytelen fájl! Csak képformátum (JPG, PNG, stb.) engedélyezett.");
-        }
-        log.info("REST request to upload profile picture for user: {}", authentication.getName());
+        log.info("profile.picture.requested");
 
         String newImageUrl = userService.updateProfilePicture(authentication.getName(), file);
 
         return ResponseEntity.ok(newImageUrl);
+    }
+
+    @DeleteMapping("/me/profile-picture")
+    public ResponseEntity<Void> deleteProfilePicture(Authentication authentication) {
+        userService.deleteProfilePicture(authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
     /**
@@ -75,7 +93,7 @@ public class UserController {
             @RequestBody UpdateNameRequest request,
             Authentication authentication) {
 
-        log.info("REST request to update name for user: {}", authentication.getName());
+        log.info("profile.name.requested");
         UserResponse updatedUser = userService.updateUserName(authentication.getName(), request.getName());
         return ResponseEntity.ok(updatedUser);
     }
@@ -88,11 +106,12 @@ public class UserController {
             @RequestBody ChangePasswordRequest request,
             Authentication authentication) {
 
-        log.info("REST request to change password for user: {}", authentication.getName());
+        log.info("profile.password.requested");
         userService.changePassword(
                 authentication.getName(),
                 request.getCurrentPassword(),
-                request.getNewPassword()
+                request.getNewPassword(),
+                request.getSecondFactorCode()
         );
         return ResponseEntity.ok("Jelszó sikeresen módosítva!");
     }
@@ -102,11 +121,12 @@ public class UserController {
             @RequestBody EmailChangeRequestDto request,
             Authentication authentication) {
 
-        log.info("REST request to initiate email change for user: {}", authentication.getName());
+        log.info("profile.email.change_requested");
         userService.requestEmailChange(
                 authentication.getName(),
                 request.getNewEmail(),
-                request.getCurrentPassword()
+                request.getCurrentPassword(),
+                request.getSecondFactorCode()
         );
         return ResponseEntity.ok("Ellenőrző kód elküldve az új e-mail címre!");
     }
@@ -116,8 +136,24 @@ public class UserController {
             @RequestBody EmailChangeVerifyDto request,
             Authentication authentication) {
 
-        log.info("REST request to verify email change OTP for user: {}", authentication.getName());
+        log.info("profile.email.verify_requested");
         userService.verifyEmailChange(authentication.getName(), request.getOtpCode());
         return ResponseEntity.ok("E-mail cím sikeresen frissítve!");
+    }
+
+    @GetMapping("/me/export")
+    public ResponseEntity<Map<String, Object>> exportMyData(Authentication authentication) {
+        Map<String, Object> data = userService.exportUserData(authentication.getName());
+        return ResponseEntity.ok(data);
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMyAccount(
+            @RequestBody DeleteAccountRequest request,
+            Authentication authentication) {
+
+        userService.deleteAndAnonymizeMyAccount(authentication.getName(), request.getPassword(), request.isConfirmed());
+
+        return ResponseEntity.noContent().build();
     }
 }

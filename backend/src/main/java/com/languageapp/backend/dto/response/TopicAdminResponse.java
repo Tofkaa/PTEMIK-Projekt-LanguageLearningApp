@@ -10,6 +10,10 @@ import java.util.UUID;
 public class TopicAdminResponse {
     private UUID topicId;
     private String topicName;
+    private UUID courseId;
+    private String courseName;
+    private String courseCode;
+    private boolean isActive;
     private List<LessonDto> lessons;
 
     @Data
@@ -17,7 +21,8 @@ public class TopicAdminResponse {
     public static class LessonDto {
         private UUID lessonId;
         private String title;
-        private String difficulty;
+        private Integer orderIndex;
+        private boolean isActive;
         private List<ExerciseDto> exercises;
     }
 
@@ -26,7 +31,9 @@ public class TopicAdminResponse {
     public static class ExerciseDto {
         private UUID exerciseId;
         private String type;
+        private String difficulty;
         private Object content;
         private Object correctAnswer;
+        private boolean isActive;
     }
 }

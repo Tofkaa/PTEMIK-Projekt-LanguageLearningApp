@@ -23,6 +23,8 @@ public class ClassroomAnalyticsResponse {
     @Builder
     public static class StudentHeatmapRowDTO {
         private String studentName;
+        private java.util.UUID studentId;
+        private String studentPictureUrl;
         private String studentEmail;
         private Map<String, Integer> scores;
     }

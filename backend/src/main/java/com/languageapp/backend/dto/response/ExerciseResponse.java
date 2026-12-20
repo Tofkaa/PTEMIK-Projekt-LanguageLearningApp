@@ -1,5 +1,6 @@
 package com.languageapp.backend.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -20,11 +21,13 @@ public class ExerciseResponse {
     private UUID exerciseId;
     private UUID lessonId;
     private String type;
-
+    private String difficulty;
     private Map<String, Object> content;
 
     private String audioUrl;
     private String imageUrl;
 
+    // Older clients ignore this field and fall back to the server check.
+    @JsonProperty("normalizedAnswerHash")
     private String answerHash;
 }

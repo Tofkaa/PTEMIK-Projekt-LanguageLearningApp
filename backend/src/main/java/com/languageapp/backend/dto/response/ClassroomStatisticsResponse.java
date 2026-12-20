@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import java.util.List;
+import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -22,5 +23,7 @@ public class ClassroomStatisticsResponse {
         private int completedCount;
         private double averageScore;
         private String lastActivity;
+        private UUID studentId;
+        private String studentPictureUrl;
     }
 }

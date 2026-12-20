@@ -3,12 +3,11 @@ package com.languageapp.backend.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "email_change_tokens")
+@Table(name = "email_change_tokens", indexes = @Index(name = "idx_email_change_expiry_cleanup", columnList = "expiry_date,id"))
 @Data
 @NoArgsConstructor
 public class EmailChangeToken {
@@ -24,7 +23,11 @@ public class EmailChangeToken {
     private String newEmail;
 
     @Column(nullable = false)
-    private LocalDateTime expiryDate;
+    private Instant expiryDate;
+
+    // The default also initializes already-existing challenges when Hibernate adds this column.
+    @Column(nullable = false, columnDefinition = "integer default 0")
+    private int failedAttempts = 0;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false, unique = true)

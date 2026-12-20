@@ -6,14 +6,17 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "friendships")
+@Table(name = "friendships", indexes = {
+        @Index(name = "idx_friends_sender_status", columnList = "user_id, status, friend_id"),
+        @Index(name = "idx_friends_receiver_status", columnList = "friend_id, status, user_id")
+})
 
 public class Friendship {
 
@@ -38,5 +41,5 @@ public class Friendship {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

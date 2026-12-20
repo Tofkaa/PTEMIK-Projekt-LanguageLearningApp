@@ -1,0 +1,78 @@
+name: languageapp-release
+
+services:
+  db:
+    container_name: !reset null
+    environment:
+      POSTGRES_USER: ${DB_USER:?Set a dedicated release administrator role}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a dedicated release database administrator password}
+    image: ${COMPOSE_PROJECT_NAME}-postgres
+    ports: !reset []
+    networks: !override [data]
+  db-bootstrap:
+    image: ${COMPOSE_PROJECT_NAME}-postgres
+    environment:
+      RELEASE_SPLIT_ROLES: "true"
+      MIGRATION_DB_USER: ${MIGRATION_DB_USER:?Set a release migration role}
+      MIGRATION_DB_PASSWORD: ${MIGRATION_DB_PASSWORD:?Set a separate migration password}
+      POSTGRES_APP_USER: ${APP_DB_USER:?Set a dedicated release application role}
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    command: ["--migrate-only"]
+    depends_on:
+      db-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:?Set the release database name}
+      SPRING_DATASOURCE_USERNAME: ${MIGRATION_DB_USER:?Set a release migration role}
+      SPRING_DATASOURCE_PASSWORD: ${MIGRATION_DB_PASSWORD:?Set a separate migration password}
+      APP_DB_USER: ${APP_DB_USER:?Set a dedicated release application role}
+    networks: [data]
+    healthcheck:
+      disable: true
+    restart: "no"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=64m,uid=10001,gid=10001"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 128
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+  backend:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    container_name: !reset null
+    image: ${COMPOSE_PROJECT_NAME}-backend
+    ports: !reset []
+    networks: !override [edge, data]
+    environment:
+      APP_DATABASE_VALIDATE_ONLY: "true"
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:?Set a dedicated release application role}
+      APP_TOTP_KEY: ${APP_TOTP_KEY:?Set an independent release TOTP key}
+      APP_BOOTSTRAP_SEED_VERSION: ${APP_BOOTSTRAP_SEED_VERSION:?Choose the seed version before first startup}
+      FRONTEND_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+      OAUTH_AUTHORIZATION_BASE_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?Set the verified SMTP sender address}
+  frontend:
+    container_name: !reset null
+    image: ${COMPOSE_PROJECT_NAME}-frontend
+    ports: !reset []
+    volumes: !reset []
+    build:
+      target: release
+      args:
+        VITE_OAUTH_AUTHORIZATION_BASE_URL: ${FRONTEND_URL:?Set the canonical public HTTPS origin}
+    environment:
+      RELEASE_TRUSTED_PROXY_ADDRESS: ${RELEASE_TRUSTED_PROXY_ADDRESS:?Set the immediate ingress IP}
+    networks: !override
+      edge:
+      ingress:
+        aliases: ["${COMPOSE_PROJECT_NAME}-frontend"]
+
+networks:
+  ingress:
+    external: true
+    name: ${RELEASE_INGRESS_NETWORK:?Set the dedicated ingress network name}

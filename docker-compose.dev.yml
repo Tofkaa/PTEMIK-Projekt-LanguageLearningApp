@@ -1,0 +1,17 @@
+# Explicit opt-in: direct developer tools and legacy localhost OAuth callbacks.
+services:
+  db:
+    networks: [data, developer]
+    ports: ["127.0.0.1:5432:5432"]
+  backend:
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      OAUTH_AUTHORIZATION_BASE_URL: ${OAUTH_AUTHORIZATION_BASE_URL:-http://localhost:8080}
+
+  frontend:
+    build:
+      args:
+        VITE_OAUTH_AUTHORIZATION_BASE_URL: ${OAUTH_AUTHORIZATION_BASE_URL:-http://localhost:8080}
+
+networks:
+  developer:

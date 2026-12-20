@@ -9,14 +9,16 @@ import com.languageapp.backend.entity.*;
 import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.*;
+import com.languageapp.backend.validation.AnswerLimits;
+import com.languageapp.backend.validation.WordMatching;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.time.Clock;
 
 /**
  * Service responsible for evaluating user submissions for lessons.
@@ -28,6 +30,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class EvaluationService {
+    private final Clock clock;
 
     private static final int PASSING_SCORE_THRESHOLD = 60;
     private static final int XP_PER_CORRECT_ANSWER = 10;
@@ -44,67 +47,111 @@ public class EvaluationService {
     private final ChallengeService challengeService;
     private final AssignmentSessionRepository sessionRepository;
     private final StreakService streakService;
-
+    private final LessonAttemptRepository attemptRepository;
+    private final MasteryService masteryService;
+    private final LearningRewards learningRewards;
 
     /**
      * Orchestrates the entire submission process for a completed lesson.
      * Validates security, calculates scores and XP, updates the Daily Streak, and saves the final result.
      *
-     * @param userId   The ID of the user submitting the lesson.
-     * @param lessonId The ID of the lesson being submitted.
-     * @param request  The payload containing time taken and all answers.
+     * @param userId      The ID of the user submitting the lesson.
+     * @param lessonId    The ID of the lesson being submitted.
+     * @param challengeId Optional challenge ID.
+     * @param request     The payload containing the answers and a legacy, ignored client duration.
      * @return LessonSubmitResponse containing the evaluation results for the frontend.
      */
     @Transactional
-    public LessonSubmitResponse evaluateLesson(UUID userId, UUID lessonId, UUID challengeId, LessonSubmitRequest request) {
-        log.debug("Starting evaluation for user: {} and lesson: {}", userId, lessonId);
+    public LessonSubmitResponse evaluateLesson(UUID userId, UUID lessonId, UUID challengeId,
+            LessonSubmitRequest request) {
+        AnswerLimits.requireSubmissions(request.getAnswers(), AnswerLimits.MAX_LESSON_SUBMISSIONS);
+        java.time.Instant receivedAt = clock.instant();
+        log.debug("lesson.evaluation.started");
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findForLearningUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (request.getAttemptId() == null) throw new ForbiddenException("Start a lesson attempt before submitting");
+        LessonAttempt attempt = attemptRepository.findForSubmission(request.getAttemptId(), userId)
+                .orElseThrow(() -> new ForbiddenException("A leckepróba nem érhető el."));
+        if (!attempt.getUser().getUserId().equals(userId) || !attempt.getLesson().getLessonId().equals(lessonId)
+                || !Objects.equals(attempt.getChallengeId(), challengeId))
+            throw new ForbiddenException("This attempt belongs to another user, lesson or challenge");
+        if (attempt.getSubmissionResult() != null) return attempt.getSubmissionResult();
 
         Lesson lesson = lessonRepository.findById(lessonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
 
-        // OPTIMIZATION: Fetch the user's progress exactly once to minimize database overhead.
-        var existingProgressOpt = progressRepository.findByUserUserIdAndLessonLessonId(userId, lessonId);
-        boolean hasStarted = existingProgressOpt.isPresent();
+        Challenge challenge = null;
+        String currentAttemptDifficulty;
 
-        // SECURE CHALLENGE BYPASS LOGIC
-        // If a challengeId is provided, bypass the standard adaptive difficulty restrictions,
-        // but strictly verify that the user is an active participant in this specific challenge
-        // and that the requested lesson matches the challenge's target lesson.
+        // --- SECURE CHALLENGE BYPASS LOGIC & DIFFICULTY DETERMINATION ---
         if (challengeId != null) {
-            Challenge challenge = challengeRepository.findById(challengeId)
-                    .orElseThrow(() -> new ForbiddenException("Biztonsági hiba: A megadott kihívás nem létezik!"));
+            if (!user.isVerified()) throw new ForbiddenException("Kihíváshoz megerősített e-mail cím szükséges.");
+            // Read current state under the same row lock used by expiry before caching it in this transaction.
+            challenge = challengeRepository.findLockedById(challengeId)
+                    .orElseThrow(
+                            () -> new ForbiddenException("Security error: The specified challenge does not exist!"));
 
-            boolean isChallenger = challenge.getChallenger().getUserId().equals(userId);
-            boolean isOpponent = challenge.getOpponent().getUserId().equals(userId);
+            ConnectionChecks.requireVerified(user);
+            if (resultRepository.existsByChallengeChallengeIdAndUserUserId(challengeId, userId))
+                throw new com.languageapp.backend.exception.ConflictException(
+                        "Ehhez a kihíváshoz már van korábbi eredményed. Az ismételt eredmény nem írható felül.");
+            ChallengeRules.requireTurn(challenge, userId, lessonId, clock.instant());
+            var canonical = ChallengeRules.allocation(attemptRepository, challengeId, userId)
+                    .orElseThrow(() -> new ForbiddenException("Nincs kiosztott kihíváspróba."));
+            if (!canonical.getAttemptId().equals(attempt.getAttemptId()) ||
+                    !Objects.equals(attempt.getDifficulty(), challenge.getTargetDifficulty()))
+                throw new ForbiddenException("Nem a kihívás rögzített próbáját adtad be.");
 
-            if (!isChallenger && !isOpponent) {
-                log.warn("SECURITY ALERT: User {} próbált beküldeni egy idegen kihívást (ID: {})!", user.getEmail(), challengeId);
-                throw new ForbiddenException("Biztonsági hiba: Nem vagy résztvevője ennek a kihívásnak!");
-            }
-
-            if (!challenge.getLesson().getLessonId().equals(lessonId)) {
-                log.warn("SECURITY ALERT: User {} manipulálta a lecke ID-t a beküldésnél!", user.getEmail());
-                throw new ForbiddenException("Biztonsági hiba: Ez a kihívás nem a kért leckéhez tartozik!");
-            }
-
-            log.info("Difficulty check securely BYPASSED for SUBMIT in challenge ID: {}", challengeId);
+            log.info("challenge.difficulty.bound");
+            currentAttemptDifficulty = attempt.getDifficulty();
+        } else {
+            // Standard gameplay: Use current adaptive difficulty
+            currentAttemptDifficulty = attempt.getDifficulty();
         }
-         else {
-            // Standard gameplay: Execute adaptive difficulty validations.
-            validateUserDifficultyAccess(user, lesson, hasStarted);
+
+        // Fetch progress specifically mapped to the current difficulty level
+        var existingProgressOpt = progressRepository.findByUserUserIdAndLessonLessonIdAndCompletedDifficulty(userId,
+                lessonId, currentAttemptDifficulty);
+
+        // Filter the exercises that were actually evaluated in this session
+        List<Exercise> activeExercises = attempt.getExerciseSnapshot().stream()
+                .map(LessonAttempt.AllocatedExercise::asExercise).toList();
+
+        if (activeExercises.size() != attempt.getExerciseIds().size())
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "A feladatsor megváltozott. Indítsd újra a leckét.");
+        Set<UUID> submittedIds = new HashSet<>();
+        Set<UUID> retriedIds = new HashSet<>();
+        for (ExerciseSubmission answer : request.getAnswers()) {
+            if (!attempt.getExerciseIds().contains(answer.getExerciseId()))
+                throw new ForbiddenException("Answer outside the allocated lesson");
+            if (!answer.isRetry() && !submittedIds.add(answer.getExerciseId()))
+                throw new ForbiddenException("Duplicate initial answer");
+            if (answer.isRetry() && !retriedIds.add(answer.getExerciseId()))
+                throw new ForbiddenException("Duplicate retry answer");
+        }
+        if (submittedIds.size() != activeExercises.size()) throw new ForbiddenException("Missing allocated answers");
+        Map<UUID, ExerciseSubmission> initialAnswers = request.getAnswers().stream()
+                .filter(answer -> !answer.isRetry())
+                .collect(Collectors.toMap(ExerciseSubmission::getExerciseId, answer -> answer));
+        for (var exercise : attempt.getExerciseSnapshot()) {
+            if (!WordMatching.TYPE.equals(exercise.type())) continue;
+            if (retriedIds.contains(exercise.exerciseId())) throw WordMatching.invalid();
+            if (challengeId == null) {
+                var status = WordMatching.status(WordMatching.key(exercise.correctAnswer()),
+                        exercise.matchingProgress());
+                if (!status.finished() || !WordMatching.encode(status.progress().pairs())
+                        .equals(initialAnswers.get(exercise.exerciseId()).getAnswer())) throw WordMatching.invalid();
+            }
         }
 
-
-        List<Exercise> exercises = lesson.getExercises();
-        int totalQuestions = exercises.size();
-
+        int totalQuestions = activeExercises.size();
         List<MistakeDTO> mistakes = new ArrayList<>();
 
         // Calculate the score and dynamic XP (accounting for retries)
-        EvaluationDetails details = calculateEvaluationDetails(exercises, request, mistakes);
+        EvaluationDetails details = calculateEvaluationDetails(activeExercises, request, mistakes);
         int correctAnswersCount = details.getCorrectCount();
         int potentialXp = details.getPotentialXp();
 
@@ -116,6 +163,7 @@ public class EvaluationService {
             Progress newProgress = new Progress();
             newProgress.setUser(user);
             newProgress.setLesson(lesson);
+            newProgress.setCompletedDifficulty(currentAttemptDifficulty); // NEW: Track difficulty level in progress
             newProgress.setHighestScore(0);
             newProgress.setIsCompleted(false);
             return newProgress;
@@ -124,75 +172,90 @@ public class EvaluationService {
         int xpEarned = 0;
 
         // --- 1. XP ALLOCATION LOGIC ---
-        // Only award XP if the user passed and hadn't already completed this lesson in the past
-        if (passed && !progress.getIsCompleted()) {
+        // Only award XP if the user passed and hadn't already completed this lesson (at this difficulty) in the past
+        boolean firstLevelPass = passed && !progress.getIsCompleted();
+        if (firstLevelPass) {
             xpEarned = potentialXp;
             user.setXp(user.getXp() + xpEarned);
-            log.info("User {} earned {} XP. Total XP: {}", user.getEmail(), xpEarned, user.getXp());
+            log.info("lesson.xp.awarded");
         } else if (passed && progress.getIsCompleted()) {
-            log.debug("User {} already completed this lesson. No new XP awarded.", user.getEmail());
+            log.debug("lesson.xp.unchanged");
         }
 
         // --- 2. GAMIFICATION: DAILY STREAK ENGINE ---
-        // Runs on every successful lesson completion (even practice/repeats) to encourage daily engagement.
-        if (passed) {
-            streakService.updateActivity(user);
-        }
-
-        Challenge challenge = null;
-        if (challengeId != null) {
-            challenge = challengeRepository.findById(challengeId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Challenge nem található."));
-        }
+        var streakAwardedDay = passed ? streakService.updateActivity(user, receivedAt) : null;
 
         // --- 3. DYNAMIC DIFFICULTY EVALUATION ---
-        // 1. Save the old difficulty BEFORE saving the Result
-        String oldDifficulty = userDifficultyCalculator.determineTargetDifficulty(user);
+        String oldDifficulty = currentAttemptDifficulty;
+        String newDifficulty = currentAttemptDifficulty;
+        boolean isLevelUp = false;
+        boolean isLevelDown = false;
 
-        // Save historical result and update ongoing progress
-        Result savedResult = saveResult(user, lesson, request, correctAnswersCount, totalQuestions, score, challenge);
+
+        if (challenge == null && !attempt.isManualPractice()) {
+            oldDifficulty = userDifficultyCalculator.determineTargetDifficulty(user,
+                    lesson.getTopic().getCourse().getCourseId());
+        }
+
+
+        // The browser clock is only a live display. Persist elapsed time from the server-owned allocation.
+        int timeTaken = ChallengeRules.elapsedSeconds(attempt.getStartedAt(), receivedAt);
+        Result savedResult = saveResult(user, lesson, timeTaken, correctAnswersCount, totalQuestions, score, challenge,
+                currentAttemptDifficulty);
+        savedResult.setManualPractice(attempt.isManualPractice());
         updateProgress(progress, score, passed);
 
-        // 2. Calculate the new difficulty AFTER saving the Result
-        String newDifficulty = userDifficultyCalculator.determineTargetDifficulty(user);
 
-        boolean isLevelUp = checkLevelUp(oldDifficulty, newDifficulty);
-        boolean isLevelDown = checkLevelDown(oldDifficulty, newDifficulty);
+        if (challenge == null && !attempt.isManualPractice()) {
+            newDifficulty = userDifficultyCalculator.determineTargetDifficulty(user,
+                    lesson.getTopic().getCourse().getCourseId());
+            isLevelUp = checkLevelUp(oldDifficulty, newDifficulty);
+            isLevelDown = checkLevelDown(oldDifficulty, newDifficulty);
+        }
 
         // --- THE EVALUATION ENGINE TRIGGER ---
         if (challengeId != null) {
-            challengeService.processChallengeResult(challengeId, userId, score, request.getTimeTakenSeconds());
+            challengeService.processChallengeResult(challengeId, userId, score, timeTaken);
         }
 
-        String feedback = passed ? "Congratulations! You passed the lesson." : "Keep practicing! You can do better.";
+        String feedback = passed ? "Gratulálunk, sikeresen teljesítetted a leckét!" : "Gyakorolj tovább, menni fog!";
+        var newAchievements = achievementService.checkAndAwardAchievements(user, score);
 
-        achievementService.checkAndAwardAchievements(user, score);
-
-        return LessonSubmitResponse.builder()
+        var userProgress = progressRepository.findByUserUserId(userId);
+        var rewardCredits = passed && challengeId == null
+                ? learningRewards.lesson(user, lesson, userProgress, receivedAt)
+                : List.<com.languageapp.backend.dto.response.RewardCredit>of();
+        var courseLessons = lessonRepository.findByTopic_Course_CourseId(lesson.getTopic().getCourse().getCourseId());
+        boolean lessonMastered = masteryService.isMastered(lesson, userProgress);
+        // A replay or a level retired since allocation cannot complete the current mastery.
+        boolean masteryJustEarned = firstLevelPass && lessonMastered
+                && masteryService.availableLevels(lesson).contains(currentAttemptDifficulty);
+        LessonSubmitResponse response = LessonSubmitResponse.builder()
+                .newAchievements(newAchievements)
                 .resultId(savedResult.getResultId())
+                .timeTakenSeconds(timeTaken)
                 .score(score)
                 .correctAnswersCount(correctAnswersCount)
                 .totalQuestionsCount(totalQuestions)
                 .xpEarned(xpEarned)
+                .rewardCredits(rewardCredits)
                 .passed(passed)
                 .feedback(feedback)
                 .mistakes(mistakes)
-                .newStreak(user.getStreak() != null ? user.getStreak() : 0) // Attach final streak for the frontend
+                .newStreak(user.getStreak() != null ? user.getStreak() : 0)
+                .streakAwardedDay(streakAwardedDay == null ? null : streakAwardedDay.toString())
                 .newDifficulty(newDifficulty)
                 .isLevelUp(isLevelUp)
                 .isLevelDown(isLevelDown)
+                .manualPractice(attempt.isManualPractice())
+                .lessonMastered(lessonMastered)
+                .masteryJustEarned(masteryJustEarned)
+                .topicMastered(
+                        masteryService.isTopicMastered(lesson.getTopic().getTopicId(), courseLessons, userProgress))
                 .build();
-    }
-
-    private void validateUserDifficultyAccess(User user, Lesson lesson, boolean hasStarted) {
-        if ("STUDENT".equals(user.getRole())) {
-            String allowedDifficulty = userDifficultyCalculator.determineTargetDifficulty(user);
-            if (!lesson.getDifficulty().equals(allowedDifficulty) && !hasStarted) {
-                log.warn("SECURITY ALERT: User {} attempted to SUBMIT restricted difficulty! Requested: {}, Allowed: {}",
-                        user.getEmail(), lesson.getDifficulty(), allowedDifficulty);
-                throw new ForbiddenException("Access denied : you cant access this difficulty!");
-            }
-        }
+        attempt.setSubmissionResult(response);
+        attemptRepository.save(attempt);
+        return response;
     }
 
     // --- CORE EVALUATION LOGIC ---
@@ -207,7 +270,9 @@ public class EvaluationService {
      * @param mistakes  A list to be populated with the user's initial mistakes for the summary screen.
      * @return EvaluationDetails containing the correct answer count and the dynamically calculated XP.
      */
-    public EvaluationDetails calculateEvaluationDetails(List<Exercise> exercises, LessonSubmitRequest request, List<MistakeDTO> mistakes) {
+    public EvaluationDetails calculateEvaluationDetails(List<Exercise> exercises, LessonSubmitRequest request,
+            List<MistakeDTO> mistakes) {
+        AnswerLimits.requireSubmissions(request.getAnswers(), AnswerLimits.MAX_LESSON_SUBMISSIONS);
         int correctCount = 0;
         int potentialXp = 0;
 
@@ -216,53 +281,55 @@ public class EvaluationService {
                 .collect(Collectors.groupingBy(ExerciseSubmission::getExerciseId));
 
         for (Exercise exercise : exercises) {
-            // Only evaluate if the backend has a definitive correct answer for this exercise
-            if (exercise.getCorrectAnswer() != null && exercise.getCorrectAnswer().containsKey("answer")) {
-                String rawExpected = String.valueOf(exercise.getCorrectAnswer().get("answer"));
-                String cleanExpected = normalizeText(rawExpected);
-
-                List<ExerciseSubmission> subs = subsByExercise.getOrDefault(exercise.getExerciseId(), new ArrayList<>());
-
-                // Separate the first attempt from a potential retry attempt based on the frontend flag
-                ExerciseSubmission firstAttempt = subs.stream().filter(s -> !s.isRetry()).findFirst().orElse(null);
-                ExerciseSubmission retryAttempt = subs.stream().filter(ExerciseSubmission::isRetry).findFirst().orElse(null);
-
-                String firstAnswer = (firstAttempt != null && firstAttempt.getAnswer() != null) ? firstAttempt.getAnswer().toString() : "";
-                boolean firstCorrect = cleanExpected.equals(normalizeText(firstAnswer));
-
-                if (firstCorrect) {
-                    // CASE 1: Flawless execution. Award a point and full XP.
+            if (WordMatching.TYPE.equals(exercise.getType())) {
+                var key = WordMatching.key(exercise.getCorrectAnswer());
+                var submissions = subsByExercise.getOrDefault(exercise.getExerciseId(), List.of());
+                String answer = submissions.isEmpty() ? "" : (String) submissions.getFirst().getAnswer();
+                if (WordMatching.correct(answer, key)) {
                     correctCount++;
-                    potentialXp += XP_PER_CORRECT_ANSWER; // +10 XP
+                    potentialXp += XP_PER_CORRECT_ANSWER;
                 } else {
-                    // Log the mistake for the frontend Summary Screen using the initial wrong answer
-                    String questionText = exercise.getContent() != null && exercise.getContent().containsKey("question")
-                            ? String.valueOf(exercise.getContent().get("question"))
-                            : "Unknown question";
-                    mistakes.add(new MistakeDTO(exercise.getExerciseId(), questionText, firstAnswer, rawExpected));
-
-                    // CASE 2: The user failed initially, but we check if they fixed it via the retry queue
-                    if (retryAttempt != null) {
-                        String retryAnswer = retryAttempt.getAnswer() != null ? retryAttempt.getAnswer().toString() : "";
-                        boolean retryCorrect = cleanExpected.equals(normalizeText(retryAnswer));
-
-                        if (retryCorrect) {
-                            // The user learned from the mistake. Count it towards passing the lesson.
-                            correctCount++;
-                            // Apply penalty: award only half XP for requiring a second attempt.
-                            potentialXp += (XP_PER_CORRECT_ANSWER / 2); // +5 XP
-                        }
-                    }
+                    mistakes.add(new MistakeDTO(exercise.getExerciseId(), WordMatching.QUESTION,
+                            WordMatching.describe(exercise.getContent().get("matching"), answer),
+                            WordMatching.describe(exercise.getContent().get("matching"), WordMatching.encode(key))));
+                }
+                continue;
+            }
+            String rawExpected = expectedAnswer(exercise);
+            List<ExerciseSubmission> subs = subsByExercise.getOrDefault(exercise.getExerciseId(), List.of());
+            ExerciseSubmission first = subs.stream().filter(s -> !s.isRetry()).findFirst().orElse(null);
+            ExerciseSubmission retry = subs.stream().filter(ExerciseSubmission::isRetry).findFirst().orElse(null);
+            String firstAnswer = first == null ? "" : (String) first.getAnswer();
+            if (matchesAnswer(exercise, rawExpected, firstAnswer)) {
+                correctCount++;
+                potentialXp += XP_PER_CORRECT_ANSWER;
+            } else {
+                String question = exercise.getContent() != null && exercise.getContent().containsKey("question")
+                        ? String.valueOf(exercise.getContent().get("question")) : "Unknown question";
+                var mistake = new MistakeDTO(exercise.getExerciseId(), question, firstAnswer, rawExpected);
+                if (exercise.getAudioUrl() != null)
+                    mistake.setExercise(com.languageapp.backend.dto.response.ExerciseSnapshot.from(exercise));
+                mistakes.add(mistake);
+                if (retry != null && matchesAnswer(exercise, rawExpected, (String) retry.getAnswer())) {
+                    correctCount++;
+                    potentialXp += XP_PER_CORRECT_ANSWER / 2;
                 }
             }
         }
         return new EvaluationDetails(correctCount, potentialXp);
     }
 
-    /**
-     * Internal Data Transfer Object (DTO) to hold the results of the complex
-     * answer evaluation process, including the penalty-adjusted XP.
-     */
+    private boolean matchesAnswer(Exercise exercise, String expected, String submitted) {
+        if ("IMAGE_SELECT".equals(exercise.getType())) return expected.equals(submitted);
+        String normalized = normalizeText(submitted);
+        if (normalizeText(expected).equals(normalized)) return true;
+        if (!"TRANSLATION".equals(exercise.getType())) return false;
+        if (exercise.getCorrectAnswer().get("acceptedAnswers") instanceof List<?> alternatives)
+            return alternatives.stream()
+                    .anyMatch(value -> value instanceof String text && normalizeText(text).equals(normalized));
+        return false;
+    }
+
     @lombok.Data
     @lombok.AllArgsConstructor
     public static class EvaluationDetails {
@@ -270,23 +337,24 @@ public class EvaluationService {
         private int potentialXp;
     }
 
-    private Result saveResult(User user, Lesson lesson, LessonSubmitRequest request,
-                              int correctCount, int totalCount, int score, Challenge challenge) {
+    private Result saveResult(User user, Lesson lesson, int timeTaken,
+            int correctCount, int totalCount, int score, Challenge challenge, String difficulty) {
         Result result = new Result();
         result.setUser(user);
         result.setLesson(lesson);
+        result.setDifficulty(difficulty);
         result.setScore(score);
-        result.setTimeTaken(request.getTimeTakenSeconds());
-        result.setSubmittedAt(LocalDateTime.now());
+        result.setTimeTaken(timeTaken);
+        result.setSubmittedAt(clock.instant());
         result.setCorrectAnswersCount(correctCount);
         result.setTotalQuestionsCount(totalCount);
         result.setIsTestResult(false);
-        result.setIsChallengeResult(false);
         result.setIsChallengeResult(challenge != null);
         result.setChallenge(challenge);
 
         return resultRepository.save(result);
     }
+
     private int getDifficultyRank(String difficulty) {
         if (difficulty == null) return 0;
         return switch (difficulty) {
@@ -310,7 +378,7 @@ public class EvaluationService {
     }
 
     private void updateProgress(Progress progress, int score, boolean passed) {
-        progress.setLastAttemptAt(LocalDateTime.now());
+        progress.setLastAttemptAt(clock.instant());
 
         if (score > progress.getHighestScore()) {
             progress.setHighestScore(score);
@@ -318,53 +386,100 @@ public class EvaluationService {
 
         if (passed && !progress.getIsCompleted()) {
             progress.setIsCompleted(true);
-            progress.setCompletedAt(LocalDateTime.now());
+            progress.setCompletedAt(clock.instant());
         }
 
         progressRepository.save(progress);
     }
 
-    /**
-     * Normalizes a string for comparison by removing all punctuation,
-     * converting to lowercase, and collapsing multiple spaces into a single space.
-     */
     private String normalizeText(String input) {
-        if (input == null || input.isBlank() || "null".equals(input)) {
-            return "";
-        }
-        return input
-                .replaceAll("\\p{Punct}", "")
-                .toLowerCase()
-                .replaceAll("\\s+", " ")
-                .trim();
+        return com.languageapp.backend.validation.AnswerText.normalize(input);
     }
 
     @Transactional(readOnly = true)
     public ExerciseCheckResponse checkSingleExercise(UUID exerciseId, String userAnswer) {
+        AnswerLimits.requireText(userAnswer);
         Exercise exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
+        if (WordMatching.TYPE.equals(exercise.getType()))
+            throw new ForbiddenException("Ehhez a feladathoz ez az ellenőrzés nem érhető el.");
+        return checkExerciseAnswer(exercise, userAnswer);
+    }
 
-        if (exercise.getCorrectAnswer() == null || !exercise.getCorrectAnswer().containsKey("answer")) {
-            return ExerciseCheckResponse.builder().isCorrect(true).build();
+    @Transactional
+    public ExerciseCheckResponse checkAttemptExercise(UUID lessonId, UUID attemptId, UUID exerciseId, String email,
+            String answer) {
+        AnswerLimits.requireText(answer);
+        LessonAttempt attempt = attemptRepository.findById(attemptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Lesson attempt not found"));
+        if (!attempt.getUser().getEmail().equals(email) || !attempt.getLesson().getLessonId().equals(lessonId))
+            throw new ForbiddenException("This attempt belongs to another user or lesson");
+        if (attempt.getChallengeId() != null) {
+            ConnectionChecks.requireVerified(attempt.getUser());
+            Challenge challenge = challengeRepository.findLockedById(attempt.getChallengeId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
+            ChallengeRules.requireTurn(challenge, attempt.getUser().getUserId(), lessonId, clock.instant());
+            if (attempt.getSubmissionResult() != null)
+                throw new com.languageapp.backend.exception.ConflictException("A kihívás eredményét már beadtad.");
+        }
+        Exercise exercise = attempt.getExerciseSnapshot().stream().filter(e -> e.exerciseId().equals(exerciseId))
+                .findFirst().orElseThrow(() -> new ForbiddenException("Exercise outside the allocated lesson"))
+                .asExercise();
+        if (WordMatching.TYPE.equals(exercise.getType()))
+            throw new ForbiddenException("Ehhez a feladathoz ez az ellenőrzés nem érhető el.");
+        return checkExerciseAnswer(exercise, answer);
+    }
+
+    @Transactional
+    public WordMatching.Status moveLessonPair(UUID lessonId, UUID attemptId, UUID exerciseId, String email,
+            WordMatching.Move move) {
+        var attempt = attemptRepository.findForMatching(attemptId, email)
+                .orElseThrow(() -> new ForbiddenException("A leckepróba nem érhető el."));
+        if (!attempt.getUser().getEmail().equals(email) || !attempt.getLesson().getLessonId().equals(lessonId)
+                || attempt.getChallengeId() != null || attempt.getSubmissionResult() != null)
+            throw new ForbiddenException("A páronkénti visszajelzés nem érhető el ehhez a próbálkozáshoz.");
+        var snapshot = new ArrayList<>(attempt.getExerciseSnapshot());
+        for (int index = 0; index < snapshot.size(); index++) {
+            var exercise = snapshot.get(index);
+            if (!exercise.exerciseId().equals(exerciseId) || !WordMatching.TYPE.equals(exercise.type())) continue;
+            var status = WordMatching.move(WordMatching.key(exercise.correctAnswer()), exercise.matchingProgress(),
+                    move);
+            if (!status.progress().equals(exercise.matchingProgress())) {
+                snapshot.set(index, exercise.withMatchingProgress(status.progress()));
+                attempt.setExerciseSnapshot(snapshot);
+            }
+            return status;
+        }
+        throw WordMatching.invalid();
+    }
+
+    ExerciseCheckResponse checkExerciseAnswer(Exercise exercise, String userAnswer) {
+        if (WordMatching.TYPE.equals(exercise.getType())) {
+            boolean correct = WordMatching.correct(userAnswer, WordMatching.key(exercise.getCorrectAnswer()));
+            return ExerciseCheckResponse.builder().isCorrect(correct)
+                    .feedbackMessage(correct ? "Minden pár helyes!" : "A párosítás hibás.").build();
         }
 
-        String rawExpected = String.valueOf(exercise.getCorrectAnswer().get("answer"));
+        String rawExpected = expectedAnswer(exercise);
         String normExpected = normalizeText(rawExpected);
         String normUser = normalizeText(userAnswer);
 
-        // Perfect match
-        if (normExpected.equals(normUser)) {
-            return ExerciseCheckResponse.builder()
-                    .isCorrect(true).isAlmostCorrect(false)
-                    .feedbackMessage("Tökéletes! ✅").build();
+        if ("IMAGE_SELECT".equals(exercise.getType())) {
+            boolean correct = rawExpected.equals(userAnswer);
+            return ExerciseCheckResponse.builder().isCorrect(correct).isAlmostCorrect(false)
+                    .feedbackMessage(correct ? "Helyes válasz!" : "Helytelen válasz. Folytasd a gyakorlást!").build();
         }
 
-        // Almost correct check
+        if (matchesAnswer(exercise, rawExpected, userAnswer)) {
+            return ExerciseCheckResponse.builder()
+                    .isCorrect(true).isAlmostCorrect(false)
+                    .feedbackMessage("Helyes válasz!").audioTranscript(audioTranscript(exercise)).build();
+        }
+
         boolean isAlmostCorrect = false;
-        String feedbackMsg = "Helytelen! Semmi baj, menjünk tovább. ❌";
+        String feedbackMsg = "Helytelen válasz. Folytasd a gyakorlást!";
 
         if ("WORD_BANK".equals(exercise.getType())) {
-            // WORDBANK: only 1 item in the wrong place?
             List<String> expectedWords = List.of(normExpected.split(" "));
             List<String> userWords = List.of(normUser.split(" "));
 
@@ -375,45 +490,50 @@ public class EvaluationService {
                 }
                 if (misplaced > 0 && misplaced <= 2) {
                     isAlmostCorrect = true;
-                    feedbackMsg = "Majdnem jó! Csak a szórendet keverted meg egy kicsit. 🔄";
+                    feedbackMsg = "Majdnem jó! Ellenőrizd a szavak sorrendjét!";
                 }
             }
         } else {
-            // TYPING: Levenshtein distance
-            int distance = calculateLevenshteinDistance(normExpected, normUser);
-            if (distance <= 2 && normExpected.length() > 4) {
+            boolean nearExpected = normExpected.length() > 4 && TypoTolerance.withinTwoEdits(normExpected, normUser);
+            if ("TRANSLATION".equals(exercise.getType())
+                    && exercise.getCorrectAnswer().get("acceptedAnswers") instanceof List<?> alternatives)
+                nearExpected |= alternatives.stream().anyMatch(value -> value instanceof String text
+                        && normalizeText(text).length() > 4 &&
+                        TypoTolerance.withinTwoEdits(normalizeText(text), normUser));
+            if (nearExpected) {
                 isAlmostCorrect = true;
-                feedbackMsg = "Majdnem jó! Csak valahol elírtad egy kicsit. ✍️";
+                feedbackMsg = "Majdnem jó! Ellenőrizd az elgépelést!";
             }
         }
 
-        // Build response
         return ExerciseCheckResponse.builder()
                 .isCorrect(false)
                 .isAlmostCorrect(isAlmostCorrect)
-                //.correctAnswer(null)
                 .feedbackMessage(feedbackMsg)
+                .audioTranscript(isAlmostCorrect ? null : audioTranscript(exercise))
                 .build();
     }
 
-    // Levenshtein algorithm
-    private int calculateLevenshteinDistance(String a, String b) {
-        int[][] dp = new int[a.length() + 1][b.length() + 1];
-        for (int i = 0; i <= a.length(); i++) {
-            for (int j = 0; j <= b.length(); j++) {
-                if (i == 0) dp[i][j] = j;
-                else if (j == 0) dp[i][j] = i;
-                else dp[i][j] = min(dp[i - 1][j - 1] +
-                            costOfSubstitution(a.charAt(i - 1), b.charAt(j - 1)),
-                            dp[i - 1][j] + 1, dp[i][j - 1] + 1);
-            }
-        }
-        return dp[a.length()][b.length()];
+    private String audioTranscript(Exercise exercise) {
+        return exercise.getAudioUrl() != null && exercise.getContent() != null &&
+                exercise.getContent().get("audioTranscript") instanceof String text ? text : null;
     }
 
-    private int costOfSubstitution(char a, char b) { return a == b ? 0 : 1; }
-    private int min(int a, int b, int c) {
-        return Math.min(Math.min(a, b), c);
+    private void requireExpectedAnswer(String answer) {
+        if (answer.length() > AnswerLimits.MAX_CHARACTERS)
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "A feladat megoldása túl hosszú az értékeléshez. Jelezd az oktatónak.");
     }
 
+    private String expectedAnswer(Exercise exercise) {
+        Object value = exercise.getCorrectAnswer() == null ? null : exercise.getCorrectAnswer().get("answer");
+        if (!(value instanceof String text))
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "A feladat mintamegoldása hiányzik vagy érvénytelen. Jelezd az oktatónak.");
+        requireExpectedAnswer(text);
+        if (normalizeText(text).isEmpty())
+            throw new com.languageapp.backend.exception.ConflictException(
+                    "A feladat mintamegoldása hiányzik vagy érvénytelen. Jelezd az oktatónak.");
+        return text;
+    }
 }

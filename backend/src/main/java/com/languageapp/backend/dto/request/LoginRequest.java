@@ -13,4 +13,5 @@ public class LoginRequest {
     @NotBlank(message = "The password can not be empty!")
     private String password;
     private boolean rememberMe;
+    public void setEmail(String value) {this.email=com.languageapp.backend.security.IdentityKeys.email(value);}
 }

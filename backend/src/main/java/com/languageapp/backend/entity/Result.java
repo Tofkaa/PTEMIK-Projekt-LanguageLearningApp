@@ -5,14 +5,18 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "results")
+@Table(name = "results", indexes = {
+        @Index(name = "idx_results_user_submitted", columnList = "user_id, submitted_at DESC"),
+        @Index(name = "idx_results_user_lesson", columnList = "user_id, lesson_id"),
+        @Index(name = "idx_results_challenge_user", columnList = "challenge_id, user_id")
+})
 
 public class Result {
 
@@ -29,6 +33,10 @@ public class Result {
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;
 
+    // Legacy rows remain false; every new ORM allocation/result enters the guarded protocol.
+    @Column(name="challenge_guarded",nullable=false,columnDefinition="boolean default false")
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean challengeGuarded=true;
     @Column(name = "score")
     private Integer score;
 
@@ -36,11 +44,16 @@ public class Result {
     private Integer timeTaken;
 
     @Column(name = "submitted_at")
-    private LocalDateTime submittedAt;
+    private Instant submittedAt;
 
     @Column(name = "is_challenge_result")
     private Boolean isChallengeResult = false;
 
+    @Column(length = 50)
+    private String difficulty;
+
+    @Column(name = "manual_practice", nullable = false, columnDefinition = "boolean default false")
+    private boolean manualPractice;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "challenge_id")

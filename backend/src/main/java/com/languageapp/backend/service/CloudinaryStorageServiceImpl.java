@@ -5,7 +5,6 @@ import com.cloudinary.utils.ObjectUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Map;
@@ -21,17 +20,58 @@ public class CloudinaryStorageServiceImpl implements ImageStorageService {
     }
 
     @Override
-    public String uploadProfileImage(MultipartFile file) throws IOException {
-        log.info("Képfeltöltés indítása a külső szolgáltató felé: {}", file.getOriginalFilename());
-
-        Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap(
+    @org.springframework.transaction.annotation.Transactional(propagation =
+            org.springframework.transaction.annotation.Propagation.NEVER)
+    public String uploadProfileImage(byte[] png) throws IOException {
+        String id = java.util.UUID.randomUUID().toString();
+        Map<?, ?> uploadResult = cloudinary.uploader().upload(png, ObjectUtils.asMap(
                 "folder", "languageapp/profiles",
-                "transformation", "c_fill,w_250,h_250"
+                "public_id", id,
+                "overwrite", false,
+                "resource_type", "image",
+                "format", "png",
+                "connect_timeout", 3000,
+                "connection_request_timeout", 2000,
+                "timeout", 10000
         ));
 
-        String secureUrl = uploadResult.get("secure_url").toString();
-        log.info("Sikeres képfeltöltés. URL: {}", secureUrl);
+        String expected = "languageapp/profiles/" + id;
+        if (uploadResult == null || !expected.equals(uploadResult.get("public_id"))
+                || !(uploadResult.get("secure_url") instanceof String url)
+                || !url.endsWith(".png") || managedProfilePublicId(url).filter(expected::equals).isEmpty())
+            throw new IOException("Unexpected profile image response");
+        return url;
+    }
 
-        return secureUrl;
+    @Override
+    public java.util.Optional<String> managedProfilePublicId(String url) {
+        if (url == null) return java.util.Optional.empty();
+        try {
+            var uri = java.net.URI.create(url);
+            String prefix = "/" + cloudinary.config.cloudName + "/image/upload/";
+            if (!"https".equals(uri.getScheme()) || !"res.cloudinary.com".equals(uri.getHost()) ||
+                    uri.getUserInfo() != null || uri.getPort() != -1 || uri.getQuery() != null ||
+                    uri.getFragment() != null || !uri.getRawPath().startsWith(prefix))
+                return java.util.Optional.empty();
+            String path = uri.getRawPath().substring(prefix.length()).replaceFirst("^v[0-9]+/", "");
+            if (!path.matches("languageapp/profiles/[A-Za-z0-9_-]+\\.(png|jpg|jpeg|webp)"))
+                return java.util.Optional.empty();
+            return java.util.Optional.of(path.substring(0, path.lastIndexOf('.')));
+        } catch (IllegalArgumentException invalid) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    @Override
+    @org.springframework.transaction.annotation.Transactional(propagation =
+            org.springframework.transaction.annotation.Propagation.NEVER)
+    public void deleteProfileImage(String publicId) throws IOException {
+        if (publicId == null || !publicId.matches("languageapp/profiles/[A-Za-z0-9_-]+"))
+            throw new IOException("Invalid managed profile asset");
+        var result = cloudinary.uploader()
+                .destroy(publicId, ObjectUtils.asMap("resource_type", "image", "invalidate", true,
+                        "connect_timeout", 3000, "connection_request_timeout", 2000, "timeout", 10000));
+        if (!java.util.Set.of("ok", "not found").contains(result.get("result")))
+            throw new IOException("Image deletion was not acknowledged");
     }
 }

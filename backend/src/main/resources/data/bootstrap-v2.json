@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "courses": [
+    {
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "code": "es",
+      "name": "Spanish"
+    },
+    {
+      "code": "de",
+      "name": "German"
+    }
+  ],
+  "resources": [
+    {
+      "path": "data/achievements-seed.json",
+      "kind": "achievements",
+      "sha256": "9fb5ad0d4381e95e123ebbccef3d7225921c02a13b38f875715733f0d52fdf59"
+    },
+    {
+      "path": "data/beginner-en.json",
+      "kind": "curriculum",
+      "sha256": "9e215e5fc78204698ad95c6b23aa2c8c75e500525225047e7d868d1ecec11743"
+    },
+    {
+      "path": "data/beginner-de.json",
+      "kind": "curriculum",
+      "sha256": "1ccec88fd11ad46011cdd37c098e46a1a02d2fe4736755f8957cd8ca16fd28bd"
+    },
+    {
+      "path": "data/beginner-es.json",
+      "kind": "curriculum",
+      "sha256": "ea507b10470e572d8cfeb527de6b02121a8c9c0f8fc140643b6e11303d2817ac"
+    }
+  ]
+}

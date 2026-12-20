@@ -1,0 +1,178 @@
+{
+  "AccountDeletionPersistenceTest": {
+    "environment": "ACCOUNT_DELETION_TEST_DATABASE_URL",
+    "prefix": "languageapp_deletion_check_"
+  },
+  "AccountPolicyPersistenceTest": {
+    "environment": "ACCOUNT_POLICY_TEST_DATABASE_URL",
+    "prefix": "languageapp_account_policy_check_"
+  },
+  "AchievementMetricsPersistenceTest": {
+    "environment": "ACHIEVEMENT_TEST_DATABASE_URL",
+    "prefix": "languageapp_achievement_check_"
+  },
+  "AssignmentConcurrencyPersistenceTest": {
+    "environment": "ASSIGNMENT_CONCURRENCY_TEST_DATABASE_URL",
+    "prefix": "languageapp_exam_lock_check_"
+  },
+  "AssignmentExpirySelectionPersistenceTest": {
+    "environment": "EXPIRY_TEST_DATABASE_URL",
+    "prefix": "languageapp_expiry_check_"
+  },
+  "AssignmentFeedbackPersistenceTest": {
+    "environment": "ASSIGNMENT_FEEDBACK_TEST_DATABASE_URL",
+    "prefix": "languageapp_feedback_check_"
+  },
+  "AssignmentRecoveryPersistenceTest": {
+    "environment": "ASSIGNMENT_RECOVERY_TEST_DATABASE_URL",
+    "prefix": "languageapp_exam_check_"
+  },
+  "AssignmentTimingPersistenceTest": {
+    "environment": "UTC_TEST_DATABASE_URL",
+    "prefix": "language_learning_utc_check_"
+  },
+  "AuthRetryPersistenceTest": {
+    "environment": "AUTH_RETRY_TEST_DATABASE_URL",
+    "prefix": "languageapp_auth_retry_check_"
+  },
+  "BackendApplicationTests": {
+    "environment": "APPLICATION_SMOKE_TEST_DATABASE_URL",
+    "prefix": "languageapp_smoke_check_"
+  },
+  "BrowserOriginPersistenceTest": {
+    "environment": "SECURITY_FOUNDATIONS_TEST_DATABASE_URL",
+    "prefix": "languageapp_security_fix_check_"
+  },
+  "ChallengeLifecyclePersistenceTest": {
+    "environment": "CHALLENGE_LIFECYCLE_TEST_DATABASE_URL",
+    "prefix": "languageapp_challenge_check_"
+  },
+  "ClassroomReportingPersistenceTest": {
+    "environment": "REPORTING_TEST_DATABASE_URL",
+    "prefix": "languageapp_reporting_check_"
+  },
+  "CourseScopePersistenceTest": {
+    "environment": "COURSE_SCOPE_TEST_DATABASE_URL",
+    "prefix": "languageapp_course_scope_check_"
+  },
+  "DashboardMasteryPersistenceTest": {
+    "environment": "DASHBOARD_TEST_DATABASE_URL",
+    "prefix": "languageapp_dashboard_check_"
+  },
+  "DeviceSessionsPersistenceTest": {
+    "environment": "SECURITY_FOUNDATIONS_TEST_DATABASE_URL",
+    "prefix": "languageapp_security_fix_check_"
+  },
+  "TotpPersistenceTest": {
+    "environment": "TOTP_TEST_DATABASE_URL",
+    "prefix": "languageapp_totp_check_"
+  },
+  "DomainUniquenessPersistenceTest": {
+    "environment": "DOMAIN_UNIQUENESS_TEST_DATABASE_URL",
+    "prefix": "languageapp_uniqueness_check_"
+  },
+  "DynamicCourseWorkflowPersistenceTest": {
+    "environment": "DYNAMIC_COURSE_WORKFLOW_TEST_DATABASE_URL",
+    "prefix": "languageapp_dynamic_courses_check_"
+  },
+  "DynamicPracticePersistenceTest": {
+    "environment": "DYNAMIC_PRACTICE_TEST_DATABASE_URL",
+    "prefix": "languageapp_practice_check_"
+  },
+  "EmailChangeLifecyclePersistenceTest": {
+    "environment": "VERIFICATION_TEST_DATABASE_URL",
+    "prefix": "languageapp_verification_check_"
+  },
+  "ExpiredTokenCleanupPersistenceTest": {
+    "environment": "TOKEN_CLEANUP_TEST_DATABASE_URL",
+    "prefix": "languageapp_token_cleanup_check_"
+  },
+  "FederatedIdentityPersistenceTest": {
+    "environment": "OAUTH_IDENTITY_TEST_DATABASE_URL",
+    "prefix": "languageapp_oauth_check_"
+  },
+  "IdentityUniquenessPersistenceTest": {
+    "environment": "IDENTITY_UNIQUENESS_TEST_DATABASE_URL",
+    "prefix": "languageapp_identity_check_"
+  },
+  "InvitationPersistenceTest": {
+    "environment": "INVITATION_TEST_DATABASE_URL",
+    "prefix": "languageapp_invitation_check_"
+  },
+  "LessonMasteryPersistenceTest": {
+    "environment": "LESSON_MASTERY_TEST_DATABASE_URL",
+    "prefix": "languageapp_mastery_check_"
+  },
+  "ListPagingPersistenceTest": {
+    "environment": "LIST_PAGING_TEST_DATABASE_URL",
+    "prefix": "languageapp_paging_check_"
+  },
+  "MailOutboxPersistenceTest": {
+    "environment": "MAIL_OUTBOX_TEST_DATABASE_URL",
+    "prefix": "languageapp_mail_outbox_check_"
+  },
+  "MigrationBootstrapPersistenceTest": {
+    "environment": "MIGRATION_BOOTSTRAP_TEST_DATABASE_URL",
+    "prefix": "languageapp_migrations_check_"
+  },
+  "OAuthLinkPersistenceTest": {
+    "environment": "OAUTH_LINK_TEST_DATABASE_URL",
+    "prefix": "languageapp_oauth_link_check_"
+  },
+  "OAuthTransportPersistenceTest": {
+    "environment": "OAUTH_TRANSPORT_TEST_DATABASE_URL",
+    "prefix": "languageapp_transport_check_"
+  },
+  "ObservabilityPersistenceTest": {
+    "environment": "OBSERVABILITY_TEST_DATABASE_URL",
+    "prefix": "languageapp_observability_check_"
+  },
+  "PasswordChangeSessionsPersistenceTest": {
+    "environment": "PASSWORD_CHANGE_TEST_DATABASE_URL",
+    "prefix": "languageapp_password_change_check_"
+  },
+  "PersonalDataPersistenceTest": {
+    "environment": "PERSONAL_DATA_TEST_DATABASE_URL",
+    "prefix": "languageapp_personal_data_check_"
+  },
+  "RateLimitPersistenceTest": {
+    "environment": "RATE_LIMIT_TEST_DATABASE_URL",
+    "prefix": "languageapp_rate_limit_check_"
+  },
+  "RewardPersistenceTest": {
+    "environment": "REWARD_TEST_DATABASE_URL",
+    "prefix": "languageapp_reward_check_"
+  },
+  "RuntimeBudgetPersistenceTest": {
+    "environment": "RUNTIME_BUDGET_TEST_DATABASE_URL",
+    "prefix": "languageapp_runtime_check_"
+  },
+  "SecurityFoundationsPersistenceTest": {
+    "environment": "SECURITY_FOUNDATIONS_TEST_DATABASE_URL",
+    "prefix": "languageapp_security_fix_check_"
+  },
+  "SseTransportPersistenceTest": {
+    "environment": "SSE_TRANSPORT_TEST_DATABASE_URL",
+    "prefix": "languageapp_sse_transport_check_"
+  },
+  "TranslationIsolationPersistenceTest": {
+    "environment": "TRANSLATION_ISOLATION_TEST_DATABASE_URL",
+    "prefix": "languageapp_translation_check_"
+  },
+  "UserRoleSchemaPersistenceTest": {
+    "environment": "USER_ROLE_SCHEMA_TEST_DATABASE_URL",
+    "prefix": "languageapp_user_role_check_"
+  },
+  "UserWritesPersistenceTest": {
+    "environment": "USER_WRITES_TEST_DATABASE_URL",
+    "prefix": "languageapp_user_writes_check_"
+  },
+  "UtcPersistenceTest": {
+    "environment": "UTC_TEST_DATABASE_URL",
+    "prefix": "language_learning_utc_check_"
+  },
+  "VerificationLifecyclePersistenceTest": {
+    "environment": "VERIFICATION_TEST_DATABASE_URL",
+    "prefix": "languageapp_verification_check_"
+  }
+}

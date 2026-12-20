@@ -13,4 +13,5 @@ public class ExerciseCheckResponse {
     private boolean isAlmostCorrect;
     //private String correctAnswer;
     private String feedbackMessage;
+    private String audioTranscript;
 }

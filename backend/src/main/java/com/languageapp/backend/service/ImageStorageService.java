@@ -1,8 +1,10 @@
 package com.languageapp.backend.service;
 
-import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 public interface ImageStorageService {
-    String uploadProfileImage(MultipartFile file) throws IOException;
+    /** Accepts only the PNG pixels produced by ProfileImageSanitizer. */
+    String uploadProfileImage(byte[] png) throws IOException;
+    java.util.Optional<String> managedProfilePublicId(String url);
+    void deleteProfileImage(String publicId) throws IOException;
 }

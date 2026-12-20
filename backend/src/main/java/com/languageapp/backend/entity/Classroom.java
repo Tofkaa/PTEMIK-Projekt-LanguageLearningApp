@@ -7,17 +7,18 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SQLDelete;
 import org.hibernate.annotations.SQLRestriction;
-
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "classrooms")
+@Table(name = "classrooms", indexes = {
+        @Index(name = "idx_classrooms_teacher", columnList = "teacher_id, classroom_id")
+})
 
-@SQLDelete(sql = "UPDATE users SET is_active = false WHERE user_id=?")
+@SQLDelete(sql = "UPDATE classrooms SET is_active = false WHERE classroom_id=?")
 @SQLRestriction("is_active = true")
 public class Classroom {
 
@@ -36,12 +37,16 @@ public class Classroom {
     @JoinColumn(name = "teacher_id", nullable = false)
     private User teacher;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_id", nullable = false)
+    private Course course;
+
     @Column(name = "invite_code", length = 10, unique = true, nullable = false)
     private String inviteCode;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive = true;

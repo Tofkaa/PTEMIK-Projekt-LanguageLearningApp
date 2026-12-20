@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 /**
  * @file Friends.jsx
  * @description Main community hub component. Renders a tabbed interface allowing users
@@ -5,7 +6,7 @@
  * Handles client-side "read receipt" logic via LocalStorage.
  */
 
-import { Container, Row, Col, Tabs, Tab, Card, Badge, Button } from 'react-bootstrap';
+import { Container, Row, Col, Tabs, Tab, Card, Badge } from 'react-bootstrap';
 import FriendSearch from '../components/FriendSearch';
 import PendingRequests from '../components/PendingRequests';
 import FriendList from '../components/FriendList';
@@ -14,56 +15,55 @@ import ChallengeHistory from '../components/ChallengeHistory';
 import { useNotifications } from '../context/NotificationContext';
 import { useState, useEffect } from 'react';
 import Leaderboard from '../components/Leaderboard';
+import { useAuth } from '../context/AuthContext';
+import { getScopedCounter, setScopedCounter } from '../utils/viewedStore';
 
 /**
  * @component
  * @returns {React.ReactElement} The Community/Friends dashboard view.
  */
 const Friends = () => {
-    const {notifications} = useNotifications();
+    const { user } = useAuth();
+    const { notifications } = useNotifications();
     const [activeTab, setActiveTab] = useState('list');
 
-    
-    const seenFriendsCount = parseInt(localStorage.getItem('seenFriendsCount') || '0');
-    const seenHistoryCount = parseInt(localStorage.getItem('seenHistoryCount') || '0');
+    const seenFriendsCount = getScopedCounter('seenFriendsCount', user?.userId);
+    const seenHistoryCount = getScopedCounter('seenHistoryCount', user?.userId);
 
     const hasNewFriend = notifications.totalFriends > seenFriendsCount;
     const hasNewHistory = notifications.totalHistory > seenHistoryCount;
 
-
     const handleTabSelect = (key) => {
         setActiveTab(key);
-        
-     
         if (key === 'list' && notifications?.totalFriends != null) {
-            localStorage.setItem('seenFriendsCount', notifications.totalFriends.toString());
+            setScopedCounter('seenFriendsCount', user?.userId, notifications.totalFriends);
         }
         if (key === 'history' && notifications?.totalHistory != null) {
-            localStorage.setItem('seenHistoryCount', notifications.totalHistory.toString());
+            setScopedCounter('seenHistoryCount', user?.userId, notifications.totalHistory);
         }
     };
 
- 
     useEffect(() => {
         if (activeTab === 'list' && notifications?.totalFriends != null) {
-            localStorage.setItem('seenFriendsCount', notifications.totalFriends.toString());
+            setScopedCounter('seenFriendsCount', user?.userId, notifications.totalFriends);
         }
         if (activeTab === 'history' && notifications?.totalHistory != null) {
-            localStorage.setItem('seenHistoryCount', notifications.totalHistory.toString());
+            setScopedCounter('seenHistoryCount', user?.userId, notifications.totalHistory);
         }
-    }, [notifications?.totalFriends, notifications?.totalHistory, activeTab]);
+    }, [notifications?.totalFriends, notifications?.totalHistory, activeTab, user?.userId]);
     return (
         <Container className="py-5">
             <Row className="justify-content-center">
                 <Col md={10} lg={8}>
                     <div className="d-flex justify-content-between align-items-center mb-4">
-                        <h2 className="text-light fw-bold m-0">🌐 Közösség</h2>
+                        <h1 className="h2 text-light fw-bold m-0"><UiIcon name="globe" className="me-1" />Közösség</h1>
                     </div>
                     
                     <Card className="bg-dark border-secondary shadow-lg">
                         <Card.Body className="p-0">
                             <Tabs
                                 id="friends-tabs"
+                                aria-label="Közösségi funkciók"
                                 className="border-bottom border-secondary p-3 pb-0 custom-dark-tabs"
                                 activeKey={activeTab}
                                 onSelect={handleTabSelect}
@@ -71,7 +71,7 @@ const Friends = () => {
                                 {/* FRIENDS TAB */}
                                 <Tab eventKey="list" title={
                                     <span>
-                                        👥 Barátaim
+                                        <UiIcon name="people" className="me-1" />Barátaim
                                         {hasNewFriend && activeTab !== 'list' && (
                                             <Badge bg="info" className="ms-2">Új!</Badge> // Info színű, mert ez nem egy elvégzendő feladat
                                         )}
@@ -81,8 +81,8 @@ const Friends = () => {
                                 </Tab>
                                 
                                 {/* FRIENDS SEARCH TAB */}
-                                <Tab eventKey="search" title="🔍 Keresés">
-                                    <div className="p-4">
+                                <Tab eventKey="search" title={<><UiIcon name="search" className="me-1" />Keresés</>}>
+                                    <div className="p-2 p-md-4">
                                         <FriendSearch /> 
                                     </div>
                                 </Tab>
@@ -90,7 +90,7 @@ const Friends = () => {
                                 {/* REQUESTS TAB */}
                                 <Tab eventKey="requests" title={
                                         <span>
-                                            🔔 Kérelmek
+                                            <UiIcon name="bell" className="me-1" />Kérelmek
                                             {notifications.pendingFriends > 0 && (
                                                 <Badge bg="danger" pill className="ms-2">{notifications.pendingFriends}</Badge>
                                             )}
@@ -105,7 +105,7 @@ const Friends = () => {
                                 {/* CHALLENGES TAB */}
                                 <Tab eventKey="active" title={
                                         <span>
-                                            ⚔️ Aktív Kihívások
+                                            <UiIcon name="target" className="me-1" />Aktív Kihívások
                                             {notifications.pendingChallenges > 0 && (
                                                 <Badge bg="danger" pill className="ms-2">{notifications.pendingChallenges}</Badge>
                                             )}
@@ -120,7 +120,7 @@ const Friends = () => {
                                 {/* HISTORY TAB */}
                                 <Tab eventKey="history" title={
                                     <span>
-                                        📜 Előzmények
+                                        <UiIcon name="list" className="me-1" />Előzmények
                                         {hasNewHistory && activeTab !== 'history' && (
                                             <Badge bg="info" className="ms-2">Új!</Badge>
                                         )}
@@ -130,7 +130,7 @@ const Friends = () => {
                                 </Tab>
                                 
                                 {/* LEADERBOARD TAB */}
-                                <Tab eventKey="leaderboard" title={<span>🏆 Ranglista</span>}>
+                                <Tab eventKey="leaderboard" title={<span><UiIcon name="trophy" className="me-1" />Ranglista</span>}>
                                     <div className="p-4">
                                         <Leaderboard defaultScope="friends" />
                                     </div>

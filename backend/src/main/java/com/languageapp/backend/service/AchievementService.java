@@ -1,6 +1,9 @@
 package com.languageapp.backend.service;
 
 import com.languageapp.backend.dto.response.AchievementResponse;
+import com.languageapp.backend.dto.response.AchievementFeedback;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.languageapp.backend.entity.Achievement;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.entity.UserAchievement;
@@ -11,11 +14,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.time.Clock;
 
 /**
  * Core business logic for the Gamification Engine.
@@ -26,15 +31,20 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AchievementService {
+    private final Clock clock;
 
     private final AchievementRepository achievementRepository;
     private final UserAchievementRepository userAchievementRepository;
     private final ProgressRepository progressRepository;
+    private final MasteryService masteryService;
+    private final UserRepository userRepository;
 
     // Dependencies for social and engagement achievements
-    private final FriendshipService friendshipService;
+    private final FriendshipRepository friendshipRepository;
+    private final SseService sseService;
     private final ChallengeRepository challengeRepository;
     private final StudentVocabularyRepository vocabularyRepository;
+    private final RewardLedger rewardLedger;
 
     /**
      * Iterates through all available achievements in the system and awards them
@@ -44,35 +54,41 @@ public class AchievementService {
      * @param currentLessonScore The accuracy score (0-100) of the most recently completed lesson.
      */
     @Transactional
-    public void checkAndAwardAchievements(User user, int currentLessonScore) {
+    public List<AchievementFeedback> checkAndAwardAchievements(User user, int currentLessonScore) {
+        var awarded = new java.util.ArrayList<AchievementFeedback>();
+        // Vocabulary practice can trigger achievements too: all award paths share this user lock.
+        userRepository.findForLearningUpdate(user.getUserId())
+                .orElseThrow(() -> new com.languageapp.backend.exception.ResourceNotFoundException("User not found"));
         List<Achievement> allAchievements = achievementRepository.findAll();
 
+        var owned = new HashSet<>(userAchievementRepository.findOwnedAchievementIds(user.getUserId()));
+        // Request-local metrics only: never cache one learner's state across calls or accounts.
+        Map<String, Long> metrics = new HashMap<>();
         for (Achievement achievement : allAchievements) {
-            // OPTIMIZATION: Check if the user already has this trophy to prevent redundant processing
-            if (userAchievementRepository
-                    .existsByUserUserIdAndAchievementAchievementId(
-                            user.getUserId(),
-                            achievement.getAchievementId())) {
-                continue;
-            }
-
-            // Evaluate the JSONB conditions dynamically
-            if (isEligible(user, achievement, currentLessonScore)) {
-                awardAchievement(user, achievement);
+            if (!achievement.isActive() || owned.contains(achievement.getAchievementId())) continue;
+            if (isEligible(user, achievement, currentLessonScore, metrics)) {
+                var award = awardAchievement(user, achievement);
+                int points = AchievementRewardPolicy.points(achievement);
+                if (awarded.isEmpty()) rewardLedger.initialize(user.getUserId());
+                boolean credited = rewardLedger.record(user.getUserId(), "ACHIEVEMENT",
+                        achievement.getAchievementId().toString(), points, award.getAchievedAt());
+                awarded.add(toFeedback(award, credited ? points : 0));
+                owned.add(achievement.getAchievementId());
             }
         }
+        return awarded;
     }
 
     /**
      * Parses and evaluates the JSONB 'criteria' column of an Achievement.
      * Functions as a dynamic rule engine mapping to specific backend metrics.
      *
-     * @param user The authenticated user.
-     * @param achievement The specific achievement being evaluated.
+     * @param user               The authenticated user.
+     * @param achievement        The specific achievement being evaluated.
      * @param currentLessonScore The score achieved in the triggering lesson.
      * @return boolean True if the criteria are fully met.
      */
-    private boolean isEligible(User user, Achievement achievement, int currentLessonScore) {
+    private boolean isEligible(User user, Achievement achievement, int currentLessonScore, Map<String, Long> metrics) {
         Map<String, Object> criteria = achievement.getCriteria();
         if (criteria == null || !criteria.containsKey("type")) {
             return false;
@@ -81,18 +97,21 @@ public class AchievementService {
         String type = String.valueOf(criteria.get("type"));
 
         try {
-            // Helper metric: Total successfully completed lessons
-            long completedCount = progressRepository.findAll().stream()
-                    .filter(p -> p.getUser().getUserId().equals(user.getUserId()) && p.getIsCompleted())
-                    .count();
-
             switch (type) {
+                case "LESSON_MASTERY":
+                    return masteryCount(user, false, metrics) >=
+                            Integer.parseInt(String.valueOf(criteria.get("target")));
+                case "TOPIC_MASTERY":
+                    return masteryCount(user, true, metrics) >=
+                            Integer.parseInt(String.valueOf(criteria.get("target")));
                 case "FIRST_LESSON":
-                    return completedCount >= 1;
+                    return metrics.computeIfAbsent("COMPLETED_LESSONS",
+                            key -> progressRepository.countCompletedLessons(user.getUserId())) >= 1;
 
                 case "LESSON_COUNT":
                     int targetLessons = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    return completedCount >= targetLessons;
+                    return metrics.computeIfAbsent("COMPLETED_LESSONS",
+                            key -> progressRepository.countCompletedLessons(user.getUserId())) >= targetLessons;
 
                 case "XP_MILESTONE":
                     int targetXp = Integer.parseInt(String.valueOf(criteria.get("target")));
@@ -103,17 +122,15 @@ public class AchievementService {
 
                 case "SOCIAL_FRIENDS":
                     int targetFriends = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    int currentFriends = friendshipService.getMyFriends(user.getUserId()).size();
+                    long currentFriends = metrics.computeIfAbsent("SOCIAL_FRIENDS",
+                            key -> friendshipRepository.countFriendships(user.getUserId(),
+                                    com.languageapp.backend.enums.FriendshipStatus.ACCEPTED));
                     return currentFriends >= targetFriends;
 
                 case "SOCIAL_DUELS":
                     int targetDuels = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long wonDuels = challengeRepository.findByChallengerUserIdOrOpponentUserId(user.getUserId(), user.getUserId())
-                            .stream()
-                            .filter(c -> c.getStatus() == ChallengeStatus.COMPLETED
-                                    && c.getWinner() != null
-                                    && c.getWinner().getUserId().equals(user.getUserId()))
-                            .count();
+                    long wonDuels = metrics.computeIfAbsent("SOCIAL_DUELS",
+                            key -> challengeRepository.countWins(user.getUserId(), ChallengeStatus.COMPLETED));
                     return wonDuels >= targetDuels;
 
                 case "STREAK_DAYS":
@@ -123,22 +140,34 @@ public class AchievementService {
 
                 case "VOCAB_COUNT":
                     int targetVocab = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long currentVocabCount = vocabularyRepository.countByUser_UserId(user.getUserId());
+                    long currentVocabCount = metrics.computeIfAbsent("VOCAB_COUNT",
+                            key -> vocabularyRepository.countByUser_UserId(user.getUserId()));
                     return currentVocabCount >= targetVocab;
 
                 case "MASTERED_VOCAB_COUNT":
                     int targetMastered = Integer.parseInt(String.valueOf(criteria.get("target")));
-                    long masteredCount = vocabularyRepository.countByUser_UserIdAndSrsLevelGreaterThanEqual(user.getUserId(), 6);
+                    long masteredCount = metrics.computeIfAbsent("MASTERED_VOCAB_COUNT",
+                            key -> vocabularyRepository.countByUser_UserIdAndSrsLevelGreaterThanEqual(user.getUserId(),
+                                    6));
                     return masteredCount >= targetMastered;
 
                 default:
-                    log.warn("Unknown achievement criteria type: {}", type);
+                    log.warn("achievement.criteria.unknown");
                     return false;
             }
         } catch (Exception e) {
-            log.error("Error evaluating achievement criteria (ID: {}): {}", achievement.getAchievementId(), e.getMessage());
+            log.error("achievement.criteria.failed");
             return false;
         }
+    }
+
+    private long masteryCount(User user, boolean topics, Map<String, Long> metrics) {
+        if (!metrics.containsKey("LESSON_MASTERY")) {
+            MasteryService.MasteryCounts counts = masteryService.countMasteredBoth(user);
+            metrics.put("LESSON_MASTERY", counts.lessons());
+            metrics.put("TOPIC_MASTERY", counts.topics());
+        }
+        return metrics.get(topics ? "TOPIC_MASTERY" : "LESSON_MASTERY");
     }
 
     /**
@@ -148,24 +177,39 @@ public class AchievementService {
      * @param userId The UUID of the authenticated user.
      * @return List of {@link AchievementResponse} DTOs.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public List<AchievementResponse> getUserAchievements(UUID userId) {
+        // Reconcile new mastery trophies with historical passes under the same lock as lesson submissions.
+        User user = userRepository.findForLearningUpdate(userId)
+                .orElseThrow(() -> new com.languageapp.backend.exception.ResourceNotFoundException("User not found"));
         List<Achievement> allAchievements = achievementRepository.findAll();
-        List<UserAchievement> userAchievements = userAchievementRepository.findByUserUserId(userId);
+        Map<UUID, UserAchievement> owned = new HashMap<>();
+        for (UserAchievement award : userAchievementRepository.findByUserUserId(userId)) {
+            owned.putIfAbsent(award.getAchievement().getAchievementId(), award);
+        }
+        Map<String, Long> metrics = new HashMap<>();
+        for (Achievement achievement : allAchievements) {
+            Object type = achievement.getCriteria() == null ? null : achievement.getCriteria().get("type");
+            if (achievement.isActive() && ("LESSON_MASTERY".equals(type) || "TOPIC_MASTERY".equals(type))
+                    && !owned.containsKey(achievement.getAchievementId())
+                    && isEligible(user, achievement, 0, metrics)) {
+                owned.put(achievement.getAchievementId(), awardAchievement(user, achievement));
+            }
+        }
 
         return allAchievements.stream().map(ach -> {
-            UserAchievement unlockedAch = userAchievements.stream()
-                    .filter(ua -> ua.getAchievement().getAchievementId().equals(ach.getAchievementId()))
-                    .findFirst()
-                    .orElse(null);
+            UserAchievement unlockedAch = owned.get(ach.getAchievementId());
 
             return AchievementResponse.builder()
                     .achievementId(ach.getAchievementId())
                     .name(ach.getName())
                     .description(ach.getDescription())
                     .iconUrl(ach.getIconUrl())
+                    .rewardPoints(AchievementRewardPolicy.points(ach))
                     .isUnlocked(unlockedAch != null)
                     .achievedAt(unlockedAch != null ? unlockedAch.getAchievedAt() : null)
+                    .userAchievementId(unlockedAch != null ? unlockedAch.getUserAchievementId() : null)
+                    .unread(unlockedAch != null && unlockedAch.isFeedbackEnabled() && unlockedAch.getReadAt() == null)
                     .build();
         }).collect(Collectors.toList());
     }
@@ -173,13 +217,63 @@ public class AchievementService {
     /**
      * Persists a newly earned achievement to the database and logs the event.
      */
-    private void awardAchievement(User user, Achievement achievement) {
+    private UserAchievement awardAchievement(User user, Achievement achievement) {
         UserAchievement newAward = new UserAchievement();
         newAward.setUser(user);
         newAward.setAchievement(achievement);
-        newAward.setAchievedAt(LocalDateTime.now());
+        newAward.setAchievedAt(clock.instant());
 
+        newAward.setFeedbackEnabled(true);
         userAchievementRepository.save(newAward);
-        log.info("🏆 Gamification: New achievement unlocked for user: {}, Achievement: {}", user.getEmail(), achievement.getName());
+        // Never notify clients about an award whose transaction may still roll back.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            String email = user.getEmail();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sseService.sendPing(email);
+                }
+            });
+        }
+        log.info("achievement.awarded");
+        return newAward;
     }
+
+    private AchievementFeedback toFeedback(UserAchievement award, int rewardPoints) {
+        Achievement achievement = award.getAchievement();
+        return new AchievementFeedback(award.getUserAchievementId(), achievement.getName(),
+                achievement.getDescription(), achievement.getIconUrl(), award.getAchievedAt().toString(), rewardPoints);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AchievementFeedback> getPendingFeedback(UUID userId) {
+        var pending =
+                userAchievementRepository.findByUserUserIdAndFeedbackEnabledTrueAndPresentedAtIsNullOrderByAchievedAtAsc(
+                userId);
+        if (pending.isEmpty()) return List.of();
+        var credits = rewardLedger.achievementCredits(userId);
+        return pending.stream().map(award -> toFeedback(award,
+                credits.getOrDefault(award.getAchievement().getAchievementId(), 0))).toList();
+    }
+
+    @Transactional
+    public void acknowledgeFeedback(UUID userId, List<UUID> awardIds, boolean read) {
+        if (awardIds == null || awardIds.isEmpty()) return;
+        if (awardIds.size() > 100)
+            throw new com.languageapp.backend.exception.BadRequestException("Túl sok kitüntetés.");
+        // Ownership is part of the selection: never acknowledge another user's award.
+        userRepository.findForLearningUpdate(userId)
+                .orElseThrow(() -> new com.languageapp.backend.exception.ResourceNotFoundException("User not found"));
+        for (UserAchievement award : userAchievementRepository.findByUserUserId(userId)) {
+            if (!award.isFeedbackEnabled() || !awardIds.contains(award.getUserAchievementId())) continue;
+            if (award.getPresentedAt() == null) award.setPresentedAt(clock.instant());
+            if (read && award.getReadAt() == null) award.setReadAt(clock.instant());
+        }
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void checkSocialAchievements(UUID userId) {
+        userRepository.findForLearningUpdate(userId).ifPresent(user -> checkAndAwardAchievements(user, -1));
+    }
+
 }

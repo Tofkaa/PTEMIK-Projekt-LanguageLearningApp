@@ -23,6 +23,11 @@ public class FriendshipController {
     private final FriendshipService friendshipService;
     private final UserRepository userRepository;
 
+    @PostMapping("/request/{targetId}")
+    public ResponseEntity<?> sendProfileRequest(@PathVariable UUID targetId, Authentication authentication) {
+        return ResponseEntity.ok(Map.of("state", friendshipService.requestFromProfile(authentication.getName(), targetId)));
+    }
+
     /**
      * Endpoint to dispatch a new friend request using a Smart Search identifier.
      */

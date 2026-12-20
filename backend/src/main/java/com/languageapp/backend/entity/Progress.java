@@ -4,14 +4,16 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "progress")
+@Table(name = "progress", indexes = {
+        @Index(name = "idx_progress_user_lesson_level", columnList = "user_id, lesson_id, completed_difficulty")
+})
 
 public class Progress {
 
@@ -28,14 +30,17 @@ public class Progress {
     @JoinColumn(name = "lesson_id", nullable = false)
     private Lesson lesson;
 
+    @Column(name = "completed_difficulty", length = 50)
+    private String completedDifficulty;
+
     @Column(name = "completed_at")
-    private LocalDateTime completedAt;
+    private Instant completedAt;
 
     @Column(name = "highest_score")
     private Integer highestScore;
 
     @Column(name = "last_attempt_at")
-    private LocalDateTime lastAttemptAt;
+    private Instant lastAttemptAt;
 
     @Column(name = "is_completed")
     private Boolean isCompleted = false;

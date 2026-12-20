@@ -11,4 +11,7 @@ public class ClassroomCreateRequest {
     private String name;
 
     private String description;
+
+    private java.util.UUID courseId;
+    private String courseCode;
 }

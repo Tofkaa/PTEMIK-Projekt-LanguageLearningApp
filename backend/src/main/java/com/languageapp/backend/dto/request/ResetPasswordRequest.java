@@ -15,6 +15,5 @@ public class ResetPasswordRequest {
     private String token;
 
     @NotBlank(message = "Az új jelszó nem lehet üres.")
-    @Size(min = 6, message = "A jelszónak legalább 6 karakternek kell lennie.")
     private String newPassword;
 }

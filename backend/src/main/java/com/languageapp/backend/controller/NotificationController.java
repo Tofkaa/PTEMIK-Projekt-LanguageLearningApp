@@ -4,9 +4,12 @@ import com.languageapp.backend.dto.response.NotificationSummaryDTO;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.enums.ChallengeStatus;
 import com.languageapp.backend.enums.FriendshipStatus;
-import com.languageapp.backend.enums.MembershipStatus;
+import com.languageapp.backend.dto.projection.AssignmentNotification;
+import com.languageapp.backend.dto.projection.PendingJoinNotification;
+import com.languageapp.backend.dto.projection.SubmissionNotification;
 import com.languageapp.backend.repository.*;
 import com.languageapp.backend.service.SseService;
+import com.languageapp.backend.service.RewardShop;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,7 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.Clock;
 
 /**
  * REST Controller handling real-time notifications and summary data fetching.
@@ -37,71 +41,58 @@ public class NotificationController {
     private final StudentVocabularyRepository studentVocabularyRepository;
 
     private final SseService sseService;
+    private final RewardShop rewards;
+    private final Clock clock;
+    private final com.languageapp.backend.security.JwtService jwt;
 
     /**
      * Aggregates and returns the user's notification state (Derived State).
-     * Calculates pending requests and total statistics directly from the database without storing a separate 'is_read' flag.
+     * Calculates pending requests and total statistics directly from the database without storing a separate
+     * 'is_read' flag.
      *
      * @param authentication The security context containing the authenticated user's details.
      * @return ResponseEntity containing the aggregated NotificationSummaryDTO.
      */
+    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication) {
+        return getSummary(authentication, null);
+    }
+
     @GetMapping("/summary")
     @Transactional(readOnly = true)
-    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication) {
-        User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
-        java.util.UUID userId = user.getUserId();
+    public ResponseEntity<NotificationSummaryDTO> getSummary(Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) java.util.UUID courseId) {
+        var user = userRepository.findNotificationUser(authentication.getName()).orElseThrow();
+        java.util.UUID userId = user.userId();
+        Instant now = clock.instant();
 
-        int pendingFriends = friendshipRepository.countByFriendUserIdAndStatus(userId, com.languageapp.backend.enums.FriendshipStatus.PENDING);
-        int pendingChallenges = challengeRepository.countByOpponentUserIdAndStatus(userId, com.languageapp.backend.enums.ChallengeStatus.PENDING);
-        int totalFriends = friendshipRepository.countByFriendUserIdAndStatus(userId, com.languageapp.backend.enums.FriendshipStatus.ACCEPTED)
-                + friendshipRepository.countByUserUserIdAndStatus(userId, com.languageapp.backend.enums.FriendshipStatus.ACCEPTED);
+        int pendingFriends = friendshipRepository.countByFriendUserIdAndStatus(userId, FriendshipStatus.PENDING);
+        int pendingChallenges = challengeRepository.countByOpponentUserIdAndStatus(userId, ChallengeStatus.PENDING);
+        int totalFriends = friendshipRepository.countByFriendUserIdAndStatus(userId, FriendshipStatus.ACCEPTED)
+                + friendshipRepository.countByUserUserIdAndStatus(userId, FriendshipStatus.ACCEPTED);
         int totalHistory = challengeRepository.countHistoryForUser(userId);
-        int dueVocabCount = (int) studentVocabularyRepository.countByUser_UserIdAndNextPracticeAtBefore(userId, LocalDateTime.now());
+        java.util.UUID activeCourseId = user.courseId();
+        java.util.UUID selectedCourseId = courseId == null ? activeCourseId : courseId;
+        int dueVocabCount = selectedCourseId == null ? 0 : Math.toIntExact(
+                studentVocabularyRepository.countByUser_UserIdAndCourse_CourseIdAndNextPracticeAtLessThanEqual(userId,
+                        selectedCourseId, now));
 
-        java.util.List<String> tPendingIds = new java.util.ArrayList<>();
-        java.util.List<String> tUngradedIds = new java.util.ArrayList<>();
-        java.util.List<String> sActiveIds = new java.util.ArrayList<>();
-        java.util.List<String> sGradedIds = new java.util.ArrayList<>();
-
-        try {
-            // TANÁR 1: Várakozó diákok (classroomId:userId)
-            classroomMemberRepository.findAll().stream()
-                    .filter(m -> m.getClassroom().getTeacher().getUserId().equals(userId) && m.getStatus() == com.languageapp.backend.enums.MembershipStatus.PENDING)
-                    .forEach(m -> tPendingIds.add(m.getClassroom().getClassroomId() + ":" + m.getUser().getUserId()));
-
-            // TANÁR 2: Értékeletlen feladatok (classroomId:assignmentId)
-            sessionRepository.findAll().stream()
-                    .filter(s -> s.getAssignment().getClassroom().getTeacher().getUserId().equals(userId) && !s.isGraded() && s.getFinishedAt() != null)
-                    .forEach(s -> tUngradedIds.add(s.getAssignment().getClassroom().getClassroomId() + ":" + s.getAssignment().getAssignmentId()));
-
-            // DIÁK 1: Új értékelések (classroomId:assignmentId)
-            sessionRepository.findAll().stream()
-                    .filter(s -> s.getUser().getUserId().equals(userId) && s.isGraded())
-                    .forEach(s -> sGradedIds.add(s.getAssignment().getClassroom().getClassroomId() + ":" + s.getAssignment().getAssignmentId()));
-
-            // DIÁK 2: Aktív feladatok (classroomId:assignmentId)
-            classroomMemberRepository.findAllByUser_UserIdAndStatus(userId, com.languageapp.backend.enums.MembershipStatus.ACCEPTED)
-                    .forEach(m -> {
-                        assignmentRepository.findAllByClassroom_ClassroomIdOrderByCreatedAtDesc(m.getClassroom().getClassroomId())
-                                .forEach(a -> {
-                                    boolean hasFinished = sessionRepository.findAllByAssignment_AssignmentIdAndUser_UserId(a.getAssignmentId(), userId)
-                                            .stream().anyMatch(session -> session.getFinishedAt() != null);
-
-                                    boolean isExpired = a.getAvailableUntil() != null && a.getAvailableUntil().isBefore(java.time.LocalDateTime.now());
-
-                                    if (!hasFinished && !isExpired) {
-                                        sActiveIds.add(a.getClassroom().getClassroomId() + ":" + a.getAssignmentId());
-                                    }
-                                });
-                    });
-
-        } catch (Exception e) {
-            System.err.println("Notification Summary Error: " + e.getMessage());
-        }
+        var tPendingIds = classroomMemberRepository.findPendingNotificationReferences(userId).stream()
+                .map(PendingJoinNotification::key).toList();
+        var tUngradedIds = sessionRepository.findUngradedNotificationReferences(userId).stream()
+                .map(SubmissionNotification::key).toList();
+        var sGradedIds = sessionRepository.findGradedNotificationReferences(userId).stream()
+                .map(SubmissionNotification::key).toList();
+        var sActiveIds = assignmentRepository.findActiveNotificationReferences(userId, now).stream()
+                .map(AssignmentNotification::key).toList();
 
         return ResponseEntity.ok(new NotificationSummaryDTO(
                 pendingFriends, pendingChallenges, totalFriends, totalHistory,
-                tPendingIds, tUngradedIds, sActiveIds, sGradedIds, 1L, dueVocabCount
+                tPendingIds, tUngradedIds, sActiveIds, sGradedIds,
+                now.toEpochMilli(), dueVocabCount, user.xp(), rewards.balance(userId), selectedCourseId, activeCourseId,
+                user.courseCode(), user.courseRevision(), user.courseName(), user.flagUrl(), user.courseStatus(),
+                user.dictionaryEnabled(), authentication.getAuthorities().stream()
+                        .map(authority -> authority.getAuthority()).filter(role -> role.startsWith("ROLE_"))
+                        .findFirst().map(role -> role.substring(5)).orElse(null)
         ));
     }
 
@@ -112,7 +103,16 @@ public class NotificationController {
      * @return SseEmitter object that holds the HTTP connection open.
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(Authentication authentication) {
-        return sseService.subscribe(authentication.getName());
+    public SseEmitter stream(Authentication authentication,
+            @org.springframework.web.bind.annotation.RequestHeader("Authorization") String authorization) {
+        java.time.Instant expiration;
+        try {
+            expiration = jwt.expiresAt(authorization.substring(7));
+        } catch (io.jsonwebtoken.JwtException expired) {
+            throw new org.springframework.security.authentication.BadCredentialsException("A munkamenet lejárt.");
+        }
+        long lifetime = Math.max(1,
+                Math.min(300000, java.time.Duration.between(clock.instant(), expiration).toMillis()));
+        return sseService.subscribe(authentication.getName(), lifetime);
     }
 }

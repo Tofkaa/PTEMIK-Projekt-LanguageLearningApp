@@ -1,3 +1,4 @@
+import UiIcon from '../components/UiIcon';
 import { Container, Button } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 
@@ -11,7 +12,7 @@ const Unauthorized = () => {
     return (
         <Container className="d-flex flex-column justify-content-center align-items-center min-vh-100 text-light text-center">
             <h1 className="display-1 fw-bold text-danger" style={{ fontSize: '6rem' }}>403</h1>
-            <h2 className="mb-4 fw-bold">Hozzáférés megtagadva! 🛑</h2>
+            <h2 className="mb-4 fw-bold">Hozzáférés megtagadva! <UiIcon name="ban" /></h2>
             <p className="text-light opacity-75 mb-4 fs-5" style={{ maxWidth: '600px' }}>
                 Nincs megfelelő jogosultságod ennek az oldalnak a megtekintéséhez. 
                 Ez a terület szigorúan csak Adminisztrátorok számára elérhető!

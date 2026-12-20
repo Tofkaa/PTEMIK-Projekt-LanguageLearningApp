@@ -18,7 +18,7 @@ import java.util.UUID;
 @Table(name = "lessons")
 
 @SQLDelete(sql = "UPDATE lessons SET is_active = false WHERE lesson_id=?")
-@SQLRestriction("is_active = true")
+//@SQLRestriction("is_active = true")
 public class Lesson {
 
     @Id
@@ -35,10 +35,10 @@ public class Lesson {
     @Column(nullable = false)
     private String title;
 
-    @Column(length = 50)
-    private String difficulty;
+    @Column(name = "order_index")
+    private Integer orderIndex;
 
-    @Column(length = 10)
+    @Column(length = 64)
     private String language;
 
     @Column(columnDefinition = "TEXT")

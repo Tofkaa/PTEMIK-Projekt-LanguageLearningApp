@@ -6,7 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
@@ -15,6 +15,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "classroom_members", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"classroom_id", "user_id"})
+}, indexes = {
+        @Index(name = "idx_members_user_status_room", columnList = "user_id, status, classroom_id")
 })
 
 public class ClassroomMember {
@@ -36,7 +38,7 @@ public class ClassroomMember {
 
     @CreationTimestamp
     @Column(name = "joined_at", nullable = false, updatable = false)
-    private LocalDateTime joinedAt;
+    private Instant joinedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

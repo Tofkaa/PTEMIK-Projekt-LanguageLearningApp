@@ -3,26 +3,30 @@ package com.languageapp.backend.security;
 import com.languageapp.backend.dto.request.LoginRequest;
 import com.languageapp.backend.dto.request.RegisterRequest;
 import com.languageapp.backend.dto.response.AuthResponse;
+import com.languageapp.backend.entity.Course;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.entity.VerificationToken;
 import com.languageapp.backend.enums.Role;
 import com.languageapp.backend.exception.BadRequestException;
+import com.languageapp.backend.repository.CourseRepository;
 import com.languageapp.backend.repository.PasswordResetTokenRepository;
 import com.languageapp.backend.repository.UserRepository;
 import com.languageapp.backend.repository.VerificationTokenRepository;
 import com.languageapp.backend.service.EmailService;
+import com.languageapp.backend.service.AuditTrail;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Service responsible for user authentication and registration logic.
@@ -31,6 +35,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
+    private final com.languageapp.backend.service.CourseAccess courseAccess;
+    private final Clock clock;
 
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
@@ -40,27 +46,49 @@ public class AuthenticationService {
     private final RefreshTokenService refreshTokenService;
     private final AuthenticationManager authenticationManager;
     private final EmailService emailService;
+    private final CourseRepository courseRepository;
+    private final TotpService totp;
+    private final AuditTrail auditTrail;
 
-    public record AuthResult(AuthResponse responseDto, String refreshToken) {}
+    public record AuthResult(AuthResponse responseDto, String refreshToken) {
+        @Override
+        public String toString() {
+            return "AuthResult[redacted]";
+        }
+    }
+
+    public record TotpLogin(AuthResult result, boolean rememberSession, String deviceToken) {
+        @Override
+        public String toString() {
+            return "TotpLogin[redacted]";
+        }
+    }
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
-        log.info("Attempting to register new user with email: {}", request.getEmail());
+        request.setEmail(IdentityKeys.email(request.getEmail()));
+        PasswordPolicy.require(request.getPassword());
+        log.info("auth.registration.requested");
+        if (request.getRole() != null && request.getRole() != Role.STUDENT && request.getRole() != Role.TEACHER)
+            throw new BadRequestException("Csak diák- vagy tanárfiók regisztrálható.");
 
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        userRepository.lockIdentityAllocation();
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            log.warn("Registration failed: Email already exists - {}", request.getEmail());
+            log.warn("auth.registration.duplicate");
             throw new BadRequestException("This email already exists!");
         }
 
         User user = new User();
         user.setEmail(request.getEmail());
-        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setName(request.getName());
+        user.setPasswordHash(encodedPassword);
+        user.setName(request.getName().trim());
         user.setVerified(false);
 
         if (request.getPreferredDifficulty() != null && !request.getPreferredDifficulty().isBlank()) {
             try {
-                user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.valueOf(request.getPreferredDifficulty().toUpperCase()));
+                user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.valueOf(
+                        request.getPreferredDifficulty().toUpperCase()));
             } catch (IllegalArgumentException e) {
                 user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.DYNAMIC);
             }
@@ -68,43 +96,35 @@ public class AuthenticationService {
             user.setPreferredDifficulty(com.languageapp.backend.enums.DifficultyLevel.DYNAMIC);
         }
 
-        if (Role.ADMIN.equals(request.getRole())) {
-            log.warn("Security Alert: Attempted ADMIN registration with email: {}", request.getEmail());
-            throw new BadRequestException("Cannot register as an ADMIN user.");
+        user.setRole(request.getRole() != null ? request.getRole() : Role.STUDENT);
+        log.info("auth.registration.creating");
+
+        if (Boolean.TRUE.equals(request.getAcceptTerms())) {
+            user.setTermsAcceptedAt(clock.instant());
         }
 
-        user.setRole(request.getRole() != null ? request.getRole() : Role.STUDENT);
-        log.info("Registering {} user with email: {}...", user.getRole(), request.getEmail());
+        user.setFriendCode(IdentityKeys.friendCode(userRepository));
+        user.setUserTag(IdentityKeys.tag(userRepository, user.getName()));
 
-        String generatedFriendCode;
-        do {
-            generatedFriendCode = generateFriendCode();
-        } while (userRepository.existsByFriendCode(generatedFriendCode));
-        user.setFriendCode(generatedFriendCode);
-
-        String generatedTag;
-        int attempts = 0;
-        do {
-            int randomTag = 1000 + new java.util.Random().nextInt(9000);
-            generatedTag = String.valueOf(randomTag);
-            attempts++;
-            if (attempts > 100) {
-                throw new BadRequestException("Túl sok felhasználó van ezzel a névvel. Kérlek, válassz egy egyedibb nevet!");
-            }
-        } while (userRepository.existsByNameAndUserTag(request.getName(), generatedTag));
-        user.setUserTag(generatedTag);
+        Course defaultCourse = com.languageapp.backend.service.CourseSelection.selectable(
+                courseRepository, request.getCourseId(), request.getCourseCode());
+        user.setActiveCourse(defaultCourse);
 
         userRepository.save(user);
-        log.info("User successfully saved to database with ID: {}", user.getUserId());
+        userRepository.flush();
+        courseAccess.requireLearning(user.getUserId(), defaultCourse.getCourseId(), true);
+        log.info("auth.registration.saved");
 
         String tokenStr = UUID.randomUUID().toString();
         VerificationToken verificationToken = new VerificationToken();
         verificationToken.setToken(tokenStr);
         verificationToken.setUser(user);
-        verificationToken.setExpiryDate(LocalDateTime.now().plusHours(24));
+        verificationToken.setExpiryDate(clock.instant().plus(24, ChronoUnit.HOURS));
         verificationTokenRepository.save(verificationToken);
 
-        emailService.sendVerificationEmail(user.getEmail(), user.getName(), tokenStr);
+        String verificationRecipient = user.getEmail();
+        String verificationName = user.getName();
+        emailService.sendVerificationEmail(verificationRecipient, verificationName, tokenStr);
 
 
         UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
@@ -113,11 +133,14 @@ public class AuthenticationService {
                 .authorities("ROLE_" + user.getRole().name())
                 .build();
 
-        user.setLastLogin(LocalDateTime.now());
+        user.setLastLogin(clock.instant());
         userRepository.save(user);
+        auditTrail.success(user.getUserId(), "ACCOUNT_REGISTERED", "ACCOUNT", user.getUserId(),
+                Map.of(), Map.of("role", user.getRole().name(), "verified", false, "provider", "LOCAL"), null);
 
-        String jwtToken = jwtService.generateToken(userDetails);
-        String refreshToken = refreshTokenService.createRefreshToken(user.getUserId());
+        var session = refreshTokenService.createSession(user.getUserId());
+        String jwtToken = jwtService.generateSessionToken(userDetails, session.id());
+        String refreshToken = session.rawToken();
 
         AuthResponse response = new AuthResponse(
                 jwtToken,
@@ -127,10 +150,12 @@ public class AuthenticationService {
                 user.getRole(),
                 user.getUserTag(),
                 user.getFriendCode(),
-                user.isVerified()
+                user.isVerified(),
+                user.getActiveCourse().getCourseId(),
+                user.getActiveCourse().getLanguageCode()
         );
 
-        log.info("Tokens successfully generated for user: {}", user.getEmail());
+        log.info("auth.tokens.created");
         return new AuthResult(response, refreshToken);
     }
 
@@ -139,20 +164,30 @@ public class AuthenticationService {
      */
     @Transactional
     public void verifyEmail(String token) {
+        // Resolve only the ID before the shared user lock; do not cache a stale User via the token relation.
+        UUID userId = verificationTokenRepository.findUserIdByToken(token)
+                .orElseThrow(() -> new BadRequestException("Érvénytelen vagy lejárt token!"));
+        User user = userRepository.findForSessionUpdate(userId)
+                .filter(account -> account.isActive() && account.getRole() != Role.DELETED)
+                .orElseThrow(() -> new BadRequestException("Érvénytelen vagy lejárt token!"));
+        // Another consumer/deletion may have committed while this request waited for the user lock.
         VerificationToken verificationToken = verificationTokenRepository.findByToken(token)
                 .orElseThrow(() -> new BadRequestException("Érvénytelen vagy lejárt token!"));
 
-        if (verificationToken.getExpiryDate().isBefore(LocalDateTime.now())) {
-            verificationTokenRepository.delete(verificationToken);
+        if (!clock.instant().isBefore(verificationToken.getExpiryDate())) {
             throw new BadRequestException("A megerősítő link lejárt. Kérlek, igényelj újat a profilodban.");
         }
 
-        User user = verificationToken.getUser();
+        boolean wasVerified = user.isVerified();
         user.setVerified(true);
         userRepository.save(user);
 
         verificationTokenRepository.delete(verificationToken);
-        log.info("User {} successfully verified their email address.", user.getEmail());
+        if (!wasVerified) {
+            auditTrail.success(userId, "ACCOUNT_EMAIL_VERIFIED", "ACCOUNT", userId,
+                    Map.of("verified", false), Map.of("verified", true), null);
+        }
+        log.info("auth.email.verified");
     }
 
     /**
@@ -160,25 +195,28 @@ public class AuthenticationService {
      */
     @Transactional
     public void requestPasswordReset(String email) {
-        log.info("Password reset requested for email: {}", email);
+        log.info("auth.reset.requested");
 
-        userRepository.findByEmail(email).ifPresent(user -> {
-            // Delete previous tokens
-            passwordResetTokenRepository.deleteByUser_UserId(user.getUserId());
+        userRepository.findByEmailForAuthentication(IdentityKeys.email(email))
+                .filter(user -> user.isActive() && user.getRole() != Role.DELETED).ifPresent(user -> {
+                    // Delete previous tokens
+                    passwordResetTokenRepository.deleteByUser_UserId(user.getUserId());
 
-            // New token with 1 hour lifetime
-            String tokenStr = UUID.randomUUID().toString();
-            com.languageapp.backend.entity.PasswordResetToken resetToken = new com.languageapp.backend.entity.PasswordResetToken();
-            resetToken.setToken(tokenStr);
-            resetToken.setUser(user);
-            resetToken.setExpiryDate(LocalDateTime.now().plusHours(1));
+                    // New token with 1 hour lifetime
+                    String tokenStr = UUID.randomUUID().toString();
+                    com.languageapp.backend.entity.PasswordResetToken resetToken =
+                            new com.languageapp.backend.entity.PasswordResetToken();
+                    resetToken.setToken(tokenStr);
+                    resetToken.setUser(user);
+                    resetToken.setExpiryDate(clock.instant().plus(1, ChronoUnit.HOURS));
 
-            passwordResetTokenRepository.save(resetToken);
+                    passwordResetTokenRepository.save(resetToken);
 
-            // Send async email
-            emailService.sendPasswordResetEmail(user.getEmail(), tokenStr);
-            log.info("Password reset token generated and email dispatched for user ID: {}", user.getUserId());
-        });
+                    // Queue the encrypted intent inside this transaction; SMTP only sees committed rows.
+                    String recipient = user.getEmail();
+                    emailService.sendPasswordResetEmail(recipient, tokenStr);
+                    log.info("auth.reset.queued");
+                });
 
         // No exception, if the email does not exist
     }
@@ -188,16 +226,22 @@ public class AuthenticationService {
      */
     @Transactional
     public void resetPassword(String token, String newPassword) {
+        // Lock the user before loading mutable state; login uses the same lock before credential checks.
+        // The second token lookup occurs after the lock, so concurrent consumption cannot reuse stale state.
+        UUID userId = passwordResetTokenRepository.findUserIdByToken(token)
+                .orElseThrow(() -> new BadRequestException("Érvénytelen vagy már felhasznált token!"));
+        User user = userRepository.findForSessionUpdate(userId)
+                .filter(account -> account.isActive() && account.getRole() != Role.DELETED)
+                .orElseThrow(() -> new BadRequestException("Érvénytelen vagy már felhasznált token!"));
         com.languageapp.backend.entity.PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
                 .orElseThrow(() -> new BadRequestException("Érvénytelen vagy már felhasznált token!"));
 
-        if (resetToken.getExpiryDate().isBefore(LocalDateTime.now())) {
-            passwordResetTokenRepository.delete(resetToken);
+        if (!clock.instant().isBefore(resetToken.getExpiryDate())) {
+            // Expired records are removed independently by the cleanup job, not this rolled-back request.
             throw new BadRequestException("A jelszóvisszaállító link lejárt. Kérlek, igényelj újat.");
         }
 
-        User user = resetToken.getUser();
-
+        PasswordPolicy.require(newPassword);
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw new BadRequestException("Az új jelszó nem lehet azonos a jelenlegi jelszavaddal!");
         }
@@ -209,34 +253,62 @@ public class AuthenticationService {
         passwordResetTokenRepository.delete(resetToken);
 
         // Security step: log out all sessions
-        refreshTokenService.deleteByRawToken(user.getUserId().toString());
-        log.info("Password successfully reset for user: {}", user.getEmail());
+        refreshTokenService.revokeAllForUser(user.getUserId());
+        totp.clearLoginState(user.getUserId());
+        auditTrail.success(userId, "PASSWORD_RESET_COMPLETED", "ACCOUNT", userId, Map.of(), Map.of(), null);
+        log.info("auth.reset.completed");
     }
 
     @Transactional
     public AuthResult authenticate(LoginRequest request) {
-        log.info("Authentication attempt for email: {}", request.getEmail());
+        return authenticate(request, null);
+    }
 
-        Authentication authentication = authenticationManager.authenticate(
+    @Transactional
+    public AuthResult authenticate(LoginRequest request, String trustedDevice) {
+        request.setEmail(IdentityKeys.email(request.getEmail()));
+        log.info("auth.login.requested");
+
+        User user = userRepository.findByEmailForAuthentication(request.getEmail()).orElse(null);
+
+        authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
                         request.getPassword()
                 )
         );
 
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> {
-                    log.error("Authenticated user not found in database: {}", request.getEmail());
-                    return new BadRequestException("Invalid login credentials.");
-                });
+        // Unknown accounts still go through the DAO provider's password-timing protection.
+        if (user == null)
+            throw new org.springframework.security.authentication.BadCredentialsException("Invalid login credentials.");
 
-        user.setLastLogin(LocalDateTime.now());
+        String challenge = totp.challenge(user, request.isRememberMe(), trustedDevice, null, null);
+        if (challenge != null) return new AuthResult(AuthResponse.secondFactor(challenge), null);
+        return issueSession(user, "LOGIN_PASSWORD", Map.of("provider", "LOCAL"));
+    }
+
+    @Transactional
+    public TotpLogin completeTotp(String challenge, String code, boolean rememberDevice, String priorDevice,
+            String userAgent) {
+        var completion = totp.complete(challenge, code, rememberDevice, priorDevice, userAgent);
+        if (completion == null) return null;
+        return new TotpLogin(issueSession(completion.user(), "LOGIN_TOTP",
+                Map.of("provider", completion.provider(), "factor", completion.factor())),
+                completion.rememberSession(), completion.deviceToken());
+    }
+
+    private AuthResult issueSession(User user, String action, Map<String, String> method) {
+        user.setLastLogin(clock.instant());
         userRepository.save(user);
 
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        UserDetails userDetails = org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
+                .password(user.getPasswordHash() == null ? "" : user.getPasswordHash())
+                .authorities("ROLE_" + user.getRole().name()).build();
 
-        String jwtToken = jwtService.generateToken(userDetails);
-        String refreshToken = refreshTokenService.createRefreshToken(user.getUserId());
+        var session = refreshTokenService.createSession(user.getUserId());
+        String jwtToken = jwtService.generateSessionToken(userDetails, session.id());
+        String refreshToken = session.rawToken();
+        auditTrail.success(user.getUserId(), action, "ACCOUNT", user.getUserId(), Map.of(), method, null);
 
         AuthResponse response = new AuthResponse(
                 jwtToken,
@@ -246,10 +318,12 @@ public class AuthenticationService {
                 user.getRole(),
                 user.getUserTag(),
                 user.getFriendCode(),
-                user.isVerified()
+                user.isVerified(),
+                user.getActiveCourse().getCourseId(),
+                user.getActiveCourse().getLanguageCode()
         );
 
-        log.info("User successfully authenticated: {}", user.getEmail());
+        log.info("auth.login.completed");
         return new AuthResult(response, refreshToken);
     }
 
@@ -258,22 +332,30 @@ public class AuthenticationService {
         return refreshTokenService.deleteByRawToken(rawRefreshToken);
     }
 
+    @Transactional
+    public void logout(String rawRefreshToken, String deviceToken) {
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) logout(rawRefreshToken);
+        totp.forgetDevice(deviceToken);
+    }
+
     @Transactional(readOnly = true)
     public AuthResponse refreshToken(String rawRefreshToken) {
         log.info("Attempting to refresh access token...");
 
         return refreshTokenService.findByRawToken(rawRefreshToken)
                 .map(refreshTokenService::verifyExpiration)
-                .map(com.languageapp.backend.entity.RefreshToken::getUser)
-                .map(user -> {
+                .map(session -> {
+                    User user = session.getUser();
+                    if (!user.isActive() || user.getRole() == Role.DELETED)
+                        throw new BadRequestException("Session unavailable, please log in again.");
                     UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
                             .username(user.getEmail())
                             .password(user.getPasswordHash())
                             .authorities("ROLE_" + user.getRole().name())
                             .build();
 
-                    String newAccessToken = jwtService.generateToken(userDetails);
-                    log.info("Access token successfully refreshed for user: {}", user.getEmail());
+                    String newAccessToken = jwtService.generateSessionToken(userDetails, session.getRefreshTokenId());
+                    log.info("auth.refresh.completed");
 
                     return new AuthResponse(
                             newAccessToken,
@@ -283,7 +365,9 @@ public class AuthenticationService {
                             user.getRole(),
                             user.getUserTag(),
                             user.getFriendCode(),
-                            user.isVerified()
+                            user.isVerified(),
+                            user.getActiveCourse().getCourseId(),
+                            user.getActiveCourse().getLanguageCode()
                     );
                 })
                 .orElseThrow(() -> {
@@ -292,17 +376,4 @@ public class AuthenticationService {
                 });
     }
 
-    private String generateFriendCode() {
-        String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        java.util.Random rnd = new java.util.Random();
-        StringBuilder sb = new StringBuilder(7);
-        for (int i = 0; i < 6; i++) {
-            if (i == 3) {
-                sb.append('-');
-            } else {
-                sb.append(chars.charAt(rnd.nextInt(chars.length())));
-            }
-        }
-        return sb.toString();
-    }
 }

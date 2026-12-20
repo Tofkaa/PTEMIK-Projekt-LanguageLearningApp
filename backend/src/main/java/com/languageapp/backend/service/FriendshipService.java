@@ -25,11 +25,12 @@ public class FriendshipService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
     private final SseService sseService;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     /**
      * Sends a friend request using either a Discord-style tag or a Steam-style friend code.
      *
-     * @param senderId the UUID of the user sending the request
+     * @param senderId         the UUID of the user sending the request
      * @param targetIdentifier the search string provided by the user (Name#Tag or FriendCode)
      */
     @Transactional
@@ -37,28 +38,63 @@ public class FriendshipService {
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new BadRequestException("Sender not found."));
 
+        ConnectionChecks.requireVerified(sender);
         // Resolve the target user using the hybrid smart search
         User target = findUserByIdentifier(targetIdentifier);
 
-        // Security Validation 1: Prevent self-requests
-        if (sender.getUserId().equals(target.getUserId())) {
-            throw new BadRequestException("You cannot send a friend request to yourself.");
-        }
+        ConnectionChecks.requireAvailableTarget(target);
+        if (sender.getUserId().equals(target.getUserId()))
+            throw new BadRequestException("Saját magadnak nem küldhetsz barátkérelmet.");
+        lockPair(sender.getUserId(), target.getUserId());
+        if (friendshipRepository.existsFriendshipBetween(sender, target))
+            throw new BadRequestException("Már barátok vagytok, vagy egy kérelmetek jóváhagyásra vár.");
+        createRequest(sender, target);
+    }
 
-        // Security Validation 2: Prevent duplicate requests or establishing multiple connections
-        if (friendshipRepository.existsFriendshipBetween(sender, target)) {
-            throw new BadRequestException("A connection or pending request already exists between you and this user.");
-        }
+    public enum RequestState {CREATED, OUTGOING_PENDING, INCOMING_PENDING, CONNECTED}
 
+    @Transactional
+    public RequestState requestFromProfile(String email, UUID targetId) {
+        User sender = userRepository.findByEmail(email).orElse(null);
+        User target = userRepository.findById(targetId).orElse(null);
+        return requestByAccount(sender, target);
+    }
+
+    /**
+     * Same transaction-scoped pair lock as manual-code requests; no automatic acceptance.
+     */
+    @Transactional
+    public RequestState requestFromInvitation(User sender, User target) {
+        return requestByAccount(sender, target);
+    }
+
+    private RequestState requestByAccount(User sender, User target) {
+        ConnectionChecks.requireVerified(sender);
+        ConnectionChecks.requireAvailableTarget(target);
+        if (sender.getUserId().equals(target.getUserId()))
+            throw new BadRequestException("Saját magadnak nem küldhetsz barátkérelmet.");
+        lockPair(sender.getUserId(), target.getUserId());
+        var existing = friendshipRepository.findConnectionsBetween(sender.getUserId(), target.getUserId());
+        if (existing.stream().anyMatch(f -> f.getStatus() == FriendshipStatus.ACCEPTED)) return RequestState.CONNECTED;
+        if (!existing.isEmpty()) return existing.getFirst().getUser().getUserId().equals(sender.getUserId())
+                ? RequestState.OUTGOING_PENDING : RequestState.INCOMING_PENDING;
+        createRequest(sender, target);
+        return RequestState.CREATED;
+    }
+
+    private void lockPair(UUID a, UUID b) {
+        String first = a.toString(), second = b.toString();
+        friendshipRepository.lockConnectionPair(
+                first.compareTo(second) < 0 ? first + ":" + second : second + ":" + first);
+    }
+
+    private void createRequest(User sender, User target) {
         Friendship request = new Friendship();
         request.setUser(sender);
         request.setFriend(target);
         request.setStatus(FriendshipStatus.PENDING);
-
         friendshipRepository.save(request);
-        log.info("Friend request successfully sent from {} to {}", sender.getEmail(), target.getEmail());
-
-        sseService.sendPing(target.getEmail());
+        sseService.sendPingAfterCommit(target.getEmail());
     }
 
     /**
@@ -96,8 +132,10 @@ public class FriendshipService {
                 .map(friendship -> new FriendRequestDTO(
                         friendship.getFriendshipId(),
                         friendship.getUser().getName(),
-                        friendship.getUser().getUserTag(),
-                        friendship.getCreatedAt()
+                        ProfileVisibility.tag(friendship.getUser(), friendship.getFriend()),
+                        friendship.getCreatedAt(),
+                        friendship.getUser().getUserId(),
+                        friendship.getUser().getProfilePictureUrl()
                 ))
                 .collect(Collectors.toList());
     }
@@ -107,23 +145,18 @@ public class FriendshipService {
      */
     @Transactional
     public void acceptRequest(UUID friendshipId, UUID receiverId) {
-        Friendship friendship = friendshipRepository.findById(friendshipId)
-                .orElseThrow(() -> new BadRequestException("Friend request not found."));
+        Friendship friendship = pendingRequestForUpdate(friendshipId, receiverId);
 
-        // Security check: Only the designated recipient can accept the request
-        if (!friendship.getFriend().getUserId().equals(receiverId)) {
-            throw new BadRequestException("You are not authorized to accept this request.");
-        }
-
-        if (friendship.getStatus() == FriendshipStatus.ACCEPTED) {
-            throw new BadRequestException("This request has already been accepted.");
-        }
+        ConnectionChecks.requireVerified(friendship.getFriend());
+        ConnectionChecks.requireAvailableTarget(friendship.getUser());
 
         friendship.setStatus(FriendshipStatus.ACCEPTED);
         friendshipRepository.save(friendship);
-        log.info("Friendship request {} ACCEPTED by user {}", friendshipId, receiverId);
+        log.info("friendship.accepted");
 
-        sseService.sendPing(friendship.getUser().getEmail());
+        events.publishEvent(new SocialAchievementEvent(
+                List.of(friendship.getUser().getUserId(), friendship.getFriend().getUserId())));
+        sseService.sendPingAfterCommit(friendship.getUser().getEmail());
     }
 
     /**
@@ -132,23 +165,26 @@ public class FriendshipService {
      */
     @Transactional
     public void rejectRequest(UUID friendshipId, UUID receiverId) {
-        Friendship friendship = friendshipRepository.findById(friendshipId)
-                .orElseThrow(() -> new BadRequestException("Friend request not found."));
-
-        // Security check: Only the designated recipient can reject the request
-        if (!friendship.getFriend().getUserId().equals(receiverId)) {
-            throw new BadRequestException("You are not authorized to reject this request.");
-        }
-
+        Friendship friendship = pendingRequestForUpdate(friendshipId, receiverId);
         friendshipRepository.delete(friendship);
-        log.info("Friendship request {} REJECTED by user {}", friendshipId, receiverId);
+        log.info("friendship.rejected");
+    }
+
+    private Friendship pendingRequestForUpdate(UUID friendshipId, UUID receiverId) {
+        Friendship friendship = friendshipRepository
+                .findForModerationByFriendshipIdAndFriend_UserId(friendshipId, receiverId)
+                .orElseThrow(() -> new BadRequestException("A barátkérelem nem érhető el."));
+        if (friendship.getStatus() != FriendshipStatus.PENDING) {
+            throw new BadRequestException("Ez a kérelem már nem függőben lévő kérelem.");
+        }
+        return friendship;
     }
 
     /**
      * Removes an established friendship connection.
      * Ensures that only the participants of the friendship can delete it.
      *
-     * @param friendshipId the unique ID of the friendship to remove
+     * @param friendshipId  the unique ID of the friendship to remove
      * @param currentUserId the ID of the user requesting the removal
      */
     @Transactional
@@ -163,7 +199,7 @@ public class FriendshipService {
         }
 
         friendshipRepository.delete(friendship);
-        log.info("Friendship {} REMOVED by user {}", friendshipId, currentUserId);
+        log.info("friendship.removed");
     }
 
     /**
@@ -175,16 +211,17 @@ public class FriendshipService {
                 .stream()
                 .map(friendship -> {
                     // Determine which user in the bidirectional relationship is the "friend"
-                    User otherUser = friendship.getUser().getUserId().equals(currentUserId)
-                            ? friendship.getFriend()
-                            : friendship.getUser();
+                    boolean outgoing = friendship.getUser().getUserId().equals(currentUserId);
+                    User otherUser = outgoing ? friendship.getFriend() : friendship.getUser();
+                    User viewer = outgoing ? friendship.getUser() : friendship.getFriend();
 
                     return new FriendDTO(
                             friendship.getFriendshipId(),
                             otherUser.getUserId(),
                             otherUser.getName(),
-                            otherUser.getUserTag(),
-                            otherUser.getFriendCode()
+                            ProfileVisibility.tag(otherUser, viewer),
+                            ProfileVisibility.friendCode(otherUser, viewer),
+                            otherUser.getProfilePictureUrl()
                     );
                 })
                 .collect(Collectors.toList());

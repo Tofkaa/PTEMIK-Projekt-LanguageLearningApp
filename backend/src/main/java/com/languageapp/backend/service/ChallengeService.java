@@ -19,16 +19,18 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChallengeService {
+    private final CourseAccess courseAccess;
+    private final Clock clock;
 
     private final ChallengeRepository challengeRepository;
     private final UserRepository userRepository;
@@ -36,15 +38,13 @@ public class ChallengeService {
     private final FriendshipService friendshipService;
     private final ResultRepository resultRepository;
     private final SseService sseService;
+    private final ChallengeSettlementService settlement;
+    private final UserDifficultyCalculator userDifficultyCalculator;
 
-    /**
-     * Initializes a new challenge in DRAFT mode. Verifies friendship and sets the expiration timer.
-     * * @param challengerId The UUID of the user initiating the challenge.
-     * @param request The request payload containing opponent and lesson IDs.
-     * @return ChallengeCreateResponse containing the generated Challenge ID.
-     */
     @Transactional
     public ChallengeCreateResponse createDraftChallenge(UUID challengerId, ChallengeCreateRequest request) {
+        if (request == null || request.getOpponentId() == null || request.getLessonId() == null)
+            throw new BadRequestException("A kihívott fél és a lecke kiválasztása kötelező.");
         User challenger = userRepository.findById(challengerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kihívó nem található."));
 
@@ -54,6 +54,11 @@ public class ChallengeService {
         Lesson lesson = lessonRepository.findById(request.getLessonId())
                 .orElseThrow(() -> new ResourceNotFoundException("A kiválasztott lecke nem található."));
 
+        ConnectionChecks.requireVerified(challenger);
+        ConnectionChecks.requireAvailableTarget(opponent);
+        if (challengerId.equals(opponent.getUserId())) throw new BadRequestException("Saját magadat nem hívhatod ki.");
+        if (!lesson.isActive() || !lesson.getTopic().isActive())
+            throw new BadRequestException("A kiválasztott lecke nem elérhető.");
         boolean isFriend = friendshipService.getMyFriends(challengerId).stream()
                 .anyMatch(friend -> friend.getFriendId().equals(opponent.getUserId()));
 
@@ -61,6 +66,8 @@ public class ChallengeService {
             throw new BadRequestException("Csak az elfogadott barátaidat hívhatod ki!");
         }
 
+        courseAccess.requireLearning(challenger.getUserId(), lesson.getTopic().getCourse().getCourseId(), true);
+        courseAccess.requireLearning(opponent.getUserId(), lesson.getTopic().getCourse().getCourseId());
         int days = request.getExpiresInDays();
         if (days < 1 || days > 7) {
             throw new BadRequestException("A lejárati időnek 1 és 7 nap között kell lennie.");
@@ -71,12 +78,23 @@ public class ChallengeService {
         challenge.setOpponent(opponent);
         challenge.setLesson(lesson);
 
+        String reqDiff =
+                request.getDifficulty() != null ? request.getDifficulty().trim().toUpperCase(java.util.Locale.ROOT) :
+                        "";
+        String targetDiff = (!reqDiff.isBlank() && !"DYNAMIC".equals(reqDiff))
+                ? reqDiff
+                : userDifficultyCalculator.determineTargetDifficulty(challenger);
+        if (!java.util.Set.of("EASY", "MEDIUM", "HARD").contains(java.util.Objects.toString(targetDiff, "")) ||
+                lesson.getExercises().stream()
+                        .noneMatch(e -> e.isActive() && targetDiff.equalsIgnoreCase(e.getDifficulty())))
+            throw new BadRequestException("A kiválasztott nehézségen nincs elérhető feladat.");
+        challenge.setTargetDifficulty(targetDiff);
+
         challenge.setStatus(ChallengeStatus.DRAFT);
-        challenge.setStartTime(LocalDateTime.now());
-        challenge.setEndTime(LocalDateTime.now().plusDays(days));
+        challenge.setStartTime(clock.instant());
+        challenge.setEndTime(clock.instant().plus(days, ChronoUnit.DAYS));
 
         challenge = challengeRepository.save(challenge);
-
         return new ChallengeCreateResponse(
                 challenge.getChallengeId(),
                 challenge.getStatus().name(),
@@ -84,18 +102,12 @@ public class ChallengeService {
         );
     }
 
-    /**
-     * Fetches active challenges for a user. Filters visibility based on the user's role:
-     * Challengers can see their DRAFTs, Opponents can only see PENDING challenges.
-     *
-     * @param currentUserId The UUID of the authenticated user.
-     * @return List of formatted ChallengeDTOs for the frontend UI.
-     */
     @Transactional(readOnly = true)
     public List<ChallengeDTO> getActiveChallenges(UUID currentUserId) {
         return challengeRepository.findByChallengerUserIdOrOpponentUserId(currentUserId, currentUserId)
                 .stream()
-                .filter(c -> c.getStatus() == ChallengeStatus.DRAFT || c.getStatus() == ChallengeStatus.PENDING)
+                .filter(c -> (c.getStatus() == ChallengeStatus.DRAFT || c.getStatus() == ChallengeStatus.PENDING) &&
+                        c.getEndTime() != null && clock.instant().isBefore(c.getEndTime()))
                 .map(challenge -> {
                     boolean iAmChallenger = challenge.getChallenger().getUserId().equals(currentUserId);
 
@@ -108,7 +120,7 @@ public class ChallengeService {
                             challenge.getChallenger().getName(),
                             challenge.getOpponent().getName(),
                             challenge.getLesson().getTitle(),
-                            challenge.getLesson().getDifficulty(),
+                            challenge.getTargetDifficulty(),
                             challenge.getStatus().name(),
                             isMyTurn,
                             challenge.getEndTime(),
@@ -120,38 +132,33 @@ public class ChallengeService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * The core Challenge Evaluation Engine. Triggered automatically by the EvaluationService
-     * upon lesson completion. Manages the state machine transitions (DRAFT -> PENDING -> COMPLETED)
-     * and calculates the winner based on Score and Time-taken (tie-breaker).
-     *
-     * @param challengeId The UUID of the active challenge.
-     * @param currentUserId The user who just completed the lesson.
-     * @param currentScore The score achieved by the user.
-     * @param currentTimeTaken The time taken in seconds.
-     */
     @Transactional
     public void processChallengeResult(UUID challengeId, UUID currentUserId, int currentScore, int currentTimeTaken) {
-        Challenge challenge = challengeRepository.findById(challengeId)
+        Challenge challenge = challengeRepository.findLockedById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Kihívás nem található."));
 
-        // CASE 1 Challenger finished the lesson (DRAFT -> PENDING)
-        if (challenge.getStatus() == ChallengeStatus.DRAFT && challenge.getChallenger().getUserId().equals(currentUserId)) {
-            log.info("Challenger finished! Changing status to PENDING for challenge: {}", challengeId);
+        ChallengeRules.requireTurn(challenge, currentUserId, challenge.getLesson().getLessonId(), clock.instant());
+
+        if (challenge.getStatus() == ChallengeStatus.DRAFT &&
+                challenge.getChallenger().getUserId().equals(currentUserId)) {
+            log.info("challenge.pending");
             challenge.setStatus(ChallengeStatus.PENDING);
             challengeRepository.save(challenge);
 
-            sseService.sendPing(challenge.getOpponent().getEmail());
+            sseService.sendPingAfterCommit(challenge.getOpponent().getEmail());
 
             return;
         }
 
-        // Case 2 Challenged finished the lesson (PENDING -> COMPLETED + Evaluation)
-        if (challenge.getStatus() == ChallengeStatus.PENDING && challenge.getOpponent().getUserId().equals(currentUserId)) {
-            log.info("Opponent finished! Evaluating challenge: {}", challengeId);
+        if (challenge.getStatus() == ChallengeStatus.PENDING &&
+                challenge.getOpponent().getUserId().equals(currentUserId)) {
+            log.info("challenge.evaluating");
 
-            Result challengerResult = resultRepository.findByChallengeChallengeIdAndUserUserId(challengeId, challenge.getChallenger().getUserId())
-                    .orElseThrow(() -> new IllegalStateException("Nem található a kihívó eredménye!"));
+            var prior = resultRepository.findTop2ByChallengeChallengeIdAndUserUserIdOrderBySubmittedAtAscResultIdAsc(
+                    challengeId, challenge.getChallenger().getUserId());
+            if (prior.size() != 1) throw new com.languageapp.backend.exception.ConflictException(
+                    "A kihívó korábbi eredménye nem egyértelmű. Hozzatok létre új kihívást; a történet megmarad.");
+            Result challengerResult = prior.getFirst();
 
             int challengerScore = challengerResult.getScore();
             int challengerTime = challengerResult.getTimeTaken();
@@ -170,27 +177,12 @@ public class ChallengeService {
                 }
             }
 
-            challenge.setWinner(winner);
-            challenge.setStatus(ChallengeStatus.COMPLETED);
-            challenge.setCompletedAt(LocalDateTime.now());
-
-            if (winner != null) {
-                winner.setXp(winner.getXp() + 50);
-                userRepository.save(winner);
-            }
-            challengeRepository.save(challenge);
-            sseService.sendPing(challenge.getChallenger().getEmail());
-            sseService.sendPing(challenge.getOpponent().getEmail());
+            if (!settlement.trySettle(challenge, winner, ChallengeStatus.COMPLETED))
+                throw new com.languageapp.backend.exception.ConflictException(
+                        "A kihívás jutalma most foglalt. A válaszaid megmaradtak, próbáld újra a beadást.");
         }
     }
 
-    /**
-     * Retrieves the user's historical challenges (Completed, Declined, or Expired)
-     * sorted by the most recent expiration date.
-     *
-     * @param currentUserId The UUID of the authenticated user.
-     * @return List of historical ChallengeDTOs including winner information.
-     */
     @Transactional(readOnly = true)
     public List<ChallengeDTO> getChallengeHistory(UUID currentUserId) {
         return challengeRepository.findByChallengerUserIdOrOpponentUserId(currentUserId, currentUserId)
@@ -199,7 +191,6 @@ public class ChallengeService {
                         c.getStatus() == ChallengeStatus.DECLINED ||
                         c.getStatus() == ChallengeStatus.EXPIRED)
                 .map(challenge -> {
-                   // Get winner name, null if tie
                     String winnerName = null;
                     if (challenge.getWinner() != null) {
                         winnerName = challenge.getWinner().getName();
@@ -213,7 +204,7 @@ public class ChallengeService {
                             challenge.getChallenger().getName(),
                             challenge.getOpponent().getName(),
                             challenge.getLesson().getTitle(),
-                            challenge.getLesson().getDifficulty(),
+                            challenge.getTargetDifficulty(),
                             challenge.getStatus().name(),
                             false,
                             challenge.getEndTime(),
@@ -222,7 +213,7 @@ public class ChallengeService {
                             winnerName
                     );
                 })
-                .sorted((c1, c2) -> c2.getExpiresAt().compareTo(c1.getExpiresAt())) // Legfrissebbek elöl
+                .sorted((c1, c2) -> c2.getExpiresAt().compareTo(c1.getExpiresAt()))
                 .collect(Collectors.toList());
     }
 }

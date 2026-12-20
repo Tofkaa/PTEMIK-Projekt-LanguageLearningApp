@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Advanced Dynamic Difficulty Calculator.
@@ -31,16 +32,19 @@ public class UserDifficultyCalculator {
      * @return the calculated or preferred difficulty level ("EASY", "MEDIUM", or "HARD")
      */
     public String determineTargetDifficulty(User user) {
+        return determineTargetDifficulty(user, user.getActiveCourse().getCourseId());
+    }
+
+    public String determineTargetDifficulty(User user, UUID activeCourseId) {
         // 1. Check for manual difficulty override
-        if (!"DYNAMIC".equals(user.getPreferredDifficulty().name())) return user
-                .getPreferredDifficulty()
-                .name();
+        if (!"DYNAMIC".equals(user.getPreferredDifficulty().name())) {
+            return user.getPreferredDifficulty().name();
+        }
 
-        // Fetch the 5 most recent results to analyze the learning trend
         List<Result> recentResults = resultRepository
-                .findTop5ByUserUserIdOrderBySubmittedAtDesc(user.getUserId());
-
-        // Default to EASY if the user has no prior history
+                .findTop5ByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalseOrderBySubmittedAtDesc(
+                        user.getUserId(), activeCourseId);
+        // Default to EASY if the user has no prior history IN THIS SPECIFIC COURSE
         if (recentResults.isEmpty()) {
             return DifficultyLevel.EASY.name();
         }
@@ -48,19 +52,17 @@ public class UserDifficultyCalculator {
         // 2. Calculate the weighted average of recent scores
         double weightedScore = calculateWeightedAverage(recentResults);
 
-        // 3. Determine the difficulty of the most recently completed lesson
-        String lastDifficulty = recentResults.getFirst().getLesson() != null
-                ? recentResults.getFirst().getLesson().getDifficulty()
+        // 3. Determine the difficulty directly from the most recent Result entity
+        String lastDifficulty = recentResults.getFirst().getDifficulty() != null
+                ? recentResults.getFirst().getDifficulty()
                 : "MEDIUM";
 
-        log.debug("Adaptive Eval -> User: {}, Last Difficulty: {}, Weighted Score: {}",
-                user.getEmail(), lastDifficulty, String.format("%.2f", weightedScore));
+        log.debug("difficulty.evaluated");
 
-        // 4. Fetch the absolute total of lifetime attempts to control progression pacing
-        long totalLifetimeAttempts = resultRepository.countByUserUserId(user.getUserId());
+        long totalLifetimeAttempts = resultRepository
+                .countByUserUserIdAndLesson_Topic_Course_CourseIdAndIsChallengeResultFalseAndManualPracticeFalseAndIsTestResultFalse(
+                        user.getUserId(), activeCourseId);
 
-        // Pass the WMA (based on the last 5 results) and the lifetime attempts
-        // to the hysteresis engine to enforce minimum practice requirements per level
         return calculateNextDifficulty(lastDifficulty, weightedScore, (int) totalLifetimeAttempts);
     }
 
@@ -91,8 +93,8 @@ public class UserDifficultyCalculator {
      * Determines the next difficulty using hysteresis and pacing to prevent erratic level changes.
      *
      * @param currentDifficulty the difficulty of the most recent lesson
-     * @param score the calculated weighted average score (WMA)
-     * @param totalAttempts the total lifetime number of recorded attempts for the user
+     * @param score             the calculated weighted average score (WMA)
+     * @param totalAttempts     the total lifetime number of recorded attempts for the user
      * @return the assigned difficulty level for the next lesson
      */
     private String calculateNextDifficulty(String currentDifficulty, double score, int totalAttempts) {

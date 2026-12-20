@@ -5,6 +5,7 @@ import com.languageapp.backend.dto.response.ClassroomMemberResponse;
 import com.languageapp.backend.dto.response.ClassroomResponse;
 import com.languageapp.backend.entity.Classroom;
 import com.languageapp.backend.entity.ClassroomMember;
+import com.languageapp.backend.entity.Course;
 import com.languageapp.backend.entity.User;
 import com.languageapp.backend.enums.MembershipStatus;
 import com.languageapp.backend.enums.Role;
@@ -13,6 +14,7 @@ import com.languageapp.backend.exception.ForbiddenException;
 import com.languageapp.backend.exception.ResourceNotFoundException;
 import com.languageapp.backend.repository.ClassroomMemberRepository;
 import com.languageapp.backend.repository.ClassroomRepository;
+import com.languageapp.backend.repository.CourseRepository;
 import com.languageapp.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,10 +32,13 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ClassroomService {
+    private final CourseAccess courseAccess;
 
     private final ClassroomRepository classroomRepository;
     private final ClassroomMemberRepository classroomMemberRepository;
     private final UserRepository userRepository;
+    private final CourseRepository courseRepository;
+    private final SseService sseService;
 
     private static final String INVITE_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int INVITE_CODE_LENGTH = 8;
@@ -44,17 +49,24 @@ public class ClassroomService {
      */
     @Transactional
     public ClassroomResponse createClassroom(ClassroomCreateRequest request, String teacherEmail) {
-        User teacher = userRepository.findByEmail(teacherEmail)
+        User teacher = userRepository.findByEmailForAuthentication(teacherEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Teacher not found."));
 
         if (!Role.TEACHER.equals(teacher.getRole())) {
-            throw new BadRequestException("Only teachers can create classrooms.");
+            throw new BadRequestException("Csak tanár hozhat létre osztálytermet.");
         }
 
+        if (request.getCourseId() == null && (request.getCourseCode() == null || request.getCourseCode().isBlank()))
+            throw new BadRequestException("Válassz kurzust az osztályteremhez.");
+        Course targetCourse = CourseSelection.selectable(courseRepository, request.getCourseId(),
+                request.getCourseCode());
+
+        courseAccess.requireLearning(teacher.getUserId(), targetCourse.getCourseId(), true);
         Classroom classroom = new Classroom();
         classroom.setName(request.getName());
         classroom.setDescription(request.getDescription());
         classroom.setTeacher(teacher);
+        classroom.setCourse(targetCourse);
 
         String inviteCode;
         do {
@@ -64,7 +76,7 @@ public class ClassroomService {
         classroom.setInviteCode(inviteCode);
 
         Classroom savedClassroom = classroomRepository.save(classroom);
-        log.info("Classroom created successfully: {} with code {}", savedClassroom.getName(), savedClassroom.getInviteCode());
+        log.info("classroom.created");
 
         return mapToResponse(savedClassroom, 0);
     }
@@ -77,24 +89,46 @@ public class ClassroomService {
         User student = userRepository.findByEmail(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
 
-        Classroom classroom = classroomRepository.findByInviteCode(inviteCode.toUpperCase())
-                .orElseThrow(() -> new BadRequestException("Invalid invite code."));
+        ConnectionChecks.requireStudent(student);
+        Classroom classroom = classroomRepository.findByInviteCodeForJoin(
+                        inviteCode.trim().toUpperCase(java.util.Locale.ROOT))
+                .orElseThrow(
+                        () -> new BadRequestException("Érvénytelen meghívókód. Ellenőrizd a tanárodtól kapott kódot!"));
 
         if (classroom.getTeacher().getUserId().equals(student.getUserId())) {
-            throw new BadRequestException("You cannot join your own classroom.");
+            throw new BadRequestException("Saját osztálytermedhez nem küldhetsz csatlakozási kérelmet.");
         }
 
-        if (classroomMemberRepository.existsByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(), student.getUserId())) {
-            throw new BadRequestException("You are already a member or have a pending request for this classroom.");
+        if (classroomMemberRepository.existsByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId())) {
+            throw new BadRequestException("Már tagja vagy ennek az osztályteremnek, vagy a kérelmed jóváhagyásra vár.");
         }
 
+        requestMembership(classroom, student);
+    }
+
+    /**
+     * Caller holds the classroom row lock, for both code and invitation paths.
+     */
+    @Transactional
+    public MembershipStatus requestMembership(Classroom classroom, User student) {
+        ConnectionChecks.requireStudent(student);
+        if (!classroom.isActive() || !classroom.getTeacher().isActive() || !classroom.getTeacher().isVerified()
+                || classroom.getTeacher().getRole() != Role.TEACHER)
+            throw new BadRequestException("Ez az osztályterem jelenleg nem elérhető.");
+        if (classroom.getTeacher().getUserId().equals(student.getUserId()))
+            throw new BadRequestException("Saját osztálytermedhez nem küldhetsz csatlakozási kérelmet.");
+        var existing = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroom.getClassroomId(),
+                student.getUserId());
+        if (existing.isPresent()) return existing.get().getStatus();
+        courseAccess.requireLearning(student.getUserId(), classroom.getCourse().getCourseId());
         ClassroomMember member = new ClassroomMember();
         member.setClassroom(classroom);
         member.setUser(student);
         member.setStatus(MembershipStatus.PENDING);
-
         classroomMemberRepository.save(member);
-        log.info("Join request created for student {} to classroom {}", student.getEmail(), classroom.getName());
+        sseService.sendPingAfterCommit(classroom.getTeacher().getEmail());
+        return MembershipStatus.PENDING;
     }
 
     /**
@@ -105,20 +139,25 @@ public class ClassroomService {
         Classroom classroom = classroomRepository.findById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found."));
 
-        if (!classroom.getTeacher().getEmail().equals(teacherEmail)) {
-            throw new BadRequestException("You do not have permission to moderate this classroom.");
+        if (!ClassroomPermissions.teaches(classroom, teacherEmail)) {
+            throw new BadRequestException("Nincs jogosultságod ennek az osztályteremnek a kezeléséhez.");
         }
 
-        ClassroomMember member = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId, studentId)
+        ClassroomMember member = classroomMemberRepository.findForModerationByClassroom_ClassroomIdAndUser_UserId(classroomId,
+                        studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Join request not found."));
+        if (member.getStatus() != MembershipStatus.PENDING)
+            throw new com.languageapp.backend.exception.ConflictException("A csatlakozási kérelem már nem függőben van.");
 
         if (isApproved) {
+            ClassroomPermissions.requireStudent(member.getUser());
+            courseAccess.requireLearning(studentId, classroom.getCourse().getCourseId(), true);
             member.setStatus(MembershipStatus.ACCEPTED);
             classroomMemberRepository.save(member);
-            log.info("Student {} accepted into classroom {}", studentId, classroomId);
+            log.info("classroom.member.accepted");
         } else {
             classroomMemberRepository.delete(member);
-            log.info("Student {} rejected from classroom {}", studentId, classroomId);
+            log.info("classroom.member.rejected");
         }
     }
 
@@ -147,6 +186,7 @@ public class ClassroomService {
     public List<ClassroomResponse> getClassroomsForStudent(String studentEmail) {
         User student = userRepository.findByEmail(studentEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found."));
+        if (!ClassroomPermissions.isStudent(student)) return List.of();
 
         return classroomMemberRepository.findAllByUser_UserIdAndStatus(student.getUserId(), MembershipStatus.ACCEPTED)
                 .stream()
@@ -166,22 +206,26 @@ public class ClassroomService {
      * Only the owner can access the PENDING list.
      */
     @Transactional(readOnly = true)
-    public List<ClassroomMemberResponse> getClassroomMembers(UUID classroomId, MembershipStatus status, String userEmail) {
+    public List<ClassroomMemberResponse> getClassroomMembers(UUID classroomId, MembershipStatus status,
+            String userEmail) {
         Classroom classroom = classroomRepository.findById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found."));
 
         User requestingUser = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
-        boolean isTeacher = classroom.getTeacher().getUserId().equals(requestingUser.getUserId());
+        boolean isTeacher = ClassroomPermissions.teaches(classroom, userEmail);
 
         if (!isTeacher) {
+            ClassroomPermissions.requireStudent(requestingUser);
 
-            ClassroomMember member = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId, requestingUser.getUserId())
+            ClassroomMember member = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId,
+                            requestingUser.getUserId())
                     .orElse(null);
 
 
-            if (member == null || member.getStatus() != MembershipStatus.ACCEPTED || status == MembershipStatus.PENDING) {
+            if (member == null || member.getStatus() != MembershipStatus.ACCEPTED ||
+                    status == MembershipStatus.PENDING) {
                 throw new ForbiddenException("Nincs jogosultságod a tagok megtekintéséhez.");
             }
         }
@@ -193,9 +237,10 @@ public class ClassroomService {
                         member.getUser().getUserId(),
                         member.getUser().getName(),
                         member.getUser().getEmail(),
-                        member.getUser().getUserTag(),
+                        ProfileVisibility.tag(member.getUser(), requestingUser, isTeacher),
                         member.getStatus(),
-                        member.getJoinedAt()
+                        member.getJoinedAt(),
+                        member.getUser().getProfilePictureUrl()
                 ))
                 .toList();
     }
@@ -204,12 +249,13 @@ public class ClassroomService {
      * Get classroom member statistics.
      */
     @Transactional(readOnly = true)
-    public List<com.languageapp.backend.dto.projection.ClassroomMemberStatDTO> getClassroomStats(UUID classroomId, String teacherEmail) {
+    public List<com.languageapp.backend.dto.projection.ClassroomMemberStatDTO> getClassroomStats(UUID classroomId,
+            String teacherEmail) {
         Classroom classroom = classroomRepository.findById(classroomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found."));
 
-        if (!classroom.getTeacher().getEmail().equals(teacherEmail)) {
-            throw new BadRequestException("You do not have permission to view stats for this classroom.");
+        if (!ClassroomPermissions.teaches(classroom, teacherEmail)) {
+            throw new BadRequestException("Nincs jogosultságod az osztályterem statisztikáinak megtekintéséhez.");
         }
 
         return classroomMemberRepository.getClassroomStats(classroomId);
@@ -224,15 +270,16 @@ public class ClassroomService {
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found."));
 
 
-        if (!classroom.getTeacher().getEmail().equals(teacherEmail)) {
-            throw new BadRequestException("You do not have permission to perform this action.");
+        if (!ClassroomPermissions.teaches(classroom, teacherEmail)) {
+            throw new BadRequestException("Nincs jogosultságod a művelet végrehajtásához.");
         }
 
-        ClassroomMember member = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId, studentId)
+        ClassroomMember member = classroomMemberRepository.findByClassroom_ClassroomIdAndUser_UserId(classroomId,
+                        studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student is not a member of this classroom."));
 
         classroomMemberRepository.delete(member);
-        log.info("Student {} was kicked from classroom {} by teacher {}", studentId, classroomId, teacherEmail);
+        log.info("classroom.member.removed");
     }
 
     // --- Helper methods ---
@@ -253,7 +300,12 @@ public class ClassroomService {
                 classroom.getInviteCode(),
                 classroom.getTeacher().getName(),
                 classroom.getCreatedAt(),
-                activeMemberCount
+                activeMemberCount,
+                classroom.getCourse().getCourseId(),
+                classroom.getCourse().getLanguageCode(),
+                classroom.getCourse().getTitle(),
+                classroom.getTeacher().getUserId(),
+                classroom.getTeacher().getProfilePictureUrl()
         );
     }
 

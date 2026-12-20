@@ -5,14 +5,16 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Getter
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "user_achievements")
+@Table(name = "user_achievements", indexes = {
+        @Index(name = "idx_awards_user_achievement", columnList = "user_id, achievement_id")
+})
 
 public class UserAchievement {
 
@@ -31,5 +33,12 @@ public class UserAchievement {
 
     @CreationTimestamp
     @Column(name = "achieved_at", nullable = false, updatable = false)
-    private LocalDateTime achievedAt;
+    private Instant achievedAt;
+
+    // DEFAULT false keeps pre-feature awards out of the notification backlog on schema update.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean feedbackEnabled;
+
+    private Instant presentedAt;
+    private Instant readAt;
 }

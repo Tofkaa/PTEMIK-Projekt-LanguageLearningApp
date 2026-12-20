@@ -15,4 +15,5 @@ public class UserRankingDTO {
     private int xp;
     private int streak;
     private int rank;
+    private String profilePictureUrl;
 }

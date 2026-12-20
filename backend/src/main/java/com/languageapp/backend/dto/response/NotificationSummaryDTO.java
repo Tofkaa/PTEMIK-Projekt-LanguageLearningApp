@@ -21,6 +21,17 @@ public class NotificationSummaryDTO {
 
     private long lastPingTime;
     private int dueVocabularyCount;
+    private int currentXp;
+    private long rewardBalance;
+    private java.util.UUID vocabularyCourseId;
+    private java.util.UUID activeCourseId;
+    private String activeCourseCode;
+    private long activeCourseRevision;
+    private String activeCourseName;
+    private String activeCourseFlagUrl;
+    private com.languageapp.backend.enums.CourseStatus activeCourseStatus;
+    private Boolean activeCourseDictionaryEnabled;
+    private String role;
 
     public int getTotal() {
         return pendingFriendRequests + pendingChallenges +

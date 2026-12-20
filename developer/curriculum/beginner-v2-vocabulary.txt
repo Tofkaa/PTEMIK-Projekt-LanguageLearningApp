@@ -1,0 +1,561 @@
+@csalad|Család és emberek|Családtagok;Életkor és élethelyzet;Külső jellemzés;Személyiség és hangulat;Kapcsolatok és találkozás
+anya|mother|die Mutter|la madre
+apa|father|der Vater|el padre
+fiútestvér|brother|der Bruder|el hermano
+lánytestvér|sister|die Schwester|la hermana
+nagymama|grandmother|die Großmutter|la abuela
+nagypapa|grandfather|der Großvater|el abuelo
+unokatestvér|cousin|der Cousin|el primo
+nagynéni|aunt|die Tante|la tía
+nagybácsi|uncle|der Onkel|el tío
+unoka|grandchild|das Enkelkind|el nieto
+baba|baby|das Baby|el bebé
+gyerek|child|das Kind|el niño
+tizenéves|teenager|der Teenager|el adolescente
+felnőtt|adult|der Erwachsene|el adulto
+szülők|parents|die Eltern|los padres
+ikrek|twins|die Zwillinge|los gemelos
+fiatal|young|jung|joven
+idős|elderly|älter|mayor
+egyedülálló|single|ledig|soltero
+házas|married|verheiratet|casado
+magas|tall|groß|alto
+alacsony|short|klein|bajo
+szemüveg|glasses|die Brille|las gafas
+szakáll|beard|der Bart|la barba
+hosszú haj|long hair|lange Haare|el pelo largo
+rövid haj|short hair|kurze Haare|el pelo corto
+barna szem|brown eyes|braune Augen|los ojos marrones
+kék szem|blue eyes|blaue Augen|los ojos azules
+szeplők|freckles|die Sommersprossen|las pecas
+mosoly|smile|das Lächeln|la sonrisa
+kedves|kind|nett|amable
+türelmes|patient|geduldig|paciente
+csendes|quiet|ruhig|callado
+vicces|funny|lustig|gracioso
+bátor|brave|mutig|valiente
+félénk|shy|schüchtern|tímido
+boldog|happy|glücklich|feliz
+szomorú|sad|traurig|triste
+nyugodt|calm|gelassen|tranquilo
+ideges|nervous|nervös|nervioso
+barátnő|female friend|die Freundin|la amiga
+szomszéd|neighbor|der Nachbar|el vecino
+vendég|guest|der Gast|el invitado
+születésnap|birthday|der Geburtstag|el cumpleaños
+ajándék|gift|das Geschenk|el regalo
+meghívás|invitation|die Einladung|la invitación
+találkozó|meeting|das Treffen|el encuentro
+Ő az anyukám.|This is my mother.|Das ist meine Mutter.|Esta es mi madre.
+Van egy nővérem.|I have an older sister.|Ich habe eine ältere Schwester.|Tengo una hermana mayor.
+Hány éves vagy?|How old are you?|Wie alt bist du?|¿Cuántos años tienes?
+@szamok|Számok és idő|Számok egytől tízig;Tízesek és mennyiségek;A hét és a naptár;Napszakok és időegységek;Időpont egyeztetése
+egy|one|eins|uno
+kettő|two|zwei|dos
+három|three|drei|tres
+négy|four|vier|cuatro
+öt|five|fünf|cinco
+hat|six|sechs|seis
+hét|seven|sieben|siete
+nyolc|eight|acht|ocho
+kilenc|nine|neun|nueve
+tíz|ten|zehn|diez
+nulla|zero|null|cero
+tizenegy|eleven|elf|once
+tizenkettő|twelve|zwölf|doce
+húsz|twenty|zwanzig|veinte
+harminc|thirty|dreißig|treinta
+negyven|forty|vierzig|cuarenta
+ötven|fifty|fünfzig|cincuenta
+száz|one hundred|hundert|cien
+ezer|one thousand|tausend|mil
+fél|half|halb|medio
+hétfő|Monday|Montag|lunes
+kedd|Tuesday|Dienstag|martes
+szerda|Wednesday|Mittwoch|miércoles
+csütörtök|Thursday|Donnerstag|jueves
+péntek|Friday|Freitag|viernes
+szombat|Saturday|Samstag|sábado
+vasárnap|Sunday|Sonntag|domingo
+hétvége|weekend|das Wochenende|el fin de semana
+hónap|month|der Monat|el mes
+év|year|das Jahr|el año
+reggel|morning|der Morgen|la mañana
+dél|noon|der Mittag|el mediodía
+délután|afternoon|der Nachmittag|la tarde
+este|evening|der Abend|el atardecer
+éjfél|midnight|die Mitternacht|la medianoche
+perc|minute|die Minute|el minuto
+másodperc|second|die Sekunde|el segundo
+óra (időtartam)|hour|die Stunde|la hora
+falióra|wall clock|die Wanduhr|el reloj de pared
+naptár|calendar|der Kalender|el calendario
+ma|today|heute|hoy
+tegnap|yesterday|gestern|ayer
+holnap|tomorrow|morgen|mañana
+most|now|jetzt|ahora
+később|later|später|más tarde
+korán|early|früh|temprano
+pontosan|exactly|genau|exactamente
+Mennyi az idő?|What time is it?|Wie spät ist es?|¿Qué hora es?
+Három óra van.|It's three o'clock.|Es ist drei Uhr.|Son las tres.
+Pénteken találkozunk.|See you on Friday.|Bis Freitag.|Nos vemos el viernes.
+@napi-rutin|Napi rutin|Reggeli készülődés;Indulás és teendők;Házimunka;Este és pihenés;A nap elmesélése
+felébredek|I wake up.|Ich wache auf.|Me despierto.
+felkelek|I get up.|Ich stehe auf.|Me levanto.
+megmosom az arcom|I wash my face.|Ich wasche mir das Gesicht.|Me lavo la cara.
+fogat mosok|I brush my teeth.|Ich putze mir die Zähne.|Me cepillo los dientes.
+lezuhanyozom|I take a shower.|Ich dusche.|Me ducho.
+felöltözöm|I get dressed.|Ich ziehe mich an.|Me visto.
+megfésülködöm|I comb my hair.|Ich kämme mich.|Me peino.
+reggelizem|I eat breakfast.|Ich frühstücke.|Desayuno.
+megágyazok|I make the bed.|Ich mache das Bett.|Hago la cama.
+kinyitom az ablakot|I open the window.|Ich öffne das Fenster.|Abro la ventana.
+becsomagolom az ebédet|I pack my lunch.|Ich packe mein Mittagessen ein.|Preparo mi almuerzo para llevar.
+elindulok otthonról|I leave home.|Ich gehe von zu Hause los.|Salgo de casa.
+várok a buszra|I wait for the bus.|Ich warte auf den Bus.|Espero el autobús.
+megérkezem|I arrive.|Ich komme an.|Llego.
+elkezdem a munkát|I start work.|Ich fange mit der Arbeit an.|Empiezo a trabajar.
+szünetet tartok|I take a break.|Ich mache eine Pause.|Hago una pausa.
+ebédelek|I have lunch.|Ich esse zu Mittag.|Almuerzo.
+iszom vizet|I drink water.|Ich trinke Wasser.|Bebo agua.
+hazamegyek|I go home.|Ich gehe nach Hause.|Me voy a casa.
+megnézem az üzeneteimet|I check my messages.|Ich lese meine Nachrichten.|Reviso mis mensajes.
+mosok|I do the laundry.|Ich wasche die Wäsche.|Lavo la ropa.
+teregetek|I hang up the laundry.|Ich hänge die Wäsche auf.|Tiendo la ropa.
+mosogatok|I wash the dishes.|Ich spüle ab.|Lavo los platos.
+porszívózom|I vacuum.|Ich staubsauge.|Paso la aspiradora.
+locsolok|I water the plants.|Ich gieße die Pflanzen.|Riego las plantas.
+kiviszem a szemetet|I take out the rubbish.|Ich bringe den Müll raus.|Saco la basura.
+rendet rakok|I tidy up.|Ich räume auf.|Ordeno la casa.
+letörlöm az asztalt|I wipe the table.|Ich wische den Tisch ab.|Limpio la mesa.
+megterítek|I set the table.|Ich decke den Tisch.|Pongo la mesa.
+megetetem a kutyát|I feed the dog.|Ich füttere den Hund.|Doy de comer al perro.
+vacsorát főzök|I cook dinner.|Ich koche das Abendessen.|Preparo la cena.
+vacsorázom|I have dinner.|Ich esse zu Abend.|Ceno.
+sétálok egyet|I go for a walk.|Ich gehe spazieren.|Doy un paseo.
+olvasok|I read.|Ich lese.|Leo.
+pihenek|I rest.|Ich ruhe mich aus.|Descanso.
+fogkefe|toothbrush|die Zahnbürste|el cepillo de dientes
+pizsama|pajamas|der Schlafanzug|el pijama
+törölköző|towel|das Handtuch|la toalla
+szappan|soap|die Seife|el jabón
+lefekszem|I go to bed.|Ich gehe ins Bett.|Me acuesto.
+mindennap|every day|jeden Tag|todos los días
+néha|sometimes|manchmal|a veces
+mindig|always|immer|siempre
+soha|never|nie|nunca
+először|first of all|zuerst|primero
+azután|after that|danach|después
+végül|finally|schließlich|finalmente
+Korán kelek.|I get up early.|Ich stehe früh auf.|Me levanto temprano.
+Este olvasok.|I read in the evening.|Ich lese abends.|Leo por la noche.
+Mikor vacsorázol?|When do you have dinner?|Wann isst du zu Abend?|¿Cuándo cenas?
+@otthon|Otthon és környék|Helyiségek;Bútorok;Otthoni tárgyak;Környékünk;Hol található?
+ház|house|das Haus|la casa
+lakás|apartment|die Wohnung|el piso
+konyha|kitchen|die Küche|la cocina
+fürdőszoba|bathroom|das Badezimmer|el baño
+hálószoba|bedroom|das Schlafzimmer|el dormitorio
+nappali|living room|das Wohnzimmer|el salón
+előszoba|hallway|der Flur|el pasillo
+erkély|balcony|der Balkon|el balcón
+kert|garden|der Garten|el jardín
+pince|basement|der Keller|el sótano
+szék|chair|der Stuhl|la silla
+asztal|table|der Tisch|la mesa
+ágy|bed|das Bett|la cama
+kanapé|sofa|das Sofa|el sofá
+fotel|armchair|der Sessel|el sillón
+szekrény|wardrobe|der Schrank|el armario
+polc|shelf|das Regal|la estantería
+íróasztal|desk|der Schreibtisch|el escritorio
+éjjeliszekrény|bedside table|der Nachttisch|la mesita de noche
+lámpa|lamp|die Lampe|la lámpara
+ajtó|door|die Tür|la puerta
+ablak|window|das Fenster|la ventana
+kulcs|key|der Schlüssel|la llave
+tükör|mirror|der Spiegel|el espejo
+szőnyeg|rug|der Teppich|la alfombra
+függöny|curtain|der Vorhang|la cortina
+hűtőszekrény|fridge|der Kühlschrank|el frigorífico
+sütő|oven|der Ofen|el horno
+tányér|plate|der Teller|el plato
+bögre|mug|die Tasse|la taza
+utca|street|die Straße|la calle
+tér|square|der Platz|la plaza
+pékség|bakery|die Bäckerei|la panadería
+gyógyszertár|pharmacy|die Apotheke|la farmacia
+park|park|der Park|el parque
+játszótér|playground|der Spielplatz|el parque infantil
+könyvtár|library|die Bibliothek|la biblioteca
+szupermarket|supermarket|der Supermarkt|el supermercado
+könyvesbolt|bookshop|die Buchhandlung|la librería
+posta|post office|die Post|la oficina de correos
+közel|near|nah|cerca
+messze|far away|weit weg|lejos
+fent|upstairs|oben|arriba
+lent|downstairs|unten|abajo
+bent|inside|drinnen|dentro
+kint|outside|draußen|fuera
+a ház előtt|in front of the house|vor dem Haus|delante de la casa
+A kulcs az asztalon van.|The key is on the table.|Der Schlüssel liegt auf dem Tisch.|La llave está sobre la mesa.
+Hol van a pékség?|Where is the bakery?|Wo ist die Bäckerei?|¿Dónde está la panadería?
+Két szobánk van.|We have two rooms.|Wir haben zwei Zimmer.|Tenemos dos habitaciones.
+@etel|Étel és ital|Gyümölcs és zöldség;Mindennapi élelmiszer;Italok és ízek;Az étteremben;Rendelés és kérés
+alma|apple|der Apfel|la manzana
+körte|pear|die Birne|la pera
+banán|banana|die Banane|el plátano
+narancs|orange|die Orange|la naranja
+eper|strawberry|die Erdbeere|la fresa
+szőlő|grapes|die Trauben|las uvas
+paradicsom|tomato|die Tomate|el tomate
+uborka|cucumber|die Gurke|el pepino
+répa|carrot|die Karotte|la zanahoria
+burgonya|potato|die Kartoffel|la patata
+kenyér|bread|das Brot|el pan
+vaj|butter|die Butter|la mantequilla
+sajt|cheese|der Käse|el queso
+tojás|egg|das Ei|el huevo
+rizs|rice|der Reis|el arroz
+tészta|pasta|die Nudeln|la pasta
+csirkehús|chicken meat|das Hähnchenfleisch|la carne de pollo
+hal|fish|der Fisch|el pescado
+leves|soup|die Suppe|la sopa
+saláta|salad|der Salat|la ensalada
+víz|water|das Wasser|el agua
+tej|milk|die Milch|la leche
+tea|tea|der Tee|el té
+kávé|coffee|der Kaffee|el café
+narancslé|orange juice|der Orangensaft|el zumo de naranja
+édes|sweet|süß|dulce
+sós|salty|salzig|salado
+savanyú|sour|sauer|ácido
+keserű|bitter|bitter|amargo
+csípős|spicy|scharf|picante
+étlap|menu|die Speisekarte|la carta
+előétel|starter|die Vorspeise|el entrante
+főétel|main course|das Hauptgericht|el plato principal
+desszert|dessert|der Nachtisch|el postre
+pincér|waiter|der Kellner|el camarero
+szalvéta|napkin|die Serviette|la servilleta
+kés|knife|das Messer|el cuchillo
+villa|fork|die Gabel|el tenedor
+kanál|spoon|der Löffel|la cuchara
+számla (étteremben)|bill|die Rechnung|la cuenta
+éhes|hungry|hungrig|hambriento
+szomjas|thirsty|durstig|sediento
+meleg étel|hot meal|das warme Essen|la comida caliente
+hideg ital|cold drink|das kalte Getränk|la bebida fría
+egy szelet kenyér|a slice of bread|eine Scheibe Brot|una rebanada de pan
+egy pohár víz|a glass of water|ein Glas Wasser|un vaso de agua
+tej nélkül|without milk|ohne Milch|sin leche
+Kérek egy teát.|I'd like a tea, please.|Ich hätte gern einen Tee.|Quisiera un té, por favor.
+Mit kérsz enni?|What would you like to eat?|Was möchtest du essen?|¿Qué quieres comer?
+Kérem a számlát.|The bill, please.|Die Rechnung, bitte.|La cuenta, por favor.
+@vasarlas|Vásárlás|Ruházat;Méretek és színek;A boltban;Fizetés;Csere és segítség
+póló|T-shirt|das T-Shirt|la camiseta
+ing|shirt|das Hemd|la camisa
+pulóver|sweater|der Pullover|el jersey
+kabát|coat|der Mantel|el abrigo
+nadrág|trousers|die Hose|los pantalones
+szoknya|skirt|der Rock|la falda
+ruha|dress|das Kleid|el vestido
+cipő|shoe|der Schuh|el zapato
+zokni|sock|die Socke|el calcetín
+kalap|hat|der Hut|el sombrero
+kicsi|small|klein|pequeño
+közepes|medium|mittelgroß|mediano
+nagy|large|groß|grande
+piros|red|rot|rojo
+kék|blue|blau|azul
+zöld|green|grün|verde
+fekete|black|schwarz|negro
+fehér|white|weiß|blanco
+sárga|yellow|gelb|amarillo
+szürke|gray|grau|gris
+bolt|shop|das Geschäft|la tienda
+piac|market|der Markt|el mercado
+eladó|shop assistant|der Verkäufer|el dependiente
+vevő|customer|der Kunde|el cliente
+próbafülke|fitting room|die Umkleidekabine|el probador
+pénztár|checkout|die Kasse|la caja
+kosár|basket|der Korb|la cesta
+bevásárlókocsi|shopping cart|der Einkaufswagen|el carrito de la compra
+méret|size|die Größe|la talla
+márka|brand|die Marke|la marca
+ár|price|der Preis|el precio
+kedvezmény|discount|der Rabatt|el descuento
+készpénz|cash|das Bargeld|el efectivo
+bankkártya|bank card|die Bankkarte|la tarjeta bancaria
+nyugta|receipt|der Kassenbon|el recibo
+visszajáró|change|das Wechselgeld|el cambio
+olcsó|cheap|günstig|barato
+drága|expensive|teuer|caro
+fizetni|to pay|bezahlen|pagar
+vásárolni|to buy|kaufen|comprar
+kipróbálni|to try out|ausprobieren|probar
+felpróbálni|to try on|anprobieren|probarse
+kicserélni|to exchange|umtauschen|cambiar
+visszavinni|to return an item|zurückgeben|devolver
+nyitva|open|geöffnet|abierto
+zárva|closed|geschlossen|cerrado
+másik szín|another color|eine andere Farbe|otro color
+Mennyibe kerül?|How much does it cost?|Wie viel kostet das?|¿Cuánto cuesta?
+Fizethetek kártyával?|Can I pay by card?|Kann ich mit Karte bezahlen?|¿Puedo pagar con tarjeta?
+Van nagyobb méret?|Do you have a larger size?|Haben Sie eine größere Größe?|¿Tiene una talla más grande?
+@kozlekedes|Közlekedés és útbaigazítás|Járművek;Állomás és megálló;Jegyek és időpontok;Útirányok;Útbaigazítás
+busz|bus|der Bus|el autobús
+villamos|tram|die Straßenbahn|el tranvía
+vonat|train|der Zug|el tren
+metró|subway|die U-Bahn|el metro
+taxi|taxi|das Taxi|el taxi
+bicikli|bicycle|das Fahrrad|la bicicleta
+autó|car|das Auto|el coche
+repülőgép|airplane|das Flugzeug|el avión
+hajó|ship|das Schiff|el barco
+motorkerékpár|motorcycle|das Motorrad|la motocicleta
+megálló|stop|die Haltestelle|la parada
+vasútállomás|railway station|der Bahnhof|la estación de tren
+peron|platform|der Bahnsteig|el andén
+vágány|track|das Gleis|la vía
+főbejárat|main entrance|der Haupteingang|la entrada principal
+kijárat|exit|der Ausgang|la salida
+lépcső|stairs|die Treppe|las escaleras
+lift|elevator|der Aufzug|el ascensor
+híd|bridge|die Brücke|el puente
+kereszteződés|intersection|die Kreuzung|el cruce
+jegy|ticket|die Fahrkarte|el billete
+bérlet|travel pass|die Monatskarte|el abono de transporte
+menetrend|timetable|der Fahrplan|el horario
+késés|delay|die Verspätung|el retraso
+indulás|departure|die Abfahrt|la partida
+érkezés|arrival|die Ankunft|la llegada
+átszállás|transfer|das Umsteigen|el transbordo
+retúrjegy|return ticket|die Rückfahrkarte|el billete de ida y vuelta
+egyirányú jegy|one-way ticket|die Einzelfahrkarte|el billete de ida
+jegyautomata|ticket machine|der Fahrkartenautomat|la máquina expendedora de billetes
+balra|to the left|nach links|a la izquierda
+jobbra|to the right|nach rechts|a la derecha
+egyenesen|straight ahead|geradeaus|todo recto
+visszafelé|back the way you came|zurück|de vuelta
+szemben|opposite|gegenüber|enfrente
+mellette|next to it|daneben|al lado
+a saroknál|at the corner|an der Ecke|en la esquina
+a lámpánál|at the traffic lights|an der Ampel|en el semáforo
+a hídon át|across the bridge|über die Brücke|por el puente
+az út végén|at the end of the road|am Ende der Straße|al final de la calle
+városközpont|city center|das Stadtzentrum|el centro de la ciudad
+térkép|map|die Karte|el mapa
+útvonal|route|die Route|la ruta
+távolság|distance|die Entfernung|la distancia
+gyalog|on foot|zu Fuß|a pie
+felszállni|to get on|einsteigen|subir
+leszállni|to get off|aussteigen|bajar
+Hol van a megálló?|Where is the stop?|Wo ist die Haltestelle?|¿Dónde está la parada?
+Menj egyenesen!|Go straight ahead!|Geh geradeaus!|¡Sigue todo recto!
+Mikor indul a vonat?|When does the train leave?|Wann fährt der Zug ab?|¿Cuándo sale el tren?
+@iskola|Iskola és munka|Az osztályteremben;Tanulás és tantárgyak;Munkahely és eszközök;Munkaidő és feladatok;Kérés és egyeztetés
+tankönyv|textbook|das Lehrbuch|el libro de texto
+füzet|notebook|das Heft|el cuaderno
+ceruza|pencil|der Bleistift|el lápiz
+radír|eraser|der Radiergummi|la goma de borrar
+vonalzó|ruler|das Lineal|la regla
+toll|pen|der Stift|el bolígrafo
+tábla|board|die Tafel|la pizarra
+iskolatáska|schoolbag|die Schultasche|la mochila escolar
+tanár|teacher|der Lehrer|el profesor
+tanuló|pupil|der Schüler|el alumno
+óra (tanítás)|class|die Unterrichtsstunde|la clase
+házi feladat|homework|die Hausaufgaben|los deberes
+vizsga|exam|die Prüfung|el examen
+kérdés|question|die Frage|la pregunta
+válasz|answer|die Antwort|la respuesta
+matematika|math|Mathematik|matemáticas
+történelem|history|Geschichte|historia
+földrajz|geography|Geografie|geografía
+idegen nyelv|foreign language|die Fremdsprache|la lengua extranjera
+tanulni|to study|lernen|estudiar
+iroda|office|das Büro|la oficina
+számítógép|computer|der Computer|el ordenador
+billentyűzet|keyboard|die Tastatur|el teclado
+képernyő|screen|der Bildschirm|la pantalla
+nyomtató|printer|der Drucker|la impresora
+papír|paper|das Papier|el papel
+mappa|folder|der Ordner|la carpeta
+e-mail|email|die E-Mail|el correo electrónico
+telefon|telephone|das Telefon|el teléfono
+kolléga|colleague|der Kollege|el compañero de trabajo
+főnök|boss|der Chef|el jefe
+értekezlet|work meeting|die Besprechung|la reunión
+munkaidő|working hours|die Arbeitszeit|el horario laboral
+határidő|deadline|die Frist|la fecha límite
+műszak|shift|die Schicht|el turno
+szabadság|leave|der Urlaub|las vacaciones
+fizetés (bér)|salary|das Gehalt|el sueldo
+feladat|task|die Aufgabe|la tarea
+dolgozni|to work|arbeiten|trabajar
+befejezni|to finish|beenden|terminar
+olvasni|to read|lesen|leer
+írni|to write|schreiben|escribir
+kérdezni|to ask|fragen|preguntar
+ismételni|to repeat|wiederholen|repetir
+segíteni|to help|helfen|ayudar
+megbeszélni|to discuss|besprechen|comentar
+elküldeni|to send|schicken|enviar
+Megismételnéd, kérlek?|Could you repeat that, please?|Kannst du das bitte wiederholen?|¿Puedes repetirlo, por favor?
+Ma otthonról dolgozom.|I'm working from home today.|Heute arbeite ich von zu Hause.|Hoy trabajo desde casa.
+Elküldöm az e-mailt.|I'll send the email.|Ich schicke die E-Mail ab.|Enviaré el correo electrónico.
+@szabadido|Szabadidő|Sport és mozgás;Zene és előadás;Otthoni hobbik;Programok a városban;Meghívás és tervezés
+futás|running|das Joggen|correr
+úszás|swimming|das Schwimmen|la natación
+kerékpározás|cycling|das Radfahren|el ciclismo
+túrázás|hiking|das Wandern|el senderismo
+labdarúgás|football|der Fußball|el fútbol
+kosárlabda|basketball|der Basketball|el baloncesto
+tenisz|tennis|das Tennis|el tenis
+tánc|dance|der Tanz|el baile
+jóga|yoga|das Yoga|el yoga
+edzés|training|das Training|el entrenamiento
+dal|song|das Lied|la canción
+zene|music|die Musik|la música
+koncert|concert|das Konzert|el concierto
+hangszer|musical instrument|das Instrument|el instrumento musical
+gitár|guitar|die Gitarre|la guitarra
+zongora|piano|das Klavier|el piano
+dob|drum|die Trommel|el tambor
+hegedű|violin|die Geige|el violín
+énekes|singer|der Sänger|el cantante
+színpad|stage|die Bühne|el escenario
+könyv|book|das Buch|el libro
+film|film|der Film|la película
+sorozat|TV series|die Serie|la serie
+társasjáték|board game|das Brettspiel|el juego de mesa
+fénykép|photograph|das Foto|la fotografía
+rejtvény|puzzle|das Rätsel|el acertijo
+rajzolni|to draw|zeichnen|dibujar
+festeni|to paint|malen|pintar
+kertészkedni|to garden|gärtnern|hacer jardinería
+főzni|to cook|kochen|cocinar
+mozi|cinema|das Kino|el cine
+színház|theater|das Theater|el teatro
+múzeum|museum|das Museum|el museo
+kiállítás|exhibition|die Ausstellung|la exposición
+fesztivál|festival|das Festival|el festival
+uszoda|swimming pool|das Schwimmbad|la piscina
+stadion|stadium|das Stadion|el estadio
+edzőterem|gym|das Fitnessstudio|el gimnasio
+piknik|picnic|das Picknick|el pícnic
+városnézés|sightseeing|die Stadtbesichtigung|la visita turística
+szabadidő|free time|die Freizeit|el tiempo libre
+szabad (ráér)|available|frei|libre
+elfoglalt|busy|beschäftigt|ocupado
+együtt|together|zusammen|juntos
+kedvenc|favorite|der Favorit|el favorito
+terv|plan|der Plan|el plan
+jegyet foglalni|to book a ticket|eine Karte reservieren|reservar una entrada
+Van kedved moziba menni?|Would you like to go to the cinema?|Hast du Lust aufs Kino?|¿Te apetece ir al cine?
+Szeretek úszni.|I like swimming.|Ich schwimme gern.|Me gusta nadar.
+Szombaton ráérek.|I'm free on Saturday.|Am Samstag habe ich Zeit.|Estoy libre el sábado.
+@egeszseg|Egészség és segítségkérés|Testrészek;Panaszok;Orvosnál;Patika és ellátás;Sürgős segítség
+fej|head|der Kopf|la cabeza
+kéz|hand|die Hand|la mano
+kar|arm|der Arm|el brazo
+lábfej|foot|der Fuß|el pie
+térd|knee|das Knie|la rodilla
+hát|back|der Rücken|la espalda
+fül|ear|das Ohr|la oreja
+szem|eye|das Auge|el ojo
+fog|tooth|der Zahn|el diente
+has|belly|der Bauch|la barriga
+láz|fever|das Fieber|la fiebre
+köhögés|cough|der Husten|la tos
+nátha|cold|die Erkältung|el resfriado
+fejfájás|headache|die Kopfschmerzen|el dolor de cabeza
+torokfájás|sore throat|die Halsschmerzen|el dolor de garganta
+fogfájás|toothache|die Zahnschmerzen|el dolor de muelas
+hasfájás|stomach ache|die Bauchschmerzen|el dolor de estómago
+szédülés|dizziness|der Schwindel|el mareo
+hányinger|nausea|die Übelkeit|las náuseas
+allergia|allergy|die Allergie|la alergia
+orvos|doctor|der Arzt|el médico
+ápoló|nurse|der Krankenpfleger|el enfermero
+rendelő|doctor's office|die Arztpraxis|la consulta médica
+kórház|hospital|das Krankenhaus|el hospital
+váróterem|waiting room|das Wartezimmer|la sala de espera
+időpont|appointment|der Termin|la cita
+vizsgálat|examination|die Untersuchung|la exploración
+beteg|patient|der Patient|el paciente
+recept|prescription|das Rezept|la receta médica
+egészségbiztosítás|health insurance|die Krankenversicherung|el seguro médico
+gyógyszer|medicine|das Medikament|el medicamento
+tabletta|tablet|die Tablette|la pastilla
+szirup|syrup|der Sirup|el jarabe
+kenőcs|ointment|die Salbe|la pomada
+sebtapasz|adhesive bandage|das Pflaster|la tirita
+kötés|bandage|der Verband|el vendaje
+hőmérő|thermometer|das Thermometer|el termómetro
+adag|dose|die Dosis|la dosis
+mellékhatás|side effect|die Nebenwirkung|el efecto secundario
+maszk|mask|die Maske|la mascarilla
+segítség|help|die Hilfe|la ayuda
+mentőautó|ambulance|der Krankenwagen|la ambulancia
+vészhelyzet|emergency|der Notfall|la emergencia
+baleset|accident|der Unfall|el accidente
+seb|wound|die Wunde|la herida
+jobban vagyok|I feel better.|Mir geht es besser.|Me encuentro mejor.
+rosszul vagyok|I feel unwell.|Mir geht es nicht gut.|Me encuentro mal.
+Fáj a fejem.|My head hurts.|Ich habe Kopfschmerzen.|Me duele la cabeza.
+Orvosra van szükségem.|I need a doctor.|Ich brauche einen Arzt.|Necesito un médico.
+Hívjon mentőt, kérem!|Call an ambulance, please!|Rufen Sie bitte einen Krankenwagen!|¡Llame a una ambulancia, por favor!
+@utazas|Utazás és szállás|Úti okmányok és csomagok;Repülőtéren;Szállástípusok és szobák;Szállodai szolgáltatások;Bejelentkezés és távozás
+útlevél|passport|der Reisepass|el pasaporte
+személyi igazolvány|identity card|der Personalausweis|el documento de identidad
+vízum|visa|das Visum|el visado
+bőrönd|suitcase|der Koffer|la maleta
+hátizsák|backpack|der Rucksack|la mochila
+kézipoggyász|carry-on luggage|das Handgepäck|el equipaje de mano
+feladott poggyász|checked luggage|das Aufgabegepäck|el equipaje facturado
+utasbiztosítás|travel insurance|die Reiseversicherung|el seguro de viaje
+utazás|trip|die Reise|el viaje
+úti cél|destination|das Reiseziel|el destino
+repülőtér|airport|der Flughafen|el aeropuerto
+járat|flight|der Flug|el vuelo
+beszállókártya|boarding pass|die Bordkarte|la tarjeta de embarque
+beszállókapu|boarding gate|das Gate|la puerta de embarque
+utas|passenger|der Passagier|el pasajero
+ablak melletti ülés|window seat|der Fensterplatz|el asiento de ventanilla
+folyosó melletti ülés|aisle seat|der Gangplatz|el asiento de pasillo
+biztonsági ellenőrzés|security check|die Sicherheitskontrolle|el control de seguridad
+vám|customs|der Zoll|la aduana
+poggyászfelvétel|baggage claim|die Gepäckausgabe|la recogida de equipajes
+szálloda|hotel|das Hotel|el hotel
+hostel|hostel|das Hostel|el albergue
+vendégház|guesthouse|die Pension|la pensión
+kemping|campsite|der Campingplatz|el camping
+apartman|holiday apartment|die Ferienwohnung|el apartamento turístico
+egyágyas szoba|single room|das Einzelzimmer|la habitación individual
+kétágyas szoba|twin room|das Zweibettzimmer|la habitación con dos camas
+franciaágy|double bed|das Doppelbett|la cama doble
+pótágy|extra bed|das Zustellbett|la cama supletoria
+saját fürdőszoba|private bathroom|das eigene Bad|el baño privado
+recepció|reception|die Rezeption|la recepción
+szobakulcs|room key|der Zimmerschlüssel|la llave de la habitación
+szobaszám|room number|die Zimmernummer|el número de habitación
+reggeli|breakfast|das Frühstück|el desayuno
+büfé|buffet|das Buffet|el bufé
+wifi|Wi-Fi|das WLAN|el wifi
+légkondicionáló|air conditioning|die Klimaanlage|el aire acondicionado
+széf|safe|der Safe|la caja fuerte
+parkoló|parking lot|der Parkplatz|el aparcamiento
+csomagmegőrző|luggage storage|die Gepäckaufbewahrung|la consigna
+foglalás|reservation|die Reservierung|la reserva
+visszaigazolás|confirmation|die Bestätigung|la confirmación
+egy éjszakára|for one night|für eine Nacht|por una noche
+bejelentkezés|check-in|der Check-in|el registro de entrada
+kijelentkezés|check-out|der Check-out|el registro de salida
+szabad szoba|vacant room|ein freies Zimmer|una habitación libre
+kilátás|view|die Aussicht|la vista
+Van foglalásom.|I have a reservation.|Ich habe eine Reservierung.|Tengo una reserva.
+Mikor van a reggeli?|What time is breakfast?|Wann gibt es Frühstück?|¿A qué hora es el desayuno?
+Hánykor kell kijelentkezni?|What time is check-out?|Um wie viel Uhr muss ich auschecken?|¿A qué hora hay que dejar la habitación?

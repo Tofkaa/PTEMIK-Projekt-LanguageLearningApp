@@ -1,0 +1,36 @@
+.profile-backdrop {
+    width: 100%;
+    border-radius: 1rem;
+    padding: 1rem .5rem;
+}
+
+.profile-backdrop-preview {
+    min-height: 8rem;
+    display: grid;
+    place-items: center;
+}
+
+.profile-biography {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.profile-page {
+    min-height: 65vh;
+}
+
+.profile-page.profile-backdrop {
+    --profile-tint: 40%;
+    --cosmetic-color: color-mix(in srgb, var(--profile-color), var(--bs-body-bg) calc(100% - var(--profile-tint)));
+    --cosmetic-accent: color-mix(in srgb, var(--profile-accent), var(--cosmetic-color) 75%);
+    border-radius: 0;
+    padding: 0;
+}
+
+[data-bs-theme="dark"] .profile-page.profile-backdrop {
+    --profile-tint: 27%;
+}
+
+#reward-biography-editor {
+    scroll-margin-top: 5rem;
+}
