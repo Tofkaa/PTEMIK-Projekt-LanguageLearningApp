@@ -5,6 +5,8 @@ import com.languageapp.backend.enums.*;
 import com.languageapp.backend.repository.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -104,22 +106,42 @@ class FederatedIdentityServiceTest {
         verify(identities, never()).saveAndFlush(any());
     }
 
-    @Test
-    void enrollmentCreatesOnlyAVerifiedStudentAndItsProviderBinding() {
+    @ParameterizedTest
+    @ValueSource(strings = {"google", "discord"})
+    void enrollmentKeepsTheProviderPhotoAndLaterLoginsRespectUserChanges(String provider) {
+        var attributes = OAuthClaimsTest.claims(provider);
+        String googlePhoto = "https://lh3.googleusercontent.com/a/example=s96-c";
+        boolean google = provider.equals("google");
+        attributes.put(google ? "picture" : "avatar", google ? googlePhoto : "avatar_123");
+        var claims = OAuthClaims.from(OAuthClaimsTest.request(provider),
+                OAuthClaimsTest.principal(attributes, "123456"));
         when(courses.findFirstByDefaultCourseTrueAndIsActiveTrue()).thenReturn(Optional.of(new Course()));
         when(users.saveAndFlush(any())).thenAnswer(call -> {
             User user = call.getArgument(0);
             user.setUserId(UUID.randomUUID());
             return user;
         });
-        var binding = service.bind(claims());
+        var binding = service.bind(claims);
         assertNotNull(binding.userId());
         ArgumentCaptor<User> created = ArgumentCaptor.forClass(User.class);
         verify(users).saveAndFlush(created.capture());
         assertEquals(Role.STUDENT, created.getValue().getRole());
         assertTrue(created.getValue().isVerified());
-        assertEquals(AuthProvider.GOOGLE, created.getValue().getAuthProvider());
+        User account = created.getValue();
+        assertEquals(claims.provider(), account.getAuthProvider());
+        assertEquals(google ? googlePhoto : "https://cdn.discordapp.com/avatars/123456/avatar_123.png",
+                account.getProfilePictureUrl());
         verify(identities).saveAndFlush(any());
+
+        when(identities.findUserId(claims.provider(), claims.subject())).thenReturn(Optional.of(account.getUserId()));
+        when(users.findForSessionUpdate(account.getUserId())).thenReturn(Optional.of(account));
+        String custom = "https://res.cloudinary.com/example/image/upload/languageapp/profiles/custom.png";
+        account.setProfilePictureUrl(custom);
+        service.bind(claims);
+        assertEquals(custom, account.getProfilePictureUrl());
+        account.setProfilePictureUrl(null);
+        service.bind(claims);
+        assertNull(account.getProfilePictureUrl());
     }
 
     @Test
