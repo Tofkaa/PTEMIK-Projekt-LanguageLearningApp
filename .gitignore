@@ -3,6 +3,7 @@
 .env.release
 .env.release.*
 *.dpapi
+cloudflared.token
 
 # Local database backups
 *.dump

@@ -4,6 +4,8 @@ Ez a lista csak a beállítások helyét tartalmazza. Értéket ne írj ide. A f
 
 ## Mi kerüljön a mentésbe?
 
+Az alkalmazás jelenlegi titkainak hordozható mentéséhez a gyökérben lévő `.env` és `.env.release` fájlt két külön bejegyzésként, a pontos fájlnévvel mentsd titkosított tárolóba. A `frontend/.env` csak nyilvános kliensbeállításokra való. A helyi fejlesztői TLS-kulcsokat ne használd a szerveren. A lent leírt Windows-script csak a `.env.release` tartalmát menti. Új kulcs, szolgáltató vagy kulcscsere után készíts új példányt. A PostgreSQL állapota és a Cloudinary médiatartalma külön mentendő.
+
 | Terület | Mezők a kiadási fájlban | Megjegyzés |
 |---|---|---|
 | Adatbázis | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Klaszteradmin. Inicializáláshoz és helyreállításhoz. |
@@ -42,6 +44,6 @@ Papírra a helyreállítási sorrend, a mentés helye és a vészkódok kerülje
 ## Nyilvános indulás előtt
 
 1. A [kiadási útmutató](deployment.md) szerint futtasd a konfiguráció és a PostgreSQL-jogok ellenőrzését. A `data` hálózaton csak a db, a bootstrap, a migráció és a backend lehet. Ne legyen adatbázis-port publikálva IPv4-en vagy IPv6-on.
-2. Cloudflare Tunnel esetén a `cloudflared` külön hálózaton csak a frontendhez kapcsolódjon. Az egyetlen publikus útvonal célja a frontend HTTP-portja legyen. Ne hozz létre adatbázis-útvonalat vagy privát hálózati átjárót a klaszterhez. A csatlakozó tokenje a csatlakozó saját titka. A proxynak stabil címet kell kapnia. Teszteld a valós kliens IP-jét és a korlátozást a teljes útvonalon.
+2. A [Cloudflare Tunnel](release-tunnel.md) külön hálózaton csak a frontendhez kapcsolódjon. Ne hozz létre adatbázis-útvonalat vagy privát hálózati átjárót a klaszterhez. Teszteld a valós kliens IP-jét és a korlátozást a teljes útvonalon.
 3. Ellenőrizd a VPS és a szolgáltató tűzfalát, a Docker portkötéseit, a menedzsmentfelületek elérését és az SSH-kulcsos belépést. A meglévő adminisztrációs elérést csak a tartalék elérés kipróbálása után zárd le. A Docker feletti vezérlés hozzáférést adhat a konténerek titkaihoz is.
 4. Ellenőrizd a publikus URL-en az OAuth-belépést, a levélküldést, az admin 2FA-t, a jogosultságokat, az eseményfolyamot és a mentések visszaállítását. A tunnel önmagában nem korlátozza az alkalmazás engedélyezett műveleteit.

@@ -1,0 +1,27 @@
+# Optional third layer after docker-compose.release.yml. Use a dedicated bridge with a reserved subnet.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/tunnel_token"]
+    profiles: ["tunnel"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    networks:
+      ingress:
+        ipv4_address: ${RELEASE_TRUSTED_PROXY_ADDRESS:?Reserve the connector IPv4 on the ingress bridge}
+    secrets: [tunnel_token]
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+
+secrets:
+  tunnel_token:
+    file: /etc/languageapp/cloudflared.token

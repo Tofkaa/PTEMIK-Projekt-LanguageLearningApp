@@ -47,7 +47,7 @@ def check():
         envfile = temporary / "fixture.env"
         envfile.write_text("".join(k + "=" + v + "\n" for k, v in values.items()), encoding="utf-8")
 
-        def config(dev=False, release=False):
+        def config(dev=False, release=False, tunnel=False):
             args = [
                 "docker",
                 "compose",
@@ -62,6 +62,8 @@ def check():
                 args += ["-f", str(q.ROOT / "docker-compose.dev.yml")]
             if release:
                 args += ["-p", "languageapp-release-check", "-f", str(q.ROOT / "docker-compose.release.yml")]
+            if tunnel:
+                args += ["-f", str(q.ROOT / "docker-compose.tunnel.yml"), "--profile", "tunnel"]
             result = subprocess.run(
                 args + ["config", "--format", "json"],
                 cwd=q.ROOT,
@@ -76,6 +78,16 @@ def check():
         dev = config(True)
         release = config(release=True)
         release_services = release["services"]
+        tunneled = config(release=True, tunnel=True)["services"]
+        connector = tunneled["cloudflared"]
+        assert set(connector["networks"]) == {"ingress"}
+        assert connector["networks"]["ingress"]["ipv4_address"] == values["RELEASE_TRUSTED_PROXY_ADDRESS"]
+        assert connector["read_only"] and not connector.get("environment")
+        assert connector["secrets"][0]["source"] == "tunnel_token"
+        assert "--token-file" in connector["command"]
+        assert not any(service.get("ports") for service in tunneled.values())
+        assert all(not tunneled[name].get("secrets") for name in release_services)
+        assert {k for k, v in tunneled.items() if "ingress" in v["networks"]} == {"frontend", "cloudflared"}
         migration = release_services["migrate"]
         assert set(migration["networks"]) == {"data"}
         assert migration["command"] == ["--migrate-only"]
