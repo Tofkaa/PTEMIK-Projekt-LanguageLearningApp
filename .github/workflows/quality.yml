@@ -89,6 +89,7 @@ jobs:
       - name: Package backend on the runner
         run: mvn -B -f backend/pom.xml -DskipTests clean package
       - run: docker build -t quality-postgres database
+      - run: docker build -t quality-cloudflared tunnel
       - name: Build backend image
         run: |
           # Replace the Maven build stage with the executable JAR from this run.
@@ -105,7 +106,7 @@ jobs:
       - name: Verify retained and redacted edge diagnostics
         run: python scripts/check_nginx_logging.py quality-frontend --output .quality-reports/images/nginx-log-policy.json
       - name: Audit all runtime images and generate their SBOMs
-        run: python scripts/image_audit.py quality-postgres quality-backend quality-frontend quality-frontend-release --report-dir .quality-reports/images
+        run: python scripts/image_audit.py quality-postgres quality-backend quality-frontend quality-frontend-release quality-cloudflared --report-dir .quality-reports/images
 
   secrets:
     runs-on: ubuntu-24.04

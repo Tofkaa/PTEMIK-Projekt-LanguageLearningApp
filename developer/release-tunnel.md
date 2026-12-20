@@ -4,6 +4,8 @@ Ez az opcionális Compose-réteg közvetlenül a frontend Nginxhez csatlakozik. 
 
 ## Előkészítés a VPS-en
 
+A `tunnel/Dockerfile` a hivatalos, digest alapján rögzített Cloudflare-képből csak a csatlakozó programját veszi át. A futtatóképet helyben építjük Alpine és a CA-tanúsítványok használatával. A hivatalos bináris és az alapkép frissítését külön kell követni. Verzióváltáskor ismételd meg a buildet, a képfájl vizsgálatát és a valós kapcsolat ellenőrzését.
+
 1. A Docker-hálózatok és a VPS útvonalainak ellenőrzése után válassz szabad alhálózatot. A következő példa csak akkor használható, ha nincs átfedés. A dinamikus tartományon kívül foglald le a csatlakozó címét. A hídon szükség van kimenő kapcsolatra.
 2. A privát kiadási fájlban a példához `RELEASE_INGRESS_NETWORK=languageapp-release-ingress` és `RELEASE_TRUSTED_PROXY_ADDRESS=172.30.94.2` tartozik. A cím a csatlakozó konténer címe. Az Nginx kizárólag ettől a közvetlen szomszédtól fogadja el a klienscím fejlécét.
 
@@ -20,7 +22,7 @@ languageapp_tunnel() {
     -f docker-compose.yml -f docker-compose.release.yml -f docker-compose.tunnel.yml \
     --profile tunnel "$@"
 }
-python3 scripts/check_release.py && languageapp_tunnel config --quiet
+python3 scripts/check_release.py && languageapp_tunnel config --quiet && languageapp_tunnel build cloudflared
 ```
 
 5. Egészséges frontend mellett a csatlakozó külön indítható a `languageapp_tunnel up -d --no-deps cloudflared` paranccsal. A végleges állapot ellenőrzéséhez használd a `languageapp_tunnel ps -a` parancsot. A hálózati és tokenbeállítás hibáját a csatlakozó naplója és a Cloudflare felülete jelzi. A publikus kapcsolat leállítása a `languageapp_tunnel stop cloudflared` paranccsal lehetséges, ha ez az egyetlen csatlakozó és a VPS nem ad más elérést.

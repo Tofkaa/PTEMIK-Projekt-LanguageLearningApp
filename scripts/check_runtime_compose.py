@@ -80,6 +80,9 @@ def check():
         release_services = release["services"]
         tunneled = config(release=True, tunnel=True)["services"]
         connector = tunneled["cloudflared"]
+        assert connector["image"] == "languageapp-release-check-cloudflared"
+        assert Path(connector["build"]["context"]).resolve() == (q.ROOT / "tunnel").resolve()
+        assert connector["pull_policy"] == "never"
         assert set(connector["networks"]) == {"ingress"}
         assert connector["networks"]["ingress"]["ipv4_address"] == values["RELEASE_TRUSTED_PROXY_ADDRESS"]
         assert connector["read_only"] and not connector.get("environment")

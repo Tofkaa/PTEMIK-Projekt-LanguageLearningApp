@@ -1,7 +1,9 @@
 # Optional third layer after docker-compose.release.yml. Use a dedicated bridge with a reserved subnet.
 services:
   cloudflared:
-    image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    build: ./tunnel
+    image: ${COMPOSE_PROJECT_NAME}-cloudflared
+    pull_policy: never
     command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/tunnel_token"]
     profiles: ["tunnel"]
     depends_on:
