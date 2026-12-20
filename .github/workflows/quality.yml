@@ -97,10 +97,15 @@ jobs:
           cp backend/target/*.jar "$package_context/app/target/"
           docker build --build-context "build=$package_context" -t quality-backend backend
       - run: docker build -t quality-frontend frontend
+      - name: Build and verify the release frontend behind a private ingress
+        run: |
+          docker build --target release -t quality-frontend-release frontend
+          docker run --rm --network none --add-host backend:127.0.0.1 \
+            --env RELEASE_TRUSTED_PROXY_ADDRESS=192.0.2.9 quality-frontend-release nginx -t
       - name: Verify retained and redacted edge diagnostics
         run: python scripts/check_nginx_logging.py quality-frontend --output .quality-reports/images/nginx-log-policy.json
       - name: Audit all runtime images and generate their SBOMs
-        run: python scripts/image_audit.py quality-postgres quality-backend quality-frontend --report-dir .quality-reports/images
+        run: python scripts/image_audit.py quality-postgres quality-backend quality-frontend quality-frontend-release --report-dir .quality-reports/images
 
   secrets:
     runs-on: ubuntu-24.04

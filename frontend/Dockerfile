@@ -17,7 +17,8 @@ RUN npm sbom --omit=dev --sbom-format=cyclonedx > frontend-sbom.json
 
 # Stage 2: Serve with Nginx
 FROM nginx:1.31.9-alpine@sha256:fb4658584bd9a916ffb6f6e365f97c25cfdb2923801f551ea08356e695f14ff7 AS runtime
-RUN apk upgrade --no-cache && apk add --no-cache 'libexpat>=2.10.0-r0' 'zlib>=1.4-r0'
+RUN apk upgrade --no-cache && apk add --no-cache \
+    'busybox>=1.37.0-r35' 'libexpat>=2.10.0-r0' 'zlib>=1.4-r0'
 
 RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

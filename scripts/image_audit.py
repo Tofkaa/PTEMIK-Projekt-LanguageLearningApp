@@ -73,7 +73,9 @@ def main():
                 raise ValueError("Docker did not identify a local image")
             # Use the immutable local ID after inspect so a tag race cannot change the scan target.
             run(["docker", "image", "save", "--output", str(work / "image.tar"), identifier])
-            run(scanner_command(mounts, "image", "--input", "/scan/image.tar",
+            # Cold Java DB downloads can exhaust Trivy's default five-minute limit.
+            # Stay below the outer 1200-second subprocess limit and fail closed on timeout.
+            run(scanner_command(mounts, "image", "--timeout", "15m", "--input", "/scan/image.tar",
                                 "--scanners", "vuln", "--list-all-pkgs", "--format", "json",
                                 "--output", "/scan/report.json", "--no-progress"))
             report = json.loads((work / "report.json").read_text(encoding="utf-8"))

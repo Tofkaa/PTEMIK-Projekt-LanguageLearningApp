@@ -12,7 +12,7 @@ RUN mvn clean package -DskipTests
 FROM amazoncorretto:21-alpine-jdk@sha256:600e99e39da14b6a909027a924136c423e9334cb7347a8a77d5908bdaa3011b7 AS runtime
 # Minimum versions patched for the findings in the pinned Corretto base image.
 RUN apk upgrade --no-cache && apk add --no-cache \
-    'busybox>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+    'busybox>=1.37.0-r35' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
     'libexpat>=2.11.0-r0' 'zlib>=1.4-r0'
 RUN addgroup -S -g 10001 languageapp && adduser -S -D -H -u 10001 -G languageapp languageapp
 WORKDIR /app
