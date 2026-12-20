@@ -23,8 +23,11 @@ public class CloudinaryStorageServiceImpl implements ImageStorageService {
     @org.springframework.transaction.annotation.Transactional(propagation =
             org.springframework.transaction.annotation.Propagation.NEVER)
     public String uploadProfileImage(byte[] png) throws IOException {
+        String id = java.util.UUID.randomUUID().toString();
         Map<?, ?> uploadResult = cloudinary.uploader().upload(png, ObjectUtils.asMap(
                 "folder", "languageapp/profiles",
+                "public_id", id,
+                "overwrite", false,
                 "resource_type", "image",
                 "format", "png",
                 "connect_timeout", 3000,
@@ -32,16 +35,12 @@ public class CloudinaryStorageServiceImpl implements ImageStorageService {
                 "timeout", 10000
         ));
 
-        Object value = uploadResult.get("secure_url");
-        if (!(value instanceof String url)) throw new IOException("Image provider returned no secure URL");
-        try {
-            var uri = java.net.URI.create(url);
-            if (!"https".equals(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null)
-                throw new IllegalArgumentException();
-            return url;
-        } catch (IllegalArgumentException invalid) {
-            throw new IOException("Image provider returned an invalid secure URL");
-        }
+        String expected = "languageapp/profiles/" + id;
+        if (uploadResult == null || !expected.equals(uploadResult.get("public_id"))
+                || !(uploadResult.get("secure_url") instanceof String url)
+                || !url.endsWith(".png") || managedProfilePublicId(url).filter(expected::equals).isEmpty())
+            throw new IOException("Unexpected profile image response");
+        return url;
     }
 
     @Override
